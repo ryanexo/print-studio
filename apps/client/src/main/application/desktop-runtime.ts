@@ -26,6 +26,7 @@ export function registerDesktopServices(
   events: RuntimeEvents,
 ): void {
   const { requestQuit, root, userData } = environment
+  services.register('ipc', [], createIpcManager, (ipc) => ipc.dispose())
   services.register('diagnostics', [], () =>
     createDiagnosticLog(join(userData, 'logs')),
   )
@@ -145,7 +146,6 @@ export function registerWorkspace(
   services: ServiceContainer<ClientServices>,
   signal: AbortSignal,
 ): void {
-  services.register('ipc', [], createIpcManager, (ipc) => ipc.dispose())
   services.register(
     'workspace',
     [

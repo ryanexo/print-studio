@@ -38,7 +38,7 @@ unsubscribe()
 
 创建连接时可设置 `url`、`storage`、`autoReconnect`、`onError` 和 `timing`。`timing` 可调整本地超时、心跳、重连间隔和退避上限。`onError` 接收状态订阅或凭据存储失败，默认输出到控制台。默认地址为 `ws://127.0.0.1:17890/v1`；断线后自动重连，间隔从三秒起随连续失败次数翻倍，最长三十秒，连接成功后恢复，`autoReconnect: false` 禁用重试。`pair()` 返回 `{ trustId, persisted }`。当 `persisted` 为 `false` 时，当前实例仍持有凭据，重新创建实例后可能需要配对。账号标识仅供客户端确认时显示，平台自行验证用户身份。
 
-桌面客户端和 Print Studio 均使用 v1 协议，协议版本不一致时握手失败，需同时部署支持 v1 的版本。原网页来源和连接地址仍可使用已保存的配对凭据。
+桌面客户端和 Print Studio 均使用 v2 协议，协议版本不一致时握手失败，需同时部署支持 v2 的版本。原网页来源和连接地址仍可使用已保存的配对凭据。
 
 ## 打印任务
 
@@ -53,7 +53,7 @@ const latest = await connection.getJob(job.id)
 
 `listPrinters()` 返回可迭代的 `Printers` 数组；`find()` 支持正则匹配系统名称或显示名称，也支持数组谓词；`default()`、`index(index)` 和 `at(index)` 分别获取系统默认打印机或指定位置的打印机，找不到时返回 `undefined`；索引方法支持负数倒数。每台 `Printer` 的 `submit()` 和 `connection.submit()` 接受相同参数。`copies` 默认 1。`connection.submit()` 使用系统默认打印机；没有默认打印机或无法读取默认项时唤起桌面客户端选择，取消或 120 秒内未选择时分别返回 `PRINTER_SELECTION_CANCELLED` 或 `PRINTER_SELECTION_EXPIRED`。选择仅用于本次提交。
 
-`submit()` 可传入 `template` 或 `{ content: { type, data } }`，二者互斥。`type` 为 `html` 或 `pdf`，`data` 对应 UTF-8 HTML 或 PDF 字节的 Base64 编码。可通过 `options` 指定纸张、页码范围、缩放和双面打印。
+`submit()` 可传入 `template` 或 `{ content: { type, data } }`，二者互斥。`type` 为 `html` 或 `pdf`，`data` 对应 UTF-8 HTML 或 PDF 字节的 Base64 编码。`options` 可指定灰度、选页、打印比例、双面、纸张和方向。默认在桌面端预览并等待确认；设置 `options.mode: 'silent'` 跳过预览。
 
 SDK 使用桌面端签发的提交令牌。等待提交响应超时或断线时，SDK 复用同一去重键重试，令牌失效时重新预留令牌；`autoReconnect: false` 时断线不会触发自动重连。结果仍未确认时，可用 `listPendingSubmissions()` 查询待确认去重键及打印机，使用原请求、原打印机和同一 `idempotencyKey` 重试；省略键会生成新键。确认无需恢复时可用 `forgetPendingSubmission(key)` 删除待确认记录。
 

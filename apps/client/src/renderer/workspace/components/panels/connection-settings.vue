@@ -8,7 +8,6 @@ import type { ConnectionConfig } from '@/shared/contracts'
 import { trans } from '@/renderer/locales/runtime'
 import {
   ClientBadge,
-  ClientButton,
   ClientHint,
   SettingsItem,
   SettingsSection,
@@ -78,7 +77,7 @@ const statusLabel = computed(
 type TlsField = 'certificatePath' | 'keyPath'
 /** 连接配置反馈归属的设置区块。 */
 type ConfigSection = 'listener' | 'origins' | 'tls'
-const sectionErrors = ref<Partial<Record<ConfigSection, string>>>({})
+const tlsError = ref<string>()
 const picking = ref<TlsField>()
 const busy = computed(() => configuring.value || !!picking.value)
 const controlsDisabled = computed(() => busy.value || confirming.value)
@@ -123,22 +122,28 @@ const tlsSwitchDisabled = computed(
 
 const originField = ref<{ focus: () => void }>()
 const originList = ref<{ $el: HTMLElement }>()
-const originTouched = ref(false)
 const origins = computed(() => savedConfig.value?.allowedOrigins ?? [])
 const pendingOrigin = computed(() => originInput.value.trim())
-const originError = computed(() => {
+/** 校验待添加来源；无效时清空草稿并通过消息说明原因。 */
+function validateOrigin(): boolean {
   const origin = pendingOrigin.value
-  if (!origin || !originTouched.value) {
-    return undefined
+  if (!origin) {
+    originInput.value = ''
+    return false
   }
+  let errorKey: string | undefined
   if (!isAllowedOrigin(origin)) {
-    return trans('client.configuration.invalidOrigin')
+    errorKey = 'client.configuration.invalidOrigin'
+  } else if (origins.value.includes(origin)) {
+    errorKey = 'client.configuration.duplicateOrigin'
   }
-  if (origins.value.includes(origin)) {
-    return trans('client.configuration.duplicateOrigin')
+  if (errorKey) {
+    originInput.value = ''
+    void message.error(trans(errorKey))
+    return false
   }
-  return undefined
-})
+  return true
+}
 
 /** 仅提交本次操作涉及的配置，避免带入其他未完成的编辑。 */
 async function applyConfig(
@@ -150,14 +155,20 @@ async function applyConfig(
   if (!current || busy.value || disposed) {
     return false
   }
-  delete sectionErrors.value[section]
+  if (section === 'tls') {
+    tlsError.value = undefined
+  }
   const config = { ...current, ...changes }
   if (
     await configure({ ...config, allowedOrigins: [...config.allowedOrigins] })
   ) {
     return true
   }
-  sectionErrors.value[section] = trans(failureKey)
+  if (section === 'tls') {
+    tlsError.value = trans(failureKey)
+  } else if (!disposed) {
+    await message.error(trans(failureKey))
+  }
   return false
 }
 
@@ -169,7 +180,6 @@ async function editListener(): Promise<void> {
   }
   confirming.value = true
   try {
-    delete sectionErrors.value.listener
     const result = await dialog.open({
       address: { host: current.host, port: current.port },
       id: listenerDialogId,
@@ -178,14 +188,13 @@ async function editListener(): Promise<void> {
     if (
       !result ||
       typeof result !== 'object' ||
+      !('host' in result) ||
       (result.host === current.host && result.port === current.port)
     ) {
       return
     }
     if (requiresTls(result.host) && !savedConfig.value?.tlsEnabled) {
-      sectionErrors.value.listener = trans(
-        'client.configuration.remoteTlsRequired',
-      )
+      await message.error(trans('client.configuration.remoteTlsRequired'))
       return
     }
     await applyConfig(
@@ -298,12 +307,12 @@ async function browse(field: TlsField): Promise<void> {
     return
   }
   picking.value = field
-  delete sectionErrors.value.tls
+  tlsError.value = undefined
   let path: null | string = null
   try {
     path = await selectTlsFile()
   } catch {
-    sectionErrors.value.tls = trans('client.configuration.pickerFailed')
+    tlsError.value = trans('client.configuration.pickerFailed')
   } finally {
     picking.value = undefined
   }
@@ -318,19 +327,14 @@ async function browse(field: TlsField): Promise<void> {
   }
 }
 
-/** 添加合法来源，失败时保留输入供重试。 */
+/** 添加合法来源，提交失败时恢复空输入。 */
 async function addOrigin(event?: KeyboardEvent): Promise<void> {
   event?.preventDefault()
   const origin = pendingOrigin.value
-  if (!origin || controlsDisabled.value) {
+  if (controlsDisabled.value || !validateOrigin()) {
     return
   }
-  originTouched.value = true
-  delete sectionErrors.value.origins
-  if (originError.value) {
-    originField.value?.focus()
-    return
-  }
+  originInput.value = ''
   if (
     !(await applyConfig(
       'origins',
@@ -341,8 +345,6 @@ async function addOrigin(event?: KeyboardEvent): Promise<void> {
   ) {
     return
   }
-  originInput.value = ''
-  originTouched.value = false
   await nextTick()
   originField.value?.focus()
   const list = originList.value?.$el
@@ -407,7 +409,7 @@ async function removeOrigin(origin: string): Promise<void> {
     {{
       trans(
         serviceStatus === 'unavailable'
-          ? 'client.overview.checkService'
+          ? 'client.configuration.loadFailed'
           : 'client.configuration.loading',
       )
     }}
@@ -433,24 +435,26 @@ async function removeOrigin(origin: string): Promise<void> {
         :description="trans('client.configuration.listenerTestScope')"
         :label="trans('client.configuration.connectivity')"
       >
-        <client-button
+        <t-button
           :disabled="testing || serviceStatus !== 'running'"
-          :label="
+          size="medium"
+          theme="default"
+          variant="outline"
+          @click="testActiveListener"
+        >
+          {{
             trans(
               testing
                 ? 'client.configuration.testingListener'
                 : 'client.configuration.testListener',
             )
-          "
-          @click="testActiveListener"
-        />
+          }}
+        </t-button>
       </settings-item>
     </settings-section>
     <settings-section
       :title="trans('client.configuration.listener')"
       :description="trans('client.configuration.listenerHint')"
-      :error="sectionErrors.listener"
-      @dismiss-error="delete sectionErrors.listener"
     >
       <settings-item
         :control-id="endpointId"
@@ -474,7 +478,7 @@ async function removeOrigin(origin: string): Promise<void> {
     </settings-section>
     <settings-section
       :title="trans('client.configuration.tls')"
-      :error="sectionErrors.tls"
+      :error="tlsError"
       :description="
         trans(
           localOnly
@@ -482,7 +486,7 @@ async function removeOrigin(origin: string): Promise<void> {
             : 'client.configuration.remoteTlsHint',
         )
       "
-      @dismiss-error="delete sectionErrors.tls"
+      @dismiss-error="tlsError = undefined"
     >
       <settings-item
         v-slot="{ labelId, descriptionIds }"
@@ -540,35 +544,33 @@ async function removeOrigin(origin: string): Promise<void> {
               </t-button>
             </template>
           </t-input>
-          <client-button
+          <t-button
             :disabled="controlsDisabled"
-            :label="
+            size="medium"
+            theme="default"
+            variant="outline"
+            @click="browse(path)"
+          >
+            {{
               trans(
                 picking === path
                   ? 'client.configuration.picking'
                   : labels.browse,
               )
-            "
-            @click="browse(path)"
-          />
+            }}
+          </t-button>
         </div>
       </settings-item>
     </settings-section>
-    <settings-section
-      :title="trans('client.configuration.allowedOrigins')"
-      :error="sectionErrors.origins"
-      @dismiss-error="delete sectionErrors.origins"
-    >
+    <settings-section :title="trans('client.configuration.allowedOrigins')">
       <settings-item
         v-slot="{ labelId, descriptionIds }"
-        :error="originError"
         :description="trans('client.configuration.originsHint')"
         :label="trans('client.configuration.origin')"
       >
         <div
           v-input-attributes="{
             'aria-describedby': descriptionIds,
-            'aria-invalid': String(!!originError),
             'aria-labelledby': labelId,
           }"
           class="flex w-96 max-w-full min-w-0 flex-wrap items-center gap-2"
@@ -578,12 +580,11 @@ async function removeOrigin(origin: string): Promise<void> {
             :model-value="originInput"
             class="min-w-[min(100%,10rem)] flex-1"
             :disabled="controlsDisabled"
-            :status="originError ? 'error' : 'default'"
             placeholder="https://print.example.com"
             autocomplete="off"
             :spell-check="false"
             @update:model-value="originInput = String($event)"
-            @blur="originTouched = true"
+            @blur="validateOrigin"
             @enter="
               (_value: number | string, context: { e: KeyboardEvent }) =>
                 addOrigin(context.e)

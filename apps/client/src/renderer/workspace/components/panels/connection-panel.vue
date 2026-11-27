@@ -3,8 +3,8 @@ import { computed } from 'vue'
 
 import { trans } from '@/renderer/locales/runtime'
 import {
+  ButtonGroup,
   ClientBadge,
-  ClientButton,
   ClientCard,
   ClientHeading,
   ClientHint,
@@ -65,7 +65,10 @@ const trustEmptyLabel = computed(() => {
         <span class="text-ink-muted">
           {{ trans('client.connection.address') }}
         </span>
-        <strong class="min-w-0 text-right font-medium [overflow-wrap:anywhere]">
+        <strong
+          data-selectable-text
+          class="min-w-0 text-right font-medium [overflow-wrap:anywhere]"
+        >
           {{ info?.url ?? '—' }}
         </strong>
       </div>
@@ -94,29 +97,44 @@ const trustEmptyLabel = computed(() => {
         </strong>
       </div>
     </div>
-    <div class="mt-4.5 flex flex-wrap gap-2">
-      <client-button
-        :label="trans('client.connection.generatePairing')"
-        :disabled="serviceStatus !== 'running'"
-        primary
-        @click="run(createPairing)"
-      />
-      <client-button
-        :label="trans('client.configuration.connectionTitle')"
-        @click="run(() => dispatchMenuAction('configuration'))"
-      />
-      <client-button
-        :label="trans('client.menu.reconnect')"
-        :disabled="serviceStatus === 'loading'"
-        @click="run(() => dispatchMenuAction('reconnect'))"
-      />
-    </div>
+    <button-group
+      class="mt-4.5"
+      :actions="[
+        {
+          disabled: serviceStatus !== 'running',
+          id: 'pairing-generate',
+          onClick: () => run(createPairing),
+          text: trans('client.connection.generatePairing'),
+          theme: 'primary',
+          variant: 'base',
+        },
+        {
+          id: 'pairing-configuration',
+          onClick: () => run(() => dispatchMenuAction('configuration')),
+          text: trans('client.configuration.connectionTitle'),
+          theme: 'default',
+          variant: 'outline',
+        },
+        {
+          disabled: serviceStatus === 'loading',
+          id: 'pairing-reconnect',
+          onClick: () => run(() => dispatchMenuAction('reconnect')),
+          text: trans('client.menu.reconnect'),
+          theme: 'default',
+          variant: 'outline',
+        },
+      ]"
+      size="medium"
+    />
     <div
       v-if="info?.pairing"
-      class="mt-4 grid gap-1.25 rounded-client-panel border border-client-accent-border bg-accent-subtle p-4 text-ink-dim"
+      class="mt-4 grid gap-1.25 rounded-client-panel border border-edge bg-panel-2 p-4 text-ink-dim"
     >
       <span>{{ trans('client.connection.pairingInstructions') }}</span>
-      <strong class="text-[25px] tracking-[3px] text-accent">
+      <strong
+        data-selectable-text
+        class="text-[25px] tracking-[3px] text-[var(--td-text-color-brand)]"
+      >
         {{ info.pairing.code.replace(/(\d{3})(\d{3})/, '$1 $2') }}
       </strong>
       <small>
@@ -160,16 +178,25 @@ const trustEmptyLabel = computed(() => {
             {{ new Date(trust.createdAt).toLocaleString() }}
           </small>
         </div>
-        <div class="flex flex-wrap gap-2">
-          <client-button
-            :label="trans('client.logs.title')"
-            @click="run(() => viewLogs(trust.origin))"
-          />
-          <client-button
-            :label="trans('client.connection.revoke')"
-            @click="run(() => revokeTrust(trust.id))"
-          />
-        </div>
+        <button-group
+          :actions="[
+            {
+              id: `trust-${trust.id}-logs`,
+              onClick: () => run(() => viewLogs(trust.origin)),
+              text: trans('client.logs.title'),
+              theme: 'default',
+              variant: 'outline',
+            },
+            {
+              id: `trust-${trust.id}-revoke`,
+              onClick: () => run(() => revokeTrust(trust.id)),
+              text: trans('client.connection.revoke'),
+              theme: 'default',
+              variant: 'outline',
+            },
+          ]"
+          size="medium"
+        />
       </article>
     </template>
     <client-hint v-else empty>{{ trustEmptyLabel }}</client-hint>

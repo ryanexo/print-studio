@@ -5,7 +5,7 @@ import { computed, nextTick, ref } from 'vue'
 
 import type { JobAction } from '@/shared/contracts'
 
-import { ButtonGroup, ClientButton } from '@/renderer/ui'
+import { ButtonGroup } from '@/renderer/ui'
 import ClientIcon from '@/renderer/ui/client-icon.vue'
 
 import type { JobOverviewState, JobTab } from '../../../job-console'
@@ -109,7 +109,7 @@ function handleFilterKeydown(event: KeyboardEvent): void {
       :aria-label="label('filters')"
       role="radiogroup"
       allow-uncheck
-      variant="primary-filled"
+      variant="default-filled"
       @keydown="handleFilterKeydown"
       @change="selectTab"
     >
@@ -218,12 +218,15 @@ function handleFilterKeydown(event: KeyboardEvent): void {
       />
     </div>
     <div class="ms-auto shrink-0">
-      <client-button
+      <t-button
         :disabled="busy"
-        :label="label('clearSelection')"
-        text
+        size="medium"
+        theme="default"
+        variant="text"
         @click="clearSelection"
-      />
+      >
+        {{ label('clearSelection') }}
+      </t-button>
     </div>
   </section>
 </template>

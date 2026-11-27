@@ -23,6 +23,7 @@ import {
   jobStatusTheme,
   printerState,
 } from '../../../job-console'
+import { describePrintSettings } from '../../../print-settings-labels'
 import { label } from './job-labels'
 
 /** 显示任务快照、执行记录和重新提交表单。 */
@@ -260,7 +261,7 @@ function containTabFocus(event: KeyboardEvent): void {
         table-layout="fixed"
       >
         <t-descriptions-item :label="label('id')">
-          <span class="font-mono">{{ job.id }}</span>
+          <span data-selectable-text class="font-mono">{{ job.id }}</span>
         </t-descriptions-item>
         <t-descriptions-item :label="label('source')">
           {{ sourceLabel }}
@@ -289,7 +290,9 @@ function containTabFocus(event: KeyboardEvent): void {
           <p v-if="job.source" class="m-0">
             {{ label('sourceId', { source: job.source }) }}
           </p>
-          <p v-if="job.error" class="m-0">{{ job.error }}</p>
+          <p v-if="job.error" data-selectable-text class="m-0">
+            {{ job.error }}
+          </p>
           <ul v-if="job.warnings.length" class="m-0 grid gap-1 pl-4">
             <li v-for="(warning, index) in job.warnings" :key="index">
               {{ warning }}
@@ -323,25 +326,12 @@ function containTabFocus(event: KeyboardEvent): void {
         <t-descriptions-item :label="label('copies')">
           {{ job.copies ?? '—' }}
         </t-descriptions-item>
-        <t-descriptions-item :label="label('paper')">
-          {{ job.options?.paperName ?? '—' }}
-        </t-descriptions-item>
-        <t-descriptions-item :label="label('duplex')">
-          {{
-            job.options?.duplex
-              ? label(`duplexModes.${job.options.duplex}`)
-              : '—'
-          }}
-        </t-descriptions-item>
-        <t-descriptions-item :label="label('scale')">
-          {{ job.options?.scaleFactor ? `${job.options.scaleFactor}%` : '—' }}
-        </t-descriptions-item>
-        <t-descriptions-item :label="label('ranges')">
-          {{
-            job.options?.pageRanges
-              ?.map(({ from, to }) => `${from}–${to}`)
-              .join(', ') || '—'
-          }}
+        <t-descriptions-item
+          v-for="parameter in describePrintSettings(job.options)"
+          :key="parameter.label"
+          :label="parameter.label"
+        >
+          {{ parameter.value }}
         </t-descriptions-item>
       </t-descriptions>
       <section

@@ -19,6 +19,7 @@ export interface PrinterInfo {
 export const jobStatuses = [
   'canceled',
   'failed',
+  'previewing',
   'queued',
   'rendering',
   'submitted',
@@ -27,8 +28,8 @@ export const jobStatuses = [
 ] as const
 
 /**
- * 打印队列可观察的任务阶段。`queued` 等待处理，`rendering` 正在渲染，`submitting` 正在提交给系统。
- * `submitted` 表示系统已接收，并不证明实际出纸。`canceled` 表示系统报告任务已取消；
+ * 打印队列可观察的任务阶段。`queued` 等待处理，`rendering` 正在渲染，`previewing` 等待确认，`submitting` 正在提交给系统。
+ * `submitted` 表示系统已接收，并不证明实际出纸。`canceled` 表示提交前或由系统取消；
  * `failed` 表示处理失败，`unknown` 表示提交结果无法确认。
  */
 export type JobStatus = (typeof jobStatuses)[number]
@@ -47,7 +48,8 @@ export interface PrintContent {
   type: 'html' | 'pdf'
 }
 
-const paperNames = [
+/** 可在打印参数中使用的标准纸型。 */
+export const paperNames = [
   'A0',
   'A1',
   'A2',
@@ -60,19 +62,43 @@ const paperNames = [
   'Tabloid',
 ] as const
 
+const printModes = ['preview', 'silent'] as const
+const paperOrientations = ['portrait', 'landscape'] as const
+const pageParities = ['all', 'odd', 'even'] as const
+const duplexModes = ['none', 'long-edge', 'short-edge'] as const
+const scalingModes = ['fit', 'actual', 'shrink', 'custom'] as const
+
 /** 宿主可识别的标准纸张名称。 */
 export type PaperName = (typeof paperNames)[number]
 
-/** 网页可指定的执行参数；宿主按平台与设备能力执行。 */
+/** 页码区间，从 1 开始，含首尾；单页时起止相同。 */
+export interface PrintPageRange {
+  from: number
+  to: number
+}
+
+/** 缩放方式；只有自定义模式可指定百分比（整数 10–200）。 */
+export type PrintScaling =
+  { mode: 'actual' | 'fit' | 'shrink' } | { mode: 'custom'; percent: number }
+
+/** 网页可指定的执行参数；设备设置受实际驱动能力限制。 */
 export interface PrintSettings {
   /** 双面打印方向；`none` 为单面。 */
-  duplex?: 'long-edge' | 'none' | 'short-edge'
-  /** 页码范围（从 1 开始，含端点）；模板路径会与文档页数交叉校验。 */
-  pageRanges?: { from: number; to: number }[]
+  duplex?: (typeof duplexModes)[number]
+  /** 为 true 时以灰度打印。 */
+  grayscale?: boolean
+  /** 省略时预览并等待确认；`silent` 不显示预览。 */
+  mode?: (typeof printModes)[number]
+  /** 省略时沿用源页面方向。 */
+  orientation?: (typeof paperOrientations)[number]
+  /** 按原始页码筛选，不按选择后的顺序重新编号。 */
+  pageParity?: (typeof pageParities)[number]
+  /** 省略时选择所有页；指定时至少有一个区间。 */
+  pageRanges?: PrintPageRange[]
   /** 可选的标准纸张名称；是否支持由实际设备决定。 */
   paperName?: PaperName
-  /** 缩放百分比，10–200。 */
-  scaleFactor?: number
+  /** 省略时按实际大小输出。 */
+  scaling?: PrintScaling
 }
 
 /** 打印内容、数据和目标设备。 */
@@ -132,41 +158,107 @@ function isPrintDocument(
   )
 }
 
+/** 校验可省略的枚举值。 */
+function optionalChoice<T>(
+  value: unknown,
+  choices: readonly T[],
+): T | undefined {
+  if (value === undefined) {
+    return undefined
+  }
+  return choices.find((choice) => choice === value) ?? invalid()
+}
+
+/** 校验页码并合并重叠或相邻的范围。 */
+function parsePageRanges(value: unknown): PrintPageRange[] | undefined {
+  if (value === undefined) {
+    return undefined
+  }
+  const ranges = array(value, (item) => {
+    const range = record(item)
+    const from = integer(range.from, 1)
+    return { from, to: integer(range.to, from) }
+  })
+  if (ranges.length === 0) {
+    invalid()
+  }
+  ranges.sort((a, b) => a.from - b.from)
+  const merged: PrintPageRange[] = []
+  for (const range of ranges) {
+    const last = merged.at(-1)
+    if (last && range.from - last.to <= 1) {
+      last.to = Math.max(last.to, range.to)
+    } else {
+      merged.push(range)
+    }
+  }
+  return merged
+}
+
+/** 校验显式的缩放方式与百分比组合。 */
+function parseScaling(value: unknown): PrintScaling | undefined {
+  if (value === undefined) {
+    return undefined
+  }
+  const scaling = record(value)
+  const mode = optionalChoice(scaling.mode, scalingModes) ?? invalid()
+  if (mode === 'custom') {
+    return { mode, percent: integer(scaling.percent, 10, 200) }
+  }
+  return Object.hasOwn(scaling, 'percent') ? invalid() : { mode }
+}
+
 /** 校验可选执行参数。 */
 export function parsePrintSettings(value: unknown): PrintSettings {
   const settings = record(value)
-  const duplex = settings.duplex
-  return {
-    ...(duplex === undefined
-      ? {}
-      : {
-          duplex:
-            duplex === 'long-edge' ||
-            duplex === 'none' ||
-            duplex === 'short-edge'
-              ? duplex
-              : invalid(),
-        }),
-    ...(settings.pageRanges === undefined
-      ? {}
-      : {
-          pageRanges: array(settings.pageRanges, (item) => {
-            const range = record(item)
-            const from = integer(range.from, 1)
-            const to = integer(range.to, 1)
-            return to < from ? invalid() : { from, to }
-          }),
-        }),
-    ...(settings.paperName === undefined
-      ? {}
-      : {
-          paperName:
-            paperNames.find((name) => name === settings.paperName) ?? invalid(),
-        }),
-    ...(settings.scaleFactor === undefined
-      ? {}
-      : { scaleFactor: integer(settings.scaleFactor, 10, 200) }),
+  if (
+    settings.grayscale !== undefined &&
+    typeof settings.grayscale !== 'boolean'
+  ) {
+    invalid()
   }
+  if (Object.hasOwn(settings, 'scaleFactor')) {
+    invalid()
+  }
+
+  const parsed: PrintSettings = {
+    duplex: optionalChoice(settings.duplex, duplexModes),
+    grayscale: settings.grayscale,
+    mode: optionalChoice(settings.mode, printModes),
+    orientation: optionalChoice(settings.orientation, paperOrientations),
+    pageParity: optionalChoice(settings.pageParity, pageParities),
+    pageRanges: parsePageRanges(settings.pageRanges),
+    paperName: optionalChoice(settings.paperName, paperNames),
+    scaling: parseScaling(settings.scaling),
+  }
+  return Object.fromEntries(
+    Object.entries(parsed).filter(([, field]) => field !== undefined),
+  )
+}
+
+/** 返回按源页序排列的 1 基页码；越界或与奇偶筛选的交集为空时拒绝。 */
+export function selectPrintPages(
+  pageCount: number,
+  settings: PrintSettings = {},
+): number[] {
+  integer(pageCount, 1)
+  const ranges = parsePageRanges(settings.pageRanges) ?? [
+    { from: 1, to: pageCount },
+  ]
+  const parity = settings.pageParity ?? 'all'
+  const remainder = parity === 'even' ? 0 : 1
+  const selected: number[] = []
+  for (const { from, to } of ranges) {
+    if (to > pageCount) {
+      invalid()
+    }
+    for (let page = from; page <= to; page++) {
+      if (parity === 'all' || page % 2 === remainder) {
+        selected.push(page)
+      }
+    }
+  }
+  return selected.length > 0 ? selected : invalid()
 }
 
 /** 校验直接打印内容。 */

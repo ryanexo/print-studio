@@ -97,6 +97,7 @@ describe('local web transport', () => {
       async prepare() {
         return { content: '', warnings: [] }
       },
+      preview: async () => {},
       submit: async () => {},
     }
     const queue = createJobQueue(emptyRepository(), executor)
@@ -140,6 +141,7 @@ describe('local web transport', () => {
       prepare: async () => {
         return { content: '', warnings: [] }
       },
+      preview: async () => {},
       submit: async () => {},
     }
     const queue = createJobQueue(repository, executor)
@@ -158,8 +160,8 @@ describe('local web transport', () => {
       await expect(rpc(socket, 'printers.list')).rejects.toMatchObject({
         code: 'HANDSHAKE_REQUIRED',
       })
-      expect(PROTOCOL_VERSION).toBe(1)
-      for (const protocol of [PROTOCOL_VERSION + 1, PROTOCOL_VERSION + 2]) {
+      expect(PROTOCOL_VERSION).toBe(2)
+      for (const protocol of [1, PROTOCOL_VERSION + 1]) {
         await expect(rpc(socket, 'hello', { protocol })).rejects.toMatchObject({
           code: 'PROTOCOL_MISMATCH',
         })
@@ -244,6 +246,7 @@ describe('local web transport', () => {
       prepare: async () => {
         return { content: '', warnings: [] }
       },
+      preview: async () => {},
       submit: async () => {},
     }
     const queue = createJobQueue(emptyRepository(), executor)
@@ -284,6 +287,7 @@ describe('local web transport', () => {
       prepare: async () => {
         return { content: '', warnings: [] }
       },
+      preview: async () => {},
       submit: async () => {},
     }
     const queue = createJobQueue(emptyRepository(), executor)

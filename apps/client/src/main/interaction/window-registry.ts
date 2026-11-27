@@ -8,7 +8,7 @@ interface WindowRoleDefinition {
   javascript?: boolean
   partition?: string
   plugins?: boolean
-  preload?: 'desktop' | 'page'
+  preload?: 'desktop' | 'page' | 'preview'
   type?: WindowType
 }
 
@@ -18,6 +18,7 @@ export type WindowRole =
   | 'managed-page'
   | 'print-output'
   | 'print-pdf'
+  | 'print-preview'
   | 'print-render'
   | 'printer-enumeration'
   | 'workspace'
@@ -48,6 +49,7 @@ const roleEvents: Partial<
     'window:message',
     'window:page-state',
   ],
+  'print-preview': ['preference:theme-changed'],
   workspace: [
     'jobs:changed',
     'pairing:approval',
@@ -73,7 +75,10 @@ export function canReceiveWindowEvent(
 export const PDF_PRINT_PARTITION = 'print-pdf'
 
 /** 每个角色固定其宿主能力和隔离选项。 */
-export const windowRoles: Record<'workspace', { file: string }> &
+export const windowRoles: Record<
+  'print-preview' | 'workspace',
+  { file: string }
+> &
   Record<WindowRole, WindowRoleDefinition> = {
   'developer-tools': { type: 'tool' },
   'managed-page': { frame: false, preload: 'page' },
@@ -86,6 +91,11 @@ export const windowRoles: Record<'workspace', { file: string }> &
     partition: PDF_PRINT_PARTITION,
     plugins: true,
     type: 'hidden',
+  },
+  'print-preview': {
+    file: 'windows/print-preview.html',
+    preload: 'preview',
+    type: 'tool',
   },
   'print-render': {
     javascript: true,

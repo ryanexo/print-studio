@@ -18,6 +18,7 @@ import {
   probeListenerBinding,
 } from '../infrastructure/transport/probe'
 import { createConnectionServer } from '../infrastructure/transport/server'
+import { createPrintPreview } from '../interaction/print-preview'
 import { manageConnection } from '../services/connection'
 import { createPairingApproval } from '../services/pairing-approval'
 import { createPrinterSelection } from '../services/printer-selection'
@@ -30,10 +31,15 @@ export function registerPrintingServices(
   events: RuntimeEvents,
 ): void {
   const { root, userData, version } = environment
+  services.register('printPreview', ['ipc', 'windows'], ({ ipc, windows }) => {
+    const preview = createPrintPreview(windows)
+    preview.register(ipc)
+    return preview
+  })
   services.register(
     'executor',
-    ['diagnostics', 'preferences', 'windows'],
-    ({ diagnostics, preferences, windows }) => {
+    ['diagnostics', 'preferences', 'printPreview', 'windows'],
+    ({ diagnostics, preferences, printPreview, windows }) => {
       return createElectronExecutor(
         join(root, 'dist', 'ui', 'windows', 'render.html'),
         (error) => {
@@ -42,6 +48,8 @@ export function registerPrintingServices(
         },
         windows,
         {
+          maxPages: options.limits?.print?.maxPages,
+          preview: printPreview.review,
           readTiming: preferences.printPreferences,
           uiDirectory: join(root, 'dist', 'ui'),
         },

@@ -1,4 +1,5 @@
 import { EventEmitter } from 'node:events'
+import { PDFDocument } from 'pdf-lib'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { PrintRequest } from '../shared/contracts'
@@ -12,9 +13,12 @@ function createElectronExecutor(
   renderFile: string,
   onError?: Parameters<typeof createExecutor>[1],
   windows = createWindowManager(process.cwd()),
-  options?: Parameters<typeof createExecutor>[3],
+  options?: Omit<Parameters<typeof createExecutor>[3], 'preview'>,
 ) {
-  return createExecutor(renderFile, onError, windows, options)
+  return createExecutor(renderFile, onError, windows, {
+    preview: vi.fn(),
+    ...options,
+  })
 }
 
 const mocks = vi.hoisted(() => {
@@ -27,6 +31,7 @@ const mocks = vi.hoisted(() => {
     loadURL: vi.fn(),
     pdfReady: true,
     print: vi.fn(),
+    printToPDF: vi.fn(),
     windows: 0,
   }
 })
@@ -40,6 +45,7 @@ vi.mock('electron', () => {
         executeJavaScript: mocks.executeJavaScript,
         getPrintersAsync: mocks.getPrinters,
         print: mocks.print,
+        printToPDF: mocks.printToPDF,
         setWindowOpenHandler() {},
       })
 
@@ -99,9 +105,29 @@ function printRequest(): {
   }
 }
 
+/** 生成实际 PDF 字节以验证分页和驱动参数。 */
+async function pdfBytes(pages = 1): Promise<Buffer> {
+  const pdf = await PDFDocument.create()
+  for (let index = 0; index < pages; index++) {
+    pdf.addPage([612, 792])
+  }
+  return Buffer.from(await pdf.save())
+}
+
+/** 创建无需模板渲染的测试请求。 */
+async function pdfRequest(pages = 1): Promise<PrintRequest> {
+  const { document: _document, ...request } = printRequest()
+  const bytes = await pdfBytes(pages)
+  return {
+    ...request,
+    content: { data: bytes.toString('base64'), type: 'pdf' },
+  }
+}
+
 describe('Electron printer enumeration', () => {
-  beforeEach(() => {
-    vi.clearAllMocks()
+  beforeEach(async () => {
+    vi.resetAllMocks()
+    mocks.printToPDF.mockResolvedValue(await pdfBytes())
     mocks.windows = 0
     mocks.getPrinters.mockResolvedValue([
       { description: '', displayName: 'Office', name: 'office' },
@@ -216,9 +242,11 @@ describe('Electron printer enumeration', () => {
       callback(false, 'Print job canceled')
     })
     const executor = createElectronExecutor('render.html')
-    await expect(
-      executor.submit('<html></html>', printRequest()),
-    ).rejects.toBeInstanceOf(PrintCanceledError)
+    const request = await pdfRequest()
+    const prepared = await executor.prepare(request)
+    await expect(executor.submit(prepared, request)).rejects.toBeInstanceOf(
+      PrintCanceledError,
+    )
   })
 
   it('reuses the render window across preparations and rebuilds after failures', async () => {
@@ -231,7 +259,7 @@ describe('Electron printer enumeration', () => {
     await executor.prepare(printRequest())
     await executor.prepare(printRequest())
     expect(mocks.loadFile).toHaveBeenCalledOnce()
-    expect(mocks.windows).toBe(1)
+    expect(mocks.windows).toBe(2)
 
     await expect(executor.prepare(printRequest())).rejects.toThrow(
       'Rendering timed out',
@@ -239,7 +267,7 @@ describe('Electron printer enumeration', () => {
     expect(mocks.destroy).toHaveBeenCalledOnce()
     await executor.prepare(printRequest())
     expect(mocks.loadFile).toHaveBeenCalledTimes(2)
-    expect(mocks.windows).toBe(2)
+    expect(mocks.windows).toBe(3)
   })
 
   it('fails fast when the rendered content exceeds the size limit', async () => {
@@ -290,104 +318,79 @@ describe('Electron printer enumeration', () => {
       },
     )
     submitTimeoutMs = 20
-    await expect(
-      executor.submit('<html></html>', printRequest()),
-    ).rejects.toThrow('System print request timed out')
+    const request = await pdfRequest()
+    const prepared = await executor.prepare(request)
+    await expect(executor.submit(prepared, request)).rejects.toThrow(
+      'System print request timed out',
+    )
     // 失败后输出窗口被丢弃重建。
     expect(mocks.destroy).toHaveBeenCalled()
   })
 
-  it('passes print settings to the system request and validates ranges', async () => {
-    let lastOptions: Record<string, unknown> | undefined
-    mocks.print.mockImplementation((options, callback) => {
-      lastOptions = options
-      callback(true)
-    })
+  it('submits the selected and imposed PDF with the requested device parameters', async () => {
+    mocks.print.mockImplementation((_options, callback) => callback(true))
     const executor = createElectronExecutor('render.html')
-    const twoPages: PrintRequest = {
-      ...printRequest(),
-      document: {
-        pages: [
-          { height: 297, width: 210 },
-          { height: 297, width: 210 },
-        ],
-      },
+    const request: PrintRequest = {
+      ...(await pdfRequest(4)),
+      copies: 3,
       options: {
         duplex: 'long-edge',
-        pageRanges: [{ from: 1, to: 2 }],
+        grayscale: true,
+        orientation: 'landscape',
+        pageParity: 'even',
+        pageRanges: [{ from: 1, to: 3 }],
         paperName: 'Letter',
-        scaleFactor: 150,
+        scaling: { mode: 'custom', percent: 150 },
       },
     }
-    await executor.submit('<html></html>', twoPages)
-    expect(lastOptions).toMatchObject({
-      copies: 1,
-      deviceName: 'office',
-      duplexMode: 'longEdge',
-      pageRanges: [{ from: 0, to: 1 }],
-      pageSize: 'Letter',
-      scaleFactor: 150,
-    })
+    const prepared = await executor.prepare(request)
+    expect(prepared.pages).toBe(1)
+    expect(prepared.sheet).toEqual({ height: 612, width: 792 })
+    await executor.submit(prepared, request)
+    expect(mocks.print).toHaveBeenCalledWith(
+      expect.objectContaining({
+        color: false,
+        copies: 3,
+        deviceName: 'office',
+        duplexMode: 'longEdge',
+        landscape: true,
+        pageSize: { height: 279400, width: 215900 },
+        silent: true,
+      }),
+      expect.any(Function),
+    )
 
     await expect(
-      executor.submit('<html></html>', {
-        ...twoPages,
-        options: {
-          ...twoPages.options,
-          pageRanges: [{ from: 1, to: 3 }],
-        },
+      executor.prepare({
+        ...request,
+        options: { pageRanges: [{ from: 1, to: 5 }] },
       }),
-    ).rejects.toThrow('Page range exceeds the document pages')
+    ).rejects.toThrow('Page selection is empty or exceeds the document pages')
   })
 
-  it('prints direct html and pdf content without the render window', async () => {
-    let lastOptions: Record<string, unknown> | undefined
-    let lastUrl: string | undefined
-    mocks.print.mockImplementation((options, callback) => {
-      lastOptions = options
-      callback(true)
-    })
-    mocks.loadURL.mockImplementation((url: string) => {
-      lastUrl = url
-      return Promise.resolve()
-    })
+  it('paginates direct HTML but does not re-render direct PDF', async () => {
     const executor = createElectronExecutor('render.html')
+    const pdf = await pdfRequest()
+    const html = '<html>ok</html>'
     const htmlRequest: PrintRequest = {
-      content: {
-        data: Buffer.from('<html>ok</html>', 'utf8').toString('base64'),
-        type: 'html',
-      },
-      copies: 1,
-      idempotencyKey: 'html-1',
-      input: {},
-      printerName: 'office',
+      ...pdf,
+      content: { data: Buffer.from(html).toString('base64'), type: 'html' },
     }
-    const prepared = await executor.prepare(htmlRequest)
-    expect(prepared).toEqual({ content: '<html>ok</html>', warnings: [] })
-    expect(mocks.loadFile).not.toHaveBeenCalled()
-    await executor.submit(prepared.content, htmlRequest)
-    expect(lastUrl).toBe(
-      `data:text/html;charset=utf-8,${encodeURIComponent('<html>ok</html>')}`,
-    )
-    expect(lastOptions).not.toHaveProperty('pageSize')
-    expect(lastOptions).toMatchObject({
-      deviceName: 'office',
-      usePrinterDefaultPageSize: true,
+    await expect(executor.prepare(htmlRequest)).resolves.toMatchObject({
+      pages: 1,
+      warnings: [],
     })
+    expect(mocks.loadURL).toHaveBeenCalledWith(
+      `data:text/html;charset=utf-8,${encodeURIComponent(html)}`,
+    )
+    expect(mocks.printToPDF).toHaveBeenCalledWith(
+      expect.objectContaining({ preferCSSPageSize: true }),
+    )
 
-    const pdfRequest: PrintRequest = {
-      content: {
-        data: Buffer.from('%PDF-1.4', 'utf8').toString('base64'),
-        type: 'pdf',
-      },
-      copies: 1,
-      idempotencyKey: 'pdf-1',
-      input: {},
-      printerName: 'office',
-    }
-    const preparedPdf = await executor.prepare(pdfRequest)
-    await executor.submit(preparedPdf.content, pdfRequest)
-    expect(lastUrl).toBe('data:application/pdf;base64,JVBERi0xLjQ=')
+    const prepared = await executor.prepare(pdf)
+    expect(prepared.pages).toBe(1)
+    expect(mocks.printToPDF).toHaveBeenCalledOnce()
+    expect(mocks.loadFile).not.toHaveBeenCalled()
   })
 
   it('does not print a PDF before the viewer is ready', async () => {
@@ -396,17 +399,13 @@ describe('Electron printer enumeration', () => {
       'render.html',
       undefined,
       undefined,
-      {
-        renderTimeoutMs: 10,
-      },
+      { renderTimeoutMs: 10 },
     )
-    await expect(
-      executor.submit('JVBERi0xLjQ=', {
-        ...printRequest(),
-        content: { data: 'JVBERi0xLjQ=', type: 'pdf' },
-        document: undefined,
-      }),
-    ).rejects.toThrow('Print page load timed out')
+    const request = await pdfRequest()
+    const prepared = await executor.prepare(request)
+    await expect(executor.submit(prepared, request)).rejects.toThrow(
+      'Print page load timed out',
+    )
     expect(mocks.print).not.toHaveBeenCalled()
   })
 

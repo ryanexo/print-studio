@@ -1,0 +1,154 @@
+import { describe, expect, it } from 'vitest'
+
+import {
+  printFormValues,
+  readPrintForm,
+} from '../renderer/dialogs/print-parameters'
+import {
+  parseQuickPrintInput,
+  quickPrintMaxMiB,
+  quickPrintRequest,
+  readQuickPrintTemplate,
+} from '../renderer/workspace/quick-print'
+
+const document = {
+  name: 'Label',
+  pages: [
+    {
+      background: '#fff',
+      elements: [],
+      guides: [],
+      height: 60,
+      id: 'label',
+      name: 'Label',
+      width: 90,
+    },
+  ],
+  version: '1.0',
+}
+
+/** 创建可用于文件选择和拖放的 JSON 模板。 */
+function templateFile(name = 'Label.JSON', value: unknown = document): File {
+  return new File([JSON.stringify(value)], name, { type: 'application/json' })
+}
+
+describe('local template draft', () => {
+  it('keeps the selected template and pasted data in the queue request', async () => {
+    const template = await readQuickPrintTemplate([templateFile()])
+    const input = parseQuickPrintInput('{"name":"样品","items":[1,2]}')
+    expect(template.name).toBe('Label.JSON')
+    expect(
+      quickPrintRequest(template.document, input, 'office', 2, 'draft'),
+    ).toEqual({
+      copies: 2,
+      document,
+      idempotencyKey: 'draft',
+      input: { items: [1, 2], name: '样品' },
+      printerName: 'office',
+    })
+    expect(
+      quickPrintRequest(
+        template.document,
+        parseQuickPrintInput('{}'),
+        'office',
+        1,
+        'draft',
+      ).input,
+    ).toEqual({})
+    expect(() =>
+      quickPrintRequest(template.document, input, 'office', 0, 'draft'),
+    ).toThrow()
+    expect(() =>
+      quickPrintRequest(
+        template.document,
+        { data: '样'.repeat(2 * 1024 ** 2) },
+        'office',
+        1,
+        'draft',
+      ),
+    ).toThrow('打印请求超过')
+  })
+
+  it('rejects unsupported files, malformed templates and oversize files', async () => {
+    const file = templateFile()
+    await expect(readQuickPrintTemplate([file, file])).rejects.toThrow(
+      '每次只能选择一个',
+    )
+    await expect(
+      readQuickPrintTemplate([templateFile('label.pdf')]),
+    ).rejects.toThrow('每次只能选择一个')
+    await expect(
+      readQuickPrintTemplate([templateFile('empty.json', { pages: [] })]),
+    ).rejects.toThrow('不是有效的打印模板')
+    await expect(
+      readQuickPrintTemplate([new File(['{'], 'invalid.json')]),
+    ).rejects.toThrow('不是有效的打印模板')
+    await expect(
+      readQuickPrintTemplate([
+        new File(
+          [new Uint8Array(quickPrintMaxMiB * 1024 ** 2 + 1)],
+          'large.json',
+        ),
+      ]),
+    ).rejects.toThrow('限制')
+  })
+
+  it.each(['', '[1,2]', 'null', 'true', '"value"', '{broken'])(
+    'rejects input that is not a JSON object: %j',
+    (value) => {
+      expect(() => parseQuickPrintInput(value)).toThrow('有效的 JSON 对象')
+    },
+  )
+})
+
+describe('quick print parameters', () => {
+  it('defaults to preview and all pages', () => {
+    const settings = readPrintForm(printFormValues())
+    expect(settings).toMatchObject({
+      mode: 'preview',
+      pageParity: 'all',
+      scaling: { mode: 'actual' },
+    })
+    expect(settings).not.toHaveProperty('pageRanges')
+  })
+
+  it('converts a single selected page and serializes all requested parameters', () => {
+    const settings = readPrintForm({
+      ...printFormValues(),
+      color: 'grayscale',
+      duplex: 'short-edge',
+      mode: 'silent',
+      orientation: 'landscape',
+      paperName: 'A5',
+      parity: 'odd',
+      percent: 125,
+      rangeMode: 'single',
+      scaling: 'custom',
+      single: 3,
+    })
+    expect(
+      quickPrintRequest(document, {}, 'office', 2, 'options', settings).options,
+    ).toEqual({
+      duplex: 'short-edge',
+      grayscale: true,
+      mode: 'silent',
+      orientation: 'landscape',
+      pageParity: 'odd',
+      pageRanges: [{ from: 3, to: 3 }],
+      paperName: 'A5',
+      scaling: { mode: 'custom', percent: 125 },
+    })
+  })
+
+  it('accepts multiple ranges and rejects malformed ranges', () => {
+    const draft = { ...printFormValues(), rangeMode: 'ranges' }
+    expect(readPrintForm({ ...draft, ranges: '3–4, 7，9' }).pageRanges).toEqual(
+      [
+        { from: 3, to: 4 },
+        { from: 7, to: 7 },
+        { from: 9, to: 9 },
+      ],
+    )
+    expect(() => readPrintForm({ ...draft, ranges: '3-' })).toThrow()
+  })
+})

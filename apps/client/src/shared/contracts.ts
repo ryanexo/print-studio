@@ -2,6 +2,7 @@ import type {
   PrinterInfo,
   PrintJob,
   PrintRequest,
+  PrintSettings,
 } from '@printstack/print-protocol'
 
 import type { InteractionApi, InteractionPageApi } from './interaction'
@@ -19,6 +20,14 @@ export type {
   PrintJob,
   PrintRequest,
 } from '@printstack/print-protocol'
+
+/** 预览窗口读取的独立打印产物及参数，不包含原始输入。 */
+export interface PrintPreviewData {
+  copies: number
+  pdf: string
+  printerName: string
+  settings?: PrintSettings
+}
 
 /** 桌面界面正在处理的网页打印机选择。 */
 export interface PrinterSelection {
@@ -80,6 +89,21 @@ export interface PairingApproval {
   origin: string
 }
 
+/** 快速打印弹层引用的模板草稿。 */
+export interface QuickPrintTemplateRef {
+  document: NonNullable<PrintRequest['document']>
+  name: string
+}
+
+/** 快速打印弹层的最终草稿；submitted 表示已写入队列。 */
+export interface QuickPrintDialogResult {
+  copies: number
+  inputSource: string
+  options?: PrintRequest['options']
+  printerName: string
+  submitted: boolean
+}
+
 /** 工作区模态弹层的内容与请求标识。 */
 export type DesktopDialogRequest =
   | { address: ListenerAddress; id: string; kind: 'listener' }
@@ -104,9 +128,28 @@ export type DesktopDialogRequest =
     }
   | { id: string; kind: 'pairing'; request: PairingApproval }
   | { id: string; kind: 'printer'; request: PrinterSelection }
+  | {
+      id: string
+      kind: 'quick-print'
+      request: {
+        copies: number
+        inputSource: string
+        options?: PrintRequest['options']
+        printerName: string
+        printers: PrinterInfo[]
+        printersStatus: 'loading' | 'ready' | 'unavailable'
+        refreshPrinters(): Promise<{
+          printers: PrinterInfo[]
+          printersStatus: 'loading' | 'ready' | 'unavailable'
+        }>
+        submit(request: PrintRequest): Promise<DesktopJob>
+        template: QuickPrintTemplateRef
+      }
+    }
 
 /** 模态窗口的确认结果；关闭或取消时为 null。 */
-export type DesktopDialogResult = ListenerAddress | null | string | true
+export type DesktopDialogResult =
+  ListenerAddress | null | QuickPrintDialogResult | string | true
 
 /** 窗口和文本编辑操作。 */
 export type WindowAction =
@@ -155,6 +198,8 @@ export interface DesktopApi {
     id: string,
     overrides?: JobOverrides,
   ): Promise<boolean>
+  /** 清理当前目录的诊断日志和运行日志列表。 */
+  clearLogs(): Promise<void>
   completePairingApproval(id: string, approved: boolean): Promise<boolean>
   completePrinterSelection(id: string, name: null | string): Promise<boolean>
   /** 保存监听配置；失败时返回 null，详细原因写入诊断日志。 */

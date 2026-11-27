@@ -552,9 +552,13 @@ describe('desktop SDK over text transport', () => {
       await printers[1].submit(options)
       const settings: NonNullable<PrintRequest['options']> = {
         duplex: 'long-edge',
+        grayscale: true,
+        mode: 'silent',
+        orientation: 'landscape',
+        pageParity: 'odd',
         pageRanges: [{ from: 1, to: 1 }],
         paperName: 'A4',
-        scaleFactor: 150,
+        scaling: { mode: 'custom' as const, percent: 150 },
       }
       await client.submit({ ...options, copies: 2, options: settings })
       expect(submitJob).toHaveBeenNthCalledWith(1, 'trust-1', {

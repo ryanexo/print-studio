@@ -1,8 +1,16 @@
-import { appendFileSync, mkdirSync, renameSync, statSync } from 'node:fs'
+import {
+  appendFileSync,
+  mkdirSync,
+  renameSync,
+  rmSync,
+  statSync,
+} from 'node:fs'
 import { isAbsolute, join, normalize } from 'node:path'
 
 import type { LoggingPreferences } from '@/shared/preferences'
 
+const logFile = 'client.log'
+const previousLogFile = 'client.previous.log'
 const maxFileBytes = 5 * 1024 * 1024
 
 /** 在内存中保留最近的诊断信息，并按配置写入本地轮转文件。 */
@@ -28,6 +36,16 @@ export function createDiagnosticLog(defaultDirectory?: string) {
       settings = { ...value }
       writeFailed = false
     },
+    /** 删除当前目录的诊断日志文件，并清空内存中的诊断记录。 */
+    clear(): void {
+      if (settings.directory) {
+        for (const file of [logFile, previousLogFile]) {
+          rmSync(join(settings.directory, file), { force: true })
+        }
+      }
+      entries.length = 0
+      writeFailed = false
+    },
     list(): string[] {
       return [...entries].reverse()
     },
@@ -40,7 +58,7 @@ export function createDiagnosticLog(defaultDirectory?: string) {
       const next = { directory: normalize(directory), enabled: value.enabled }
       if (next.enabled) {
         mkdirSync(next.directory, { recursive: true })
-        appendFileSync(join(next.directory, 'client.log'), '', { mode: 0o600 })
+        appendFileSync(join(next.directory, logFile), '', { mode: 0o600 })
       }
       return next
     },
@@ -55,11 +73,11 @@ export function createDiagnosticLog(defaultDirectory?: string) {
         return
       }
       try {
-        const file = join(settings.directory, 'client.log')
+        const file = join(settings.directory, logFile)
         if (
           (statSync(file, { throwIfNoEntry: false })?.size ?? 0) >= maxFileBytes
         ) {
-          renameSync(file, join(settings.directory, 'client.previous.log'))
+          renameSync(file, join(settings.directory, previousLogFile))
         }
         appendFileSync(file, `${entry}\n`, { mode: 0o600 })
         writeFailed = false

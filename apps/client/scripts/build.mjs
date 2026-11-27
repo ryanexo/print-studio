@@ -9,6 +9,7 @@ for (const [name, entry] of [
   ['main', 'src/main/main.ts'],
   ['preload', 'src/preload/index.ts'],
   ['page-preload', 'src/preload/page.ts'],
+  ['preview-preload', 'src/preload/preview.ts'],
 ]) {
   await build({
     build: {

@@ -5,12 +5,14 @@ import { createApp, defineComponent, h, nextTick } from 'vue'
 
 import type {
   DesktopApi,
+  DesktopDialogResult,
   DesktopJob,
   PrintJob,
   PrintPreferences,
   ServerInfo,
 } from '../shared/contracts'
 
+import DialogApp from '../renderer/dialogs/dialog-app.vue'
 import { desktopI18n } from '../renderer/locales/runtime'
 import DesktopPanels from '../renderer/workspace/components/desktop-panels.vue'
 import { useDesktopWorkspace } from '../renderer/workspace/composables/use-desktop-workspace'
@@ -111,6 +113,7 @@ async function createFixture() {
   }
   const desktop: DesktopApi = {
     actOnJob: vi.fn(async () => true),
+    clearLogs: vi.fn(async () => {}),
     completePairingApproval: vi.fn(async () => true),
     completePrinterSelection: vi.fn(async () => true),
     configure: vi.fn(async (config) => {
@@ -166,7 +169,19 @@ async function createFixture() {
     defineComponent({
       setup() {
         workspace = useDesktopWorkspace(desktop, interaction)
-        return () => h('main', [h(DesktopPanels, { workspace })])
+        const request = interaction.dialog.request
+        return () =>
+          h('main', [
+            h(DesktopPanels, { workspace }),
+            request.value
+              ? h(DialogApp, {
+                  key: request.value.id,
+                  onComplete: (id: string, result: DesktopDialogResult) =>
+                    interaction.dialog.complete(id, result),
+                  request: request.value,
+                })
+              : null,
+          ])
       },
     }),
   )
@@ -204,12 +219,183 @@ function findControl<T extends Element>(root: Element, selector: string): T {
   return control
 }
 
+/** 读取渲染在工作区外的错误消息。 */
+function errorMessages(): string {
+  return Array.from(
+    document.querySelectorAll('.t-message.t-is-error'),
+    (message) => message.textContent,
+  ).join(' ')
+}
+
 afterEach(() => {
   dispose?.()
   dispose = undefined
 })
 
 describe('desktop workspace', () => {
+  it('revalidates the selected queue before submitting a template and remembers accepted settings', async () => {
+    const { desktop, workspace } = await createFixture()
+    const request = {
+      copies: 2,
+      document: { name: 'Label', pages: [], version: '1.0' },
+      idempotencyKey: 'quick-draft',
+      input: { name: 'Office' },
+      printerName: 'office',
+    }
+    vi.mocked(desktop.listPrinters).mockResolvedValue([])
+    await expect(workspace.submitQuickPrint(request)).rejects.toThrow()
+    expect(desktop.submit).not.toHaveBeenCalled()
+    vi.mocked(desktop.listPrinters).mockResolvedValue(printers)
+    vi.mocked(desktop.submit).mockResolvedValue(queuedJob)
+    await expect(workspace.submitQuickPrint(request)).resolves.toEqual(
+      queuedJob,
+    )
+    expect(desktop.listPrinters).toHaveBeenLastCalledWith(true)
+    expect(desktop.submit).toHaveBeenCalledWith(request)
+    expect(workspace.lastQuickPrint.value).toEqual({
+      copies: 2,
+      printerName: 'office',
+    })
+  })
+
+  it('validates pasted input before submitting a selected template', async () => {
+    const { container, desktop, workspace } = await createFixture()
+    await workspace.refreshPrinters(true)
+    const card = findControl<HTMLElement>(
+      container,
+      '[aria-labelledby="client-quick-print-title"]',
+    )
+    const picker = findControl<HTMLInputElement>(card, 'input[type="file"]')
+    const template = {
+      name: 'Label',
+      pages: [{ elements: [], id: 'label' }],
+      version: '1.0',
+    }
+    const file = Object.assign(
+      new File([], 'label.json', { type: 'application/json' }),
+      {
+        text: async () => JSON.stringify(template),
+      },
+    )
+    Object.defineProperty(picker, 'files', { value: [file] })
+    picker.dispatchEvent(new Event('change', { bubbles: true }))
+    await vi.waitFor(() => expect(card.textContent).toContain('label.json'))
+    // 选择模板后打开分步引导弹层。
+    const dialog = await vi.waitFor(() => {
+      const found = document.querySelector<HTMLElement>('.client-dialog-card')
+      if (!found) {
+        throw new Error('Dialog not open')
+      }
+      return found
+    })
+    expect(desktop.submit).not.toHaveBeenCalled()
+    const input = findControl<HTMLTextAreaElement>(
+      dialog,
+      '#client-quick-input',
+    )
+    input.value = '[]'
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    await nextTick()
+    input.dispatchEvent(new Event('change', { bubbles: true }))
+    await nextTick()
+    expect(input.getAttribute('aria-invalid')).toBe('true')
+    // 无效输入时下一步保持禁用，不出现提交入口。
+    const nextButton = Array.from(dialog.querySelectorAll('button')).find(
+      (button) => button.textContent?.trim() === '下一步',
+    )
+    expect(nextButton?.hasAttribute('disabled')).toBe(true)
+    expect(desktop.submit).not.toHaveBeenCalled()
+    vi.mocked(desktop.submit).mockImplementation(async (request) => {
+      structuredClone(request)
+      return queuedJob
+    })
+    input.value = '{"name":"测试"}'
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    await nextTick()
+    input.dispatchEvent(new Event('change', { bubbles: true }))
+    await nextTick()
+    expect(input.getAttribute('aria-invalid')).toBeNull()
+    clickButton(dialog, '下一步')
+    await nextTick()
+    // 打印参数步骤使用默认打印机和份数，直接进入确认步骤提交。
+    clickButton(dialog, '下一步')
+    await nextTick()
+    clickButton(dialog, '打开打印预览')
+    await vi.waitFor(() => expect(card.textContent).toContain('已加入打印队列'))
+    expect(desktop.submit).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        document: template,
+        input: { name: '测试' },
+        options: expect.objectContaining({ mode: 'preview' }),
+        printerName: 'office',
+      }),
+    )
+  })
+
+  it('keeps the existing template and shows an error when replacement fails', async () => {
+    const { container } = await createFixture()
+    const card = findControl<HTMLElement>(
+      container,
+      '[aria-labelledby="client-quick-print-title"]',
+    )
+    const picker = findControl<HTMLInputElement>(card, 'input[type="file"]')
+    const file = Object.assign(new File([], 'label.json'), {
+      text: async () =>
+        JSON.stringify({
+          name: 'Label',
+          pages: [{ elements: [], id: 'label' }],
+          version: '1.0',
+        }),
+    })
+    Object.defineProperty(picker, 'files', {
+      configurable: true,
+      value: [file],
+    })
+    picker.dispatchEvent(new Event('change', { bubbles: true }))
+    const dialog = await vi.waitFor(() => {
+      const found = document.querySelector<HTMLElement>('.client-dialog-card')
+      if (!found) {
+        throw new Error('Dialog not open')
+      }
+      return found
+    })
+    clickButton(dialog, '取消')
+    await vi.waitFor(() =>
+      expect(document.querySelector('.client-dialog-card')).toBeNull(),
+    )
+    const replacement = findControl<HTMLInputElement>(
+      card,
+      'input[type="file"]',
+    )
+    const invalid = Object.assign(new File([], 'invalid.json'), {
+      text: async () => 'invalid',
+    })
+    Object.defineProperty(replacement, 'files', { value: [invalid] })
+    replacement.dispatchEvent(new Event('change', { bubbles: true }))
+    await vi.waitFor(() =>
+      expect(card.querySelector('[role="alert"]')).not.toBeNull(),
+    )
+    expect(card.textContent).toContain('label.json')
+    expect(document.querySelector('.client-dialog-card')).toBeNull()
+  })
+
+  it('opens the selected recent task from its single row action', async () => {
+    const { container, router, workspace } = await createFixture()
+    await workspace.refreshJobs()
+    await nextTick()
+    const list = findControl(container, '[aria-labelledby="overview-recent"]')
+    const rows = list.querySelectorAll<HTMLButtonElement>(
+      '.overview-table__row',
+    )
+    expect(rows).toHaveLength(3)
+    expect(rows[0]?.textContent).toContain('Submitted Printer')
+    rows[0]?.click()
+    await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('jobs'))
+    await vi.waitFor(() =>
+      expect(document.querySelector('#job-details-title')).not.toBeNull(),
+    )
+  })
+
   it('keeps authorization distinct from online connections and confirms revocation', async () => {
     const { container, desktop, interaction, workspace } = await createFixture()
     const trust = {
@@ -228,8 +414,15 @@ describe('desktop workspace', () => {
     ])
     await workspace.refresh()
     await nextTick()
-    expect(container.textContent).toContain('已配对 1 · 在线连接 0')
-    expect(container.textContent).toContain(trust.origin)
+    const service = findControl(
+      container,
+      '[aria-labelledby="overview-service"]',
+    )
+    expect(
+      Array.from(service.querySelectorAll('dl > div'), (row) =>
+        row.textContent?.replace(/\s+/g, ''),
+      ),
+    ).toEqual(['服务状态运行中', '在线连接0', '已配对网页1'])
 
     await workspace.dispatchMenuAction('connection')
     vi.mocked(interaction.dialog.confirm).mockResolvedValueOnce(false)
@@ -288,7 +481,7 @@ describe('desktop workspace', () => {
     expect(toggle.getAttribute('aria-disabled')).toBe('true')
     expect(certificate.placeholder).toBe('未选择证书')
     expect(key.placeholder).toBe('未选择私钥')
-    expect(container.textContent).toContain('选择证书和私钥后可启用 TLS。')
+    expect(container.textContent).toContain('需同时选择证书和私钥')
     toggle.click()
     await nextTick()
     expect(certificate.hasAttribute('readonly')).toBe(true)
@@ -301,13 +494,13 @@ describe('desktop workspace', () => {
     clickButton(container, '选择证书…')
     await vi.waitFor(() => expect(certificate.value).toBe('C:/tls/cert.pem'))
     expect(toggle.getAttribute('aria-disabled')).toBe('true')
-    expect(container.textContent).toContain('还需选择私钥。')
+    expect(container.textContent).toContain('缺少私钥')
     clickButton(container, '选择私钥…')
     await vi.waitFor(() => {
       expect(key.value).toBe('C:/tls/key.pem')
       expect(toggle.getAttribute('aria-disabled')).toBe('false')
     })
-    expect(container.textContent).not.toContain('还需选择私钥。')
+    expect(container.textContent).not.toContain('缺少私钥')
     expect(toggle.getAttribute('aria-checked')).toBe('false')
     vi.mocked(desktop.configure).mockResolvedValueOnce(null)
     toggle.click()
@@ -395,23 +588,27 @@ describe('desktop workspace', () => {
     const addButton = Array.from(container.querySelectorAll('button')).find(
       (button) => button.textContent?.trim() === '添加来源',
     )
-    addButton?.focus()
-    clickButton(container, '添加来源')
-    expect(document.activeElement).toBe(origin)
-    await vi.waitFor(() =>
-      expect(container.textContent).toContain('请输入不带路径的 HTTPS 来源'),
-    )
+    origin.dispatchEvent(new FocusEvent('blur'))
+    await vi.waitFor(() => expect(errorMessages()).toContain('来源格式无效'))
+    expect(origin.value).toBe('')
     expect(desktop.configure).not.toHaveBeenCalled()
     await enterOrigin('https://print.example.com')
     clickButton(container, '添加来源')
-    await vi.waitFor(() => expect(origin.value).toBe(''))
-    expect(workspace.savedConfig.value?.allowedOrigins).toEqual([
-      'https://print.example.com',
-    ])
+    await vi.waitFor(() => {
+      expect(workspace.configuring.value).toBe(false)
+      expect(workspace.savedConfig.value?.allowedOrigins).toEqual([
+        'https://print.example.com',
+      ])
+    })
     await enterOrigin('https://print.example.com')
     clickButton(container, '添加来源')
     await vi.waitFor(() =>
-      expect(container.textContent).toContain('此来源已在列表中'),
+      expect(
+        Array.from(
+          document.querySelectorAll('.t-message.t-is-error'),
+          (message) => message.textContent,
+        ),
+      ).toContain('此来源已在列表中'),
     )
     expect(desktop.configure).toHaveBeenCalledTimes(1)
 
@@ -423,7 +620,7 @@ describe('desktop workspace', () => {
     expect(origin.disabled).toBe(true)
     expect(request).toHaveProperty(
       'message',
-      expect.stringContaining('不限制配对申请来源'),
+      expect.stringContaining('不再按来源限制配对申请'),
     )
     expect(desktop.configure).toHaveBeenCalledTimes(1)
     if (!request) {
@@ -442,7 +639,7 @@ describe('desktop workspace', () => {
     expect(desktop.configure).toHaveBeenLastCalledWith(server.config)
   })
 
-  it('reports failed connection changes only in their own section', async () => {
+  it('reports connection changes via messages except for TLS section errors', async () => {
     const { container, desktop, interaction, router } = await createFixture()
     await router.push({ name: 'configuration', query: { tab: 'connection' } })
     const sections = container.querySelectorAll<HTMLElement>(
@@ -457,9 +654,7 @@ describe('desktop workspace', () => {
     )
     vi.mocked(desktop.configure).mockResolvedValueOnce(null)
     clickButton(tls, '选择证书…')
-    await vi.waitFor(() =>
-      expect(alert(tls)).toContain('未能应用所选的 TLS 证书'),
-    )
+    await vi.waitFor(() => expect(alert(tls)).toContain('未能应用证书'))
     expect(alert(tls)).not.toContain('端口')
 
     const origin = findControl<HTMLInputElement>(origins, 'input')
@@ -468,8 +663,11 @@ describe('desktop workspace', () => {
     await nextTick()
     vi.mocked(desktop.configure).mockResolvedValueOnce(null)
     clickButton(origins, '添加来源')
-    await vi.waitFor(() => expect(alert(origins)).toContain('未能添加网页来源'))
-    expect(origin.value).toBe('https://print.example.com')
+    await vi.waitFor(() =>
+      expect(errorMessages()).toContain('未能添加网页来源'),
+    )
+    expect(origin.value).toBe('')
+    expect(alert(origins)).toBeUndefined()
 
     vi.mocked(desktop.configure).mockResolvedValueOnce(null)
     findControl<HTMLInputElement>(listener, 'input').click()
@@ -479,22 +677,17 @@ describe('desktop workspace', () => {
     }
     interaction.dialog.complete(request.id, { host: '127.0.0.1', port: 17891 })
     await vi.waitFor(() =>
-      expect(alert(listener)).toContain('未能更新监听地址和端口'),
+      expect(errorMessages()).toContain('未能更新监听地址和端口'),
     )
-    expect(alert(tls)).toContain('TLS 证书')
+    expect(alert(tls)).toContain('未能应用证书')
 
     findControl<HTMLButtonElement>(
       tls,
       '[role="alert"] button[aria-label="关闭提示"]',
     ).click()
     await vi.waitFor(() => expect(alert(tls)).toBeUndefined())
-    expect(alert(listener)).toContain('未能更新监听地址和端口')
-    expect(alert(origins)).toContain('未能添加网页来源')
-
-    clickButton(origins, '添加来源')
-    await vi.waitFor(() => expect(origin.value).toBe(''))
+    expect(alert(listener)).toBeUndefined()
     expect(alert(origins)).toBeUndefined()
-    expect(alert(listener)).toContain('未能更新监听地址和端口')
   })
 
   it('rejects non-loopback endpoints before submitting when TLS is disabled', async () => {
@@ -511,13 +704,13 @@ describe('desktop workspace', () => {
     }
     interaction.dialog.complete(request.id, { host: '192.0.2.1', port: 17891 })
     await vi.waitFor(() =>
-      expect(container.textContent).toContain('非本机监听必须启用 TLS'),
+      expect(errorMessages()).toContain('非本机监听必须启用 TLS'),
     )
     expect(desktop.configure).not.toHaveBeenCalled()
     expect(endpoint.value).toBe('127.0.0.1:17890')
   })
 
-  it('keeps an invalid timeout visible and saves only once it is corrected', async () => {
+  it('restores the saved timeout after invalid input and applies valid input', async () => {
     const { container, desktop, router } = await createFixture()
     await router.push({ name: 'configuration', query: { tab: 'general' } })
     await vi.waitFor(() =>
@@ -535,9 +728,11 @@ describe('desktop workspace', () => {
     await nextTick()
     timeout.blur()
     await vi.waitFor(() =>
-      expect(timeout.getAttribute('aria-invalid')).toBe('true'),
+      expect(errorMessages()).toContain(
+        '超时必须是 1–2147483647 毫秒之间的整数',
+      ),
     )
-    expect(timeout.value).toBe('65000abc')
+    expect(timeout.value).toBe(String(printPreferences.renderTimeoutMs))
     expect(desktop.setPrintPreferences).not.toHaveBeenCalled()
     timeout.focus()
     timeout.value = '65000'
@@ -550,7 +745,7 @@ describe('desktop workspace', () => {
         renderTimeoutMs: 65000,
       }),
     )
-    expect(timeout.getAttribute('aria-invalid')).toBe('false')
+    expect(timeout.hasAttribute('aria-invalid')).toBe(false)
   })
 
   it('reports listener tests via message and applies a confirmed endpoint without saving', async () => {
@@ -564,9 +759,9 @@ describe('desktop workspace', () => {
           document.querySelectorAll('.t-message.t-is-success'),
           (message) => message.textContent,
         ),
-      ).toContain('本机可连接监听端口'),
+      ).toContain('当前监听端口可从本机连接'),
     )
-    expect(container.textContent).not.toContain('本机可连接监听端口')
+    expect(container.textContent).not.toContain('当前监听端口可从本机连接')
     expect(desktop.configure).not.toHaveBeenCalled()
     findControl<HTMLInputElement>(
       container,
@@ -639,7 +834,8 @@ describe('desktop workspace', () => {
     await workspace.refresh()
     await nextTick()
     expect(
-      container.querySelector('.client__recent-jobs')?.textContent,
+      container.querySelector('[aria-labelledby="overview-recent"]')
+        ?.textContent,
     ).toContain('暂无任务')
   })
 

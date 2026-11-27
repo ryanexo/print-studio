@@ -19,6 +19,7 @@ import WindowTitlebar from '../../ui/window-titlebar.vue'
 import { workspaceCommands } from '../commands'
 import { useDesktopWorkspace } from '../composables/use-desktop-workspace'
 import { useInteraction } from '../interaction'
+import { jobCategory, printerState } from '../job-console'
 import CommandPalette from './command-palette.vue'
 import DesktopPanels from './desktop-panels.vue'
 import WorkspacePageLayout from './workspace-page-layout.vue'
@@ -26,12 +27,18 @@ import WorkspacePageLayout from './workspace-page-layout.vue'
 const sectionLabels: Record<string, string> = {
   configuration: 'client.configuration.title',
   connection: 'client.connection.title',
-  history: 'client.jobs.jobs',
+  history: 'client.jobs.history',
   jobs: 'client.jobs.jobs',
   logs: 'client.logs.title',
   overview: 'client.overview.navigation',
   printers: 'client.menu.printers',
-  queue: 'client.jobs.jobs',
+  queue: 'client.jobs.queue',
+}
+
+const serviceBadgeColors = {
+  loading: 'var(--td-brand-color)',
+  running: 'var(--td-success-color)',
+  unavailable: 'var(--td-error-color)',
 }
 
 const pageVariants = {
@@ -59,15 +66,23 @@ const {
   completePrinterSelection,
   dispatchMenuAction,
   error,
+  jobs,
+  jobsStatus,
   pairingApproval,
+  printers,
   printerSelection,
+  printersStatus,
   run,
   section,
   serviceStatus,
 } = workspace
 const maximized = ref(false)
 const shell = ref({ developer: false, version: '' })
-const sidebarCollapsed = ref(false)
+const sidebarStorageKey = 'print-studio.workspace.sidebar-collapsed'
+const sidebarCollapsed = ref(localStorage.getItem(sidebarStorageKey) === 'true')
+watch(sidebarCollapsed, (collapsed) => {
+  localStorage.setItem(sidebarStorageKey, String(collapsed))
+})
 const sidebarToggleLabel = computed(() =>
   trans(
     sidebarCollapsed.value
@@ -76,15 +91,54 @@ const sidebarToggleLabel = computed(() =>
   ),
 )
 const commandPaletteOpen = ref(false)
+const recentCommands = ref<WorkspaceCommandId[]>([])
 const paletteTrigger = ref<HTMLElement | null>(null)
 const workspaceHeading = ref<HTMLElement>()
-const sidebarToggle = ref<HTMLButtonElement | null>(null)
-const navigation = workspaceCommands.filter((command) => command.navigation)
-const mainNavigation = navigation.filter(
-  (command) => command.group === 'workspace',
+const sidebarToggle = ref<{ $el: HTMLButtonElement }>()
+const navigationGroups = (['workspace', 'system'] as const).map((group) => {
+  return {
+    commands: workspaceCommands.filter(
+      (command) => command.navigation === true && command.group === group,
+    ),
+    group,
+    label:
+      group === 'workspace'
+        ? 'client.workspace.navigationGroup'
+        : 'client.menu.system',
+  }
+})
+const jobNavigation = workspaceCommands.filter(
+  (command) => command.navigation === 'jobs',
 )
-const settingsNavigation = navigation.filter(
-  (command) => command.group === 'system',
+const jobIssueCount = computed(() =>
+  jobsStatus.value === 'ready'
+    ? jobs.value.filter((job) => jobCategory(job) === 'issues').length
+    : 0,
+)
+const printerIssueCount = computed(() =>
+  printersStatus.value === 'ready'
+    ? printers.value.filter(
+        (printer) => printerState(printer, true) !== 'available',
+      ).length
+    : 0,
+)
+const sidebarStatus = computed<Partial<Record<WorkspaceCommandId, string>>>(
+  () => {
+    let printerStatus: string | undefined
+    if (printerIssueCount.value) {
+      printerStatus = trans('client.workspace.sidebarPrinterIssues', {
+        count: String(printerIssueCount.value),
+      })
+    } else if (printersStatus.value === 'ready' && !printers.value.length) {
+      printerStatus = trans('client.workspace.sidebarNoPrinters')
+    }
+    return {
+      connection: pairingApproval.value
+        ? trans('client.connection.pending')
+        : undefined,
+      printers: printerStatus,
+    }
+  },
 )
 const contextMenu = ref<null | {
   editable: boolean
@@ -123,6 +177,7 @@ let windowStateVersion = 0
 const offCloseRequested = interaction.window.onCloseRequested(requestClose)
 const offHidden = interaction.window.onHidden(interaction.dialog.cancelAll)
 
+/** 保持任务子页面与侧栏父项的选中态联动。 */
 function isActiveItem(item: WorkspaceCommand): boolean {
   if (item.id === 'jobs') {
     return ['history', 'jobs', 'queue'].includes(section.value)
@@ -142,6 +197,7 @@ async function runMenuAction(
   action:
     | 'about'
     | 'devtools'
+    | 'job-issues'
     | 'overview'
     | 'quit'
     | 'update'
@@ -211,6 +267,7 @@ function requestClose(): void {
   void run(closeWindow)
 }
 
+/** 打开全局命令面板，并记录关闭时需要恢复的焦点。 */
 function openPalette(): void {
   if (commandPaletteOpen.value) {
     return
@@ -261,20 +318,36 @@ function closePalette(): void {
     return
   }
   commandPaletteOpen.value = false
-  paletteTrigger.value?.focus()
+  const trigger = paletteTrigger.value
   paletteTrigger.value = null
+  void nextTick(() => {
+    if (!commandPaletteOpen.value && !dialogRequest.value) {
+      trigger?.focus({ preventScroll: true })
+    }
+  })
 }
 function toggleSidebar(): void {
   sidebarCollapsed.value = !sidebarCollapsed.value
-  void nextTick(() => sidebarToggle.value?.focus())
+  void nextTick(() => sidebarToggle.value?.$el.focus())
 }
 
+/** 统一执行导航、侧栏和面板命令，并记住面板最近选择。 */
 async function executeCommand(commandId: WorkspaceCommandId): Promise<void> {
   const command = workspaceCommands.find((entry) => entry.id === commandId)
   if (!command || (command.developer && !shell.value.developer)) {
     return
   }
+  if (commandPaletteOpen.value) {
+    recentCommands.value = [
+      commandId,
+      ...recentCommands.value.filter((id) => id !== commandId),
+    ].slice(0, 5)
+  }
+  const wasOpen = commandPaletteOpen.value
   closePalette()
+  if (wasOpen) {
+    await nextTick()
+  }
   if (commandId === 'toggle-sidebar') {
     toggleSidebar()
     return
@@ -301,7 +374,7 @@ async function executeCommand(commandId: WorkspaceCommandId): Promise<void> {
 useKeyboardShortcuts(
   [
     {
-      run: openPalette,
+      run: () => openPalette(),
       shortcut: isMac ? 'Meta+K' : 'Ctrl+K',
     },
     {
@@ -421,10 +494,10 @@ onBeforeUnmount(() => {
     @contextmenu="openContextMenu"
     @pointerdown="handlePointerdown"
   >
-    <div class="flex min-h-0 flex-1">
+    <div :inert="commandPaletteOpen" class="flex min-h-0 flex-1">
       <nav
         :aria-label="trans('client.workspace.navigation')"
-        class="flex flex-none flex-col overflow-auto border-r border-edge bg-panel px-2 pt-2 pb-2.5"
+        class="client-sidebar flex flex-none flex-col overflow-auto border-r border-edge px-2 pt-2 pb-2.5"
         :class="sidebarCollapsed ? 'w-desktop-rail' : 'w-desktop-sidebar'"
       >
         <div
@@ -437,78 +510,150 @@ onBeforeUnmount(() => {
           </span>
           <div v-if="!sidebarCollapsed" class="grid leading-[1.25]">
             <strong class="text-[14px] font-[650]">Print Studio</strong>
-            <span class="mt-0.5 text-xs text-ink-muted">
+            <span class="mt-0.5 text-xs text-ink-dim">
               {{ trans('client.menu.aboutDescription') }}
             </span>
           </div>
         </div>
-        <p
-          v-if="!sidebarCollapsed"
-          class="mx-2.5 mt-0 mb-[9px] text-xs font-semibold text-ink-muted"
-        >
-          {{ trans('client.workspace.navigationGroup') }}
-        </p>
-        <client-tooltip
-          v-for="item in mainNavigation"
-          :key="item.id"
-          :content="trans(item.label)"
-          :disabled="!sidebarCollapsed"
-          placement="right"
-        >
-          <button
-            :aria-current="isActiveItem(item) ? 'page' : undefined"
-            :aria-label="trans(item.label)"
-            class="flex min-h-9 w-full min-w-0 items-center gap-2.5 overflow-hidden rounded-client-control border-0 bg-transparent text-left text-ellipsis whitespace-nowrap text-ink-dim hover:bg-panel-3 hover:text-accent aria-[current=page]:bg-accent-soft aria-[current=page]:font-semibold aria-[current=page]:text-accent"
-            :class="sidebarCollapsed ? 'justify-center px-0' : 'px-2.5'"
-            type="button"
-            @click="executeCommand(item.id)"
+        <template v-for="group in navigationGroups" :key="group.group">
+          <div v-if="group.group === 'system'" class="flex-1"></div>
+          <div
+            class="grid gap-0.5"
+            :class="
+              group.group === 'system' ? 'mt-3 border-t border-edge pt-2' : ''
+            "
+            role="group"
+            :aria-label="trans(group.label)"
           >
-            <client-icon class="size-4 flex-none" :name="item.icon" />
-            <span v-if="!sidebarCollapsed">{{ trans(item.label) }}</span>
-          </button>
-        </client-tooltip>
-        <div class="flex-1"></div>
-        <client-tooltip
-          v-for="item in settingsNavigation"
-          :key="item.id"
-          :content="trans(item.label)"
-          :disabled="!sidebarCollapsed"
-          placement="right"
-        >
-          <button
-            :aria-current="isActiveItem(item) ? 'page' : undefined"
-            :aria-label="trans(item.label)"
-            class="flex min-h-9 w-full min-w-0 items-center gap-2.5 overflow-hidden rounded-client-control border-0 bg-transparent text-left text-ellipsis whitespace-nowrap text-ink-dim hover:bg-panel-3 hover:text-accent aria-[current=page]:bg-accent-soft aria-[current=page]:font-semibold aria-[current=page]:text-accent"
-            :class="sidebarCollapsed ? 'justify-center px-0' : 'px-2.5'"
-            type="button"
-            @click="executeCommand(item.id)"
-          >
-            <client-icon class="size-4 flex-none" :name="item.icon" />
-            <span v-if="!sidebarCollapsed">{{ trans(item.label) }}</span>
-          </button>
-        </client-tooltip>
+            <p
+              v-if="!sidebarCollapsed"
+              class="mx-2.5 mt-0 mb-1.5 text-xs font-semibold text-ink-dim"
+            >
+              {{ trans(group.label) }}
+            </p>
+            <div v-for="item in group.commands" :key="item.id">
+              <div class="relative">
+                <client-tooltip
+                  :content="
+                    [trans(item.label), sidebarStatus[item.id]]
+                      .filter(Boolean)
+                      .join(' · ')
+                  "
+                  :disabled="!sidebarCollapsed"
+                  placement="right"
+                >
+                  <t-button
+                    :aria-current="item.id === section ? 'page' : undefined"
+                    :aria-label="trans(item.label)"
+                    :aria-description="sidebarStatus[item.id]"
+                    :data-active="isActiveItem(item) || undefined"
+                    class="client-navigation-button"
+                    :class="{
+                      'client-navigation-button--inset':
+                        item.id === 'jobs' && jobIssueCount,
+                    }"
+                    theme="primary"
+                    variant="text"
+                    @click="executeCommand(item.id)"
+                  >
+                    <template #icon>
+                      <client-icon class="size-4 flex-none" :name="item.icon" />
+                    </template>
+                    <span
+                      v-if="!sidebarCollapsed"
+                      class="min-w-0 flex-1 truncate"
+                    >
+                      {{ trans(item.label) }}
+                    </span>
+                    <t-badge
+                      v-if="sidebarStatus[item.id]"
+                      aria-hidden="true"
+                      color="var(--td-warning-color)"
+                      class="ml-auto"
+                      :class="sidebarCollapsed ? 'absolute top-0 right-0' : ''"
+                      :count="
+                        item.id === 'printers' && printerIssueCount
+                          ? printerIssueCount
+                          : '!'
+                      "
+                      :max-count="99"
+                    />
+                  </t-button>
+                </client-tooltip>
+                <div
+                  v-if="item.id === 'jobs' && jobIssueCount"
+                  class="absolute top-1/2 right-0 -translate-y-1/2"
+                >
+                  <client-tooltip
+                    :content="
+                      trans('client.workspace.sidebarIssues', {
+                        count: String(jobIssueCount),
+                      })
+                    "
+                    :disabled="!sidebarCollapsed"
+                    placement="right"
+                  >
+                    <t-button
+                      :aria-label="
+                        trans('client.workspace.sidebarIssues', {
+                          count: String(jobIssueCount),
+                        })
+                      "
+                      class="client-navigation-badge"
+                      theme="warning"
+                      variant="text"
+                      @click="executeCommand('job-issues')"
+                    >
+                      {{ jobIssueCount > 99 ? '99+' : jobIssueCount }}
+                    </t-button>
+                  </client-tooltip>
+                </div>
+              </div>
+              <div
+                v-if="
+                  item.id === 'jobs' && isActiveItem(item) && !sidebarCollapsed
+                "
+                class="my-1 ml-5 grid gap-0.5 pl-2"
+              >
+                <t-button
+                  v-for="child in jobNavigation"
+                  :key="child.id"
+                  :aria-current="section === child.id ? 'page' : undefined"
+                  :data-active="section === child.id || undefined"
+                  class="client-navigation-button"
+                  theme="primary"
+                  variant="text"
+                  @click="executeCommand(child.id)"
+                >
+                  {{ trans(child.label) }}
+                </t-button>
+              </div>
+            </div>
+          </div>
+        </template>
         <client-tooltip
           :content="sidebarToggleLabel"
           :disabled="!sidebarCollapsed"
           placement="right"
         >
-          <button
+          <t-button
             ref="sidebarToggle"
             :aria-label="sidebarToggleLabel"
-            class="flex min-h-9 w-full min-w-0 items-center gap-2.5 overflow-hidden rounded-client-control border-0 bg-transparent text-left text-ellipsis whitespace-nowrap text-ink-dim hover:bg-panel-3 hover:text-accent"
-            :class="sidebarCollapsed ? 'justify-center px-0' : 'px-2.5'"
-            type="button"
+            :aria-expanded="!sidebarCollapsed"
+            class="client-navigation-button"
+            theme="primary"
+            variant="text"
             @click="toggleSidebar"
           >
-            <client-icon class="size-4 flex-none" name="panel" />
-            <span v-if="!sidebarCollapsed">
-              {{ trans('client.workspace.collapseSidebar') }}
-            </span>
-          </button>
+            <template #icon>
+              <client-icon class="size-4 flex-none" name="panel" />
+            </template>
+            <span v-if="!sidebarCollapsed">{{ sidebarToggleLabel }}</span>
+          </t-button>
         </client-tooltip>
         <p
           v-if="!sidebarCollapsed"
-          class="mx-2.5 mt-4 mb-0 text-xs text-ink-muted"
+          class="mx-2.5 mt-4 mb-0 text-xs text-ink-dim"
         >
           Print Studio {{ shell.version }}
         </p>
@@ -521,7 +666,9 @@ onBeforeUnmount(() => {
           @maximize="toggleMaximize"
           @minimize="run(() => interaction.window.action('minimize'))"
         >
-          <div class="flex h-full items-center justify-between gap-4 pr-4 pl-6">
+          <div
+            class="flex h-full min-w-0 items-center justify-between gap-4 pr-3 pl-6 max-[1100px]:pl-5"
+          >
             <h1
               ref="workspaceHeading"
               class="m-0 truncate text-[14px] leading-[1.35] font-[650]"
@@ -531,54 +678,59 @@ onBeforeUnmount(() => {
                 trans(sectionLabels[section] ?? 'client.overview.navigation')
               }}
             </h1>
-            <button
-              class="flex min-h-8 min-w-[180px] items-center gap-2 rounded-desktop border border-edge bg-panel-2 px-2 text-left text-ink-muted hover:bg-panel-3 [-webkit-app-region:no-drag]"
-              type="button"
-              @click.stop="openPalette"
+            <t-button
+              class="shrink-0 [-webkit-app-region:no-drag]"
+              theme="default"
+              variant="outline"
+              @click.stop="openPalette()"
               @dblclick.stop
             >
-              <client-icon class="size-4" name="search" />
+              <template #icon>
+                <client-icon class="size-4" name="search" />
+              </template>
               <span>{{ trans('client.workspace.search') }}</span>
               <kbd
-                class="ml-auto rounded-sm bg-panel-3 px-1.25 py-0.5 font-[inherit] text-xs text-ink-muted"
+                class="ml-2 border-l border-edge pl-2 font-[inherit] text-xs text-ink-dim"
               >
                 {{ commandShortcut }}
               </kbd>
-            </button>
+            </t-button>
           </div>
           <template #actions>
-            <button
+            <t-button
               v-if="section === 'configuration' && shell.developer"
-              class="flex min-h-8 items-center gap-1.5 rounded-client-control border-0 bg-transparent px-[11px] text-xs text-ink-dim hover:bg-panel-3 hover:text-accent"
-              type="button"
-              @dblclick.stop
+              theme="primary"
+              variant="text"
               @click="executeCommand('devtools')"
             >
-              <client-icon class="size-3.5" name="tools" />
+              <template #icon>
+                <client-icon class="size-4" name="tools" />
+              </template>
               {{ trans('client.menu.devtools') }}
-            </button>
-            <button
-              class="flex min-h-8 items-center gap-[7px] rounded-client-control border-0 bg-transparent px-[11px] text-xs text-ink-dim hover:bg-panel-3 hover:text-accent"
-              type="button"
-              @dblclick.stop
+            </t-button>
+            <t-button
+              class="workspace-service-status shrink-0"
+              theme="default"
+              variant="text"
               @click="
-                run(() =>
-                  dispatchMenuAction(
-                    serviceStatus === 'running' ? 'overview' : 'configuration',
-                  ),
+                executeCommand(
+                  serviceStatus === 'running' ? 'overview' : 'configuration',
                 )
               "
             >
-              <i
-                class="size-[7px] flex-none rounded-full"
-                :class="{
-                  'bg-success': serviceStatus === 'running',
-                  'bg-ink-muted': serviceStatus === 'loading',
-                  'bg-danger': serviceStatus === 'unavailable',
-                }"
-              ></i>
-              {{ serviceLabel() }}
-            </button>
+              <span class="inline-flex items-center gap-2 whitespace-nowrap">
+                <span
+                  aria-hidden="true"
+                  class="workspace-service-status__dot size-2 shrink-0 rounded-full"
+                  :style="{
+                    color: serviceBadgeColors[serviceStatus],
+                  }"
+                ></span>
+                <span class="workspace-service-status__label">
+                  {{ serviceLabel() }}
+                </span>
+              </span>
+            </t-button>
           </template>
         </window-titlebar>
         <div
@@ -589,7 +741,7 @@ onBeforeUnmount(() => {
           {{ error }}
         </div>
         <div
-          class="relative flex min-h-0 min-w-0 flex-1 overflow-hidden bg-panel"
+          class="relative flex min-h-0 min-w-0 flex-1 overflow-hidden bg-app"
         >
           <workspace-page-layout :variant="pageVariant(section)">
             <desktop-panels :workspace="workspace" :version="shell.version" />
@@ -600,6 +752,7 @@ onBeforeUnmount(() => {
     <command-palette
       v-if="commandPaletteOpen"
       :developer="shell.developer"
+      :recent="recentCommands"
       :shortcut="commandShortcut"
       :workspace="workspace"
       @close="closePalette"
@@ -632,3 +785,34 @@ onBeforeUnmount(() => {
     @complete="interaction.dialog.complete"
   />
 </template>
+
+<style scoped>
+.workspace-service-status__dot {
+  position: relative;
+  background: currentColor;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .workspace-service-status__dot::after {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: currentColor;
+    content: '';
+    animation: service-breathe 2.4s ease-out infinite;
+  }
+}
+
+@keyframes service-breathe {
+  from {
+    opacity: 0.45;
+    transform: scale(1);
+  }
+
+  75%,
+  to {
+    opacity: 0;
+    transform: scale(2.2);
+  }
+}
+</style>

@@ -14,6 +14,7 @@ withDefaults(
     cancelLabel?: string
     confirmDisabled?: boolean
     confirmLabel?: string
+    confirmLoading?: boolean
     confirmTheme?: 'danger' | 'primary'
     title: string
   }>(),
@@ -22,6 +23,7 @@ withDefaults(
     cancelLabel: '',
     confirmDisabled: false,
     confirmLabel: '',
+    confirmLoading: false,
     confirmTheme: 'primary',
   },
 )
@@ -90,6 +92,7 @@ onMounted(() => {
           {
             disabled: confirmDisabled,
             id: 'dialog-confirm',
+            loading: confirmLoading,
             text: confirmLabel || trans('client.workspace.confirm'),
             theme: confirmTheme,
           },

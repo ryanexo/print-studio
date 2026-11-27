@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { SFormSchema, SFormValues } from '@printstack/print-studio/ui'
 
-import { computed, onBeforeUnmount, ref, useTemplateRef } from 'vue'
+import { computed, onBeforeUnmount, ref } from 'vue'
 
 import type { ListenerAddress } from '@/shared/contracts'
 
@@ -18,13 +18,11 @@ import ClientDialog from './client-dialog.vue'
 /** 校验并编辑一个监听端点，不直接提交连接配置。 */
 const props = defineProps<{ address: ListenerAddress }>()
 const emit = defineEmits<{ cancel: []; confirm: [address: ListenerAddress] }>()
-const form = useTemplateRef('form')
 const values = ref<SFormValues>({
   host: props.address.host,
   port: String(props.address.port),
 })
 const testing = ref(false)
-const validating = ref(false)
 const { message } = useInteraction()
 let revision = 0
 onBeforeUnmount(() => revision++)
@@ -32,27 +30,21 @@ const schema = computed<SFormSchema>(() => [
   {
     field: 'host',
     label: trans('client.configuration.listenAddress'),
-    props: { onEnter: confirm, placeholder: '127.0.0.1 / ::1' },
-    rules: [
-      {
-        message: trans('client.configuration.invalidAddress'),
-        validator: (value: unknown) =>
-          isListenAddress(String(value ?? '').trim()),
-      },
-    ],
+    props: {
+      onBlur: () => validateField('host'),
+      onEnter: confirm,
+      placeholder: '127.0.0.1 / ::1',
+    },
     type: 'input',
   },
   {
     field: 'port',
     label: trans('client.configuration.port'),
-    props: { onEnter: confirm, placeholder: '1–65535' },
-    rules: [
-      {
-        message: trans('client.configuration.invalidPort'),
-        validator: (value: unknown) =>
-          parseListenPort(String(value ?? '')) !== undefined,
-      },
-    ],
+    props: {
+      onBlur: () => validateField('port'),
+      onEnter: confirm,
+      placeholder: '1–65535',
+    },
     type: 'input',
   },
 ])
@@ -63,30 +55,40 @@ function update(next: SFormValues): void {
   revision++
 }
 
-/** 测试和确认共用 SForm 校验，等待期间不提交过期输入。 */
-async function validatedAddress(): Promise<ListenerAddress | undefined> {
-  if (validating.value) {
-    return
+/** 校验单个端点字段；无效时恢复打开弹层时的值。 */
+function validateField(field: keyof ListenerAddress): boolean {
+  const value = String(values.value[field] ?? '')
+  const valid =
+    field === 'host'
+      ? isListenAddress(value.trim())
+      : parseListenPort(value) !== undefined
+  if (valid) {
+    return true
   }
-  const version = revision
-  validating.value = true
-  try {
-    if (!(await form.value?.validate()) || version !== revision) {
-      return
-    }
-    const host = String(values.value.host ?? '').trim()
-    const port = parseListenPort(String(values.value.port ?? ''))
-    if (port !== undefined && isListenAddress(host)) {
-      return { host, port }
-    }
-  } finally {
-    validating.value = false
+  update({ ...values.value, [field]: String(props.address[field]) })
+  void message.error(
+    trans(
+      field === 'host'
+        ? 'client.configuration.invalidAddress'
+        : 'client.configuration.invalidPort',
+    ),
+  )
+  return false
+}
+
+/** 测试和确认同样校验仍聚焦的字段，不应用无效输入。 */
+function validatedAddress(): ListenerAddress | undefined {
+  const hostValid = validateField('host')
+  const portValid = validateField('port')
+  const port = parseListenPort(String(values.value.port ?? ''))
+  if (hostValid && portValid && port !== undefined) {
+    return { host: String(values.value.host ?? '').trim(), port }
   }
 }
 
 /** 地址和端口均有效时才关闭弹层并返回端点。 */
-async function confirm(): Promise<void> {
-  const address = await validatedAddress()
+function confirm(): void {
+  const address = validatedAddress()
   if (address) {
     emit('confirm', address)
   }
@@ -97,7 +99,7 @@ async function test(): Promise<void> {
   if (testing.value) {
     return
   }
-  const address = await validatedAddress()
+  const address = validatedAddress()
   if (!address) {
     return
   }
@@ -133,11 +135,10 @@ async function test(): Promise<void> {
             : 'client.configuration.testEndpoint',
         ),
         variant: 'outline',
-        disabled: testing || validating,
+        disabled: testing,
       },
     ]"
     :cancel-label="trans('client.selection.cancel')"
-    :confirm-disabled="validating"
     :confirm-label="trans('client.configuration.confirmEndpoint')"
     :title="trans('client.configuration.editListener')"
     @action="test"
@@ -145,7 +146,6 @@ async function test(): Promise<void> {
     @confirm="confirm"
   >
     <client-form
-      ref="form"
       :layout="{ type: 'grid', cols: 2, gap: 12 }"
       :model-value="values"
       :schema="schema"

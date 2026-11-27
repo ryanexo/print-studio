@@ -14,6 +14,8 @@ export { DEFAULT_URL } from './adapters/websocket-defaults.js'
 export type {
   PaperName,
   PrintContent,
+  PrintPageRange,
+  PrintScaling,
   PrintSettings,
 } from './protocol/print.js'
 export type {

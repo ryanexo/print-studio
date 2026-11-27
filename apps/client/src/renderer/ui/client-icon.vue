@@ -1,10 +1,13 @@
 <script setup lang="ts">
 const paths = {
   about: 'M12 17v-5M12 8h.01M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0',
+  check: 'm20 6-11 11-5-5',
   chevron: 'm9 18 6-6-6-6',
   close: 'M6 6l12 12M18 6 6 18',
   connection:
     'M9 15 15 9M8 10l-2 2a4 4 0 0 0 6 6l2-2M16 14l2-2a4 4 0 0 0-6-6l-2 2',
+  copy: 'M9 9h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H11a2 2 0 0 1-2-2zM5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1',
+  dashboard: 'M4 4h7v7H4zM13 4h7v5h-7zM4 13h7v7H4zM13 11h7v9h-7z',
   home: 'M3 10 12 3l9 7M5 9v11h14V9M9 20v-6h6v6',
   logs: 'M4 5h16M4 10h16M4 15h10M4 20h10',
   maximize: 'M5 5h14v14H5z',
@@ -12,6 +15,7 @@ const paths = {
   panel: 'M4 4h16v16H4zM9 4v16',
   print:
     'M7 8V3h10v5M7 17H5a2 2 0 0 1-2-2v-4a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v4a2 2 0 0 1-2 2h-2M7 14h10v7H7zM17 11h.01',
+  refresh: 'M21 12a9 9 0 1 1-2.64-6.36M21 3v6h-6',
   restore: 'M8 5h11v11M5 8h11v11H5z',
   search: 'M11 19a8 8 0 1 1 0-16 8 8 0 0 1 0 16ZM21 21l-4.35-4.35',
   settings:

@@ -9,6 +9,7 @@ import type {
   PrinterInfo,
   PrinterSelection,
   PrintJob,
+  PrintPreviewData,
   PrintRequest,
   ServerInfo,
   WindowAction,
@@ -37,6 +38,7 @@ export interface DesktopIpcRequests {
   'jobs:list': Request<undefined, DesktopJob[]>
   'jobs:remove': Request<string, boolean>
   'jobs:submit': Request<PrintRequest, PrintJob>
+  'logs:clear': Request<undefined, void>
   'logs:list': Request<undefined, string[]>
   'logs:open-directory': Request<undefined, void>
   'logs:select-directory': Request<undefined, null | string>
@@ -58,6 +60,9 @@ export interface DesktopIpcRequests {
   'preference:set-general': Request<GeneralPreferenceChange, GeneralPreferences>
   'preference:set-print': Request<PrintPreferences, PrintPreferences>
   'preference:set-theme': Request<DesktopThemeMode, void>
+  'preview:confirm': Request<undefined, void>
+  'preview:data': Request<undefined, PrintPreviewData>
+  'preview:fail': Request<undefined, void>
   'printers:list': Request<boolean | undefined, PrinterInfo[]>
   'printers:selection': Request<undefined, null | PrinterSelection>
   'printers:selection:complete': Request<
