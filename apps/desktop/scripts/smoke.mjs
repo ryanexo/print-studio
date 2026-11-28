@@ -39,7 +39,9 @@ async function checkWorkspaceAccent(page) {
 async function checkTitlebarStatus(page) {
   await page.waitForFunction(() => {
     const header = document.querySelector('.window-titlebar')
-    const dot = header?.querySelector('.workspace-service-status__dot')
+    const dot = header?.querySelector(
+      '.workspace-service-status [aria-hidden=true]',
+    )
     const label = header?.querySelector('.workspace-service-status__label')
     if (!header || !dot || !label) return false
     const [barBounds, dotBounds, labelBounds] = [header, dot, label].map(
@@ -357,10 +359,8 @@ try {
   await quickWizard.getByRole('button', { name: '开始打印' }).waitFor()
   await printMode.getByText('预览打印', { exact: true }).click()
   await quickWizard.getByRole('button', { name: '打开打印预览' }).waitFor()
-  async function checkSegmentedField(group, input) {
-    const field = input.locator(
-      'xpath=ancestor::div[contains(@class, "pp__button-input")][1]/*[1]',
-    )
+  async function checkSegmentedField(group) {
+    const field = group.locator('xpath=following-sibling::*[1]/*[1]')
     const [groupBox, fieldBox, buttons] = await Promise.all([
       group.boundingBox(),
       field.boundingBox(),
@@ -395,7 +395,7 @@ try {
   const selectedPages = quickWizard.getByRole('textbox', { name: '指定页码' })
   await selectedPages.fill('1-3')
   await quickWizard.getByText('请输入用逗号分隔的页码，例如 1,3,5。').waitFor()
-  const selectedPagesBox = await checkSegmentedField(pageRange, selectedPages)
+  const selectedPagesBox = await checkSegmentedField(pageRange)
   const summary = quickWizard.getByRole('complementary')
   await summary.getByText(longTemplateName, { exact: true }).waitFor()
   if (await summary.evaluate((card) => card.scrollWidth > card.clientWidth)) {
@@ -422,7 +422,7 @@ try {
   await pageRange.getByText('指定范围', { exact: true }).click()
   const selectedRanges = quickWizard.getByRole('textbox', { name: '页码范围' })
   await selectedRanges.fill('1-5,8-10')
-  const selectedRangesBox = await checkSegmentedField(pageRange, selectedRanges)
+  const selectedRangesBox = await checkSegmentedField(pageRange)
   if (Math.abs(selectedPagesBox.width - selectedRangesBox.width) > 1) {
     throw new Error('Quick print page range inputs have different widths')
   }
@@ -432,7 +432,7 @@ try {
   await scaling.getByText('自定义比例').click()
   const percent = quickWizard.locator('input[aria-label="比例（%）"]')
   await percent.waitFor()
-  await checkSegmentedField(scaling, percent)
+  await checkSegmentedField(scaling)
   await scaling.getByText('实际大小').click()
   await percent.waitFor({ state: 'hidden' })
   await quickWizard.locator('input[id$="-paper"]').click()
@@ -934,6 +934,7 @@ try {
       'Job details form overflows or timeline is not left aligned',
     )
   }
+  await jobDetails.getByRole('heading', { name: '执行尝试' }).waitFor()
   const detailSectionLayout = await jobDetails.evaluate((drawer) => {
     const descriptionTitle = drawer.querySelector('.t-descriptions__header')
     const sections = Array.from(drawer.querySelectorAll('.job-drawer__section'))
@@ -942,7 +943,7 @@ try {
     )
     if (
       !(descriptionTitle instanceof HTMLElement) ||
-      sections.length !== 2 ||
+      sections.length !== 3 ||
       !timelineItems.length
     ) {
       return false

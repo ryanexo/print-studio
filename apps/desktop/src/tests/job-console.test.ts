@@ -59,7 +59,7 @@ describe('print job console', () => {
   it('measures only the client execution stage when a start time is known', () => {
     const job: DesktopJob = {
       ...waiting,
-      events: [{ at: 6000, state: 'rendering' }],
+      startedAt: 6000,
       status: 'submitting',
       updatedAt: 8000,
     }

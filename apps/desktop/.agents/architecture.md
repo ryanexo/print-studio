@@ -7,9 +7,9 @@
 | 位置 | 当前职责与新增功能的放置规则 |
 | --- | --- |
 | `src/main/application/` | `main.ts` 调用 Bootstrap 获取单实例锁。Lifecycle 协调 Electron 就绪、窗口激活、关闭确认和退出。Runtime 通过 `desktop-runtime.ts` 与 `printing-runtime.ts` 分组装配服务。新增资源的注册、事件连接、启动与释放放在这里。业务规则与用例流程留在 Core 或 Services。 |
-| `src/main/core/` | `queue.ts` 管理任务状态、执行顺序、持久化协调、恢复与停止。`config.ts` 解析连接配置。新增领域规则、状态转换及其所需接口放在这里。队列继续通过 `JobRepository`、`PrintExecutor` 使用存储与执行能力，可在脱离 Electron 的环境中测试。 |
+| `src/main/core/` | `queue.ts` 管理任务状态、执行顺序、持久化协调、恢复与停止。`config.ts` 解析连接配置。新增领域规则、状态转换及其所需接口放在这里。`job-model.ts` 定义任务记录、尝试与事件变化及 `JobStore` 契约。队列通过 `JobStore`、`PrintExecutor` 使用存储与执行能力，内存中只保留任务元数据，执行或重印时从快照恢复请求，可在脱离 Electron 的环境中测试。 |
 | `src/main/services/` | 管理连接监听器切换、偏好、配对审批和打印机选择。新增应用用例与业务编排放在这里。Services 可依赖 Core 与共享契约，通过注入的接口或回调调用存储、监听器和交互能力，禁止自行创建具体适配器或查找全局服务。 |
-| `src/main/infrastructure/` | `storage/`、`executor/`、`diagnostics/` 和 `transport/` 分别实现存储、系统打印、诊断与协议传输。新增技术实现放在这里，依赖调用方定义的接口及必要的宿主 API，禁止依赖 Runtime 或直接依赖 Services、Interaction 的实现，现有跨层依赖见下文。 |
+| `src/main/infrastructure/` | `storage/`、`executor/`、`diagnostics/` 和 `transport/` 分别实现存储、系统打印、诊断与协议传输。任务存储由 `job-database.ts`（Drizzle 表结构与建表）、`job-store.ts`（`JobStore` 实现）和 `artifact-store.ts`（快照与 PDF 文件）组成。新增技术实现放在这里，依赖调用方定义的接口及必要的宿主 API，禁止依赖 Runtime 或直接依赖 Services、Interaction 的实现，现有跨层依赖见下文。 |
 | `src/main/interaction/` | 管理窗口、对话框、通知、IPC 和渲染进程通信。`window-registry.ts` 声明角色、入口、Preload 和可接收事件。新增交互通过对应管理器和 IPC 领域模块接入，调用注入的用例或能力。禁止直接访问 Repository、数据库和协议监听器实现。 |
 | `src/shared/`、`src/preload/` | Shared 定义跨进程契约。Preload 使用 Electron 桥接 API、共享契约和必要的页面桥接代码，禁止依赖 Main 内部实现或导入 Renderer 界面代码。 |
 | `src/renderer/` | `entries/` 和 `styles/` 管理入口和公共样式，`router/` 管理路由，`layouts/` 管理应用外壳与页面布局，`pages/` 管理页面及其私有子组件，`components/` 提供通用界面组件，`dialogs/` 管理对话框，`composables/` 管理组合式状态编排，`services/` 管理领域与交互服务，`utils/` 仅放无状态纯辅助函数。Renderer 通过 Preload 访问宿主能力，禁止直接访问 Main、Electron、Node.js、基础设施或本机协议连接。 |

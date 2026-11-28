@@ -473,6 +473,7 @@ export function createElectronExecutor(
     prepare,
     preview: options.preview,
     submit,
+    toArtifact: (prepared) => Buffer.from(prepared.content, 'base64'),
   }
 }
 

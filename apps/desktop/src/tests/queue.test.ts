@@ -1,20 +1,11 @@
-import { mkdtempSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-import { DatabaseSync } from 'node:sqlite'
 import { validate, version } from 'uuid'
 import { describe, expect, it, vi } from 'vitest'
 
-import type {
-  JobReceipt,
-  JobRepository,
-  PrintExecutor,
-  StoredJob,
-} from '../main/core/queue'
+import type { JobStore, PrintExecutor } from '../main/core/queue'
 import type { PrintRequest } from '../shared/contracts'
 
 import { createJobQueue, PrintCanceledError } from '../main/core/queue'
-import { openJobRepository } from '../main/infrastructure/storage/jobs'
+import { createTestJobStore } from './support/job-store'
 
 function request(): PrintRequest {
   return {
@@ -26,32 +17,9 @@ function request(): PrintRequest {
   }
 }
 
-function repository(initial: StoredJob[] = []): JobRepository {
-  let saved = structuredClone(initial)
-  const removed: JobReceipt[] = []
-  return {
-    findRemoved(owner, key) {
-      const receipt = removed.find(
-        (entry) => entry.owner === owner && entry.idempotencyKey === key,
-      )
-      return structuredClone(receipt)
-    },
-    load() {
-      return structuredClone(saved)
-    },
-    remove(receipt) {
-      removed.push(structuredClone(receipt))
-      saved = saved.filter((entry) => entry.job.id !== receipt.job.id)
-    },
-    save(job) {
-      const index = saved.findIndex((entry) => entry.job.id === job.job.id)
-      if (index < 0) {
-        saved.push(structuredClone(job))
-      } else {
-        saved[index] = structuredClone(job)
-      }
-    },
-  }
+/** 每个用例使用独立的真实 SQLite 存储。 */
+function repository(): JobStore {
+  return createTestJobStore()
 }
 
 function executor(): PrintExecutor {
@@ -79,6 +47,27 @@ function executor(): PrintExecutor {
 }
 
 describe('print job queue', () => {
+  it('continues processing after an unreadable snapshot', async () => {
+    const store = repository()
+    vi.spyOn(store, 'loadRequest').mockImplementationOnce(() => {
+      throw new Error('Snapshot read failed')
+    })
+    const queue = createJobQueue(store, executor())
+    const first = queue.submit('desktop', request())
+    const second = queue.submit('desktop', {
+      ...request(),
+      idempotencyKey: 'next',
+    })
+    await vi.waitFor(() =>
+      expect(queue.get('desktop', second.id)?.status).toBe('submitted'),
+    )
+    expect(queue.get('desktop', first.id)).toMatchObject({
+      error: 'Snapshot read failed',
+      status: 'failed',
+    })
+    await queue.stop()
+  })
+
   it('waits for explicit preview confirmation by default and bypasses it only for silent jobs', async () => {
     const execute = executor()
     let confirm = () => {}
@@ -167,10 +156,8 @@ describe('print job queue', () => {
 
     const failed = createJobQueue(
       {
-        findRemoved: () => undefined,
-        load: () => [],
-        remove() {},
-        save: () => {
+        ...repository(),
+        create: () => {
           throw new Error('storage failed')
         },
       },
@@ -180,6 +167,7 @@ describe('print job queue', () => {
     onChange.mockClear()
     expect(() => failed.submit('desktop', request())).toThrow('storage failed')
     expect(onChange).not.toHaveBeenCalled()
+    expect(failed.list()).toEqual([])
     await failed.stop()
   })
 
@@ -261,7 +249,7 @@ describe('print job queue', () => {
     await vi.waitFor(() =>
       expect(execute.prepare).toHaveBeenCalledWith(normalized),
     )
-    expect(memory.load()[0]?.request).toEqual(normalized)
+    expect(memory.loadRequest(job.id)).toEqual(normalized)
     expect(() =>
       queue.submit('desktop', { ...data, input: { amount: 1n } }),
     ).toThrow('Print request must be JSON serializable')
@@ -385,16 +373,19 @@ describe('print job queue', () => {
     await vi.waitFor(() =>
       expect(queue.get('desktop', job.id)?.status).toBe('submitting'),
     )
-    const afterCrash = memory.load()
-    release?.()
-    await queue.stop()
+    // 模拟进程在提交中退出：放弃在途结果后从同一数据库恢复。
+    await queue.stop(0)
 
     const recoveredExecutor = executor()
     recoveredExecutor.submit = vi.fn(recoveredExecutor.submit)
-    const recovered = createJobQueue(repository(afterCrash), recoveredExecutor)
+    const recovered = createJobQueue(memory, recoveredExecutor)
+    release?.()
     expect(recovered.get('desktop', job.id)?.status).toBe('unknown')
     await recovered.stop()
     expect(recoveredExecutor.submit).not.toHaveBeenCalled()
+    expect(memory.listAttempts(job.id)).toEqual([
+      expect.objectContaining({ attemptNumber: 1, status: 'unknown' }),
+    ])
   })
 
   it('fails a removed printer safely and allows a later retry to another printer', async () => {
@@ -420,7 +411,8 @@ describe('print job queue', () => {
     )
 
     available = ''
-    expect(queue.actDesktop('desktop', first.id, 'reprint')).toBe(true)
+    expect(queue.reprint('desktop', first.id, 'retry')).toBeNull()
+    expect(queue.reprint('desktop', first.id, 'reprint')).not.toBeNull()
     await vi.waitFor(() =>
       expect(
         queue.listDesktop().find((job) => job.previousJobId === first.id)
@@ -441,10 +433,10 @@ describe('print job queue', () => {
 
     available = 'replacement'
     expect(
-      queue.actDesktop('desktop', failed.id, 'retry', {
+      queue.reprint('desktop', failed.id, 'retry', {
         printerName: 'replacement',
       }),
-    ).toBe(true)
+    ).toMatchObject({ printerName: 'replacement' })
     await vi.waitFor(() =>
       expect(
         queue.listDesktop().find((job) => job.previousJobId === failed?.id)
@@ -558,8 +550,10 @@ describe('print job queue', () => {
       })
       const stored = memory.load()
       expect(stored).toHaveLength(1)
-      expect(stored[0]?.request).toBeUndefined()
+      expect(stored[0]?.hasContent).toBe(false)
+      expect(memory.loadRequest(job.id)).toBeNull()
       expect(stored[0]?.idempotencyKey).toBe('order-1')
+      expect(restored.listDesktop()[0]?.canReprint).toBe(false)
       expect(restored.get('desktop', job.id)).toMatchObject({
         status: 'submitted',
       })
@@ -580,9 +574,9 @@ describe('print job queue', () => {
     try {
       const job = queue.submit('desktop', request())
       await vi.advanceTimersByTimeAsync(0)
-      expect(memory.load()[0]?.request).toEqual(request())
+      expect(memory.loadRequest(job.id)).toEqual(request())
       await vi.advanceTimersByTimeAsync(100)
-      expect(memory.load()[0]?.request).toBeUndefined()
+      expect(memory.loadRequest(job.id)).toBeNull()
       expect(queue.submit('desktop', request())).toMatchObject({
         id: job.id,
         status: 'submitted',
@@ -596,80 +590,80 @@ describe('print job queue', () => {
     }
   })
 
-  it('keeps removed snapshots in SQLite across restart and loads older task records', async () => {
-    const directory = mkdtempSync(join(tmpdir(), 'print-jobs-'))
-    const path = join(directory, 'jobs.sqlite')
-    const legacy = new DatabaseSync(path)
-    const job = {
-      createdAt: 1,
-      id: 'legacy-job',
-      printerName: 'printer',
-      sequence: 4,
-      source: 'web:a',
-      status: 'submitted' as const,
-      updatedAt: 2,
-      warnings: [],
-    }
-    legacy.exec(
-      'CREATE TABLE print_jobs (id TEXT PRIMARY KEY, value TEXT NOT NULL)',
-    )
-    legacy
-      .prepare('INSERT INTO print_jobs VALUES (?, ?)')
-      .run(job.id, JSON.stringify({ job, owner: 'web:a', request: request() }))
-    legacy.close()
-    let storage = openJobRepository(path)
+  it('records attempts, events and metadata that survive a restart', async () => {
+    const store = repository()
     const execute = executor()
-    execute.submit = vi.fn(execute.submit)
-    let queue = createJobQueue(storage, execute, {
-      retention: { maxTerminalJobs: 1 },
+    execute.toArtifact = (prepared) => Buffer.from(prepared.content)
+    const queue = createJobQueue(store, execute)
+    const job = queue.submit('desktop', {
+      ...request(),
+      options: { mode: 'silent' },
     })
-    try {
-      expect(queue.listDesktop()).toEqual([
-        expect.objectContaining({
-          canReprint: false,
-          copies: 1,
-          format: 'template',
-          id: job.id,
-          pages: 1,
-        }),
-      ])
-      expect(storage.load()[0]?.request).toBeUndefined()
-      expect(queue.submit('web:a', request()).id).toBe(job.id)
-      const nextRequest = { ...request(), idempotencyKey: 'order-2' }
-      const nextJob = queue.submit('web:a', nextRequest)
-      await vi.waitFor(() =>
-        expect(queue.get('web:a', nextJob.id)?.status).toBe('submitted'),
-      )
-      expect(queue.get('web:a', job.id)).toBeNull()
-      expect(queue.remove(nextJob.id)).toBe(true)
-      await queue.stop()
-      storage.close()
-      storage = openJobRepository(path)
-      queue = createJobQueue(storage, execute)
-      expect(queue.list('web:a')).toEqual([])
-      expect(queue.submit('web:a', request())).toEqual(job)
-      expect(queue.submit('web:a', nextRequest)).toMatchObject({
-        id: nextJob.id,
+    await vi.waitFor(() =>
+      expect(queue.get('desktop', job.id)?.status).toBe('submitted'),
+    )
+    await queue.stop()
+
+    const restored = createJobQueue(store, executor())
+    const detail = restored.getDesktopDetail(job.id)
+    expect(detail?.job).toMatchObject({
+      canReprint: true,
+      copies: 1,
+      format: 'template',
+      id: job.id,
+      pages: 1,
+      status: 'submitted',
+    })
+    expect(detail?.job.startedAt).toBeGreaterThanOrEqual(job.createdAt)
+    expect(detail?.attempts).toEqual([
+      expect.objectContaining({
+        attemptNumber: 1,
+        copies: 1,
+        hasArtifact: true,
+        printerName: 'printer',
         status: 'submitted',
+      }),
+    ])
+    expect(detail?.attempts[0]?.durationMs).toBeGreaterThanOrEqual(0)
+    expect(detail?.events.map((event) => event.eventType)).toEqual([
+      'queued',
+      'rendering',
+      'submitting',
+      'submitted',
+    ])
+    expect(detail?.events[0]).toMatchObject({ actor: 'desktop' })
+    expect(restored.statistics()).toMatchObject({ submitted: 1, total: 1 })
+    await restored.stop()
+  })
+
+  it('pauses, resumes and cancels with workspace events', async () => {
+    const store = repository()
+    const execute = executor()
+    let confirm = () => {}
+    execute.preview = () =>
+      new Promise<void>((resolve) => {
+        confirm = resolve
       })
-      expect(
-        storage.findRemoved('web:a', request().idempotencyKey),
-      ).not.toHaveProperty('request')
-      expect(() =>
-        queue.submit('web:a', { ...nextRequest, copies: 2 }),
-      ).toThrow('Idempotency key already belongs to a different request')
-      const newJob = queue.submit('web:b', request())
-      expect(newJob.id).not.toBe(job.id)
-      await vi.waitFor(() =>
-        expect(queue.get('web:b', newJob.id)?.status).toBe('submitted'),
-      )
-      await queue.stop()
-      expect(execute.submit).toHaveBeenCalledTimes(2)
-    } finally {
-      await queue.stop(0)
-      storage.close()
-      rmSync(directory, { force: true, recursive: true })
-    }
+    const queue = createJobQueue(store, execute)
+    const blocker = queue.submit('desktop', request())
+    await vi.waitFor(() =>
+      expect(queue.get('desktop', blocker.id)?.status).toBe('previewing'),
+    )
+    const job = queue.submit('desktop', { ...request(), idempotencyKey: 'b' })
+    expect(queue.actDesktop('desktop', job.id, 'pause')).toBe(true)
+    expect(queue.actDesktop('desktop', job.id, 'pause')).toBe(false)
+    expect(queue.listDesktop()[0]).toMatchObject({ id: job.id, paused: true })
+    expect(queue.actDesktop('desktop', job.id, 'resume')).toBe(true)
+    expect(queue.actDesktop('desktop', job.id, 'cancel')).toBe(true)
+    expect(store.listEvents(job.id).map((event) => event.eventType)).toEqual([
+      'queued',
+      'paused',
+      'resumed',
+      'canceled',
+    ])
+    expect(store.listAttempts(job.id)).toEqual([])
+    confirm()
+    await queue.stop()
   })
 
   it('enforces the terminal record cap as jobs complete', async () => {

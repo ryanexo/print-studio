@@ -1,4 +1,10 @@
-import type { DesktopJob, JobAction, PrinterInfo } from '@/shared/contracts'
+import type {
+  DesktopJob,
+  JobAction,
+  JobEventType,
+  JobResubmitAction,
+  PrinterInfo,
+} from '@/shared/contracts'
 
 /** 任务列表的分类，包括整个队列。 */
 export const jobTabs = ['all', 'active', 'done', 'issues'] as const
@@ -16,7 +22,7 @@ export const jobActions: readonly JobAction[] = [
 ]
 
 /** 任务标签与执行记录共用的状态。 */
-export type JobState = NonNullable<DesktopJob['events']>[number]['state']
+export type JobState = JobEventType
 
 /** 列表概览、状态标签及筛选使用的互斥任务状态。 */
 export const jobOverviewStates = [
@@ -105,7 +111,9 @@ export function canActOnJob(job: DesktopJob, action: JobAction): boolean {
 }
 
 /** 判断操作是否会以原任务参数创建新任务。 */
-export function isResubmitAction(action: JobAction): boolean {
+export function isResubmitAction(
+  action: JobAction,
+): action is JobResubmitAction {
   return action === 'retry' || action === 'reprint'
 }
 
@@ -162,7 +170,7 @@ export function executionSeconds(
   job: DesktopJob,
   now: number,
 ): number | undefined {
-  const started = job.events?.find((event) => event.state === 'rendering')?.at
+  const started = job.startedAt
   if (started === undefined) {
     return undefined
   }

@@ -64,12 +64,12 @@ vi.mock('../main/interaction/desktop-window', () => {
 })
 
 vi.mock(
-  import('../main/infrastructure/storage/jobs'),
+  import('../main/infrastructure/storage/job-store'),
   async (importOriginal) => {
     const module = await importOriginal()
     return {
-      openJobRepository(path) {
-        const repository = module.openJobRepository(path)
+      openJobStore(path) {
+        const repository = module.openJobStore(path)
         return {
           ...repository,
           close() {

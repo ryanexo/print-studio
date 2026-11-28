@@ -45,9 +45,11 @@
   },
   "dependencies": {
     "@printstack/print-client": "workspace:*",
+    "@printstack/print-studio": "workspace:*",
     "@printstack/protocol": "workspace:*",
     "@vueuse/core": "^15.0.0",
-    "@printstack/print-studio": "workspace:*",
+    "better-sqlite3": "^13.2.0",
+    "drizzle-orm": "^0.45.4",
     "fast-json-stable-stringify": "2.1.0",
     "pdf-lib": "^1.17.1",
     "pdfjs-dist": "5.7.284",
@@ -62,6 +64,7 @@
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.5",
     "@tdesign-vue-next/auto-import-resolver": "^0.1.8",
+    "@types/better-sqlite3": "^9.6.0",
     "@types/node": "^24.19.2",
     "@types/ws": "^8.18.2",
     "@vitejs/plugin-vue": "^6.0.11",

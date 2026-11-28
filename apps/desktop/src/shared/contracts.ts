@@ -173,36 +173,117 @@ export type WindowAction =
 export type JobAction =
   'cancel' | 'pause' | 'remove' | 'reprint' | 'resume' | 'retry'
 
+/** 基于已保存快照重新提交任务的操作。 */
+export type JobResubmitAction = 'reprint' | 'retry'
+
+/** 通过 `jobs:action` 执行的状态操作；重新提交使用 `jobs:reprint`。 */
+export type JobStateAction = Exclude<JobAction, JobResubmitAction>
+
 /** 重印时可覆盖的参数。 */
 export interface JobOverrides {
   copies?: number
   printerName?: string
 }
 
+/** 任务事件类型：阶段变化及工作区操作。 */
+export type JobEventType =
+  'cancelPending' | 'paused' | 'resumed' | PrintJob['status']
+
 /** 不含原始打印内容的工作区任务快照。 */
 export interface DesktopJob extends PrintJob {
   cancelPending?: boolean
   canReprint?: boolean
   copies?: number
-  events?: {
-    at: number
-    state: 'cancelPending' | 'paused' | 'resumed' | PrintJob['status']
-  }[]
   format?: 'html' | 'pdf' | 'template'
   name?: string
   options?: PrintRequest['options']
   pages?: number
   paused?: boolean
   previousJobId?: string
+  /** 首次开始渲染的时间，用于计算客户端执行耗时。 */
+  startedAt?: number
+}
+
+/** 单次执行尝试的阶段；任务被重新排队时记为 `interrupted`。 */
+export type JobAttemptStatus =
+  | 'canceled'
+  | 'failed'
+  | 'interrupted'
+  | 'previewing'
+  | 'rendering'
+  | 'submitted'
+  | 'submitting'
+  | 'unknown'
+
+/** 任务执行尝试记录。 */
+export interface DesktopJobAttempt {
+  attemptNumber: number
+  copies: number
+  /** 尝试结束时距开始的毫秒数；进行中为空。 */
+  durationMs?: number
+  error?: string
+  finishedAt?: number
+  /** 渲染产物仍保存在客户端。 */
+  hasArtifact: boolean
+  id: string
+  jobId: string
+  pages?: number
+  previewingAt?: number
+  printerName: string
+  startedAt: number
+  status: JobAttemptStatus
+  submittingAt?: number
+  warnings: string[]
+}
+
+/** 任务审计事件；`actor` 为任务来源或 `system`。 */
+export interface DesktopJobEvent {
+  actor: string
+  attemptId?: string
+  detail?: Record<string, unknown>
+  eventType: JobEventType
+  id: number
+  jobId: string
+  timestamp: number
+}
+
+/** 任务详情。 */
+export interface DesktopJobDetail {
+  attempts: DesktopJobAttempt[]
+  events: DesktopJobEvent[]
+  job: DesktopJob
+}
+
+/** 任务统计的分组维度；日期分组使用本地时区。 */
+export type JobStatisticsGroup =
+  'day' | 'month' | 'printer' | 'source' | 'status' | 'week'
+
+/** 一组任务的计数。 */
+export interface JobStatisticsCounts {
+  canceled: number
+  failed: number
+  submitted: number
+  total: number
+  unknown: number
+}
+
+/** 任务统计；平均耗时只计算已结束的执行尝试。 */
+export interface DesktopJobStatistics extends JobStatisticsCounts {
+  averageDurationMs?: number
+  groups?: (JobStatisticsCounts & { key: string })[]
+}
+
+/** 任务统计查询；按创建时间筛选，包含两端。 */
+export interface DesktopJobStatisticsQuery {
+  endTime?: number
+  groupBy?: JobStatisticsGroup
+  printerName?: string
+  startTime?: number
 }
 
 /** 宿主界面可以使用的桌面能力。 */
 export interface DesktopApi {
-  actOnJob(
-    action: JobAction,
-    id: string,
-    overrides?: JobOverrides,
-  ): Promise<boolean>
+  actOnJob(action: JobStateAction, id: string): Promise<boolean>
   /** 清理当前目录的诊断日志和运行日志列表。 */
   clearLogs(): Promise<void>
   completePairingApproval(id: string, approved: boolean): Promise<boolean>
@@ -213,6 +294,10 @@ export interface DesktopApi {
   createPairing(): Promise<PairingCodeInfo>
   discardPrintPreview(id: string): Promise<void>
   getGeneralPreferences(): Promise<GeneralPreferences>
+  getJobDetail(id: string): Promise<DesktopJobDetail | null>
+  getJobStatistics(
+    query?: DesktopJobStatisticsQuery,
+  ): Promise<DesktopJobStatistics>
   getPairingApproval(): Promise<null | PairingApproval>
   getPrinterSelection(): Promise<null | PrinterSelection>
   getPrintPreferences(): Promise<PrintPreferences>
@@ -234,6 +319,12 @@ export interface DesktopApi {
   preparePrint(request: PrintRequest): Promise<PreparedPrintPreview>
   reconnect(): Promise<ServerInfo>
   removeJob(id: string): Promise<boolean>
+  /** 以已保存的打印内容创建新任务；内容过期或状态不允许时返回 null。 */
+  reprintJob(
+    action: JobResubmitAction,
+    id: string,
+    overrides?: JobOverrides,
+  ): Promise<null | PrintJob>
   revokeTrust(id: string): Promise<void>
   selectLogDirectory(): Promise<null | string>
   /** 选择单个 TLS 文件；取消时返回 null。 */

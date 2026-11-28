@@ -15,7 +15,7 @@
 
 ## 核心约束
 
-- 队列通过注入的 `JobRepository` 与 `PrintExecutor` 工作；不要在队列中直接绑定 SQLite 或 Electron。
+- 队列通过注入的 `JobStore` 与 `PrintExecutor` 工作；不要在队列中直接绑定 SQLite 或 Electron。任务、尝试和事件的状态写入经 `JobStore.update` 在同一事务内提交。
 - `src/main/infrastructure/transport/server.ts` 将信任、配对审批、打印机选择和队列接入协议服务；监听器切换由连接服务管理。
 - IPC 方法在共享契约、主进程注册和对应 preload 三处保持一致，并校验发送者。
 - 工作区通过 `useDesktopWorkspace` 装配领域 Composable，状态和操作由所属模块管理，宿主操作经由 preload；命令在 `src/renderer/services/commands.ts` 声明。

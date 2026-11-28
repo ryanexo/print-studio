@@ -11,7 +11,7 @@ import type { ServiceContainer } from './service-container'
 import { createJobQueue } from '../core/queue'
 import { createElectronExecutor } from '../infrastructure/executor/electron-executor'
 import { createConfigStore } from '../infrastructure/storage/config'
-import { openJobRepository } from '../infrastructure/storage/jobs'
+import { openJobStore } from '../infrastructure/storage/job-store'
 import { openTrustStore } from '../infrastructure/storage/trust'
 import {
   probeListener,
@@ -93,10 +93,16 @@ export function registerPrintingServices(
   )
   services.register('pairingCode', [], () => createPairingCodeService())
   services.register(
-    'repository',
-    [],
-    () => openJobRepository(join(userData, 'jobs.sqlite')),
-    (repository) => repository.close(),
+    'jobStore',
+    ['diagnostics'],
+    ({ diagnostics }) =>
+      openJobStore(join(userData, 'print-jobs.sqlite'), {
+        onError(error) {
+          diagnostics.record(`任务存储错误：${String(error)}`)
+          console.error(error)
+        },
+      }),
+    (jobStore) => jobStore.close(),
   )
   services.register(
     'trust',
@@ -109,9 +115,9 @@ export function registerPrintingServices(
   )
   services.register(
     'queue',
-    ['diagnostics', 'executor', 'preferences', 'repository'],
-    ({ diagnostics, executor, preferences, repository }) =>
-      createJobQueue(repository, executor, {
+    ['diagnostics', 'executor', 'jobStore', 'preferences'],
+    ({ diagnostics, executor, jobStore, preferences }) =>
+      createJobQueue(jobStore, executor, {
         limits: options.limits?.print,
         onChange(owner) {
           events.emit('jobsChanged', owner)
