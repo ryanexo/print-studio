@@ -28,6 +28,9 @@ const api: DesktopApi = {
   createPairing() {
     return ipc.invoke('pairing:create')
   },
+  discardPrintPreview(id) {
+    return ipc.invoke('print:discard-preview', id)
+  },
   getGeneralPreferences() {
     return ipc.invoke('preference:get-general')
   },
@@ -70,6 +73,9 @@ const api: DesktopApi = {
   openLogDirectory() {
     return ipc.invoke('logs:open-directory')
   },
+  preparePrint(request) {
+    return ipc.invoke('print:prepare', request)
+  },
   reconnect() {
     return ipc.invoke('server:reconnect')
   },
@@ -99,6 +105,9 @@ const api: DesktopApi = {
   },
   submit(request) {
     return ipc.invoke('jobs:submit', request)
+  },
+  submitPrintPreview(id) {
+    return ipc.invoke('print:submit-preview', id)
   },
   testListener(address) {
     return ipc.invoke('server:test-listener', address)

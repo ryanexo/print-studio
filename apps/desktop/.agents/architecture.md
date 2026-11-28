@@ -11,12 +11,12 @@
 | `src/main/services/` | 管理连接监听器切换、偏好、配对审批和打印机选择。新增应用用例与业务编排放在这里。Services 可依赖 Core 与共享契约，通过注入的接口或回调调用存储、监听器和交互能力，禁止自行创建具体适配器或查找全局服务。 |
 | `src/main/infrastructure/` | `storage/`、`executor/`、`diagnostics/` 和 `transport/` 分别实现存储、系统打印、诊断与协议传输。新增技术实现放在这里，依赖调用方定义的接口及必要的宿主 API，禁止依赖 Runtime 或直接依赖 Services、Interaction 的实现，现有跨层依赖见下文。 |
 | `src/main/interaction/` | 管理窗口、对话框、通知、IPC 和渲染进程通信。`window-registry.ts` 声明角色、入口、Preload 和可接收事件。新增交互通过对应管理器和 IPC 领域模块接入，调用注入的用例或能力。禁止直接访问 Repository、数据库和协议监听器实现。 |
-| `src/shared/`、`src/preload/` | Shared 定义跨进程契约。Preload 使用 Electron 桥接 API、共享契约和必要的页面桥接代码，禁止依赖 Main 内部实现。 |
-| `src/renderer/` | `entries/` 和 `styles/` 管理入口和公共样式，`workspace/` 管理工作区，`dialogs/` 管理对话框，`ui/` 提供界面组件。Renderer 通过 Preload 访问宿主能力，禁止直接访问 Main、Electron、Node.js、基础设施或本机协议连接。 |
+| `src/shared/`、`src/preload/` | Shared 定义跨进程契约。Preload 使用 Electron 桥接 API、共享契约和必要的页面桥接代码，禁止依赖 Main 内部实现或导入 Renderer 界面代码。 |
+| `src/renderer/` | `entries/` 和 `styles/` 管理入口和公共样式，`router/` 管理路由，`layouts/` 管理应用外壳与页面布局，`pages/` 管理页面及其私有子组件，`components/` 提供通用界面组件，`dialogs/` 管理对话框，`composables/` 管理组合式状态编排，`services/` 管理领域与交互服务，`utils/` 仅放无状态纯辅助函数。Renderer 通过 Preload 访问宿主能力，禁止直接访问 Main、Electron、Node.js、基础设施或本机协议连接。 |
 
 **依赖约束** Application 是装配入口。Core 可使用领域接口和共享契约，禁止依赖 Electron、Vue、上层模块及文件、数据库、网络等 Node.js I/O 实现。Interaction 和基础设施适配器以注入接口或回调连接业务能力。定义新依赖时只能使用对方公开的最小能力，优先复用现有接口。共享契约禁止反向导入各进程的实现。
 
-**现有跨层边界** `queue.ts` 使用 `node:crypto` 计算请求摘要。打印执行器使用注入的窗口管理器能力及 `window-registry.ts` 的 PDF 分区常量。偏好存储引用 Services 导出的 `StoredPreferences` 类型。部分 IPC 模块以类型导入描述注入的诊断与打印能力。`preload/page.ts` 复用 Renderer 的窗口标题栏和国际化代码。这些依赖限于现有用途，新增功能不得据此扩大跨层访问。
+**现有跨层边界** `queue.ts` 使用 `node:crypto` 计算请求摘要。打印执行器使用注入的窗口管理器能力及 `window-registry.ts` 的 PDF 分区常量。偏好存储引用 Services 导出的 `StoredPreferences` 类型。部分 IPC 模块以类型导入描述注入的诊断与打印能力。这些依赖限于现有用途，新增功能不得据此扩大跨层访问。
 
 ## 生命周期与资源管理
 
@@ -36,15 +36,15 @@
 
 - 新增 IPC 时同步更新 `src/shared/ipc.ts` 与相关 API 类型、Main 对应领域处理器和对应 Preload API。Renderer 发起宿主操作使用 Request，Main 主动推送状态或刷新信号使用 Event。
 - IPC handler 负责验证、授权、调用注入能力及映射通信结果。返回共享契约定义的可序列化数据，禁止返回仓储实体、内部类实例或 Electron、Node.js 对象。
-- 工作区的 `desktop` 提供连接、信任、任务、打印机、偏好和诊断能力，Preload 的 `interaction` 提供窗口和通知能力。工作区通过 `useInteraction()` 使用本地对话框队列和消息；配对和打印机选择仍通过 `desktop` 提交结果。受管页面的 `interactionPage` 读取或订阅页面数据，并收发受限窗口消息。
-- 工作区共享状态由 `useDesktopWorkspace` 组织。Composable 负责宿主调用、事件订阅和刷新，销毁时清理订阅与定时器。任务和连接变更沿用事件触发刷新，已保存主题由 Main 持久化并通知对应窗口。
+- 工作区的 `desktop` 提供连接、信任、任务、打印机、偏好和诊断能力，Preload 的 `interaction` 提供窗口和通知能力。工作区通过 `useInteraction()` 使用本地对话框队列和消息；配对和打印机选择仍通过 `desktop` 提交结果。受管页面的 `interactionPage` 读取或订阅页面数据，收发受限窗口消息，并提供本窗口的标题栏操作与状态；标题栏由 Renderer 挂载。
+- `useDesktopWorkspace` 只装配工作区能力。状态、宿主调用、订阅、刷新和清理由 `composables/workspace/` 中对应的领域 Composable 持有。组件声明自身需要的最小能力。任务和连接变更沿用事件触发刷新，已保存主题由 Main 持久化并通知对应窗口。
 - 组件负责表现和局部交互，局部草稿、展开项等状态留在最小作用域。组件不得复制工作区共享状态。Renderer 对任务、连接、配对、打印机与偏好等权威状态使用 Main 返回的快照和事件同步。
 
 ## 安全边界
 
 - Renderer 提交的数据一律视为不可信。Main 按操作校验参数结构、范围、目标资源及权限，TypeScript 类型不能替代运行时检查。发送者身份来自实际 `webContents`、主 frame、登记 URL 与窗口角色。禁止接受 Renderer 自报的窗口身份或权限。
 - 窗口保持 `contextIsolation` 和 `sandbox`，禁用 `nodeIntegration`。Preload 通过 `contextBridge` 提供最小业务 API，禁止暴露原始 IPC、Electron 对象或任意执行能力。只向允许接收的角色发送事件。
-- 打印预览使用单独的窗口角色及 preload，仅允许已登记窗口主 frame 读取本次产物、确认打印或报告预览失败；此角色不具有工作区或受管页面的通用 IPC 权限。
+- 快速打印在工作区内预览，不先入队。主进程保留排版产物，工作区通过授权 IPC 使用确认标识入队；队列不接受 Renderer 回传的产物。已确认产物仅驻留进程内，重启恢复仍按原请求预览。未在工作区确认的队列任务继续使用独立预览角色，该角色仅允许对应窗口主 frame 读取、确认或报告预览失败。
 - 工作区和受管页面使用独立的角色与 Preload。当前受管页面从注册表选取打包 HTML 入口，Main 校验页面、窗口和消息目标。外部网页走 WebSocket 协议，禁止加载到具有内部 IPC 权限的窗口。新增 URL 或文件入口必须限制协议、来源、导航和授权范围，并防止路径穿越。
 - 网页打印经本机 WebSocket 协议适配进入任务队列。配对、认证与撤销沿用协议和信任存储。配对成功时按协议发放令牌，SQLite 保存令牌摘要。IPC 返回值只包含调用方所需的数据。禁止在普通诊断日志记录令牌、令牌摘要、私钥或完整凭据。
 

@@ -5,7 +5,7 @@
 | 标准术语 | 英文 / 代码映射 | 含义与边界 |
 | --- | --- | --- |
 | 桌面客户端 | Desktop Client / `src/main`、`src/renderer` | Electron 应用本体，不指网页设计器或协议包。 |
-| 工作区 | Workspace / `src/renderer/workspace` | 客户端主窗口的连接、打印机、任务、日志和配置界面。 |
+| 工作区 | Workspace / `src/renderer/layouts`、`src/renderer/pages` | 客户端主窗口的连接、打印机、任务、日志和配置界面。 |
 | 主进程 | Main Process / `src/main/` | 负责窗口、IPC、连接、存储和系统打印。 |
 | 预加载脚本 | Preload / `src/preload` | 使用 `contextBridge` 暴露受限 API 的安全边界。 |
 | 受管页面 | Managed Page / `interaction.window.open` | 由客户端窗口管理器创建并装配主题、标题栏和 preload 的页面。 |

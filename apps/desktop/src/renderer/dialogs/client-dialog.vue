@@ -4,8 +4,8 @@ import type { ActionProps } from '@printstack/print-studio/ui'
 import { Dialog } from 'tdesign-vue-next'
 import { nextTick, onMounted, useTemplateRef } from 'vue'
 
+import { ButtonGroup } from '../components'
 import { trans } from '../locales/runtime'
-import { ButtonGroup } from '../ui'
 
 /** 工作区弹层共用的 TDesign 模态容器与操作区。 */
 const props = withDefaults(

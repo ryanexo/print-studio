@@ -1,0 +1,96 @@
+import type { RouteLocationRaw } from 'vue-router'
+
+import { computed } from 'vue'
+import { useRouter } from 'vue-router'
+
+import type { MenuAction } from '@/shared/contracts'
+
+import type { WorkspaceRoute } from '../../router'
+
+/** 统一导航和命令触发后的刷新，领域操作由调用方提供。 */
+export function useWorkspaceNavigation(options: {
+  createPairing: () => Promise<unknown>
+  reconnectService: () => Promise<void>
+  refresh: () => Promise<void>
+  refreshLogs: () => Promise<void>
+  refreshPrinters: () => Promise<unknown>
+  submitTestPage: () => Promise<void>
+}) {
+  const router = useRouter()
+  const section = computed(
+    () => router.currentRoute.value.name as WorkspaceRoute,
+  )
+
+  /** 页面切换完成后执行对应的读取操作。 */
+  async function navigate(
+    to: RouteLocationRaw,
+    refresh?: () => Promise<unknown>,
+  ): Promise<void> {
+    await router.push(to)
+    await refresh?.()
+  }
+
+  async function createPairing(): Promise<void> {
+    await options.createPairing()
+    await navigate({ name: 'connection' }, options.refresh)
+  }
+
+  async function showPrinters(): Promise<void> {
+    await navigate({ name: 'printers' }, options.refreshPrinters)
+  }
+
+  async function printTestPage(): Promise<void> {
+    await options.submitTestPage()
+    await navigate({ name: 'jobs' }, options.refresh)
+  }
+
+  async function viewLogs(search: string): Promise<void> {
+    await navigate({ name: 'logs', query: { search } }, options.refreshLogs)
+  }
+
+  async function viewPrinterJobs(printer: string): Promise<void> {
+    await navigate({ name: 'jobs', query: { printer } }, options.refresh)
+  }
+
+  const actions = {
+    configuration: () => navigate({ name: 'configuration' }),
+    connection: () => navigate({ name: 'connection' }, options.refresh),
+    history: () => navigate({ name: 'history' }, options.refresh),
+    'job-issues': () =>
+      navigate({ name: 'jobs', query: { tab: 'issues' } }, options.refresh),
+    jobs: () => navigate({ name: 'jobs' }, options.refresh),
+    logs: () => navigate({ name: 'logs' }, options.refreshLogs),
+    overview: () => navigate({ name: 'overview' }, options.refresh),
+    pairing: createPairing,
+    'print-settings': () =>
+      navigate({ name: 'configuration', query: { tab: 'general' } }),
+    printers: showPrinters,
+    queue: () => navigate({ name: 'queue' }, options.refresh),
+    reconnect: async () => {
+      await options.reconnectService()
+      await navigate({ name: 'connection' })
+    },
+    'test-page': async () => {
+      await showPrinters()
+      await printTestPage()
+    },
+  } satisfies Record<
+    'job-issues' | 'overview' | MenuAction,
+    () => Promise<void>
+  >
+
+  /** 执行菜单与命令面板共用的工作区操作。 */
+  function dispatchMenuAction(action: keyof typeof actions): Promise<void> {
+    return actions[action]()
+  }
+
+  return {
+    createPairing,
+    dispatchMenuAction,
+    printTestPage,
+    section,
+    showPrinters,
+    viewLogs,
+    viewPrinterJobs,
+  }
+}

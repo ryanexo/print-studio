@@ -110,6 +110,9 @@ export interface PrintExecutor<Prepared extends PreparedPrint = PreparedPrint> {
 /** 在设备调用前确定失败时使用，表示没有产生打印副作用。 */
 export class PrintPreparationError extends Error {}
 
+/** 实际分页后所选范围越界，或奇偶页筛选结果为空。 */
+export class PrintPageSelectionError extends PrintPreparationError {}
+
 /** 用户在预览中取消，或系统报告打印任务已取消。 */
 export class PrintCanceledError extends Error {}
 
@@ -156,6 +159,7 @@ export function createJobQueue<Prepared extends PreparedPrint>(
   let abandoned = false
   let active: Promise<void> | undefined
   let stopping: Promise<void> | undefined
+  const reviewedPrints = new Map<string, Prepared>()
   let previewAbort: AbortController | undefined
   let retentionTimer: ReturnType<typeof setTimeout> | undefined
 
@@ -412,6 +416,7 @@ export function createJobQueue<Prepared extends PreparedPrint>(
       }
     } else {
       update(stored, { status: 'canceled' })
+      reviewedPrints.delete(id)
       maintainRetention()
     }
     return snapshot(stored)
@@ -545,11 +550,12 @@ export function createJobQueue<Prepared extends PreparedPrint>(
   }
 
   /** 以持久化使用的 JSON 表示校验、去重并入队。 */
-  function submit(
+  function enqueue(
     owner: string,
     value: unknown,
     previousJobId?: string,
     submissionDigest?: string,
+    reviewed?: Prepared,
   ): PrintJob {
     if (stopped) {
       throw new Error('Print queue is stopped')
@@ -589,6 +595,10 @@ export function createJobQueue<Prepared extends PreparedPrint>(
         )
       }
       return snapshot(existing)
+    }
+    // 已审阅产物仅驻留内存；限制同时等待提交的份数，避免累积大 PDF。
+    if (reviewed && reviewedPrints.size >= 4) {
+      throw new PrintQueueError('full', 'Reviewed print queue is full')
     }
     const now = Date.now()
     const stored: StoredJob = {
@@ -630,9 +640,31 @@ export function createJobQueue<Prepared extends PreparedPrint>(
       jobs.pop()
       throw error
     }
+    if (reviewed) {
+      reviewedPrints.set(stored.job.id, reviewed)
+    }
     publishChange(stored.owner)
     wake()
     return snapshot(stored)
+  }
+
+  /** 提交未经审阅的原始请求，由队列处理预览与执行。 */
+  function submit(
+    owner: string,
+    request: unknown,
+    previousJobId?: string,
+    digest?: string,
+  ): PrintJob {
+    return enqueue(owner, request, previousJobId, digest)
+  }
+
+  /** 将工作区内已审阅的同一份版面入队；进程重启后仍按原请求重新预览。 */
+  function submitReviewed(
+    owner: string,
+    request: PrintRequest,
+    prepared: Prepared,
+  ): PrintJob {
+    return enqueue(owner, request, undefined, undefined, prepared)
   }
 
   /** 判断条目是否可执行；已剥离内容的任务不可能处于待处理阶段。 */
@@ -694,7 +726,8 @@ export function createJobQueue<Prepared extends PreparedPrint>(
           ) {
             throw new Error('Selected printer is unavailable')
           }
-          const prepared = await executor.prepare(stored.request)
+          const reviewed = reviewedPrints.get(stored.job.id)
+          const prepared = reviewed ?? (await executor.prepare(stored.request))
           if (abandoned) {
             return
           }
@@ -719,7 +752,7 @@ export function createJobQueue<Prepared extends PreparedPrint>(
             continue
           }
 
-          if (stored.request.options?.mode !== 'silent') {
+          if (!reviewed && stored.request.options?.mode !== 'silent') {
             if (stopped) {
               update(stored, { status: 'canceled' })
               return
@@ -771,6 +804,7 @@ export function createJobQueue<Prepared extends PreparedPrint>(
             status,
           })
         } finally {
+          reviewedPrints.delete(stored.job.id)
           if (!abandoned) {
             maintainRetention()
           }
@@ -810,6 +844,7 @@ export function createJobQueue<Prepared extends PreparedPrint>(
       return stopping
     }
     stopped = true
+    reviewedPrints.clear()
     previewAbort?.abort()
     clearTimeout(retentionTimer)
     if (!running || graceMs === 0) {
@@ -846,5 +881,6 @@ export function createJobQueue<Prepared extends PreparedPrint>(
     },
     stop,
     submit,
+    submitReviewed,
   }
 }

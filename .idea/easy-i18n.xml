@@ -10,7 +10,7 @@
           <value>
             <ProjectConfigModuleState>
               <option name="id" value="default" />
-              <option name="pathTemplate" value="$PROJECT_DIR$/packages/print-studio/src/locales/translations/{locale}/{pathNamespace}.json" />
+              <option name="pathTemplate" value="$PROJECT_DIR$/apps/desktop/src/renderer/locales/{locale}/{pathNamespace}.json" />
               <option name="fileCodec" value="JSON" />
               <option name="fileTemplate" value="[{fileKey}]" />
               <option name="keyTemplate" value="{pathNamespace::[^:]+}.{fileKey:.}" />

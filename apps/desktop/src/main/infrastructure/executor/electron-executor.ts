@@ -167,6 +167,7 @@ export function createElectronExecutor(
   let printersCache: undefined | { at: number; printers: PrinterInfo[] }
   let defaultPrinterCache: undefined | { at: number; name: string | undefined }
   let renderReady = false
+  let preparation = Promise.resolve()
   const wired = new WeakSet<BrowserWindow>()
 
   function createWindow(
@@ -379,7 +380,7 @@ export function createElectronExecutor(
   }
 
   /** 生成两个打印模式共用的 PDF，确保页码基于实际分页结果。 */
-  async function prepare(
+  async function preparePdf(
     request: PrintRequest,
   ): Promise<ElectronPreparedPrint> {
     const direct = request.content
@@ -403,6 +404,17 @@ export function createElectronExecutor(
       sheet: pdf.sheet,
       warnings: rendered.warnings,
     }
+  }
+
+  /** 队列和工作区共享隐藏渲染窗口，按请求串行生成版面。 */
+  function prepare(request: PrintRequest): Promise<ElectronPreparedPrint> {
+    const result = preparation.then(() => preparePdf(request))
+    // 每个调用者接收自己的错误；后续请求仍可使用渲染窗口。
+    preparation = result.then(
+      () => {},
+      () => {},
+    )
+    return result
   }
 
   /** 加载已排版的 PDF，只有内置查看器就绪后才可调用设备。 */
@@ -465,7 +477,7 @@ export function createElectronExecutor(
 }
 
 /** 已规范化的 PDF 以及驱动所需的纸张尺寸。 */
-interface ElectronPreparedPrint extends PreparedPrint {
+export interface ElectronPreparedPrint extends PreparedPrint {
   sheet: { height: number; width: number }
 }
 

@@ -1,17 +1,20 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  copiesValid,
+  forPrintDevice,
   percentValid,
+  printDeviceCapabilities,
   printFormValues,
   rangesValid,
   readPrintForm,
-} from '../renderer/dialogs/print-parameters'
+} from '../renderer/components/printing/print-parameters'
 import {
   parseQuickPrintInput,
   quickPrintMaxMiB,
   quickPrintRequest,
   readQuickPrintTemplate,
-} from '../renderer/workspace/quick-print'
+} from '../renderer/services/quick-print'
 
 const document = {
   name: 'Label',
@@ -121,12 +124,12 @@ describe('quick print parameters', () => {
       duplex: 'short-edge',
       mode: 'silent',
       orientation: 'landscape',
+      pageNumbers: '3',
       paperName: 'A5',
       parity: 'odd',
       percent: 125,
-      rangeMode: 'single',
+      rangeMode: 'pages',
       scaling: 'custom',
-      single: 3,
     })
     expect(
       quickPrintRequest(document, {}, 'office', 2, 'options', settings).options,
@@ -143,7 +146,7 @@ describe('quick print parameters', () => {
   })
 
   it('accepts multiple ranges and rejects malformed ranges', () => {
-    const draft = { ...printFormValues(), rangeMode: 'ranges' }
+    const draft = { ...printFormValues(), rangeMode: 'ranges' as const }
     expect(readPrintForm({ ...draft, ranges: '3–4, 7，9' }).pageRanges).toEqual(
       [
         { from: 3, to: 4 },
@@ -165,5 +168,48 @@ describe('quick print parameters', () => {
     expect(percentValid(9)).toBe(false)
     expect(percentValid(201)).toBe(false)
     expect(percentValid(12.5)).toBe(false)
+  })
+
+  it('supports disjoint page numbers without accepting intervals in page-number mode', () => {
+    const values = {
+      ...printFormValues(),
+      pageNumbers: '1,3，5',
+      rangeMode: 'pages' as const,
+    }
+    expect(readPrintForm(values).pageRanges).toEqual([
+      { from: 1, to: 1 },
+      { from: 3, to: 3 },
+      { from: 5, to: 5 },
+    ])
+    expect(rangesValid('1-3', 'pages')).toBe(false)
+    expect(rangesValid('0,2', 'pages')).toBe(false)
+    expect(copiesValid(1)).toBe(true)
+    expect(copiesValid('')).toBe(false)
+    expect(copiesValid(1.5)).toBe(false)
+  })
+
+  it('limits device parameters only when capabilities are explicitly reported', () => {
+    const values = { ...printFormValues(), duplex: 'short-edge' as const }
+    const printer = {
+      description: '',
+      displayName: 'Office',
+      isDefault: true,
+      name: 'office',
+    }
+    expect(printDeviceCapabilities(printer)).toEqual({
+      color: undefined,
+      longEdge: undefined,
+      shortEdge: undefined,
+    })
+    expect(forPrintDevice(values, printer)).toEqual(values)
+    expect(
+      forPrintDevice(values, {
+        ...printer,
+        options: {
+          'color-supported': 'false',
+          'sides-supported': 'one-sided,two-sided-long-edge',
+        },
+      }),
+    ).toMatchObject({ color: 'grayscale', duplex: 'none' })
   })
 })

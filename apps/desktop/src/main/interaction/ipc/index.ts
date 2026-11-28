@@ -1,6 +1,9 @@
 import type { createJobQueue } from '../../core/queue'
 import type { createDiagnosticLog } from '../../infrastructure/diagnostics/log'
-import type { createElectronExecutor } from '../../infrastructure/executor/electron-executor'
+import type {
+  createElectronExecutor,
+  ElectronPreparedPrint,
+} from '../../infrastructure/executor/electron-executor'
 import type { manageConnection } from '../../services/connection'
 import type { createGeneralPreferences } from '../../services/general-preferences'
 import type { createPairingApproval } from '../../services/pairing-approval'
@@ -29,7 +32,7 @@ export function registerDesktopIpc(options: {
   pairingApproval: ReturnType<typeof createPairingApproval>
   preferences: ReturnType<typeof createPreferenceService>
   printerSelection: ReturnType<typeof createPrinterSelection>
-  queue: ReturnType<typeof createJobQueue>
+  queue: ReturnType<typeof createJobQueue<ElectronPreparedPrint>>
   windows: ReturnType<typeof createWindowManager>
 }): void {
   const { desktop, ipc, windows } = options

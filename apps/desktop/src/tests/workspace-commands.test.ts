@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { searchWorkspaceCommands } from '../renderer/workspace/commands'
+import { searchWorkspaceCommands } from '../renderer/services/commands'
 
 describe('workspace commands', () => {
   it('includes navigation and useful actions in the unfiltered command list', () => {

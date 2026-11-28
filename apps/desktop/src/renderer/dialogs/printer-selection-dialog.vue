@@ -5,8 +5,8 @@ import { computed } from 'vue'
 
 import type { PrinterSelection } from '@/shared/contracts'
 
+import { ClientForm, ClientHint } from '../components'
 import { trans } from '../locales/runtime'
-import { ClientForm, ClientHint } from '../ui'
 import ClientDialog from './client-dialog.vue'
 
 const props = defineProps<{ request: PrinterSelection; selectedName: string }>()

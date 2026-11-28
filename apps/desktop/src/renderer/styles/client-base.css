@@ -1,5 +1,6 @@
 @import 'tdesign-vue-next/dist/tdesign.css';
 @import '@printstack/print-studio/theme.css';
+@import './client-tokens.css';
 
 /* 工作区、对话框和受管页面共用桌面端的字号、控件与间距。 */
 html:root,

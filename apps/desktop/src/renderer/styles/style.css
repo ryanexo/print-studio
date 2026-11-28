@@ -54,7 +54,8 @@ body,
 
 /* 双栏内容的宽形态；宽度仍随视口收缩。 */
 .t-dialog.client-dialog-card--wide {
-  width: min(46rem, calc(100vw - 2rem));
+  width: min(51rem, calc(100vw - 2rem));
+  max-height: min(90dvh, calc(100dvh - 2rem));
 }
 
 .client-dialog-card .t-dialog__header {
@@ -87,12 +88,12 @@ body,
   position: relative;
   width: 100%;
   justify-content: flex-start;
-  color: var(--td-text-color-primary);
+  color: var(--color-ink);
   text-align: start;
 }
 
 .client-sidebar .client-navigation-button > svg {
-  color: var(--td-text-color-secondary);
+  color: var(--color-ink-dim);
 }
 
 .client-sidebar .client-navigation-button .t-button__text {
@@ -100,17 +101,17 @@ body,
   width: 100%;
   min-width: 0;
   align-items: center;
-  gap: var(--td-comp-margin-s);
+  gap: var(--spacing-client-gutter-s);
 }
 
 .client-sidebar .t-button.client-navigation-button:is(:hover, :active) {
   background: var(--color-panel-2);
-  color: var(--td-text-color-brand);
+  color: var(--color-client-ink-brand);
 }
 
 .client-sidebar .t-button.client-navigation-button[data-active='true'] {
   background: var(--color-accent-soft);
-  color: var(--td-text-color-brand);
+  color: var(--color-client-ink-brand);
   font-weight: 600;
 }
 
@@ -146,24 +147,6 @@ body,
 .client-sidebar .client-navigation-badge {
   min-width: 1.5rem;
   padding-inline: 0.25rem;
-  font-size: var(--td-font-size-body-small);
+  font-size: var(--text-client-body-sm);
   font-variant-numeric: tabular-nums;
-}
-
-.client-quick-upload .t-upload__dragger {
-  width: 100%;
-  height: auto;
-  min-height: 7rem;
-  border-color: var(--color-edge-2);
-  background: var(--color-panel-2);
-}
-
-.client-quick-upload
-  .t-upload__dragger:is(
-    :hover,
-    :focus-within,
-    :has(.client-quick-upload-active)
-  ) {
-  border-color: var(--td-brand-color);
-  background: var(--color-panel-3);
 }

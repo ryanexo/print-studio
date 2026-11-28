@@ -1,7 +1,12 @@
 import type { createJobQueue } from '../../core/queue'
-import type { createElectronExecutor } from '../../infrastructure/executor/electron-executor'
+import type {
+  createElectronExecutor,
+  ElectronPreparedPrint,
+} from '../../infrastructure/executor/electron-executor'
 import type { createPrinterSelection } from '../../services/printer-selection'
 import type { DesktopIpcScope } from '../ipc-manager'
+
+import { createWorkspacePrintPreview } from '../../services/workspace-print-preview'
 
 const OWNER = 'desktop'
 
@@ -9,18 +14,35 @@ const OWNER = 'desktop'
 export function registerPrintingIpc(
   { handle }: DesktopIpcScope,
   options: {
-    executor: Pick<ReturnType<typeof createElectronExecutor>, 'listPrinters'>
+    executor: Pick<
+      ReturnType<typeof createElectronExecutor>,
+      'listPrinters' | 'prepare'
+    >
     printerSelection: Pick<
       ReturnType<typeof createPrinterSelection>,
       'complete' | 'current'
     >
     queue: Pick<
-      ReturnType<typeof createJobQueue>,
-      'actDesktop' | 'listDesktop' | 'remove' | 'submit'
+      ReturnType<typeof createJobQueue<ElectronPreparedPrint>>,
+      | 'actDesktop'
+      | 'limits'
+      | 'listDesktop'
+      | 'remove'
+      | 'submit'
+      | 'submitReviewed'
     >
   },
 ): void {
   const { executor, queue } = options
+  const preview = createWorkspacePrintPreview({
+    limits: () => queue.limits,
+    prepare: executor.prepare,
+    submit: (request, prepared) =>
+      queue.submitReviewed(OWNER, request, prepared),
+  })
+  handle('print:prepare', preview.prepare)
+  handle('print:discard-preview', preview.discard)
+  handle('print:submit-preview', preview.submit)
   handle('printers:list', (refresh) => executor.listPrinters(refresh === true))
   handle('printers:selection', options.printerSelection.current)
   handle('printers:selection:complete', (value) => {

@@ -4,7 +4,10 @@ import type { PDFPage } from 'pdf-lib'
 import { selectPrintPages } from '@printstack/print-client/contracts'
 import { degrees, PageSizes, PDFDocument } from 'pdf-lib'
 
-import { PrintPreparationError } from '../../core/queue'
+import {
+  PrintPageSelectionError,
+  PrintPreparationError,
+} from '../../core/queue'
 import { preparePrintAnnotations } from './print-pdf-annotations'
 
 /** PDF 和物理纸张共用的点尺寸（72 点等于 1 英寸）。 */
@@ -141,7 +144,7 @@ export async function composePrintPdf(
   try {
     pages = selectPrintPages(source.getPageCount(), settings)
   } catch (cause) {
-    throw new PrintPreparationError(
+    throw new PrintPageSelectionError(
       'Page selection is empty or exceeds the document pages',
       { cause },
     )

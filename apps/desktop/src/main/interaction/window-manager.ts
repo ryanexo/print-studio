@@ -189,7 +189,6 @@ export function createWindowManager(root: string, developmentOrigin?: string) {
         additionalArguments:
           settings.preload === 'page'
             ? [
-                `--desktop-theme-url=${pathToFileURL(join(uiDirectory, 'window-theme.css')).href}`,
                 `--desktop-window-maximizable=${settings.maximizable ?? true}`,
                 `--desktop-window-title=${encodeURIComponent(settings.title ?? '')}`,
               ]
