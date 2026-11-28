@@ -65,12 +65,18 @@ export interface WindowMessage {
   sourceId: string
 }
 
+/** 受管页面可以对自身执行的标题栏操作。 */
+export type PageWindowAction = 'close' | 'maximize' | 'minimize'
+
 export interface InteractionPageApi {
+  action(action: PageWindowAction): Promise<void>
+  chrome: Readonly<{ maximizable: boolean; title: string }>
   getData(): Promise<Record<string, unknown> | undefined>
   onData(
     listener: (data: Record<string, unknown> | undefined) => void,
   ): () => void
   onMessage(listener: (message: WindowMessage) => void): () => void
+  onState(listener: (maximized: boolean) => void): () => void
   send(id: string, data: unknown): Promise<void>
 }
 

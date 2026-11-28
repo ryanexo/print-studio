@@ -3,8 +3,8 @@ import type { SFormValues } from '@printstack/print-studio/ui'
 
 import { computed, ref } from 'vue'
 
+import { ClientForm } from '../components'
 import { trans } from '../locales/runtime'
-import { ClientForm } from '../ui'
 import ClientDialog from './client-dialog.vue'
 
 const props = withDefaults(

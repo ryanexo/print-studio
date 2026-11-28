@@ -5,9 +5,9 @@ import { computed, onBeforeUnmount, ref } from 'vue'
 
 import type { ListenerAddress } from '@/shared/contracts'
 
+import { ClientForm, ClientHint } from '@/renderer/components'
 import { trans } from '@/renderer/locales/runtime'
-import { ClientForm, ClientHint } from '@/renderer/ui'
-import { useInteraction } from '@/renderer/workspace/interaction'
+import { useInteraction } from '@/renderer/services/interaction'
 import {
   isListenAddress,
   parseListenPort,
@@ -67,11 +67,9 @@ function validateField(field: keyof ListenerAddress): boolean {
   }
   update({ ...values.value, [field]: String(props.address[field]) })
   void message.error(
-    trans(
-      field === 'host'
-        ? 'client.configuration.invalidAddress'
-        : 'client.configuration.invalidPort',
-    ),
+    field === 'host'
+      ? trans('client.configuration.invalidAddress')
+      : trans('client.configuration.invalidPort'),
   )
   return false
 }
@@ -111,11 +109,9 @@ async function test(): Promise<void> {
       .catch(() => false)
     if (version === revision) {
       await message[available ? 'success' : 'error'](
-        trans(
-          available
-            ? 'client.configuration.endpointAvailable'
-            : 'client.configuration.endpointUnavailable',
-        ),
+        available
+          ? trans('client.configuration.endpointAvailable')
+          : trans('client.configuration.endpointUnavailable'),
       )
     }
   } finally {
@@ -129,11 +125,9 @@ async function test(): Promise<void> {
     :actions="[
       {
         id: 'test',
-        text: trans(
-          testing
-            ? 'client.configuration.testingListener'
-            : 'client.configuration.testEndpoint',
-        ),
+        text: testing
+          ? trans('client.configuration.testingListener')
+          : trans('client.configuration.testEndpoint'),
         variant: 'outline',
         disabled: testing,
       },

@@ -4,7 +4,10 @@ import type { EventEmitter } from 'node:events'
 
 import type { createJobQueue, JobRetention } from '../core/queue'
 import type { createDiagnosticLog } from '../infrastructure/diagnostics/log'
-import type { createElectronExecutor } from '../infrastructure/executor/electron-executor'
+import type {
+  createElectronExecutor,
+  ElectronPreparedPrint,
+} from '../infrastructure/executor/electron-executor'
 import type { createConfigStore } from '../infrastructure/storage/config'
 import type { openJobRepository } from '../infrastructure/storage/jobs'
 import type { openTrustStore } from '../infrastructure/storage/trust'
@@ -46,7 +49,7 @@ export interface ClientServices {
   preferences: ReturnType<typeof createPreferenceService>
   printerSelection: ReturnType<typeof createPrinterSelection>
   printPreview: ReturnType<typeof createPrintPreview>
-  queue: ReturnType<typeof createJobQueue>
+  queue: ReturnType<typeof createJobQueue<ElectronPreparedPrint>>
   repository: ReturnType<typeof openJobRepository>
   tray: ReturnType<typeof createDesktopTray>
   trust: ReturnType<typeof openTrustStore>

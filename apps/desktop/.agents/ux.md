@@ -16,19 +16,19 @@
 | 成组操作 | 同一上下文的相关操作使用共享 `ButtonGroup`；仅在同一行排列不代表成组。 |
 | 独立操作 | 直接使用 TDesign `<t-button>`。 |
 | 内容分组、标题、提示、状态、表单 | `ClientCard`（共享 `Surface`）、`ClientHeading`、`ClientHint`、`ClientBadge`；适用 Schema 驱动时用 `ClientForm`，无法表达时使用对应的 TDesign 表单能力。 |
-| 工作区布局 | [WorkspacePageLayout](../src/renderer/workspace/components/workspace-page-layout.vue)：默认宽内容，`compact` 限制内容宽度，`split` 提供响应式双栏。`compact` 不代表降低控件密度或强制单列。 |
-| 标题栏、通用图标 | 复用 [WindowTitlebar](../src/renderer/ui/window-titlebar.vue) 和 [ClientIcon](../src/renderer/ui/client-icon.vue)，不另造窗口控件或混用图标风格。 |
+| 工作区布局 | [WorkspacePageLayout](../src/renderer/layouts/workspace-page-layout.vue)：默认宽内容，`compact` 限制内容宽度，`split` 提供响应式双栏。`compact` 不代表降低控件密度或强制单列。 |
+| 标题栏、通用图标 | 复用 [WindowTitlebar](../src/renderer/components/window-titlebar.vue) 和 [ClientIcon](../src/renderer/components/client-icon.vue)，不另造窗口控件或混用图标风格。 |
 | 结构化数据、筛选与分类 | TDesign `Table`、`Pagination`、`Input`、`Select`；互斥选项用 `RadioGroup`，同层内容切换用 `Tabs`。 |
 | 悬浮提示 | 统一使用 TDesign `<t-tooltip>`。需同时支持鼠标悬停和键盘焦点时，复用内部使用 `<t-tooltip>` 的 `ClientTooltip`。用于补充元素的含义、功能或状态，适用于空间有限或元素本身不够直观的场景。避免重复已清楚显示的内容，侧栏仅在折叠为图标栏时显示悬浮提示。 |
 | 局部详情、菜单、持续异常、事件序列 | 按场景选择 TDesign `Drawer`、`Popup` / `Dropdown`、`Alert`、`Timeline`；仍需核验实际焦点、定位和滚动行为。 |
 | 模态确认、提示或输入 | 使用工作区 `useInteraction().dialog` 与 [ClientDialog](../src/renderer/dialogs/client-dialog.vue)；TDesign 弹层随视口自适应，正文可滚动，不可拖动。 |
 
-已公开导出的封装从 [UI 入口](../src/renderer/ui/index.ts) 导入；未导出的布局、标题栏、图标和对话框使用各自现有入口。表单、表格、分页、标签页、分段控件和菜单以各组件的默认密度为基线，不要求都传入字面值 `default`，不覆盖公共封装内部选定的尺寸。调整密度用共享 Token 或公共变体，不在单页用 CSS 缩放控件。
+已公开导出的封装从 [UI 入口](../src/renderer/components/index.ts) 导入；未导出的布局、标题栏、图标和对话框使用各自现有入口。表单、表格、分页、标签页、分段控件和菜单以各组件的默认密度为基线，不要求都传入字面值 `default`，不覆盖公共封装内部选定的尺寸。调整密度用共享 Token 或公共变体，不在单页用 CSS 缩放控件。
 
 ## 3. 视觉、信息与布局
 
 - **信息层级**：按用户任务组织标题、内容、字段和操作；相关内容就近分组，次要信息按需展开。遵循[客户端文案与国际化规则](rules.md#文案)，不靠重复标签或长说明补救结构问题。
-- **主题与 Token**：沿用[客户端公共样式](../src/renderer/styles/client-base.css)及其引入的共享主题，按[工作区和对话框样式入口](../src/renderer/styles/style.css)、[受管页面样式入口](../src/renderer/styles/page-theme.css)核对实际可用样式。优先复用语义颜色、字号、间距、圆角和焦点样式，不在单页复制调色板或硬编码明暗配色。桌面端中性色阶和 TDesign 映射集中在客户端公共样式，不改动共享设计器配色。晨曦蓝以白和浅灰分层，午夜蓝以不同明度的深灰分层；两者仅改变颜色，不改变结构和尺寸。品牌色仅用于强调和反馈，不用于页面、卡片、导航的基础表面。
+- **主题与 Token**：沿用[客户端公共样式](../src/renderer/styles/client-base.css)及其引入的共享主题，按[工作区和对话框样式入口](../src/renderer/styles/style.css)、[受管页面样式入口](../src/renderer/styles/page-theme.css)核对实际可用样式。优先复用语义颜色、字号、间距、圆角和焦点样式，不在单页复制调色板或硬编码明暗配色；TDesign Token 只引用 Tailwind `@theme` 预设值，组件样式以 Tailwind 为默认实现，例外与 Token 维护遵循[编码规则](rules.md#vue-与样式)。桌面端中性色阶和 TDesign 映射集中在客户端公共样式，不改动共享设计器配色。晨曦蓝以白和浅灰分层，午夜蓝以不同明度的深灰分层；两者仅改变颜色，不改变结构和尺寸。品牌色仅用于强调和反馈，不用于页面、卡片、导航的基础表面。
 - 客户端可见文字的**常规字号不得低于 12px**。仅在确有必要时，辅助提示（hint）、表单校验错误等补充文字可使用小于 12px 的字号，绝对下限为 10px，并须确保文字清晰可读。信息层级优先通过字重、语义色和间距表达。
 - **视觉节奏**：同层标题、同类控件和容器的字号、间距、对齐与边界保持一致。卡片只承载独立内容；先用标题和留白分组，阴影主要表达浮层层级。图标语义一致，动效服务于反馈；新增动效时尊重减少动态效果偏好。
 - **侧栏与工作台**：侧栏依靠选中底色、文字、图标表达当前页，子菜单只缩进，不用竖线。首页使用响应式网格，同排卡片等高并统一内边距和标题层级。
@@ -48,7 +48,7 @@
 
 ## 5. 操作、反馈与窗口
 
-- **反馈就近**：明确的界面变化可作为反馈；需要即时消息的工作区操作复用 [交互服务](../src/renderer/workspace/interaction.ts) `useInteraction().message`，持续异常留在相关区域。等待时说明正在做什么，失败时说明下一步；不重复展示同一结果，不直接暴露技术异常，诊断遵循[编码规则](rules.md)。
+- **反馈就近**：明确的界面变化可作为反馈；需要即时消息的工作区操作复用 [交互服务](../src/renderer/services/interaction.ts) `useInteraction().message`，持续异常留在相关区域。等待时说明正在做什么，失败时说明下一步；不重复展示同一结果，不直接暴露技术异常，诊断遵循[编码规则](rules.md)。
 - **菜单和弹层**：触发对象与作用范围明确；同一对象的不同入口共用权限和禁用规则。菜单项左对齐，普通弹层以触发器为锚点，右键菜单优先向光标右下展开并在边缘避让。核验方向键、Enter、Esc 和焦点回归，自定义触发不只支持右键或悬停。
 - **Drawer**：用于保留原页面上下文的详情或轻量编辑，不强塞复杂流程。区分标题与关闭、可滚动正文和必要的底部操作；长标题不挤占关闭入口，按钮可以换行。
 - **Dialog**：仅在需要打断流程或取得决策时使用，标题、影响、确认动作和取消含义明确，不叠加重复确认。独立窗口验证初始焦点及关闭后的窗口和触发点恢复，不按页面内浮层假定其焦点行为。

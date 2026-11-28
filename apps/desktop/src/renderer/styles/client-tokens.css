@@ -1,0 +1,75 @@
+/* 客户端预设 token：TDesign token 与动效的 Tailwind 预定义映射。
+   由各样式入口经 client-base.css 引入；界面样式只引用这里的取值，不直接使用 var(--td-*)。
+   原始取值由 client-base.css 与共享主题维护；static 保证未被工具类引用的 token 也会输出。 */
+@theme static inline {
+  --color-client-success: var(--td-success-color);
+  --color-client-success-soft: var(--td-success-color-1);
+  --color-client-success-soft-border: var(--td-success-color-2);
+  --color-client-warning: var(--td-warning-color);
+  --color-client-danger: var(--td-error-color);
+  --color-client-danger-soft: var(--td-error-color-1);
+  --color-client-danger-soft-border: var(--td-error-color-2);
+  --color-client-danger-bg-hover: var(--td-error-color-light-hover);
+  --color-client-brand-soft: var(--td-brand-color-light);
+  --color-client-ink-brand: var(--td-text-color-brand);
+  --color-client-ink-placeholder: var(--td-text-color-placeholder);
+  --color-client-surface-hover: var(--td-bg-color-container-hover);
+  --color-client-floating: var(--client-floating-surface);
+
+  --text-client-body-sm: var(--td-font-size-body-small);
+  --text-client-body-sm--line-height: var(--td-line-height-body-small);
+  --text-client-body-md: var(--td-font-size-body-medium);
+  --text-client-body-md--line-height: var(--td-line-height-body-medium);
+  --text-client-body-lg: var(--td-font-size-body-large);
+  --text-client-body-lg--line-height: var(--td-line-height-body-large);
+  --text-client-title-md: var(--td-font-size-title-medium);
+  --text-client-title-md--line-height: var(--td-line-height-title-medium);
+  --text-client-title-lg: var(--td-font-size-title-large);
+  --text-client-title-lg--line-height: var(--td-line-height-title-large);
+
+  --spacing-client-gutter-s: var(--td-comp-margin-s);
+  --spacing-client-gutter-m: var(--td-comp-margin-m);
+  --spacing-client-gutter-l: var(--td-comp-margin-l);
+  --spacing-client-inset-y-m: var(--td-comp-paddingTB-m);
+  --spacing-client-inset-x-l: var(--td-comp-paddingLR-l);
+  --spacing-client-control-m: var(--td-comp-size-m);
+
+  --shadow-client-panel: var(--td-shadow-2);
+  --font-client-mono: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+}
+
+@theme {
+  --animate-client-breathe: client-breathe 2.4s ease-out infinite;
+  --animate-client-progress: client-progress 1.4s ease-in-out infinite alternate;
+  --animate-client-row-in: client-row-in 0.2s ease;
+
+  @keyframes client-breathe {
+    from {
+      opacity: 0.45;
+      transform: scale(1);
+    }
+
+    75%,
+    to {
+      opacity: 0;
+      transform: scale(2.2);
+    }
+  }
+
+  @keyframes client-progress {
+    from {
+      transform: translateX(-100%);
+    }
+
+    to {
+      transform: translateX(285%);
+    }
+  }
+
+  @keyframes client-row-in {
+    from {
+      opacity: 0;
+      transform: translateY(4px);
+    }
+  }
+}

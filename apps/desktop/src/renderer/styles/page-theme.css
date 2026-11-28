@@ -1,4 +1,21 @@
 @import 'tailwindcss' source(none);
 @import './client-base.css';
 
-@source '../ui/window-titlebar.vue';
+@source '../components/window-titlebar.vue';
+
+body:has(> .managed-page-chrome) {
+  box-sizing: border-box;
+  padding-top: 48px;
+}
+
+.managed-page-chrome .window-titlebar {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 2147483647;
+  color: var(--color-ink);
+  font: var(--td-font-body-medium);
+}
+
+.managed-page-chrome .window-titlebar button {
+  cursor: pointer;
+}

@@ -12,12 +12,28 @@ import type {
   ServerInfo,
 } from '../shared/contracts'
 
+import { useDesktopWorkspace } from '../renderer/composables/use-desktop-workspace'
 import DialogApp from '../renderer/dialogs/dialog-app.vue'
+import DesktopPanels from '../renderer/layouts/desktop-panels.vue'
 import { desktopI18n } from '../renderer/locales/runtime'
-import DesktopPanels from '../renderer/workspace/components/desktop-panels.vue'
-import { useDesktopWorkspace } from '../renderer/workspace/composables/use-desktop-workspace'
-import * as workspaceInteraction from '../renderer/workspace/interaction'
-import { createWorkspaceRouter } from '../renderer/workspace/routes'
+import { createWorkspaceRouter } from '../renderer/router'
+import * as workspaceInteraction from '../renderer/services/interaction'
+
+vi.mock('../renderer/components/printing/print-sheet-preview.vue', async () => {
+  const { defineComponent, h, onMounted } = await import('vue')
+  return {
+    default: defineComponent({
+      emits: ['ready', 'pages', 'failure'],
+      setup(_props, { emit }) {
+        onMounted(() => {
+          emit('pages', 1)
+          emit('ready', true)
+        })
+        return () => h('div', { 'aria-label': '第 1 / 1 页', role: 'img' })
+      },
+    }),
+  }
+})
 
 vi.mock('@printstack/print-studio/core', () => {
   return {
@@ -122,6 +138,7 @@ async function createFixture() {
     createPairing: vi.fn(async () => {
       return { code: '135790', expiresAt: 1000 }
     }),
+    discardPrintPreview: vi.fn(async () => {}),
     getGeneralPreferences: vi.fn(async () => general),
     getPairingApproval: vi.fn(async () => null),
     getPrinterSelection: vi.fn(async () => null),
@@ -138,6 +155,9 @@ async function createFixture() {
     onServerChanged: vi.fn(() => () => {}),
     onThemeChanged: vi.fn(() => () => {}),
     openLogDirectory: vi.fn(async () => {}),
+    preparePrint: vi.fn(async () => {
+      throw new Error('Unexpected preview request')
+    }),
     reconnect: vi.fn(async () => server),
     removeJob: vi.fn(async () => true),
     revokeTrust: vi.fn(async () => {}),
@@ -150,6 +170,7 @@ async function createFixture() {
     submit: vi.fn(async () => {
       throw new Error('Unexpected print request')
     }),
+    submitPrintPreview: vi.fn(async () => queuedJob),
     testListener: vi.fn(async () => true),
   }
   const interaction = workspaceInteraction.createInteraction(window.interaction)
@@ -252,20 +273,23 @@ describe('desktop workspace', () => {
     )
     expect(desktop.listPrinters).toHaveBeenLastCalledWith(true)
     expect(desktop.submit).toHaveBeenCalledWith(request)
-    expect(workspace.lastQuickPrint.value).toEqual({
-      copies: 2,
-      printerName: 'office',
-    })
   })
 
-  it('preserves a quick print draft across pages and lets users correct an oversized request', async () => {
+  it('starts quick print independently after cancellation and lets users correct an oversized request', async () => {
     const { container, desktop, router, workspace } = await createFixture()
     await workspace.refreshPrinters(true)
     const card = findControl<HTMLElement>(
       container,
-      '[aria-labelledby="client-quick-print-title"]',
+      '[aria-labelledby="overview-recent"]',
     )
     const picker = findControl<HTMLInputElement>(card, 'input[type="file"]')
+    const action = findControl<HTMLAnchorElement>(card, 'a[role="button"]')
+    expect(action.textContent?.trim()).toBe('快速打印')
+    expect(action.tabIndex).toBe(0)
+    expect(action.classList.contains('t-link--hover-color')).toBe(true)
+    const openPicker = vi.spyOn(picker, 'click')
+    action.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }))
+    expect(openPicker).toHaveBeenCalledOnce()
     const template = {
       name: 'Label',
       pages: [{ elements: [], id: 'label' }],
@@ -279,7 +303,6 @@ describe('desktop workspace', () => {
     )
     Object.defineProperty(picker, 'files', { value: [file] })
     picker.dispatchEvent(new Event('change', { bubbles: true }))
-    await vi.waitFor(() => expect(card.textContent).toContain('label.json'))
     // 选择模板后打开单屏快速打印弹层。
     const dialog = await vi.waitFor(() => {
       const found = document.querySelector<HTMLElement>('.client-dialog-card')
@@ -305,10 +328,18 @@ describe('desktop workspace', () => {
     )
     expect(confirmButton?.hasAttribute('disabled')).toBe(true)
     expect(desktop.submit).not.toHaveBeenCalled()
-    vi.mocked(desktop.submit).mockImplementation(async (request) => {
-      structuredClone(request)
-      return queuedJob
+    vi.mocked(desktop.preparePrint).mockImplementation(async (request) => {
+      return {
+        id: 'preview-token',
+        preview: {
+          copies: request.copies,
+          pdf: 'PDF',
+          printerName: request.printerName,
+        },
+        warnings: [],
+      }
     })
+    vi.mocked(desktop.submitPrintPreview).mockResolvedValue(queuedJob)
     input.value = '{"name":"测试"}'
     input.dispatchEvent(new Event('input', { bubbles: true }))
     await nextTick()
@@ -316,12 +347,8 @@ describe('desktop workspace', () => {
     await nextTick()
     expect(input.getAttribute('aria-invalid')).toBeNull()
     clickButton(dialog, '取消')
-    // 焦点回到文件卡的继续入口，文件名保留在卡片中。
-    await vi.waitFor(() =>
-      expect(document.activeElement).toBe(
-        card.querySelector('button[aria-label*="label.json"]'),
-      ),
-    )
+    // 关闭弹窗后回到入口，下次必须重新选择模板。
+    await vi.waitFor(() => expect(document.activeElement).toBe(action))
     await router.push({ name: 'printers' })
     await nextTick()
     expect(card.isConnected).toBe(false)
@@ -329,14 +356,22 @@ describe('desktop workspace', () => {
     await nextTick()
     const reopenedCard = findControl<HTMLElement>(
       container,
-      '[aria-labelledby="client-quick-print-title"]',
+      '[aria-labelledby="overview-recent"]',
     )
-    expect(reopenedCard.textContent).toContain('label.json')
-    findControl<HTMLButtonElement>(
+    expect(reopenedCard.textContent).not.toContain('label.json')
+    const newPicker = findControl<HTMLInputElement>(
       reopenedCard,
-      'button[aria-label*="label.json"]',
-    ).click()
-    await nextTick()
+      'input[type="file"]',
+    )
+    const chooseAgain = vi.spyOn(newPicker, 'click')
+    findControl<HTMLAnchorElement>(reopenedCard, 'a[role="button"]').click()
+    expect(chooseAgain).toHaveBeenCalledOnce()
+    expect(document.querySelector('.client-dialog-card')).toBeNull()
+    Object.defineProperty(newPicker, 'files', { value: [file] })
+    newPicker.dispatchEvent(new Event('change', { bubbles: true }))
+    await vi.waitFor(() =>
+      expect(document.querySelector('.client-dialog-card')).not.toBeNull(),
+    )
     const reopenedDialog = findControl<HTMLElement>(
       document.body,
       '.client-dialog-card',
@@ -345,7 +380,7 @@ describe('desktop workspace', () => {
       reopenedDialog,
       '#client-quick-input',
     )
-    expect(restoredInput.value).toBe('{"name":"测试"}')
+    expect(restoredInput.value).toBe('')
     restoredInput.value = JSON.stringify({ data: '样'.repeat(2 * 1024 ** 2) })
     restoredInput.dispatchEvent(new Event('input', { bubbles: true }))
     await nextTick()
@@ -362,6 +397,15 @@ describe('desktop workspace', () => {
     correctedInput.dispatchEvent(new Event('input', { bubbles: true }))
     await nextTick()
     clickButton(reopenedDialog, '打开打印预览')
+    await vi.waitFor(() => {
+      const confirm = Array.from(
+        reopenedDialog.querySelectorAll('button'),
+      ).find((button) => button.textContent?.trim() === '确认打印')
+      expect(confirm?.disabled).toBe(false)
+    })
+    expect(desktop.submitPrintPreview).not.toHaveBeenCalled()
+    expect(desktop.submit).not.toHaveBeenCalled()
+    clickButton(reopenedDialog, '确认打印')
     await vi.waitFor(() =>
       expect(reopenedCard.textContent).toContain('已加入打印队列'),
     )
@@ -369,11 +413,14 @@ describe('desktop workspace', () => {
     await router.push({ name: 'overview' })
     const finalCard = findControl<HTMLElement>(
       container,
-      '[aria-labelledby="client-quick-print-title"]',
+      '[aria-labelledby="overview-recent"]',
     )
     expect(finalCard.textContent).toContain('已加入打印队列')
     expect(finalCard.textContent).not.toContain('label.json')
-    expect(desktop.submit).toHaveBeenCalledExactlyOnceWith(
+    expect(desktop.submitPrintPreview).toHaveBeenCalledExactlyOnceWith(
+      'preview-token',
+    )
+    expect(desktop.preparePrint).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({
         document: template,
         input: { name: '测试' },
@@ -383,64 +430,78 @@ describe('desktop workspace', () => {
     )
   })
 
-  it('keeps the existing template and shows an error when replacement fails', async () => {
+  it('reports an invalid template without opening the dialog or showing draft operations', async () => {
     const { container } = await createFixture()
     const card = findControl<HTMLElement>(
       container,
-      '[aria-labelledby="client-quick-print-title"]',
+      '[aria-labelledby="overview-recent"]',
     )
     const picker = findControl<HTMLInputElement>(card, 'input[type="file"]')
-    const file = Object.assign(new File([], 'label.json'), {
-      text: async () =>
-        JSON.stringify({
-          name: 'Label',
-          pages: [{ elements: [], id: 'label' }],
-          version: '1.0',
-        }),
-    })
-    Object.defineProperty(picker, 'files', {
-      configurable: true,
-      value: [file],
-    })
-    picker.dispatchEvent(new Event('change', { bubbles: true }))
-    const dialog = await vi.waitFor(() => {
-      const found = document.querySelector<HTMLElement>('.client-dialog-card')
-      if (!found) {
-        throw new Error('Dialog not open')
-      }
-      return found
-    })
-    clickButton(dialog, '取消')
-    await vi.waitFor(() =>
-      expect(document.querySelector('.client-dialog-card')).toBeNull(),
-    )
-    const replacement = findControl<HTMLInputElement>(
-      card,
-      'input[type="file"]',
-    )
     const invalid = Object.assign(new File([], 'invalid.json'), {
       text: async () => 'invalid',
     })
-    Object.defineProperty(replacement, 'files', { value: [invalid] })
-    replacement.dispatchEvent(new Event('change', { bubbles: true }))
+    Object.defineProperty(picker, 'files', { value: [invalid] })
+    picker.dispatchEvent(new Event('change', { bubbles: true }))
     await vi.waitFor(() =>
       expect(card.querySelector('[role="alert"]')).not.toBeNull(),
     )
-    expect(card.textContent).toContain('label.json')
     expect(document.querySelector('.client-dialog-card')).toBeNull()
+    expect(card.textContent).not.toMatch(/更换模板文件|移除模板|清空草稿/)
+  })
+
+  it('refreshes system printers from the full-width footer action', async () => {
+    const { container, desktop, router, workspace } = await createFixture()
+    await workspace.refreshPrinters()
+    vi.mocked(desktop.listPrinters).mockClear()
+    let finishRefresh: (value: typeof printers) => void = () => {}
+    vi.mocked(desktop.listPrinters).mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finishRefresh = resolve
+        }),
+    )
+    const card = findControl(container, '[aria-labelledby="overview-printers"]')
+    const footer = findControl<HTMLElement>(card, '.t-card__footer-wrapper')
+    const refresh = findControl<HTMLElement>(footer, 'div[role=button]')
+    expect(footer.children).toHaveLength(1)
+    expect(refresh.textContent?.trim()).toBe('刷新打印机')
+    expect(refresh.tabIndex).toBe(0)
+    refresh.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }))
+    await nextTick()
+    expect(refresh.getAttribute('aria-busy')).toBe('true')
+    expect(refresh.querySelector('.t-loading')).not.toBeNull()
+    refresh.click()
+    finishRefresh(printers)
+    await vi.waitFor(() =>
+      expect(refresh.getAttribute('aria-busy')).toBe('false'),
+    )
+    await vi.waitFor(() =>
+      expect(desktop.listPrinters).toHaveBeenCalledExactlyOnceWith(true),
+    )
+    expect(router.currentRoute.value.name).toBe('overview')
   })
 
   it('opens the selected recent task from its single row action', async () => {
-    const { container, router, workspace } = await createFixture()
+    const { container, desktop, router, workspace } = await createFixture()
+    vi.mocked(desktop.listJobs).mockResolvedValue(
+      jobs.map((job) => {
+        return { ...job, copies: 2, pages: 6 }
+      }),
+    )
     await workspace.refreshJobs()
     await nextTick()
     const list = findControl(container, '[aria-labelledby="overview-recent"]')
-    const rows = list.querySelectorAll<HTMLButtonElement>(
-      '.overview-table__row',
-    )
+    const rows = list.querySelectorAll<HTMLTableRowElement>('table tbody tr')
     expect(rows).toHaveLength(3)
     expect(rows[0]?.textContent).toContain('Submitted Printer')
-    rows[0]?.click()
+    expect(list.querySelector('table thead')?.textContent).toContain('提交时间')
+    expect(
+      Array.from(Array.from(rows[0]?.cells ?? []).slice(4, 6), (cell) =>
+        cell.textContent?.trim(),
+      ),
+    ).toEqual(['6', '2'])
+    expect(list.closest('.t-card')).toBeNull()
+    rows[0]?.cells[1]?.click()
     await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('jobs'))
     await vi.waitFor(() =>
       expect(document.querySelector('#job-details-title')).not.toBeNull(),

@@ -48,7 +48,10 @@ export async function createConnectionServer(options: {
     current(): null | PairingCodeInfo
     verify(code: string): boolean
   }
-  queue: ReturnType<typeof createJobQueue>
+  queue: Pick<
+    ReturnType<typeof createJobQueue>,
+    'cancel' | 'get' | 'getSubmission' | 'limits' | 'listJobs' | 'submit'
+  >
   selectPrinter?: (
     trust: TrustRecord,
     signal: AbortSignal,

@@ -11,7 +11,7 @@ import {
   jobOverviewState,
   jobState,
   printerState,
-} from '../renderer/workspace/job-console'
+} from '../renderer/services/job-console'
 
 const waiting: DesktopJob = {
   createdAt: 1000,

@@ -16,18 +16,13 @@ async function checkWorkspaceAccent(page) {
       ['.client-sidebar', '--color-panel'],
       ['.client-sidebar [aria-current="page"]', '--color-accent-soft'],
       ['.overview-card', '--color-panel'],
-      ['.client-quick-upload .t-upload__dragger', '--color-panel-2'],
     ]
     const swatch = document.createElement('span')
     document.body.append(swatch)
     try {
       return elements.every(([selector, token]) => {
         const element = document.querySelector(selector)
-        const highlighted = element?.matches(
-          '.t-upload__dragger:is(:hover, :focus-within)',
-        )
-        swatch.style.backgroundColor =
-          'var(' + (highlighted ? '--color-panel-3' : token) + ')'
+        swatch.style.backgroundColor = `var(${token})`
         return Boolean(
           element &&
           getComputedStyle(element).backgroundColor ===
@@ -62,36 +57,38 @@ async function checkTitlebarStatus(page) {
   })
 }
 
-/** 在实际窗口宽度下校验同一卡片行的尺寸和溢出。 */
-async function checkOverviewGrid(page, columns, workColumns = 2) {
-  await page.waitForFunction(
-    ({ columns: expected, workColumns: expectedWorkColumns }) => {
-      const parent = document.querySelector('.client-overview')
-      const summary = parent?.querySelector('.client-overview__summary')
-      const work = parent?.querySelector('.client-overview__work')
-      if (!parent || !summary || !work) return false
-      const equalRows = (grid) => {
-        const rows = new Map()
-        for (const card of grid.children) {
-          const { height, top } = card.getBoundingClientRect()
-          const first = rows.get(top)
-          if (first !== undefined && Math.abs(first - height) > 1) return false
-          rows.set(top, height)
-        }
-        return true
-      }
-      return (
-        parent.scrollWidth <= parent.clientWidth + 1 &&
-        getComputedStyle(summary).gridTemplateColumns.split(' ').length ===
-          expected &&
-        getComputedStyle(work).gridTemplateColumns.split(' ').length ===
-          expectedWorkColumns &&
-        equalRows(summary) &&
-        equalRows(work)
-      )
-    },
-    { columns, workColumns },
-  )
+/** 校验最近任务撑满工作台，且系统打印机脚注的整块区域可点击。 */
+async function checkOverviewGrid(page, columns) {
+  await page.waitForFunction((expected) => {
+    const parent = document.querySelector('.client-overview')
+    const summary = parent?.querySelector('.client-overview__summary')
+    const recent = parent?.querySelector('[aria-labelledby="overview-recent"]')
+    const footer = summary?.querySelector(
+      '[aria-labelledby="overview-printers"] .t-card__footer',
+    )
+    const refresh = footer?.querySelector('[role=button]')
+    if (!parent || !summary || !recent || !footer || !refresh) return false
+    const rows = new Map()
+    for (const card of summary.children) {
+      const { height, top } = card.getBoundingClientRect()
+      const first = rows.get(top)
+      if (first !== undefined && Math.abs(first - height) > 1) return false
+      rows.set(top, height)
+    }
+    const refreshBounds = refresh.getBoundingClientRect()
+    const footerBounds = footer.getBoundingClientRect()
+    return (
+      parent.scrollWidth <= parent.clientWidth + 1 &&
+      getComputedStyle(summary).gridTemplateColumns.split(' ').length ===
+        expected &&
+      Math.abs(recent.getBoundingClientRect().width - parent.clientWidth) <=
+        1 &&
+      Math.abs(refreshBounds.width - footerBounds.width) <= 1 &&
+      Math.abs(refreshBounds.top - footerBounds.top) <= 1 &&
+      Math.abs(refreshBounds.bottom - footerBounds.bottom) <= 1 &&
+      getComputedStyle(refresh).justifyContent === 'center'
+    )
+  }, columns)
 }
 
 /** 检查每组设置是否为带分隔线的独立行，并验证控件排列。 */
@@ -298,9 +295,12 @@ try {
   ) {
     throw new Error('The overview must not show a next-step card')
   }
-  const quickPrint = window.getByRole('region', { name: '快速打印' })
-  await quickPrint.getByRole('button', { name: '选择模板 JSON 文件' }).waitFor()
-  const templatePicker = quickPrint.locator('input[type=file]')
+  const recentTasks = window.getByRole('region', { name: '最近任务' })
+  const quickPrintAction = recentTasks.getByRole('button', { name: '快速打印' })
+  const fileChooser = window.waitForEvent('filechooser')
+  await quickPrintAction.press('Enter')
+  const chooser = await fileChooser
+  const templatePicker = recentTasks.locator('input[type=file]')
   const quickWizard = window.getByRole('dialog', { name: '快速打印' })
   const inputData = quickWizard.getByRole('textbox', {
     name: '输入数据（JSON）',
@@ -320,12 +320,12 @@ try {
     ],
     version: '1.0',
   })
-  await templatePicker.setInputFiles({
+  await chooser.setFiles({
     buffer: Buffer.from('{broken'),
     mimeType: 'application/json',
     name: 'invalid.json',
   })
-  await quickPrint.getByText('文件不是有效的打印模板 JSON').waitFor()
+  await recentTasks.getByText('文件不是有效的打印模板 JSON').waitFor()
   await app.evaluate(({ BrowserWindow }, id) => {
     BrowserWindow.fromId(id)?.setSize(960, 600)
   }, mainWindowId)
@@ -348,6 +348,107 @@ try {
     )
   })
   await inputData.fill('{"name":"Smoke"}')
+  await quickWizard.getByRole('button', { name: '格式化 JSON' }).click()
+  if ((await inputData.inputValue()) !== '{\n  "name": "Smoke"\n}') {
+    throw new Error('Quick print did not format the JSON object')
+  }
+  const printMode = quickWizard.locator('[aria-label="打印方式"]')
+  await printMode.getByText('静默打印', { exact: true }).click()
+  await quickWizard.getByRole('button', { name: '开始打印' }).waitFor()
+  await printMode.getByText('预览打印', { exact: true }).click()
+  await quickWizard.getByRole('button', { name: '打开打印预览' }).waitFor()
+  async function checkSegmentedField(group, input) {
+    const field = input.locator(
+      'xpath=ancestor::div[contains(@class, "pp__button-input")][1]/*[1]',
+    )
+    const [groupBox, fieldBox, buttons] = await Promise.all([
+      group.boundingBox(),
+      field.boundingBox(),
+      group.locator('.t-radio-button').evaluateAll((nodes) =>
+        nodes.map((node) => {
+          const { right, x, y } = node.getBoundingClientRect()
+          return { right, x, y }
+        }),
+      ),
+    ])
+    if (
+      !groupBox ||
+      !fieldBox ||
+      buttons.length < 2 ||
+      buttons.some(
+        ({ right, y }, index) =>
+          Math.abs(y - buttons[0].y) > 1 ||
+          right > groupBox.x + groupBox.width + 1 ||
+          (index > 0 && buttons[index - 1].right > buttons[index].x + 1),
+      ) ||
+      Math.abs(fieldBox.x - groupBox.x) > 1 ||
+      fieldBox.y <= groupBox.y + groupBox.height
+    ) {
+      throw new Error(
+        `Quick print field is not aligned below a horizontal radio group: ${JSON.stringify({ buttons, fieldBox, groupBox })}`,
+      )
+    }
+    return fieldBox
+  }
+  const pageRange = quickWizard.locator('.t-radio-group[aria-label="页码范围"]')
+  await pageRange.getByText('指定页面', { exact: true }).click()
+  const selectedPages = quickWizard.getByRole('textbox', { name: '指定页码' })
+  await selectedPages.fill('1-3')
+  await quickWizard.getByText('请输入用逗号分隔的页码，例如 1,3,5。').waitFor()
+  const selectedPagesBox = await checkSegmentedField(pageRange, selectedPages)
+  const summary = quickWizard.getByRole('complementary')
+  await summary.getByText(longTemplateName, { exact: true }).waitFor()
+  if (await summary.evaluate((card) => card.scrollWidth > card.clientWidth)) {
+    throw new Error('Quick print summary overflows with a long template name')
+  }
+  const rangeError = quickWizard.locator('.t-alert--error').filter({
+    hasText: '请检查份数、页码范围和缩放比例。',
+  })
+  await rangeError.waitFor()
+  const [summaryBox, errorBox] = await Promise.all([
+    summary.boundingBox(),
+    rangeError.boundingBox(),
+  ])
+  if (
+    !summaryBox ||
+    !errorBox ||
+    errorBox.y <= summaryBox.y + summaryBox.height ||
+    Math.abs(errorBox.x - summaryBox.x) > 1 ||
+    Math.abs(errorBox.width - summaryBox.width) > 1
+  ) {
+    throw new Error('Quick print error is not aligned below the summary card')
+  }
+  await selectedPages.fill('1,3,5')
+  await pageRange.getByText('指定范围', { exact: true }).click()
+  const selectedRanges = quickWizard.getByRole('textbox', { name: '页码范围' })
+  await selectedRanges.fill('1-5,8-10')
+  const selectedRangesBox = await checkSegmentedField(pageRange, selectedRanges)
+  if (Math.abs(selectedPagesBox.width - selectedRangesBox.width) > 1) {
+    throw new Error('Quick print page range inputs have different widths')
+  }
+  await pageRange.getByText('所有页面', { exact: true }).click()
+  await selectedRanges.waitFor({ state: 'hidden' })
+  const scaling = quickWizard.locator('.t-radio-group[aria-label="打印比例"]')
+  await scaling.getByText('自定义比例').click()
+  const percent = quickWizard.locator('input[aria-label="比例（%）"]')
+  await percent.waitFor()
+  await checkSegmentedField(scaling, percent)
+  await scaling.getByText('实际大小').click()
+  await percent.waitFor({ state: 'hidden' })
+  await quickWizard.locator('input[id$="-paper"]').click()
+  await window
+    .locator('.t-select-option:visible')
+    .getByText('A4', { exact: true })
+    .click()
+  await quickWizard
+    .getByRole('complementary')
+    .getByText('A4', { exact: true })
+    .waitFor()
+  await quickWizard.locator('[aria-label="纸张方向"]').getByText('横向').click()
+  await quickWizard
+    .getByRole('complementary')
+    .getByText('横向', { exact: true })
+    .waitFor()
   if ((await window.evaluate(() => window.desktop.listJobs())).length) {
     throw new Error(
       'Picking a template and editing JSON must not submit a print job',
@@ -355,21 +456,17 @@ try {
   }
   await window.keyboard.press('Escape')
   await quickWizard.waitFor({ state: 'hidden' })
-  const resumeDraft = quickPrint.getByRole('button', { name: /继续/ })
-  await window.waitForFunction((name) => {
-    const focused = document.activeElement
-    return (
-      focused?.getAttribute('aria-label')?.includes(name) &&
-      document.documentElement.scrollWidth <= innerWidth
-    )
-  }, longTemplateName)
-  await resumeDraft.press('Enter')
-  if ((await inputData.inputValue()) !== '{"name":"Smoke"}') {
-    throw new Error('Canceling quick print must preserve the JSON draft')
-  }
-  await quickWizard.getByRole('button', { name: '取消' }).click()
-  await quickPrint.getByRole('button', { name: '清空草稿' }).click()
-  await quickPrint.locator('.t-upload__dragger').evaluate((target, source) => {
+  await quickPrintAction.evaluate((action) => {
+    if (
+      document.activeElement !== action ||
+      document.documentElement.scrollWidth > innerWidth
+    ) {
+      throw new Error(
+        'Quick print must restore focus without overflowing the workbench',
+      )
+    }
+  })
+  await recentTasks.evaluate((target, source) => {
     const transfer = new DataTransfer()
     transfer.items.add(
       new File([source], 'dropped.json', { type: 'application/json' }),
@@ -384,11 +481,10 @@ try {
   }, template)
   await quickWizard.waitFor()
   if (await inputData.inputValue()) {
-    throw new Error('Clearing the quick print draft must clear pasted input')
+    throw new Error('A new quick print must start with empty input')
   }
   await quickWizard.getByRole('button', { name: '取消' }).click()
-  await quickPrint.getByText('dropped.json').waitFor()
-  await quickPrint.getByRole('button', { name: '清空草稿' }).click()
+  await quickWizard.waitFor({ state: 'hidden' })
   await app.evaluate(({ BrowserWindow }, id) => {
     BrowserWindow.fromId(id)?.setSize(1440, 900)
     BrowserWindow.fromId(id)?.minimize()
@@ -417,7 +513,7 @@ try {
   await app.evaluate(({ BrowserWindow }, id) => {
     BrowserWindow.fromId(id)?.setSize(960, 600)
   }, mainWindowId)
-  await checkOverviewGrid(window, 2, 2)
+  await checkOverviewGrid(window, 2)
   await checkTitlebarStatus(window)
   await app.evaluate(({ BrowserWindow }, id) => {
     BrowserWindow.fromId(id)?.setSize(1440, 900)
@@ -1132,9 +1228,51 @@ try {
   await window.getByRole('heading', { exact: true, name: '本地服务' }).waitFor()
   const recentTask = window
     .getByRole('region', { name: '最近任务' })
-    .locator('.overview-table__row')
+    .locator('tbody tr')
     .first()
-  await recentTask.press('Enter')
+  await recentTask.waitFor()
+  await recentTask.evaluate((row) => {
+    const tag = row.querySelector('.t-tag')
+    const textWidth = document.createRange()
+    textWidth.selectNodeContents(tag)
+    const padding =
+      parseFloat(getComputedStyle(tag).paddingInlineStart) +
+      parseFloat(getComputedStyle(tag).paddingInlineEnd)
+    if (
+      Math.abs(
+        tag.getBoundingClientRect().width -
+          textWidth.getBoundingClientRect().width -
+          padding,
+      ) > 2
+    ) {
+      throw new Error('Recent job status tag does not fit its text')
+    }
+  })
+  await app.evaluate(({ BrowserWindow }, id) => {
+    BrowserWindow.fromId(id)?.setSize(960, 600)
+  }, mainWindowId)
+  await window.waitForFunction(() => {
+    const content = document.querySelector(
+      '[aria-labelledby="overview-recent"] .t-table__content',
+    )
+    if (
+      !content ||
+      content.scrollWidth <= content.clientWidth ||
+      getComputedStyle(content).scrollbarWidth === 'none'
+    )
+      return false
+    content.scrollLeft = content.scrollWidth
+    return (
+      content.scrollLeft > 0 &&
+      Array.from(content.querySelectorAll('th')).every(
+        (cell) => getComputedStyle(cell).whiteSpace === 'nowrap',
+      )
+    )
+  })
+  await app.evaluate(({ BrowserWindow }, id) => {
+    BrowserWindow.fromId(id)?.setSize(1440, 900)
+  }, mainWindowId)
+  await recentTask.getByRole('cell').nth(1).click()
   await window.locator('#job-details-title').waitFor()
   await window.keyboard.press('Escape')
   await window.locator('.t-drawer').waitFor({ state: 'hidden' })
@@ -1952,19 +2090,22 @@ try {
     await copies.fill('2')
     await copies.press('Tab')
     await confirm.click()
-    const preview = await waitForClientWindow(app, 'print-preview.html')
-    await preview.getByRole('img', { name: '第 1 / 1 页' }).waitFor()
-    const pending = await window.evaluate(async () => window.desktop.listJobs())
-    if (
-      !pending.some(
-        (job) =>
-          job.name === 'Quick print draft' && job.status === 'previewing',
-      )
-    ) {
-      throw new Error('Quick print must wait for preview confirmation')
+    const paper = wizard.getByRole('img', { name: '第 1 / 1 页' })
+    await paper.waitFor()
+    const pending = await window.evaluate(() => window.desktop.listJobs())
+    if (pending.some(({ id }) => !before.has(id))) {
+      throw new Error('Opening the inline preview must not enqueue a job')
     }
-    await preview.getByRole('button', { name: '确认打印' }).click()
-    await quickPrint.getByText('已加入打印队列').waitFor()
+    await wizard.getByRole('button', { name: '返回设置' }).click()
+    if ((await data.inputValue()) !== '{"name":"Smoke"}') {
+      throw new Error(
+        'Returning from preview must preserve print settings and JSON',
+      )
+    }
+    await confirm.click()
+    await paper.waitFor()
+    await wizard.getByRole('button', { name: '确认打印' }).click()
+    await wizard.waitFor({ state: 'hidden' })
     await window.waitForFunction(
       async (ids) => {
         const jobs = await window.desktop.listJobs()

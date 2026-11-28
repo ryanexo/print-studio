@@ -7,6 +7,7 @@ import type {
   ListenerAddress,
   PairingApproval,
   PairingCodeInfo,
+  PreparedPrintPreview,
   PrinterInfo,
   PrinterSelection,
   PrintJob,
@@ -16,6 +17,7 @@ import type {
   WindowAction,
 } from './contracts'
 import type {
+  PageWindowAction,
   WindowMessage,
   WindowOpenRequest,
   WindowState,
@@ -64,6 +66,9 @@ export interface DesktopIpcRequests {
   'preview:confirm': Request<undefined, void>
   'preview:data': Request<undefined, PrintPreviewData>
   'preview:fail': Request<undefined, void>
+  'print:discard-preview': Request<string, void>
+  'print:prepare': Request<PrintRequest, PreparedPrintPreview>
+  'print:submit-preview': Request<string, PrintJob>
   'printers:list': Request<boolean | undefined, PrinterInfo[]>
   'printers:selection': Request<undefined, null | PrinterSelection>
   'printers:selection:complete': Request<
@@ -84,7 +89,7 @@ export interface DesktopIpcRequests {
   'window:get-all': Request<undefined, WindowState[]>
   'window:hide': Request<string, void>
   'window:open': Request<WindowOpenRequest, WindowState>
-  'window:page-action': Request<'close' | 'maximize' | 'minimize', void>
+  'window:page-action': Request<PageWindowAction, void>
   'window:page-data': Request<undefined, Record<string, unknown> | undefined>
   'window:page-send': Request<{ data: unknown; id: string }, void>
   'window:send': Request<{ data: unknown; id: string }, void>

@@ -6,7 +6,7 @@ import {
   SettingsItem,
   SettingsLoadState,
   SettingsSection,
-} from '../renderer/ui'
+} from '../renderer/components'
 
 describe('settings UI', () => {
   it('composes heading actions, bordered content and custom controls', () => {

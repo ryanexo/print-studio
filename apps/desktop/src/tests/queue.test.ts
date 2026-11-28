@@ -112,6 +112,25 @@ describe('print job queue', () => {
     await queue.stop()
   })
 
+  it('submits workspace-reviewed output without rerendering or opening a second preview', async () => {
+    const execute = executor()
+    execute.prepare = vi.fn(execute.prepare)
+    execute.preview = vi.fn(execute.preview)
+    execute.submit = vi.fn(execute.submit)
+    const queue = createJobQueue(repository(), execute)
+    const prepared = { content: 'reviewed PDF', pages: 1, warnings: [] }
+    const reviewed = { ...request(), options: { mode: 'preview' as const } }
+    const job = queue.submitReviewed('desktop', reviewed, prepared)
+    await vi.waitFor(() =>
+      expect(queue.get('desktop', job.id)?.status).toBe('submitted'),
+    )
+    expect(execute.prepare).not.toHaveBeenCalled()
+    expect(execute.preview).not.toHaveBeenCalled()
+    expect(execute.submit).toHaveBeenCalledWith(prepared, reviewed)
+    expect(queue.listDesktop()[0]?.options?.mode).toBe('preview')
+    await queue.stop()
+  })
+
   it('cancels the active preview and never submits its output', async () => {
     const execute = executor()
     execute.preview = vi.fn(
@@ -520,28 +539,36 @@ describe('print job queue', () => {
 
   it('prunes expired terminal content at startup and keeps deduplicating', async () => {
     const memory = repository()
-    const firstQueue = createJobQueue(memory, executor(), {
-      retention: { terminalTtlMs: 50 },
-    })
-    const job = firstQueue.submit('desktop', request())
-    await vi.waitFor(() =>
-      expect(firstQueue.get('desktop', job.id)?.status).toBe('submitted'),
-    )
-    await firstQueue.stop()
+    const clock = vi.spyOn(Date, 'now')
+    const startedAt = Date.now()
+    clock.mockReturnValue(startedAt)
+    try {
+      const firstQueue = createJobQueue(memory, executor(), {
+        retention: { terminalTtlMs: 50 },
+      })
+      const job = firstQueue.submit('desktop', request())
+      await vi.waitFor(() =>
+        expect(firstQueue.get('desktop', job.id)?.status).toBe('submitted'),
+      )
+      await firstQueue.stop()
 
-    const restored = createJobQueue(memory, executor(), {
-      retention: { terminalTtlMs: 50 },
-    })
-    const stored = memory.load()
-    expect(stored).toHaveLength(1)
-    expect(stored[0]?.request).toBeUndefined()
-    expect(stored[0]?.idempotencyKey).toBe('order-1')
-    expect(restored.get('desktop', job.id)).toMatchObject({
-      status: 'submitted',
-    })
-    // 同一去重键在内容剥离后仍返回已处理的快照，不会二次打印。
-    expect(restored.submit('desktop', request()).id).toBe(job.id)
-    await restored.stop()
+      clock.mockReturnValue(startedAt + 50)
+      const restored = createJobQueue(memory, executor(), {
+        retention: { terminalTtlMs: 50 },
+      })
+      const stored = memory.load()
+      expect(stored).toHaveLength(1)
+      expect(stored[0]?.request).toBeUndefined()
+      expect(stored[0]?.idempotencyKey).toBe('order-1')
+      expect(restored.get('desktop', job.id)).toMatchObject({
+        status: 'submitted',
+      })
+      // 同一去重键在内容剥离后仍返回已处理的快照，不会二次打印。
+      expect(restored.submit('desktop', request()).id).toBe(job.id)
+      await restored.stop()
+    } finally {
+      clock.mockRestore()
+    }
   })
 
   it('prunes idle content without losing idempotency or conflicting request checks', async () => {

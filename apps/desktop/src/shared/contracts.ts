@@ -29,6 +29,11 @@ export interface PrintPreviewData {
   settings?: PrintSettings
 }
 
+/** 工作区内预览结果；确认标识绑定到主进程中的排版产物。 */
+export type PreparedPrintPreview =
+  | { error: 'busy' | 'pages' | 'render' }
+  | { id: string; preview: PrintPreviewData; warnings: string[] }
+
 /** 桌面界面正在处理的网页打印机选择。 */
 export interface PrinterSelection {
   account: string
@@ -100,19 +105,10 @@ export interface PairingApproval {
   origin: string
 }
 
-/** 快速打印弹层引用的模板草稿。 */
+/** 快速打印弹层引用的本次模板。 */
 export interface QuickPrintTemplateRef {
   document: NonNullable<PrintRequest['document']>
   name: string
-}
-
-/** 快速打印弹层的最终草稿；submitted 表示已写入队列。 */
-export interface QuickPrintDialogResult {
-  copies: number
-  inputSource: string
-  options?: PrintRequest['options']
-  printerName: string
-  submitted: boolean
 }
 
 /** 工作区模态弹层的内容与请求标识。 */
@@ -143,9 +139,8 @@ export type DesktopDialogRequest =
       id: string
       kind: 'quick-print'
       request: {
-        copies: number
-        inputSource: string
-        options?: PrintRequest['options']
+        discardPreview(id: string): Promise<void>
+        prepare(request: PrintRequest): Promise<PreparedPrintPreview>
         printerName: string
         printers: PrinterInfo[]
         printersStatus: 'loading' | 'ready' | 'unavailable'
@@ -153,14 +148,13 @@ export type DesktopDialogRequest =
           printers: PrinterInfo[]
           printersStatus: 'loading' | 'ready' | 'unavailable'
         }>
-        submit(request: PrintRequest): Promise<DesktopJob>
+        submit(request: PrintRequest, previewId?: string): Promise<PrintJob>
         template: QuickPrintTemplateRef
       }
     }
 
 /** 模态窗口的确认结果；关闭或取消时为 null。 */
-export type DesktopDialogResult =
-  ListenerAddress | null | QuickPrintDialogResult | string | true
+export type DesktopDialogResult = ListenerAddress | null | string | true
 
 /** 窗口和文本编辑操作。 */
 export type WindowAction =
@@ -217,6 +211,7 @@ export interface DesktopApi {
   configure(config: ConnectionConfig): Promise<null | ServerInfo>
   /** 生成一次性配对码并替换旧码；用于「连接与配对」展示。 */
   createPairing(): Promise<PairingCodeInfo>
+  discardPrintPreview(id: string): Promise<void>
   getGeneralPreferences(): Promise<GeneralPreferences>
   getPairingApproval(): Promise<null | PairingApproval>
   getPrinterSelection(): Promise<null | PrinterSelection>
@@ -236,6 +231,7 @@ export interface DesktopApi {
   onServerChanged(listener: () => void): () => void
   onThemeChanged(listener: (mode: DesktopThemeMode) => void): () => void
   openLogDirectory(): Promise<void>
+  preparePrint(request: PrintRequest): Promise<PreparedPrintPreview>
   reconnect(): Promise<ServerInfo>
   removeJob(id: string): Promise<boolean>
   revokeTrust(id: string): Promise<void>
@@ -249,6 +245,7 @@ export interface DesktopApi {
   setPrintPreferences(value: PrintPreferences): Promise<PrintPreferences>
   setTheme(mode: DesktopThemeMode): Promise<void>
   submit(request: PrintRequest): Promise<PrintJob>
+  submitPrintPreview(id: string): Promise<PrintJob>
   /** 不传端点时测试当前监听；传入新端点时测试其绑定能力。 */
   testListener(address?: ListenerAddress): Promise<boolean>
 }
@@ -258,6 +255,6 @@ declare global {
   interface Window {
     desktop: DesktopApi
     interaction: InteractionApi
-    interactionPage: InteractionPageApi
+    interactionPage?: InteractionPageApi
   }
 }

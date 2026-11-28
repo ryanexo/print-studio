@@ -1,0 +1,124 @@
+import type { Ref } from 'vue'
+
+import { nextTick, ref } from 'vue'
+
+import type { DesktopDialogRequest } from '@/shared/contracts'
+
+import type { WorkspaceCommandId } from '../../services/commands'
+import type { WorkspaceSearchTarget } from '../../services/search'
+import type { useDesktopWorkspace } from '../use-desktop-workspace'
+
+import { workspaceCommands } from '../../services/commands'
+
+/** 管理命令面板的显示、焦点恢复及搜索结果跳转。 */
+export function useWorkspaceCommandPalette(options: {
+  dialogRequest: Readonly<Ref<DesktopDialogRequest | undefined>>
+  invokeCommand: (id: WorkspaceCommandId) => Promise<void>
+  isDeveloper: () => boolean
+  workspace: Pick<
+    ReturnType<typeof useDesktopWorkspace>,
+    'printers' | 'refreshLogs' | 'requestedJobId' | 'run' | 'selectedPrinter'
+  >
+}) {
+  const { dialogRequest, workspace } = options
+  const { run } = workspace
+  const commandPaletteOpen = ref(false)
+  const recentCommands = ref<WorkspaceCommandId[]>([])
+  let paletteTrigger: HTMLElement | null = null
+
+  /** 打开全局命令面板，并记录关闭时需要恢复的焦点。 */
+  function openPalette(): void {
+    if (commandPaletteOpen.value) {
+      return
+    }
+    paletteTrigger =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null
+    commandPaletteOpen.value = true
+    void run(workspace.refreshLogs)
+  }
+
+  async function selectSearchResult(
+    target: WorkspaceSearchTarget,
+  ): Promise<void> {
+    closePalette()
+    const action = {
+      job: 'jobs',
+      log: 'logs',
+      printer: 'printers',
+      trust: 'connection',
+    } as const
+    await run(() => options.invokeCommand(action[target.kind]))
+    if (target.kind === 'job') {
+      workspace.requestedJobId.value = target.value
+      return
+    }
+    if (
+      target.kind === 'printer' &&
+      workspace.printers.value.some((printer) => printer.name === target.value)
+    ) {
+      workspace.selectedPrinter.value = target.value
+    }
+    await nextTick()
+    const element = Array.from(
+      document.querySelectorAll<HTMLElement>('[data-search-kind]'),
+    ).find((entry) => {
+      return (
+        entry.dataset.searchKind === target.kind &&
+        entry.dataset.searchValue === target.value
+      )
+    })
+    element?.scrollIntoView({ block: 'center' })
+    element?.focus({ preventScroll: true })
+  }
+  function closePalette(): void {
+    if (!commandPaletteOpen.value) {
+      return
+    }
+    commandPaletteOpen.value = false
+    const trigger = paletteTrigger
+    paletteTrigger = null
+    void nextTick(() => {
+      if (!commandPaletteOpen.value && !dialogRequest.value) {
+        trigger?.focus({ preventScroll: true })
+      }
+    })
+  }
+  /** 将焦点所有权交给弹层，避免面板在关闭时抢回焦点。 */
+  function yieldFocusToDialog(): HTMLElement | undefined {
+    const focused = document.activeElement
+    const trigger =
+      paletteTrigger ?? (focused instanceof HTMLElement ? focused : undefined)
+    commandPaletteOpen.value = false
+    paletteTrigger = null
+    return trigger
+  }
+
+  /** 统一校验命令入口并记录面板内最近选择。 */
+  async function executeCommand(commandId: WorkspaceCommandId): Promise<void> {
+    const command = workspaceCommands.find((entry) => entry.id === commandId)
+    if (!command || (command.developer && !options.isDeveloper())) {
+      return
+    }
+    if (commandPaletteOpen.value) {
+      recentCommands.value = [
+        commandId,
+        ...recentCommands.value.filter((id) => id !== commandId),
+      ].slice(0, 5)
+      closePalette()
+      await nextTick()
+    }
+    await run(() => options.invokeCommand(commandId))
+  }
+
+  return {
+    closePalette,
+    commandPaletteOpen,
+    executeCommand,
+    openPalette,
+    recentCommands,
+    selectSearchResult,
+    yieldFocusToDialog,
+  }
+}

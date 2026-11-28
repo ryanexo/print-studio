@@ -1,8 +1,8 @@
 import { createApp } from 'vue'
 
+import App from '../layouts/workspace-app.vue'
 import { desktopI18n } from '../locales/runtime'
-import App from '../workspace/components/workspace-app.vue'
-import { createWorkspaceRouter } from '../workspace/routes'
+import { createWorkspaceRouter } from '../router'
 import '../styles/style.css'
 
 const router = createWorkspaceRouter()
