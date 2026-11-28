@@ -1,10 +1,12 @@
 import type {
   OpenTransport,
   TextTransport,
+  TransportClose,
   TransportListener,
 } from '../../transport/types.ts'
 
-import { fromCloseCode, toCloseCode } from '../close-codes.ts'
+import { exceedsByteLimit } from '../../transport/utf8.ts'
+import { fromCloseCode } from '../close-codes.ts'
 
 /**
  * 创建基于浏览器 `WebSocket` 的传输打开器。
@@ -46,100 +48,74 @@ function openWebSocket(
     }
     const socket = new WebSocket(url)
     let listener: TransportListener | undefined
-    let settled = false
+    let opened = false
+    let finished = false
+    const timeout = setTimeout(
+      () => finish(new Error('WebSocket open timed out')),
+      timeoutMs,
+    )
 
-    const timeout = setTimeout(() => {
-      cleanup(new Error('WebSocket open timed out'))
-    }, timeoutMs)
-
-    function cleanup(error?: Error): void {
-      if (settled) {
-        return
-      }
-      settled = true
+    function finish(error?: Error, reason?: TransportClose): void {
+      if (finished) return
+      finished = true
       clearTimeout(timeout)
+      signal.removeEventListener('abort', abort)
       socket.onopen = null
       socket.onerror = null
       socket.onclose = null
       socket.onmessage = null
-      try {
-        socket.close()
-      } catch {
-        // 已关闭的 socket 关闭操作无效。
-      }
-      if (error) {
-        reject(error)
-      }
+      // 浏览器仅允许应用主动使用 1000 或自定义关闭码。关闭原因交给本地订阅者。
+      socket.close()
+      if (opened) listener?.close(reason)
+      else reject(error ?? new Error('WebSocket closed before open'))
+      listener = undefined
     }
-
+    const abort = () => finish(new Error('Open aborted'))
+    signal.addEventListener('abort', abort, { once: true })
+    socket.onerror = () =>
+      finish(new Error('WebSocket failed'), {
+        kind: 'internal',
+        message: 'transport error',
+      })
+    socket.onclose = (event) =>
+      finish(
+        new Error(`WebSocket closed before open (code ${event.code})`),
+        fromCloseCode(event.code, event.reason),
+      )
     socket.onopen = () => {
-      if (settled) {
-        return
-      }
-      settled = true
+      opened = true
       clearTimeout(timeout)
       socket.onmessage = (event) => {
-        if (typeof event.data === 'string') {
-          listener?.message(event.data)
-          return
-        }
-        listener?.close({
-          kind: 'protocol',
-          message: 'binary frames unsupported',
-        })
-        socket.close(1003, 'binary frames unsupported')
+        if (typeof event.data === 'string') listener?.message(event.data)
+        else
+          finish(undefined, {
+            kind: 'protocol',
+            message: 'binary frames unsupported',
+          })
       }
-      socket.onclose = (event) => {
-        listener?.close(fromCloseCode(event.code, event.reason))
-      }
-      socket.onerror = () => {
-        listener?.close({ kind: 'internal', message: 'transport error' })
-      }
-      const transport: TextTransport = {
+      resolve({
         close(reason) {
-          const mapped = toCloseCode(reason)
-          try {
-            socket.close(mapped.code, mapped.reasonText)
-          } catch {
-            // 已关闭的 socket 关闭操作无效。
-          }
+          finish(undefined, reason)
         },
         send(text) {
-          if (socket.readyState !== WebSocket.OPEN)
+          if (finished || socket.readyState !== WebSocket.OPEN)
             throw new Error('WebSocket is not open')
           if (
-            socket.bufferedAmount + new TextEncoder().encode(text).length >
-            maxSendBufferBytes
+            exceedsByteLimit(text, maxSendBufferBytes - socket.bufferedAmount)
           ) {
-            socket.close(1008, 'send buffer limit')
+            finish(undefined, { kind: 'policy', message: 'send buffer limit' })
             throw new Error('WebSocket send buffer limit reached')
           }
           socket.send(text)
         },
         subscribe(subscribed) {
+          if (finished) throw new Error('WebSocket is closed')
           listener = subscribed
           return () => {
-            if (listener === subscribed) {
-              listener = undefined
-            }
+            if (listener === subscribed) listener = undefined
           }
         },
-      }
-      signal.addEventListener('abort', () => transport.close(), { once: true })
-      resolve(transport)
+      })
     }
-    socket.onerror = () => {
-      cleanup(new Error('WebSocket failed to open'))
-    }
-    socket.onclose = (event) => {
-      cleanup(new Error(`WebSocket closed before open (code ${event.code})`))
-    }
-    signal.addEventListener(
-      'abort',
-      () => {
-        cleanup(new Error('Open aborted'))
-      },
-      { once: true },
-    )
   })
 }

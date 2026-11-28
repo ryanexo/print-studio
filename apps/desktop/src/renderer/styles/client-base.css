@@ -203,18 +203,36 @@ body {
 }
 
 :root .t-alert {
-  align-items: flex-start;
+  align-items: stretch;
   gap: 10px;
   padding: 8px 12px;
 }
 
+/* 图标随内容高度居中，与文案和操作按钮共享同一中线。 */
 :root .t-alert__icon {
+  align-items: center;
+  display: flex;
   font-size: 16px;
-  line-height: var(--td-line-height-body-medium);
 }
 
+/* 文案与操作按钮共享一行基线：按钮随文案垂直居中，长文案换行后按钮跟随。 */
 :root .t-alert__message {
-  gap: 10px;
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 10px;
+  row-gap: 2px;
+  min-width: 0;
+}
+
+:root .t-alert__description {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+:root .t-alert__operation {
+  padding: 0;
 }
 
 :where(button, a[href], select, summary, [role='tab']):focus-visible:not(

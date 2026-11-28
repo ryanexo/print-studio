@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  percentValid,
   printFormValues,
+  rangesValid,
   readPrintForm,
 } from '../renderer/dialogs/print-parameters'
 import {
@@ -150,5 +152,18 @@ describe('quick print parameters', () => {
       ],
     )
     expect(() => readPrintForm({ ...draft, ranges: '3-' })).toThrow()
+  })
+
+  it('marks range and percent drafts as invalid before submission', () => {
+    expect(rangesValid('1-3, 5')).toBe(true)
+    expect(rangesValid('3-1')).toBe(false)
+    expect(rangesValid('2-99, x')).toBe(false)
+    expect(rangesValid('')).toBe(false)
+    expect(percentValid(100)).toBe(true)
+    expect(percentValid(10)).toBe(true)
+    expect(percentValid(200)).toBe(true)
+    expect(percentValid(9)).toBe(false)
+    expect(percentValid(201)).toBe(false)
+    expect(percentValid(12.5)).toBe(false)
   })
 })

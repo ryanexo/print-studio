@@ -2,17 +2,11 @@ import type {
   PrintPageRange,
   PrintSettings,
 } from '@printstack/print-client/contracts'
-import type { SFormSchema, SFormValues } from '@printstack/print-studio/ui'
+import type { SFormValues } from '@printstack/print-studio/ui'
 
-import {
-  paperNames,
-  parsePrintSettings,
-} from '@printstack/print-client/contracts'
+import { parsePrintSettings } from '@printstack/print-client/contracts'
 
-import {
-  formatPageRanges,
-  settingLabel,
-} from '../workspace/print-settings-labels'
+import { formatPageRanges } from '../workspace/print-settings-labels'
 
 /** 以协议默认值填充编辑表单；纸张和方向仍允许沿用源文档。 */
 export function printFormValues(settings?: PrintSettings): SFormValues {
@@ -39,7 +33,7 @@ export function printFormValues(settings?: PrintSettings): SFormValues {
 }
 
 /** 解析逗号分隔的单页和闭区间，端点校验统一交给协议。 */
-function readRanges(value: unknown): PrintPageRange[] {
+export function readRanges(value: unknown): PrintPageRange[] {
   if (typeof value !== 'string') {
     throw new Error('Invalid print page ranges')
   }
@@ -78,94 +72,27 @@ export function readPrintForm(values: SFormValues): PrintSettings {
   })
 }
 
-/** 组装具有相同布局和本地化规则的选择字段。 */
-function choice(
-  field: string,
-  labels: string,
-  values: readonly string[],
-  disabled: boolean,
-): SFormSchema[number] {
-  return {
-    field,
-    label: settingLabel(field),
-    props: {
-      disabled,
-      options: values.map((value) => {
-        return { label: settingLabel(`${labels}.${value}`), value }
-      }),
-    },
-    type: 'select',
+/** 页码范围草稿的格式校验，供表单即时标注错误。 */
+export function rangesValid(value: string): boolean {
+  try {
+    const ranges = readRanges(value)
+    return ranges.every(
+      ({ from, to }) =>
+        Number.isSafeInteger(from) &&
+        Number.isSafeInteger(to) &&
+        from >= 1 &&
+        from <= to,
+    )
+  } catch {
+    return false
   }
 }
 
-/** 复用客户端 Schema 表单；页码与百分比字段随所选方式出现。 */
-export function printFormSchema(
-  values: SFormValues,
-  disabled: boolean,
-): SFormSchema {
-  const fields: SFormSchema = [
-    choice('color', 'colorModes', ['colorPrint', 'grayscale'], disabled),
-    choice('rangeMode', 'rangeModes', ['all', 'single', 'ranges'], disabled),
-  ]
-  if (values.rangeMode === 'single') {
-    fields.push({
-      field: 'single',
-      label: settingLabel('single'),
-      props: { disabled, min: 1 },
-      type: 'inputNumber',
-    })
-  } else if (values.rangeMode === 'ranges') {
-    fields.push({
-      field: 'ranges',
-      label: settingLabel('ranges'),
-      props: { disabled, placeholder: '1-3, 5' },
-      type: 'input',
-    })
-  }
-  fields.push(
-    choice('parity', 'parityModes', ['all', 'odd', 'even'], disabled),
-    choice(
-      'scaling',
-      'scalingModes',
-      ['fit', 'actual', 'shrink', 'custom'],
-      disabled,
-    ),
+/** 自定义比例必须在协议允许的整数区间内。 */
+export function percentValid(value: unknown): boolean {
+  return (
+    Number.isInteger(Number(value)) &&
+    Number(value) >= 10 &&
+    Number(value) <= 200
   )
-  if (values.scaling === 'custom') {
-    fields.push({
-      field: 'percent',
-      label: settingLabel('percent'),
-      props: { disabled, max: 200, min: 10 },
-      type: 'inputNumber',
-    })
-  }
-  fields.push(
-    choice(
-      'duplex',
-      'duplexModes',
-      ['none', 'long-edge', 'short-edge'],
-      disabled,
-    ),
-    {
-      field: 'paperName',
-      label: settingLabel('paper'),
-      props: {
-        disabled,
-        options: [
-          { label: settingLabel('sourcePaper'), value: 'source' },
-          ...paperNames.map((value) => {
-            return { label: value, value }
-          }),
-        ],
-      },
-      type: 'select',
-    },
-    choice(
-      'orientation',
-      'orientations',
-      ['source', 'portrait', 'landscape'],
-      disabled,
-    ),
-  )
-  return fields
 }

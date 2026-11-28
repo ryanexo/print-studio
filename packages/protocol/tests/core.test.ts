@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { ExtensionContract } from '../src/protocol/contract.ts'
 
@@ -22,6 +22,10 @@ const ext: ExtensionContract = {
   },
   version: 1,
 }
+
+afterEach(() => {
+  vi.useRealTimers()
+})
 
 function setup() {
   const server = new ProtocolServer({
@@ -90,6 +94,30 @@ describe('registered protocol extensions', () => {
       server.close()
     }
   })
+
+  it.each([true, false, undefined])(
+    'delivers retryable=%s with the remote error',
+    async (retryable) => {
+      const { client, server } = setup()
+      server.registerExtension(ext, {
+        'demo.echo': () => {
+          throw new ProtocolError('HOST_BUSY', 'busy', 42, retryable)
+        },
+        'demo.slow': async () => ({}),
+      })
+      try {
+        await client.connect()
+        await expect(client.request('demo.echo', {})).rejects.toMatchObject({
+          code: 'HOST_BUSY',
+          retryable,
+          retryAfterMs: 42,
+        })
+      } finally {
+        client.close()
+        server.close()
+      }
+    },
+  )
 
   it('negotiates, validates and dispatches to host and emits events', async () => {
     const { client, server } = setup()
@@ -230,21 +258,30 @@ describe('registered protocol extensions', () => {
   })
 
   it('keeps a global slot while an aborted host handler is still running', async () => {
-    let finish: (() => void) | undefined
+    const started = Promise.withResolvers<AbortSignal>()
+    const released = Promise.withResolvers<void>()
+    const held = Promise.withResolvers<object>()
     const server = new ProtocolServer({
       allowUnauthenticated: true,
       limits: { maxGlobalInFlightRequests: 1 },
     })
     server.registerExtension(ext, {
       'demo.echo': async (v) => v,
-      'demo.slow': async () =>
-        new Promise((resolve) => {
-          finish = () => resolve({})
-        }),
+      'demo.slow': async (_value, context) => {
+        started.resolve(context.signal)
+        return held.promise
+      },
     })
     const open = async () => {
       const pair = createLoopbackPair()
-      server.handleConnection(pair.server)
+      server.handleConnection({
+        ...pair.server,
+        send(text) {
+          pair.server.send(text)
+          if (JSON.parse(text).error?.code === 'REQUEST_CANCELLED')
+            released.resolve()
+        },
+      })
       return pair.client
     }
     const one = new ProtocolClient({ extensions: [ext], open })
@@ -253,14 +290,15 @@ describe('registered protocol extensions', () => {
     await two.connect()
     const controller = new AbortController()
     const pending = one.request('demo.slow', {}, { signal: controller.signal })
-    await new Promise((resolve) => setTimeout(resolve, 0))
+    const signal = await started.promise
     controller.abort()
+    expect(signal.aborted).toBe(true)
     await expect(pending).rejects.toMatchObject({ code: 'REQUEST_CANCELLED' })
     await expect(two.request('demo.echo', {})).rejects.toMatchObject({
       code: 'SERVER_BUSY',
     })
-    finish?.()
-    await new Promise((resolve) => setTimeout(resolve, 0))
+    held.resolve({})
+    await released.promise
     expect(await two.request('demo.echo', { ok: true })).toEqual({ ok: true })
     one.close()
     two.close()
@@ -268,13 +306,17 @@ describe('registered protocol extensions', () => {
   })
 
   it('isolates a saturated method while other methods and new handshakes work', async () => {
+    const started = Promise.withResolvers<void>()
     const server = new ProtocolServer({
       allowUnauthenticated: true,
       limits: { maxGlobalInFlightRequests: 4, maxMethodInFlightRequests: 1 },
     })
     server.registerExtension(ext, {
       'demo.echo': async (v) => v,
-      'demo.slow': async () => new Promise(() => {}),
+      'demo.slow': async () => {
+        started.resolve()
+        return new Promise(() => {})
+      },
     })
     const open = async () => {
       const pair = createLoopbackPair()
@@ -285,7 +327,7 @@ describe('registered protocol extensions', () => {
     const b = new ProtocolClient({ extensions: [ext], open })
     await a.connect()
     const pending = a.request('demo.slow', {})
-    await new Promise((resolve) => setTimeout(resolve, 0))
+    await started.promise
     await b.connect()
     expect(await b.request('demo.echo', { ok: true })).toEqual({ ok: true })
     await expect(b.request('demo.slow', {})).rejects.toMatchObject({
@@ -305,6 +347,9 @@ describe('registered protocol extensions', () => {
     })
     let connection: ReturnType<ProtocolServer['handleConnection']>
     const client = new ProtocolClient({
+      diagnostics: () => {
+        throw new Error('diagnostics failed')
+      },
       extensions: [ext],
       open: async () => {
         const pair = createLoopbackPair()
@@ -313,10 +358,16 @@ describe('registered protocol extensions', () => {
       },
     })
     const received: unknown[] = []
+    client.onEvent('demo.changed', () => {
+      throw new Error('listener failed')
+    })
     client.onEvent('demo.changed', (value) => received.push(value))
     await client.connect()
     connection?.emit('demo.changed', { value: 7 })
     expect(received).toEqual([{ value: 7 }])
+    server.disconnectPrincipal('local')
+    expect(client.currentState).toBe('closed')
+    expect(() => connection?.emit('demo.changed', {})).toThrow()
     client.close()
     server.close()
   })
@@ -349,12 +400,15 @@ describe('registered protocol extensions', () => {
   })
 
   it('reconnects without replaying an interrupted request', async () => {
+    vi.useFakeTimers()
+    const started = Promise.withResolvers<void>()
     let executions = 0
     const server = new ProtocolServer({ allowUnauthenticated: true })
     server.registerExtension(ext, {
       'demo.echo': async (value) => value,
       'demo.slow': async () => {
         executions++
+        started.resolve()
         return new Promise(() => {})
       },
     })
@@ -372,10 +426,10 @@ describe('registered protocol extensions', () => {
     })
     await client.connect()
     const pending = client.request('demo.slow', {})
-    await new Promise((resolve) => setTimeout(resolve, 0))
+    await started.promise
     current?.disconnect()
     await expect(pending).rejects.toMatchObject({ code: 'CLOSED' })
-    await new Promise((resolve) => setTimeout(resolve, 30))
+    await vi.advanceTimersByTimeAsync(5)
     expect(client.currentState).toBe('ready')
     expect(executions).toBe(1)
     expect(await client.request('demo.echo', { reconnected: true })).toEqual({

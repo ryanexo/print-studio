@@ -54,6 +54,6 @@ const result = await client.request('print.jobs.submit', {
 })
 ```
 
-默认拒绝未允许的 Origin；没有认证钩子时必须显式设置 `allowUnauthenticated: true`。断线和请求超时不代表业务未执行，自动重连不会重放业务请求。
+默认拒绝未允许的 Origin；没有认证钩子时必须显式设置 `allowUnauthenticated: true`。断线和请求超时不代表业务未执行，自动重连不会重放业务请求。宿主可通过 `ProtocolError` 的 `retryable` 和 `retryAfterMs` 向调用方提供重试建议。
 
 完整契约及限制见 [docs/README.md](docs/README.md)。

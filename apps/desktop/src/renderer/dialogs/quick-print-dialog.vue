@@ -3,7 +3,7 @@ import type { PrintSettings } from '@printstack/print-client/contracts'
 
 import { DEFAULT_PRINT_LIMITS } from '@printstack/print-client/contracts'
 import { v7 as uuidv7 } from 'uuid'
-import { computed, ref, watch } from 'vue'
+import { computed, ref } from 'vue'
 
 import type {
   DesktopDialogRequest,
@@ -11,13 +11,8 @@ import type {
 } from '@/shared/contracts'
 
 import { trans } from '@/renderer/locales/runtime'
-import { ClientForm } from '@/renderer/ui'
 import { vInputAttributes } from '@/renderer/ui/control-accessibility'
-import { isListedPrinter, printerState } from '@/renderer/workspace/job-console'
-import {
-  describePrintSettings,
-  settingLabel,
-} from '@/renderer/workspace/print-settings-labels'
+import { isListedPrinter } from '@/renderer/workspace/job-console'
 import {
   parseQuickPrintInput,
   quickPrintRequest,
@@ -25,23 +20,16 @@ import {
 } from '@/renderer/workspace/quick-print'
 
 import ClientDialog from './client-dialog.vue'
-import {
-  printFormSchema,
-  printFormValues,
-  readPrintForm,
-} from './print-parameters'
+import { printFormValues, readPrintForm } from './print-parameters'
+import PrintParametersForm from './print-parameters-form.vue'
 
-/** 以「输入数据 → 打印参数 → 确认打印」分步引导完成快速打印。 */
+/** 单屏完成快速打印：左侧输入数据与打印参数，右侧实时摘要生效结果。 */
 const props = defineProps<{
   request: Extract<DesktopDialogRequest, { kind: 'quick-print' }>['request']
 }>()
 const emit = defineEmits<{
   complete: [result: QuickPrintDialogResult]
 }>()
-const step = ref(0)
-const inputLabel = ref<HTMLElement>()
-const parametersHeading = ref<HTMLElement>()
-const summaryHeading = ref<HTMLElement>()
 const inputExample = '{"name": "Sample"}'
 const inputSource = ref(props.request.inputSource)
 const inputError = ref('')
@@ -63,19 +51,6 @@ const inputValid = computed(() => {
     return false
   }
 })
-const printerOptions = computed(() =>
-  printers.value.map((printer) => {
-    const state = printerState(printer, true)
-    const name = printer.displayName || printer.name
-    return {
-      label:
-        state === 'available'
-          ? name
-          : `${name} · ${trans(`client.jobs.device.${state}`)}`,
-      value: printer.name,
-    }
-  }),
-)
 const printerListed = computed(() =>
   isListedPrinter(
     printerName.value,
@@ -90,7 +65,6 @@ const validCopies = computed(
     Number(copies.value) <= DEFAULT_PRINT_LIMITS.maxCopies,
 )
 const busy = computed(() => submitting.value || refreshing.value)
-const schema = computed(() => printFormSchema(values.value, submitting.value))
 const settings = computed<PrintSettings | undefined>(() => {
   try {
     return readPrintForm(values.value)
@@ -98,21 +72,16 @@ const settings = computed<PrintSettings | undefined>(() => {
     return undefined
   }
 })
-const parameters = computed(() => describePrintSettings(settings.value))
-const canAdvance = computed(() => {
-  if (step.value === 0) {
-    return inputValid.value
-  }
-  return (
-    printerListed.value && validCopies.value && settings.value !== undefined
-  )
-})
+const canSubmit = computed(
+  () =>
+    inputValid.value &&
+    printerListed.value &&
+    validCopies.value &&
+    settings.value !== undefined,
+)
 const confirmLabel = computed(() => {
   if (submitting.value) {
     return trans('client.quickPrint.submitting')
-  }
-  if (step.value < 2) {
-    return trans('client.quickPrint.next')
   }
   return trans(
     settings.value?.mode === 'silent'
@@ -120,37 +89,6 @@ const confirmLabel = computed(() => {
       : 'client.quickPrint.openPreview',
   )
 })
-const printerLabel = computed(() => {
-  const printer = printers.value.find(({ name }) => name === printerName.value)
-  return printer?.displayName || printer?.name || printerName.value
-})
-const inputPreview = computed(() => {
-  try {
-    return JSON.stringify(parseQuickPrintInput(inputSource.value), null, 2)
-  } catch {
-    return inputSource.value
-  }
-})
-
-// 每步的内容重新挂载后，将焦点移到当前步骤的入口。
-watch(
-  step,
-  (current) => {
-    if (current === 0) {
-      focusInput()
-    } else if (current === 1) {
-      parametersHeading.value?.focus()
-    } else {
-      summaryHeading.value?.focus()
-    }
-  },
-  { flush: 'post' },
-)
-
-/** 聚焦已显示的数据输入框。 */
-function focusInput(): void {
-  inputLabel.value?.parentElement?.querySelector('textarea')?.focus()
-}
 
 /** 失焦或修改后校验输入数据；留空时不提示，等待继续输入。 */
 function validateInput(): void {
@@ -164,26 +102,6 @@ function validateInput(): void {
   } catch {
     inputError.value = trans('client.quickPrint.invalidInput')
   }
-}
-
-/** 上一步返回编辑，不改动已填内容。 */
-function previous(): void {
-  if (step.value > 0 && !busy.value) {
-    error.value = ''
-    step.value--
-  }
-}
-
-/** 下一步推进引导；最后一步确认提交。 */
-function advance(): void {
-  if (!canAdvance.value || busy.value) {
-    return
-  }
-  if (step.value < 2) {
-    step.value++
-    return
-  }
-  void submit()
 }
 
 /** 手动刷新打印机；失败时保留当前列表并在消息中说明。 */
@@ -204,7 +122,7 @@ async function refreshDevices(): Promise<void> {
 /** 相同草稿和参数重试时保留去重键。 */
 async function submit(): Promise<void> {
   const printSettings = settings.value
-  if (!printSettings || !canAdvance.value || submitting.value) {
+  if (!printSettings || !canSubmit.value || submitting.value) {
     return
   }
   error.value = ''
@@ -267,212 +185,86 @@ function cancel(): void {
 
 <template>
   <client-dialog
-    :actions="
-      step > 0
-        ? [
-            {
-              id: 'prev',
-              text: trans('client.quickPrint.previous'),
-              variant: 'outline',
-              disabled: busy,
-            },
-          ]
-        : []
-    "
     :cancel-label="trans('client.selection.cancel')"
     :cancel-disabled="submitting"
-    :confirm-disabled="!canAdvance || busy"
+    :confirm-disabled="!canSubmit || busy"
     :confirm-label="confirmLabel"
     :confirm-loading="submitting"
-    :title="trans('client.quickPrint.dialogTitle')"
-    @action="previous"
+    :title="trans('client.quickPrint.title')"
+    wide
     @cancel="cancel"
-    @confirm="advance"
+    @confirm="submit"
   >
     <div class="qp-dialog">
-      <t-steps :current="step">
-        <t-step-item :title="trans('client.quickPrint.stepInput')" />
-        <t-step-item :title="trans('client.quickPrint.stepParams')" />
-        <t-step-item :title="trans('client.quickPrint.stepConfirm')" />
-      </t-steps>
       <t-alert v-if="error" role="alert" theme="error" :message="error" />
-      <div v-if="step === 0" class="grid gap-2">
-        <label ref="inputLabel" for="client-quick-input" class="font-medium">
-          {{ trans('client.quickPrint.input') }}
-        </label>
-        <t-textarea
-          v-model="inputSource"
-          v-input-attributes="{
-            id: 'client-quick-input',
-            'aria-invalid': inputError ? 'true' : undefined,
-            'aria-describedby': 'client-quick-input-hint',
-          }"
-          :autosize="{ minRows: 4, maxRows: 8 }"
-          :status="inputError ? 'error' : 'default'"
-          :placeholder="inputExample"
-          @change="validateInput"
-          @blur="validateInput"
-        />
-        <p
-          id="client-quick-input-hint"
-          class="m-0 text-sm"
-          :class="inputError ? 'text-danger' : 'text-ink-dim'"
-          aria-live="polite"
-        >
-          {{
-            inputError || trans('client.quickPrint.inputHint', { empty: '{}' })
-          }}
-        </p>
-      </div>
-      <div v-else-if="step === 1" class="grid min-w-0 gap-4">
-        <h3 ref="parametersHeading" class="sr-only" tabindex="-1">
-          {{ trans('client.quickPrint.stepParams') }}
-        </h3>
-        <t-alert
-          v-if="printersStatus !== 'ready' || !printers.length"
-          theme="warning"
-          :message="
-            trans(
-              printersStatus === 'ready'
-                ? 'client.devices.empty'
-                : 'client.jobs.printersUnavailable',
-            )
-          "
-        >
-          <template #operation>
-            <t-button
-              :loading="refreshing"
-              variant="text"
-              @click="refreshDevices"
+      <print-parameters-form
+        v-model:copies="copies"
+        v-model:printer-name="printerName"
+        v-model:values="values"
+        :disabled="submitting"
+        :printers="printers"
+        :printers-status="printersStatus"
+        :refreshing="refreshing"
+        :template-name="props.request.template.name"
+        :template-pages="props.request.template.document.pages.length"
+        @refresh="refreshDevices"
+      >
+        <template #prepend>
+          <section class="qp-dialog__input">
+            <label class="qp-dialog__title" for="client-quick-input">
+              {{ trans('client.quickPrint.input') }}
+            </label>
+            <t-textarea
+              v-model="inputSource"
+              v-input-attributes="{
+                id: 'client-quick-input',
+                'aria-invalid': inputError ? 'true' : undefined,
+                'aria-describedby': 'client-quick-input-hint',
+              }"
+              :autosize="{ minRows: 3, maxRows: 6 }"
+              :disabled="submitting"
+              :status="inputError ? 'error' : 'default'"
+              :placeholder="inputExample"
+              @change="validateInput"
+              @blur="validateInput"
+            />
+            <p
+              id="client-quick-input-hint"
+              class="m-0 text-sm"
+              :class="inputError ? 'text-danger' : 'text-ink-dim'"
+              aria-live="polite"
             >
-              {{ trans('client.printers.refresh') }}
-            </t-button>
-          </template>
-        </t-alert>
-        <div class="qp-dialog__fields">
-          <div class="grid min-w-0 gap-1">
-            <label for="client-quick-printer" class="font-medium">
-              {{ trans('client.jobs.printer') }}
-            </label>
-            <t-select
-              v-model="printerName"
-              v-input-attributes="{ id: 'client-quick-printer' }"
-              :options="printerOptions"
-              :disabled="printersStatus !== 'ready'"
-              :placeholder="trans('client.quickPrint.printer')"
-            />
-          </div>
-          <div class="grid min-w-0 gap-1">
-            <label for="client-quick-copies" class="font-medium">
-              {{ trans('client.quickPrint.copies') }}
-            </label>
-            <t-input-number
-              v-model="copies"
-              v-input-attributes="{ id: 'client-quick-copies' }"
-              :min="1"
-              :max="DEFAULT_PRINT_LIMITS.maxCopies"
-            />
-          </div>
-        </div>
-        <fieldset class="m-0 min-w-0 border-0 p-0">
-          <legend class="mb-1 font-medium">{{ settingLabel('mode') }}</legend>
-          <t-radio-group v-model="values.mode">
-            <t-radio value="preview">
-              {{ settingLabel('modes.preview') }}
-            </t-radio>
-            <t-radio value="silent">{{ settingLabel('modes.silent') }}</t-radio>
-          </t-radio-group>
-        </fieldset>
-        <client-form
-          v-model="values"
-          :layout="{ type: 'grid', cols: { xs: 1, sm: 2 } }"
-          :schema="schema"
-        />
-        <p v-if="!settings" role="alert" class="m-0 text-sm text-danger">
-          {{ settingLabel('invalid') }}
-        </p>
-      </div>
-      <div v-else class="grid min-w-0 gap-2">
-        <h3 ref="summaryHeading" class="sr-only" tabindex="-1">
-          {{ trans('client.quickPrint.stepConfirm') }}
-        </h3>
-        <dl class="qp-dialog__summary">
-          <div>
-            <dt>{{ trans('client.quickPrint.template') }}</dt>
-            <dd :title="props.request.template.name">
-              {{ props.request.template.name }}
-            </dd>
-          </div>
-          <div>
-            <dt>{{ trans('client.jobs.printer') }}</dt>
-            <dd :title="printerLabel">{{ printerLabel }}</dd>
-          </div>
-          <div>
-            <dt>{{ trans('client.quickPrint.copies') }}</dt>
-            <dd>{{ copies }}</dd>
-          </div>
-          <div v-for="parameter in parameters" :key="parameter.label">
-            <dt>{{ parameter.label }}</dt>
-            <dd :title="parameter.value">{{ parameter.value }}</dd>
-          </div>
-        </dl>
-        <p class="m-0 text-sm text-ink-dim">
-          {{ trans('client.quickPrint.input') }}
-        </p>
-        <pre class="qp-dialog__input" data-selectable-text>{{
-          inputPreview
-        }}</pre>
-      </div>
+              {{
+                inputError ||
+                trans('client.quickPrint.inputHint', { empty: '{}' })
+              }}
+            </p>
+          </section>
+        </template>
+      </print-parameters-form>
     </div>
   </client-dialog>
 </template>
 
 <style scoped>
 .qp-dialog {
-  container: qp-dialog / inline-size;
   display: grid;
   min-inline-size: 0;
   gap: var(--td-comp-margin-m);
 }
-.qp-dialog__fields {
-  display: grid;
-  gap: var(--td-comp-margin-m);
-}
-@container qp-dialog (min-width: 24rem) {
-  .qp-dialog__fields {
-    grid-template-columns: minmax(0, 1fr) 8rem;
-  }
-}
-.qp-dialog__summary {
-  display: grid;
-  margin: 0;
-}
-.qp-dialog__summary > div {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--td-comp-margin-s);
-  padding-block: var(--td-comp-margin-xs);
-}
-.qp-dialog__summary > div + div {
-  border-block-start: 1px dashed var(--td-border-level-1-color);
-}
-.qp-dialog__summary dd {
-  min-inline-size: 0;
-  margin: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
+
+/* 输入数据作为参数表单的首个分组，与后续分组保持相同的分隔节奏。 */
 .qp-dialog__input {
-  max-block-size: 8rem;
-  margin: 0;
-  overflow: auto;
-  padding: var(--td-comp-paddingTB-s) var(--td-comp-paddingLR-m);
-  background: var(--td-bg-color-secondarycontainer);
-  border: 1px solid var(--td-border-level-1-color);
-  border-radius: var(--td-radius-default);
-  color: var(--td-text-color-secondary);
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
+  display: grid;
+  gap: var(--td-comp-margin-s);
+  min-inline-size: 0;
+  padding-block-end: var(--td-comp-margin-l);
+  border-block-end: 1px dashed var(--td-border-level-1-color);
+}
+
+.qp-dialog__title {
+  color: var(--td-text-color-primary);
+  font-size: var(--td-font-size-body-large);
+  font-weight: 600;
 }
 </style>

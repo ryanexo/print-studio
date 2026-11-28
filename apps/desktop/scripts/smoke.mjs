@@ -63,31 +63,35 @@ async function checkTitlebarStatus(page) {
 }
 
 /** 在实际窗口宽度下校验同一卡片行的尺寸和溢出。 */
-async function checkOverviewGrid(page, columns) {
-  await page.waitForFunction((expected) => {
-    const parent = document.querySelector('.client-overview')
-    const summary = parent?.querySelector('.client-overview__summary')
-    const work = parent?.querySelector('.client-overview__work')
-    if (!parent || !summary || !work) return false
-    const equalRows = (grid) => {
-      const rows = new Map()
-      for (const card of grid.children) {
-        const { height, top } = card.getBoundingClientRect()
-        const first = rows.get(top)
-        if (first !== undefined && Math.abs(first - height) > 1) return false
-        rows.set(top, height)
+async function checkOverviewGrid(page, columns, workColumns = 2) {
+  await page.waitForFunction(
+    ({ columns: expected, workColumns: expectedWorkColumns }) => {
+      const parent = document.querySelector('.client-overview')
+      const summary = parent?.querySelector('.client-overview__summary')
+      const work = parent?.querySelector('.client-overview__work')
+      if (!parent || !summary || !work) return false
+      const equalRows = (grid) => {
+        const rows = new Map()
+        for (const card of grid.children) {
+          const { height, top } = card.getBoundingClientRect()
+          const first = rows.get(top)
+          if (first !== undefined && Math.abs(first - height) > 1) return false
+          rows.set(top, height)
+        }
+        return true
       }
-      return true
-    }
-    return (
-      parent.scrollWidth <= parent.clientWidth + 1 &&
-      getComputedStyle(summary).gridTemplateColumns.split(' ').length ===
-        expected &&
-      getComputedStyle(work).gridTemplateColumns.split(' ').length === 2 &&
-      equalRows(summary) &&
-      equalRows(work)
-    )
-  }, columns)
+      return (
+        parent.scrollWidth <= parent.clientWidth + 1 &&
+        getComputedStyle(summary).gridTemplateColumns.split(' ').length ===
+          expected &&
+        getComputedStyle(work).gridTemplateColumns.split(' ').length ===
+          expectedWorkColumns &&
+        equalRows(summary) &&
+        equalRows(work)
+      )
+    },
+    { columns, workColumns },
+  )
 }
 
 /** 检查每组设置是否为带分隔线的独立行，并验证控件排列。 */
@@ -297,7 +301,7 @@ try {
   const quickPrint = window.getByRole('region', { name: '快速打印' })
   await quickPrint.getByRole('button', { name: '选择模板 JSON 文件' }).waitFor()
   const templatePicker = quickPrint.locator('input[type=file]')
-  const quickWizard = window.getByRole('dialog', { name: '完成快速打印' })
+  const quickWizard = window.getByRole('dialog', { name: '快速打印' })
   const inputData = quickWizard.getByRole('textbox', {
     name: '输入数据（JSON）',
   })
@@ -355,7 +359,7 @@ try {
   await window.waitForFunction((name) => {
     const focused = document.activeElement
     return (
-      focused?.getAttribute('title') === name &&
+      focused?.getAttribute('aria-label')?.includes(name) &&
       document.documentElement.scrollWidth <= innerWidth
     )
   }, longTemplateName)
@@ -413,7 +417,7 @@ try {
   await app.evaluate(({ BrowserWindow }, id) => {
     BrowserWindow.fromId(id)?.setSize(960, 600)
   }, mainWindowId)
-  await checkOverviewGrid(window, 3)
+  await checkOverviewGrid(window, 2, 2)
   await checkTitlebarStatus(window)
   await app.evaluate(({ BrowserWindow }, id) => {
     BrowserWindow.fromId(id)?.setSize(1440, 900)
@@ -1925,31 +1929,29 @@ try {
       mimeType: 'application/json',
       name: 'quick-print.json',
     })
-    const wizard = window.getByRole('dialog', { name: '完成快速打印' })
+    const wizard = window.getByRole('dialog', { name: '快速打印' })
     const data = wizard.getByRole('textbox', { name: '输入数据（JSON）' })
-    const next = wizard.getByRole('button', { name: '下一步' })
+    const confirm = wizard.getByRole('button', { name: '打开打印预览' })
     await data.fill('[]')
     await data.blur()
     await wizard
       .getByText('请输入有效的 JSON 对象，不能是数组或其他值。')
       .waitFor()
-    if (await next.isEnabled()) {
+    if (await confirm.isEnabled()) {
       throw new Error('Invalid quick print data should not be accepted')
     }
     await data.fill('{"name":"Smoke"}')
-    await next.click()
-    const printer = wizard.locator('#client-quick-printer')
+    const printer = wizard.locator('input[id$="-printer"]')
     await printer.click()
     await window
       .locator('.t-select-option:visible')
       .filter({ hasText: printers[0].displayName || printers[0].name })
       .first()
       .click()
-    const copies = wizard.getByRole('textbox', { name: '份数' })
+    const copies = wizard.locator('input[id$="-copies"]')
     await copies.fill('2')
     await copies.press('Tab')
-    await next.click()
-    await wizard.getByRole('button', { name: '打开打印预览' }).click()
+    await confirm.click()
     const preview = await waitForClientWindow(app, 'print-preview.html')
     await preview.getByRole('img', { name: '第 1 / 1 页' }).waitFor()
     const pending = await window.evaluate(async () => window.desktop.listJobs())

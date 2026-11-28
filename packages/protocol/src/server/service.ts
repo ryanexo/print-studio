@@ -121,17 +121,21 @@ export class ProtocolServer {
    *
    * @param method - 线上方法名。
    * @param core - 是否按核心方法占用（握手、认证）。
-   * @returns `'acquired'`（已占用扩展方法槽位）、`'core'`（按核心方法占用）或 `'full'`（预算已满）。
+   * @returns `'acquired'`（已占用扩展方法槽位）、`'core'`（按核心方法占用）、`'unregistered'`（无处理器）或 `'full'`（预算已满）。
    */
-  acquire(method: string, core: boolean): 'acquired' | 'core' | 'full' {
+  acquire(
+    method: string,
+    core: boolean,
+  ): 'acquired' | 'core' | 'full' | 'unregistered' {
     if (core) {
       if (this.activeCore >= this.limits.maxGlobalInFlightRequests)
         return 'full'
       this.activeCore++
       return 'core'
     }
-    if (!this.extensions.get(method.split('.')[0])?.contract.methods[method])
-      return 'core'
+    const extension = this.extensions.get(method.split('.')[0])
+    if (!extension || !Object.hasOwn(extension.contract.methods, method))
+      return 'unregistered'
     const count = this.methodCounts.get(method) ?? 0
     if (
       this.active >= this.limits.maxGlobalInFlightRequests ||

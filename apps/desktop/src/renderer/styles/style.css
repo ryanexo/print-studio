@@ -52,6 +52,11 @@ body,
   padding: clamp(0.75rem, 3vw, 1.5rem);
 }
 
+/* 双栏内容的宽形态；宽度仍随视口收缩。 */
+.t-dialog.client-dialog-card--wide {
+  width: min(46rem, calc(100vw - 2rem));
+}
+
 .client-dialog-card .t-dialog__header {
   min-width: 0;
 }

@@ -8,6 +8,7 @@ import type { ConnectionConfig } from '@/shared/contracts'
 import { trans } from '@/renderer/locales/runtime'
 import {
   ClientBadge,
+  ClientEmptyValue,
   ClientHint,
   SettingsItem,
   SettingsSection,
@@ -440,13 +441,15 @@ async function removeOrigin(origin: string): Promise<void> {
         </client-badge>
       </settings-item>
       <settings-item :label="trans('client.connection.address')">
-        <span class="block font-mono text-xs [overflow-wrap:anywhere]">
-          {{ serviceStatus === 'running' ? (info?.url ?? '—') : '—' }}
+        <client-empty-value v-if="serviceStatus !== 'running' || !info?.url" />
+        <span v-else class="block font-mono text-xs [overflow-wrap:anywhere]">
+          {{ info.url }}
         </span>
       </settings-item>
       <settings-item :label="trans('client.connection.count')">
-        <span class="font-medium tabular-nums">
-          {{ serviceStatus === 'running' ? (info?.connections ?? '—') : '—' }}
+        <client-empty-value v-if="serviceStatus !== 'running' || !info" />
+        <span v-else class="font-medium tabular-nums">
+          {{ info.connections }}
         </span>
       </settings-item>
       <settings-item

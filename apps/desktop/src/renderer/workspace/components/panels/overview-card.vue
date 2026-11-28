@@ -28,6 +28,7 @@ defineProps<{ flush?: boolean; title: string; titleId: string }>()
 .overview-card {
   display: flex;
   flex-direction: column;
+  container: overview-card / inline-size;
 }
 
 .overview-card :deep(.t-loading__parent) {
@@ -38,6 +39,11 @@ defineProps<{ flush?: boolean; title: string; titleId: string }>()
   min-block-size: 2.75rem;
   padding: var(--td-comp-paddingTB-m) var(--td-comp-paddingLR-l);
   border-block-end: 1px solid var(--td-border-level-1-color);
+}
+
+/* TDesign 的头脚包装器默认不可收缩，长地址等内容会顶出卡片边界。 */
+.overview-card :deep(.t-card__header-wrapper, .t-card__footer-wrapper) {
+  min-inline-size: 0;
 }
 
 .overview-card :deep(.t-card__body) {

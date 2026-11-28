@@ -4,6 +4,7 @@ import { computed, onBeforeUnmount, ref } from 'vue'
 import type { DesktopJob } from '@/shared/contracts'
 
 import { trans } from '@/renderer/locales/runtime'
+import ClientEmptyValue from '@/renderer/ui/client-empty-value.vue'
 import ClientIcon from '@/renderer/ui/client-icon.vue'
 
 import type { useDesktopWorkspace } from '../../composables/use-desktop-workspace'
@@ -106,8 +107,8 @@ const stats = computed(() => {
     }
   }
   return {
-    avgDuration: timed ? formatDuration(Math.round(totalSeconds / timed)) : '—',
-    successRate: finished ? `${Math.round((success / finished) * 100)}%` : '—',
+    avgDuration: timed ? formatDuration(Math.round(totalSeconds / timed)) : '',
+    successRate: finished ? `${Math.round((success / finished) * 100)}%` : '',
     today: String(today),
     total: String(jobs.value.length),
   }
@@ -232,11 +233,17 @@ function openJob(job: DesktopJob): void {
           </div>
           <div>
             <dt>{{ trans('client.overview.onlineCount') }}</dt>
-            <dd>{{ info?.connections ?? '—' }}</dd>
+            <dd v-if="info" class="tabular-nums">
+              {{ info.connections }}
+            </dd>
+            <dd v-else><client-empty-value /></dd>
           </div>
           <div>
             <dt>{{ trans('client.overview.pairedCount') }}</dt>
-            <dd>{{ info?.trusts.length ?? '—' }}</dd>
+            <dd v-if="info" class="tabular-nums">
+              {{ info.trusts.length }}
+            </dd>
+            <dd v-else><client-empty-value /></dd>
           </div>
         </dl>
         <template #footer>
@@ -396,14 +403,8 @@ function openJob(job: DesktopJob): void {
             )
           }}
         </p>
-        <template
-          v-if="
-            jobsStatus === 'unavailable' ||
-            (jobsStatus === 'ready' && (jobCounts.issues || !jobCounts.active))
-          "
-          #footer
-        >
-          <div v-if="jobsStatus === 'unavailable'" class="overview-foot">
+        <template #footer>
+          <div v-if="jobsStatus !== 'ready'" class="overview-foot">
             <t-button
               :loading="refreshingJobs"
               size="small"
@@ -426,6 +427,14 @@ function openJob(job: DesktopJob): void {
             >
               {{ trans('client.overview.viewIssues') }}
             </t-button>
+            <span v-else-if="jobCounts.active" class="overview-foot__empty">
+              <client-icon class="size-4" name="print" />
+              {{
+                trans('client.overview.queueActive', {
+                  count: String(jobCounts.active),
+                })
+              }}
+            </span>
             <span v-else class="overview-foot__empty">
               <client-icon class="size-4" name="print" />
               {{ trans('client.overview.queueIdle') }}
@@ -456,38 +465,40 @@ function openJob(job: DesktopJob): void {
           v-if="jobsStatus === 'ready' && recentJobs.length"
           class="overview-table"
         >
-          <div aria-hidden="true" class="overview-table__head">
-            <span>{{ trans('client.overview.columns.job') }}</span>
-            <span class="overview-table__printer">
-              {{ trans('client.overview.columns.printer') }}
-            </span>
-            <span>{{ trans('client.overview.columns.status') }}</span>
-            <span></span>
-          </div>
-          <button
-            v-for="job in recentJobs"
-            :key="job.id"
-            type="button"
-            class="overview-table__row"
-            @click="openJob(job)"
-          >
-            <span class="truncate font-medium" :title="jobTitle(job)">
-              {{ jobTitle(job) }}
-            </span>
-            <span
-              class="overview-table__printer truncate text-ink-dim"
-              :title="job.printerName"
+          <div class="overview-table__grid">
+            <div aria-hidden="true" class="overview-table__head">
+              <span>{{ trans('client.overview.columns.job') }}</span>
+              <span class="overview-table__printer">
+                {{ trans('client.overview.columns.printer') }}
+              </span>
+              <span>{{ trans('client.overview.columns.status') }}</span>
+              <span></span>
+            </div>
+            <button
+              v-for="job in recentJobs"
+              :key="job.id"
+              type="button"
+              class="overview-table__row"
+              @click="openJob(job)"
             >
-              {{ job.printerName }}
-            </span>
-            <t-tag :theme="jobStatusTheme(job)" variant="light">
-              {{ trans('client.jobs.status.' + jobState(job)) }}
-            </t-tag>
-            <client-icon
-              name="chevron"
-              class="overview-table__chevron size-4 text-ink-dim"
-            />
-          </button>
+              <span class="truncate font-medium" :title="jobTitle(job)">
+                {{ jobTitle(job) }}
+              </span>
+              <span
+                class="overview-table__printer truncate text-ink-dim"
+                :title="job.printerName"
+              >
+                {{ job.printerName }}
+              </span>
+              <t-tag :theme="jobStatusTheme(job)" variant="light">
+                {{ trans('client.jobs.status.' + jobState(job)) }}
+              </t-tag>
+              <client-icon
+                name="chevron"
+                class="overview-table__chevron size-4 text-ink-dim"
+              />
+            </button>
+          </div>
         </div>
         <t-loading
           v-else-if="jobsStatus === 'loading'"
@@ -550,6 +561,7 @@ function openJob(job: DesktopJob): void {
   justify-content: space-between;
   gap: var(--td-comp-margin-s);
   block-size: 2.5rem;
+  min-inline-size: 0;
 }
 
 .overview-rows > div + div {
@@ -644,9 +656,10 @@ function openJob(job: DesktopJob): void {
   }
 }
 
-/* 脚注为辅助信息条：地址、恢复操作或空闲提示。 */
+/* 脚注为辅助信息条：地址、恢复操作或空闲提示；窄卡时按钮换行不溢出。 */
 .overview-foot {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--td-comp-margin-s);
   min-inline-size: 0;
@@ -687,16 +700,28 @@ function openJob(job: DesktopJob): void {
   font-size: var(--td-font-size-body-small);
 }
 
-/* 最近任务以 grid 模拟表格；列头与数据行左右撑满卡片。 */
+/* 窄卡片中隐藏脚注标签，让地址等内容占据主要宽度。 */
+@container overview-card (max-width: 15.5rem) {
+  .overview-foot__label {
+    display: none;
+  }
+}
+
+/* 最近任务以 subgrid 模拟表格；所有行共享同一轨道尺寸，列随内容自动对齐。 */
 .overview-table {
   container: overview-table / inline-size;
+}
+
+.overview-table__grid {
   display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
 }
 
 .overview-table__head,
 .overview-table__row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
   align-items: center;
   gap: var(--td-comp-margin-s);
   padding-inline: var(--td-comp-paddingLR-l);
@@ -760,8 +785,7 @@ function openJob(job: DesktopJob): void {
 }
 
 @container overview-table (min-width: 19rem) {
-  .overview-table__head,
-  .overview-table__row {
+  .overview-table__grid {
     grid-template-columns: minmax(0, 1fr) minmax(0, 0.75fr) auto auto;
   }
 
@@ -770,7 +794,7 @@ function openJob(job: DesktopJob): void {
   }
 }
 
-@container client-overview (32rem <= width < 40rem) {
+@container client-overview (32rem <= width < 48rem) {
   .client-overview__summary {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -784,7 +808,10 @@ function openJob(job: DesktopJob): void {
   .client-overview__stats {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
+}
 
+/* 三列摘要需要约 15.5rem 的单卡宽度，避免脚注按钮被挤出卡片。 */
+@container client-overview (min-width: 48rem) {
   .client-overview__summary {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }

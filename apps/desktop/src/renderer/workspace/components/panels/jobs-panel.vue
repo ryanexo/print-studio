@@ -113,14 +113,14 @@ const batchActions = computed(() =>
     : [],
 )
 let clockTimer: number | undefined
-/** 显示实际执行耗时，不把排队时间混入其中。 */
-function duration(job: DesktopJob): string {
+/** 显示实际执行耗时，不把排队时间混入其中；尚无耗时时返回空。 */
+function duration(job: DesktopJob): string | undefined {
   const seconds = executionSeconds(
     job,
     isRunning(job) ? now.value : job.updatedAt,
   )
   if (seconds === undefined) {
-    return '—'
+    return undefined
   }
   return label('durationValue', {
     minutes: String(Math.floor(seconds / 60)),
@@ -370,7 +370,7 @@ onBeforeUnmount(() => {
     <job-details-drawer
       :job="detail"
       :busy="jobsBusy"
-      :duration="detail ? duration(detail) : '—'"
+      :duration="detail ? duration(detail) : undefined"
       :printers="printers"
       :printers-ready="printersStatus === 'ready'"
       :source-label="detail ? sourceLabel(detail) : ''"

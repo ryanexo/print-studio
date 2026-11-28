@@ -9,7 +9,7 @@ import type {
   PrinterInfo,
 } from '@/shared/contracts'
 
-import { ClientTooltip } from '@/renderer/ui'
+import { ClientEmptyValue, ClientTooltip } from '@/renderer/ui'
 import ClientIcon from '@/renderer/ui/client-icon.vue'
 import {
   canActOnJob,
@@ -29,7 +29,7 @@ import { label } from './job-labels'
 /** 显示任务快照、执行记录和重新提交表单。 */
 const props = defineProps<{
   busy: boolean
-  duration: string
+  duration?: string
   job: DesktopJob | undefined
   printers: PrinterInfo[]
   printersReady: boolean
@@ -217,7 +217,7 @@ function containTabFocus(event: KeyboardEvent): void {
             <span v-if="job.cancelPending" class="text-ink-dim">
               {{ label('status.cancelPending') }}
             </span>
-            <span class="tabular-nums text-ink-dim">
+            <span v-if="duration" class="tabular-nums text-ink-dim">
               {{ label('duration') }} · {{ duration }}
             </span>
           </div>
@@ -306,13 +306,18 @@ function containTabFocus(event: KeyboardEvent): void {
         table-layout="fixed"
       >
         <t-descriptions-item :label="label('contentName')">
-          {{ job.name || '—' }}
+          <client-empty-value v-if="!job.name" inline />
+          <span v-else data-selectable-text class="font-mono">
+            {{ job.name }}
+          </span>
         </t-descriptions-item>
         <t-descriptions-item :label="label('format')">
-          {{ job.format ? label(`formats.${job.format}`) : '—' }}
+          <client-empty-value v-if="!job.format" inline />
+          <span v-else>{{ label(`formats.${job.format}`) }}</span>
         </t-descriptions-item>
         <t-descriptions-item :label="label('pages')">
-          {{ job.pages ?? '—' }}
+          <client-empty-value v-if="job.pages === undefined" inline />
+          <span v-else class="tabular-nums">{{ job.pages }}</span>
         </t-descriptions-item>
       </t-descriptions>
       <t-descriptions
@@ -324,7 +329,8 @@ function containTabFocus(event: KeyboardEvent): void {
           {{ job.printerName }}
         </t-descriptions-item>
         <t-descriptions-item :label="label('copies')">
-          {{ job.copies ?? '—' }}
+          <client-empty-value v-if="job.copies === undefined" inline />
+          <span v-else class="tabular-nums">{{ job.copies }}</span>
         </t-descriptions-item>
         <t-descriptions-item
           v-for="parameter in describePrintSettings(job.options)"
