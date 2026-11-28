@@ -36,7 +36,9 @@ export class HeartbeatMonitor {
       ping(): void
     },
   ) {
-    this.start()
+    this.scheduleInterval(
+      Math.ceil(options.intervalMs * (0.5 + Math.random() / 2)),
+    )
   }
 
   /**
@@ -67,7 +69,7 @@ export class HeartbeatMonitor {
     }
   }
 
-  private scheduleInterval(): void {
+  private scheduleInterval(delay = this.options.intervalMs): void {
     this.intervalHandle = this.timers.setTimeout(() => {
       if (!this.alive) {
         return
@@ -79,7 +81,7 @@ export class HeartbeatMonitor {
       if (this.alive) {
         this.scheduleInterval()
       }
-    }, this.options.intervalMs)
+    }, delay)
   }
 
   private scheduleTimeout(): void {
@@ -93,9 +95,5 @@ export class HeartbeatMonitor {
       this.stop()
       this.hooks.onTimeout()
     }, this.options.timeoutMs)
-  }
-
-  private start(): void {
-    this.scheduleInterval()
   }
 }

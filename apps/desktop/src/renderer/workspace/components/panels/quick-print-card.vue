@@ -24,7 +24,7 @@ import {
 } from '../../quick-print'
 import OverviewCard from './overview-card.vue'
 
-/** 选择本地模板后打开分步引导弹层，完成数据输入、打印参数与确认提交。 */
+/** 选择本地模板后打开快速打印弹层，完成数据输入、打印参数与提交。 */
 const props = defineProps<{
   workspace: ReturnType<typeof useDesktopWorkspace>
 }>()
@@ -144,7 +144,7 @@ function isDraft(
   return result !== null && typeof result === 'object' && 'submitted' in result
 }
 
-/** 打开分步引导弹层；确认后清空草稿，取消时保留输入供继续。 */
+/** 打开快速打印弹层；确认后清空草稿，取消时保留输入供继续。 */
 async function openDialog(): Promise<void> {
   const template = file.value
   if (!template || busy.value) {
@@ -249,7 +249,12 @@ defineExpose({ chooseFile })
         :message="trans('client.quickPrint.submitted')"
       >
         <template #operation>
-          <t-button theme="primary" variant="text" @click="showSubmitted">
+          <t-button
+            size="small"
+            theme="primary"
+            variant="text"
+            @click="showSubmitted"
+          >
             {{ trans('client.jobs.details') }}
           </t-button>
         </template>
@@ -283,7 +288,7 @@ defineExpose({ chooseFile })
               @click.stop="chooseFile"
             >
               <template #icon>
-                <client-icon class="size-4" name="print" />
+                <client-icon class="size-4" name="document" />
               </template>
               {{ trans('client.quickPrint.browse') }}
             </t-button>
@@ -297,46 +302,115 @@ defineExpose({ chooseFile })
           </div>
         </template>
       </t-upload>
-      <div v-if="file" class="flex min-w-0 items-center gap-2">
-        <t-button
-          ref="resume"
-          variant="text"
-          class="min-w-0 flex-1 justify-start overflow-hidden [&_.t-button__text]:min-w-0"
-          :disabled="busy"
-          :title="file.name"
-          :aria-label="`${file.name} · ${trans('client.quickPrint.resume')}`"
-          @click="openDialog"
-        >
-          <template #icon>
-            <client-icon class="size-4 shrink-0" name="print" />
-          </template>
-          <span class="block truncate">{{ file.name }}</span>
-          <template #suffix>
-            <client-icon class="size-4 text-ink-dim" name="chevron" />
-          </template>
-        </t-button>
-        <t-button
-          :disabled="busy"
-          size="small"
-          variant="text"
-          @click="chooseFile"
-        >
-          {{ trans('client.quickPrint.replace') }}
-        </t-button>
-        <t-button
-          :disabled="busy"
-          shape="square"
-          size="small"
-          variant="text"
-          :aria-label="trans('client.quickPrint.removeTemplate')"
-          :title="trans('client.quickPrint.removeTemplate')"
-          @click="removeTemplate"
-        >
-          <template #icon>
-            <client-icon class="size-3.5" name="close" />
-          </template>
-        </t-button>
+      <div v-if="file" class="qp-file">
+        <span aria-hidden="true" class="qp-file__badge">
+          <client-icon class="size-5" name="document" />
+        </span>
+        <div class="min-w-0 flex-1">
+          <p class="qp-file__name" :title="file.name">{{ file.name }}</p>
+          <p class="qp-file__meta">
+            {{
+              trans('client.quickPrint.templatePages', {
+                pages: String(file.document.pages.length),
+              })
+            }}
+          </p>
+        </div>
+        <div class="qp-file__actions">
+          <t-button
+            ref="resume"
+            :aria-label="`${file.name} · ${trans('client.quickPrint.resume')}`"
+            :loading="opening"
+            size="small"
+            theme="primary"
+            @click="openDialog"
+          >
+            {{ trans('client.quickPrint.resume') }}
+          </t-button>
+          <t-button
+            :disabled="busy"
+            size="small"
+            variant="outline"
+            :title="trans('client.quickPrint.replace')"
+            @click="chooseFile"
+          >
+            {{ trans('client.quickPrint.replaceShort') }}
+          </t-button>
+          <t-button
+            :disabled="busy"
+            shape="square"
+            size="small"
+            variant="text"
+            :aria-label="trans('client.quickPrint.removeTemplate')"
+            :title="trans('client.quickPrint.removeTemplate')"
+            @click="removeTemplate"
+          >
+            <template #icon>
+              <client-icon class="size-3.5" name="close" />
+            </template>
+          </t-button>
+        </div>
       </div>
     </div>
   </overview-card>
 </template>
+
+<style scoped>
+/* 已选模板文件卡：图标块、名称与元信息、显式的继续入口。 */
+.qp-file {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--td-comp-margin-m);
+  min-inline-size: 0;
+  padding: var(--td-comp-paddingTB-m) var(--td-comp-paddingLR-m);
+  background: var(--td-bg-color-secondarycontainer);
+  border: 1px solid var(--td-border-level-1-color);
+  border-radius: var(--td-radius-medium);
+  transition: border-color 0.15s ease;
+}
+
+.qp-file:hover {
+  border-color: var(--td-border-level-2-color);
+}
+
+.qp-file__badge {
+  display: grid;
+  inline-size: 2.25rem;
+  flex: none;
+  place-items: center;
+  block-size: 2.25rem;
+  color: var(--td-brand-color);
+  background: var(--td-brand-color-light);
+  border-radius: var(--td-radius-default);
+}
+
+.qp-file__name {
+  margin: 0;
+  overflow: hidden;
+  color: var(--td-text-color-primary);
+  font-size: var(--td-font-size-body-large);
+  font-weight: 500;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.qp-file__meta {
+  margin-block-start: 2px;
+  color: var(--td-text-color-secondary);
+  font-size: var(--td-font-size-body-small);
+}
+
+.qp-file__actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--td-comp-margin-s);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .qp-file {
+    transition: none;
+  }
+}
+</style>

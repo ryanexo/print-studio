@@ -6,6 +6,7 @@ import {
   ButtonGroup,
   ClientBadge,
   ClientCard,
+  ClientEmptyValue,
   ClientHeading,
   ClientHint,
 } from '@/renderer/ui'
@@ -69,7 +70,8 @@ const trustEmptyLabel = computed(() => {
           data-selectable-text
           class="min-w-0 text-right font-medium [overflow-wrap:anywhere]"
         >
-          {{ info?.url ?? '—' }}
+          <client-empty-value v-if="!info?.url" />
+          <span v-else>{{ info.url }}</span>
         </strong>
       </div>
       <div
@@ -79,7 +81,8 @@ const trustEmptyLabel = computed(() => {
           {{ trans('client.connection.count') }}
         </span>
         <strong class="min-w-0 text-right font-medium [overflow-wrap:anywhere]">
-          {{ info ? String(info.connections) : '—' }}
+          <client-empty-value v-if="!info" />
+          <span v-else class="tabular-nums">{{ info.connections }}</span>
         </strong>
       </div>
     </div>

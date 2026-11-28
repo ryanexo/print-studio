@@ -280,7 +280,7 @@ describe('desktop workspace', () => {
     Object.defineProperty(picker, 'files', { value: [file] })
     picker.dispatchEvent(new Event('change', { bubbles: true }))
     await vi.waitFor(() => expect(card.textContent).toContain('label.json'))
-    // 选择模板后打开分步引导弹层。
+    // 选择模板后打开单屏快速打印弹层。
     const dialog = await vi.waitFor(() => {
       const found = document.querySelector<HTMLElement>('.client-dialog-card')
       if (!found) {
@@ -299,11 +299,11 @@ describe('desktop workspace', () => {
     input.dispatchEvent(new Event('change', { bubbles: true }))
     await nextTick()
     expect(input.getAttribute('aria-invalid')).toBe('true')
-    // 无效输入时下一步保持禁用，不出现提交入口。
-    const nextButton = Array.from(dialog.querySelectorAll('button')).find(
-      (button) => button.textContent?.trim() === '下一步',
+    // 无效输入时确认打印保持禁用。
+    const confirmButton = Array.from(dialog.querySelectorAll('button')).find(
+      (button) => button.textContent?.trim() === '打开打印预览',
     )
-    expect(nextButton?.hasAttribute('disabled')).toBe(true)
+    expect(confirmButton?.hasAttribute('disabled')).toBe(true)
     expect(desktop.submit).not.toHaveBeenCalled()
     vi.mocked(desktop.submit).mockImplementation(async (request) => {
       structuredClone(request)
@@ -316,9 +316,10 @@ describe('desktop workspace', () => {
     await nextTick()
     expect(input.getAttribute('aria-invalid')).toBeNull()
     clickButton(dialog, '取消')
+    // 焦点回到文件卡的继续入口，文件名保留在卡片中。
     await vi.waitFor(() =>
       expect(document.activeElement).toBe(
-        card.querySelector('button[title="label.json"]'),
+        card.querySelector('button[aria-label*="label.json"]'),
       ),
     )
     await router.push({ name: 'printers' })
@@ -333,7 +334,7 @@ describe('desktop workspace', () => {
     expect(reopenedCard.textContent).toContain('label.json')
     findControl<HTMLButtonElement>(
       reopenedCard,
-      'button[title="label.json"]',
+      'button[aria-label*="label.json"]',
     ).click()
     await nextTick()
     const reopenedDialog = findControl<HTMLElement>(
@@ -348,30 +349,17 @@ describe('desktop workspace', () => {
     restoredInput.value = JSON.stringify({ data: '样'.repeat(2 * 1024 ** 2) })
     restoredInput.dispatchEvent(new Event('input', { bubbles: true }))
     await nextTick()
-    clickButton(reopenedDialog, '下一步')
-    await nextTick()
-    clickButton(reopenedDialog, '下一步')
-    await nextTick()
     clickButton(reopenedDialog, '打开打印预览')
     await vi.waitFor(() =>
-      expect(reopenedDialog.textContent).toContain('请返回减少输入数据'),
+      expect(reopenedDialog.textContent).toContain('请减少输入数据'),
     )
     expect(desktop.submit).not.toHaveBeenCalled()
-    clickButton(reopenedDialog, '上一步')
-    await nextTick()
-    clickButton(reopenedDialog, '上一步')
-    await nextTick()
     const correctedInput = findControl<HTMLTextAreaElement>(
       reopenedDialog,
       '#client-quick-input',
     )
-    expect(document.activeElement).toBe(correctedInput)
     correctedInput.value = '{"name":"测试"}'
     correctedInput.dispatchEvent(new Event('input', { bubbles: true }))
-    await nextTick()
-    clickButton(reopenedDialog, '下一步')
-    await nextTick()
-    clickButton(reopenedDialog, '下一步')
     await nextTick()
     clickButton(reopenedDialog, '打开打印预览')
     await vi.waitFor(() =>

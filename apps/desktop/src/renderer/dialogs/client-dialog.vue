@@ -18,6 +18,7 @@ const props = withDefaults(
     confirmLoading?: boolean
     confirmTheme?: 'danger' | 'primary'
     title: string
+    wide?: boolean
   }>(),
   {
     actions: () => [],
@@ -26,6 +27,7 @@ const props = withDefaults(
     confirmLabel: '',
     confirmLoading: false,
     confirmTheme: 'primary',
+    wide: false,
   },
 )
 const emit = defineEmits<{
@@ -80,7 +82,11 @@ onMounted(() => {
     :close-on-esc-keydown="true"
     :close-on-overlay-click="false"
     :close-btn="false"
-    dialog-class-name="client-dialog-card"
+    :dialog-class-name="
+      wide
+        ? 'client-dialog-card client-dialog-card--wide'
+        : 'client-dialog-card'
+    "
     :draggable="false"
     :footer="true"
     placement="center"

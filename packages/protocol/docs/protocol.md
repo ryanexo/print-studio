@@ -8,4 +8,4 @@
 
 `session.authenticate` 调用宿主认证钩子；客户端可使用 `authenticate(credentials)` 显式认证，也可提供 `credentials` 在建连时认证；同一连接认证中或已认证时重复请求返回 `ALREADY_AUTHENTICATED`。宿主未提供钩子时必须显式启用 `allowUnauthenticated`，此时绑定共享 `local` 主体。
 
-`ProtocolError` 可携带扩展错误码；异常未显式转换时返回 `INTERNAL_ERROR`。宿主不能在错误消息中放入凭据或内部堆栈。处理器的 `context.emit` 向该请求所属会话推送；`handleConnection` 返回的连接句柄可用于随后向该会话推送。事件不持久化，断线期间可能丢失。
+`ProtocolError(code, message, retryAfterMs?, retryable?)` 可携带扩展错误码。服务端给出的重试等待时间和是否可重试标记会传递到客户端抛出的错误；异常未显式转换时返回 `INTERNAL_ERROR`。宿主不能在错误消息中放入凭据或内部堆栈。处理器的 `context.emit` 向该请求所属会话推送；`handleConnection` 返回的连接句柄可用于随后向该会话推送。事件不持久化，断线期间可能丢失。

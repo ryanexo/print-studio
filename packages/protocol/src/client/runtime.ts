@@ -8,7 +8,12 @@ import { classifyMessage } from '../protocol/envelope.ts'
 import { ProtocolError } from '../protocol/errors.ts'
 import { decodeWireLimits } from '../protocol/limits.ts'
 import { PROTOCOL_VERSION } from '../protocol/version.ts'
-import { Cancellable, defaultTimers } from '../runtime/timers.ts'
+import {
+  BackoffSequence,
+  Cancellable,
+  defaultTimers,
+} from '../runtime/timers.ts'
+import { exceedsByteLimit } from '../transport/utf8.ts'
 import { DesktopClientError } from './errors.ts'
 import { SendWindow } from './window.ts'
 
@@ -90,6 +95,7 @@ export class ProtocolClient {
   }> {
     return { events: [...this.events], methods: [...this.methods] }
   }
+  private readonly backoff: BackoffSequence
   private connectPromise?: Promise<void>
   private readonly contracts = new Map<string, ExtensionContract>()
   private readonly events = new Set<string>()
@@ -102,7 +108,6 @@ export class ProtocolClient {
   private readonly negotiated = new Map<string, number>()
   private opening?: AbortController
   private readonly pending = new Map<string, Pending>()
-  private reconnectAttempts = 0
   private reconnectTimer?: Cancellable
   private seq = 0
   private state: State = 'idle'
@@ -124,6 +129,10 @@ export class ProtocolClient {
       options.maxReconnectDelayMs ?? 30000,
       options.reconnectDelayMs ?? 1000,
       2147483647,
+    )
+    this.backoff = new BackoffSequence(
+      options.reconnectDelayMs ?? 1000,
+      options.maxReconnectDelayMs ?? 30000,
     )
     this.timers = options.timers ?? defaultTimers
     this.localLimit = options.maxMessageBytes ?? 5 * 1024 * 1024
@@ -169,6 +178,7 @@ export class ProtocolClient {
   /** 关闭连接并使全部未决请求失败；此后不再自动重连，也不会重发请求。 */
   close(): void {
     this.manualClose = true
+    this.backoff.reset()
     this.reconnectTimer?.cancel()
     this.reconnectTimer = undefined
     this.generation++
@@ -200,7 +210,7 @@ export class ProtocolClient {
     this.reconnectTimer = undefined
     this.manualClose = false
     const generation = ++this.generation
-    this.state = this.reconnectAttempts ? 'reconnecting' : 'connecting'
+    if (this.state !== 'reconnecting') this.state = 'connecting'
     const controller = new AbortController()
     this.opening = controller
     const timeout = new Cancellable(
@@ -241,6 +251,8 @@ export class ProtocolClient {
         ),
         protocol: [PROTOCOL_VERSION],
       })
+      if (transport !== this.transport || generation !== this.generation)
+        throw new DesktopClientError('CLOSED', 'Connection closed')
       if (
         !isRecord(result) ||
         result.protocol !== PROTOCOL_VERSION ||
@@ -290,7 +302,7 @@ export class ProtocolClient {
         !this.transport
       )
         throw new DesktopClientError('CLOSED', 'Connection closed')
-      this.reconnectAttempts = 0
+      this.backoff.reset()
       this.state = 'ready'
     })()
       .catch((error) => {
@@ -448,6 +460,13 @@ export class ProtocolClient {
       )
     })
   }
+  private diagnose(message: string, error: unknown): void {
+    try {
+      this.options.diagnostics?.(message, error)
+    } catch {
+      // 诊断失败不影响后续监听器或重连。
+    }
+  }
   private handleClose(generation: number): void {
     if (generation !== this.generation) return
     this.state = 'closed'
@@ -471,9 +490,9 @@ export class ProtocolClient {
     if (!this.connectPromise && !this.manualClose) this.scheduleReconnect()
   }
   private receive(text: string, generation: number): void {
-    if (generation !== this.generation) return
+    if (generation !== this.generation || !this.transport) return
     if (this.state === 'ready') this.scheduleWatchdog(generation)
-    if (new TextEncoder().encode(text).length > this.localLimit) {
+    if (exceedsByteLimit(text, this.messageLimit)) {
       this.close()
       return
     }
@@ -506,10 +525,10 @@ export class ProtocolClient {
             msg.frame.error.code,
             msg.frame.error.message,
             msg.frame.error.retryAfterMs,
+            msg.frame.error.retryable,
           ),
         )
-    }
-    if (msg.kind === 'event') {
+    } else if (msg.kind === 'event') {
       const id = msg.frame.event.split('.')[0]
       const ext = this.contracts.get(id)
       const def = ext?.events[msg.frame.event]
@@ -523,14 +542,14 @@ export class ProtocolClient {
       try {
         data = def.params(msg.frame.params)
       } catch (error) {
-        this.options.diagnostics?.('invalid event', error)
+        this.diagnose('invalid event', error)
         return
       }
       for (const fn of this.listeners.get(msg.frame.event) ?? []) {
         try {
           fn(data)
         } catch (error) {
-          this.options.diagnostics?.('event listener failed', error)
+          this.diagnose('event listener failed', error)
         }
       }
     }
@@ -539,14 +558,11 @@ export class ProtocolClient {
     if (!this.options.autoReconnect || this.manualClose || this.reconnectTimer)
       return
     this.state = 'reconnecting'
-    const delay = Math.min(
-      this.options.maxReconnectDelayMs ?? 30000,
-      (this.options.reconnectDelayMs ?? 1000) * 2 ** this.reconnectAttempts++,
-    )
+    const delay = this.backoff.next()
     this.reconnectTimer = new Cancellable(this.timers, delay, () => {
       this.reconnectTimer = undefined
       void this.connect().catch((error) =>
-        this.options.diagnostics?.('reconnect failed', error),
+        this.diagnose('reconnect failed', error),
       )
     })
   }
@@ -564,6 +580,7 @@ export class ProtocolClient {
     params: unknown,
     options: { signal?: AbortSignal; timeoutMs?: number } = {},
   ): Promise<unknown> {
+    const generation = this.generation
     const transport = this.transport
     if (options.signal?.aborted) throw new ProtocolError('REQUEST_CANCELLED')
     if (!transport)
@@ -573,13 +590,17 @@ export class ProtocolClient {
       )
     const id = `c-${++this.seq}`
     const text = JSON.stringify({ id, method, params })
-    if (new TextEncoder().encode(text).length > this.messageLimit)
+    if (exceedsByteLimit(text, this.messageLimit))
       throw new DesktopClientError(
         'MESSAGE_TOO_LARGE',
         'Request exceeds message limit',
       )
     await this.window.acquire(options.signal)
-    if (transport !== this.transport || options.signal?.aborted) {
+    if (
+      generation !== this.generation ||
+      transport !== this.transport ||
+      options.signal?.aborted
+    ) {
       this.window.release()
       if (options.signal?.aborted) throw new ProtocolError('REQUEST_CANCELLED')
       throw new DesktopClientError('CLOSED', 'Connection closed')
@@ -626,7 +647,7 @@ export class ProtocolClient {
       try {
         transport.send(text)
       } catch (error) {
-        this.pending.delete(id)
+        if (!this.pending.delete(id)) return
         call.timer.cancel()
         cleanup()
         reject(error)

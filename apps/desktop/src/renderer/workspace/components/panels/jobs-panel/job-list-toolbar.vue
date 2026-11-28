@@ -6,7 +6,7 @@ import { computed, nextTick, ref } from 'vue'
 import type { JobOverviewState, JobTab } from '@/renderer/workspace/job-console'
 import type { JobAction } from '@/shared/contracts'
 
-import { ButtonGroup } from '@/renderer/ui'
+import { ButtonGroup, ClientEmptyValue } from '@/renderer/ui'
 import ClientIcon from '@/renderer/ui/client-icon.vue'
 import {
   jobOverviewStates,
@@ -117,9 +117,10 @@ function handleFilterKeydown(event: KeyboardEvent): void {
     >
       <t-radio-button v-for="item in tabs" :key="item" :value="item">
         {{ label(`tabs.${item}`) }}
-        <span class="ml-1 tabular-nums">
-          {{ ready ? counts[item] : '—' }}
+        <span v-if="ready" class="ml-1 tabular-nums">
+          {{ counts[item] }}
         </span>
+        <client-empty-value v-else class="ml-1" inline />
       </t-radio-button>
     </t-radio-group>
     <label ref="searchField" class="min-w-44 flex-1">

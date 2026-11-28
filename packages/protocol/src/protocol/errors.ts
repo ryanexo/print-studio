@@ -1,3 +1,5 @@
+import type { ResponseError } from './envelope.ts'
+
 /**
  * 核心线上错误码。
  *
@@ -52,11 +54,13 @@ export class ProtocolError extends Error {
    * @param code - 线上错误码；见 {@link ProtocolErrorCode}，扩展可使用自定义字符串码。
    * @param message - 随响应发送给对端的说明文本；不得包含内部堆栈、路径或凭据。
    * @param retryAfterMs - 建议对端等待重试的毫秒数。
+   * @param retryable - 对端是否可以重试。
    */
   constructor(
     readonly code: string,
     message = code,
     readonly retryAfterMs?: number,
+    readonly retryable?: boolean,
   ) {
     super(message)
   }
@@ -66,10 +70,11 @@ export class ProtocolError extends Error {
    *
    * @returns 错误码、消息与可选的重试等待毫秒数。
    */
-  toWire(): { code: string; message: string; retryAfterMs?: number } {
+  toWire(): ResponseError {
     return {
       code: this.code,
       message: this.message,
+      retryable: this.retryable,
       retryAfterMs: this.retryAfterMs,
     }
   }

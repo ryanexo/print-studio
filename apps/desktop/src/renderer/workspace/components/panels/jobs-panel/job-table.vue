@@ -8,7 +8,7 @@ import { computed, h, ref } from 'vue'
 import type { DesktopJob } from '@/shared/contracts'
 
 import { trans } from '@/renderer/locales/runtime'
-import { ClientTooltip } from '@/renderer/ui'
+import { ClientEmptyValue, ClientTooltip } from '@/renderer/ui'
 import {
   canActOnJob,
   isRunning,
@@ -30,7 +30,7 @@ interface JobRow {
 /** 展示一页任务并将排序与选择交还给列表状态。 */
 const props = defineProps<{
   device: (job: DesktopJob) => string
-  duration: (job: DesktopJob) => string
+  duration: (job: DesktopJob) => string | undefined
   hasJobs: boolean
   printerLabel: (job: DesktopJob) => string
   refreshing: boolean
@@ -82,7 +82,9 @@ const columns = computed<PrimaryTableCol<JobRow>[]>(() => [
   {
     align: 'center',
     cell: (_, { row }) =>
-      h('span', { class: 'tabular-nums' }, row.job.pages ?? '—'),
+      row.job.pages === undefined
+        ? h(ClientEmptyValue, { inline: true })
+        : h('span', { class: 'tabular-nums' }, row.job.pages),
     className: 'whitespace-nowrap',
     colKey: 'pages',
     thClassName: 'whitespace-nowrap',
@@ -92,7 +94,9 @@ const columns = computed<PrimaryTableCol<JobRow>[]>(() => [
   {
     align: 'center',
     cell: (_, { row }) =>
-      h('span', { class: 'tabular-nums' }, row.job.copies ?? '—'),
+      row.job.copies === undefined
+        ? h(ClientEmptyValue, { inline: true })
+        : h('span', { class: 'tabular-nums' }, row.job.copies),
     className: 'whitespace-nowrap',
     colKey: 'copies',
     thClassName: 'whitespace-nowrap',
@@ -103,7 +107,7 @@ const columns = computed<PrimaryTableCol<JobRow>[]>(() => [
     cell: (_, { row }) =>
       isRunning(row.job)
         ? h(JobProgress, { label: label('progress') })
-        : h('span', { class: 'text-ink-muted' }, '—'),
+        : h(ClientEmptyValue, { inline: true }),
     colKey: 'progress',
     title: label('progress'),
     width: 68,
@@ -124,11 +128,13 @@ const columns = computed<PrimaryTableCol<JobRow>[]>(() => [
   },
   {
     cell: (_, { row }) =>
-      h(
-        'span',
-        { class: 'whitespace-nowrap tabular-nums text-ink-dim' },
-        props.duration(row.job),
-      ),
+      props.duration(row.job) === undefined
+        ? h(ClientEmptyValue, { inline: true })
+        : h(
+            'span',
+            { class: 'whitespace-nowrap tabular-nums text-ink-dim' },
+            props.duration(row.job),
+          ),
     colKey: 'duration',
     title: label('duration'),
     width: 76,

@@ -79,7 +79,7 @@ export class Cancellable {
  * 连续延迟执行的退避序列；每次 `next()` 翻倍直至上限。
  */
 export class BackoffSequence {
-  private fails = 0
+  private delay: number
 
   /**
    * 创建退避序列。
@@ -91,6 +91,7 @@ export class BackoffSequence {
     private readonly initialMs: number,
     private readonly maxMs: number,
   ) {
+    this.delay = initialMs
     if (maxMs < initialMs) {
       throw new RangeError('maxMs must not be below initialMs')
     }
@@ -102,14 +103,15 @@ export class BackoffSequence {
    * @returns 下次延迟毫秒数。
    */
   next(): number {
-    this.fails += 1
-    return Math.min(this.maxMs, this.initialMs * 2 ** (this.fails - 1))
+    const current = this.delay
+    this.delay = Math.min(this.maxMs, current * 2)
+    return current
   }
 
   /**
    * 重置到初始延迟。
    */
   reset(): void {
-    this.fails = 0
+    this.delay = this.initialMs
   }
 }

@@ -8,6 +8,8 @@ const paths = {
     'M9 15 15 9M8 10l-2 2a4 4 0 0 0 6 6l2-2M16 14l2-2a4 4 0 0 0-6-6l-2 2',
   copy: 'M9 9h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H11a2 2 0 0 1-2-2zM5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1',
   dashboard: 'M4 4h7v7H4zM13 4h7v5h-7zM4 13h7v7H4zM13 11h7v9h-7z',
+  document:
+    'M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8zM14 3v5h5M9 13h6M9 17h6',
   home: 'M3 10 12 3l9 7M5 9v11h14V9M9 20v-6h6v6',
   logs: 'M4 5h16M4 10h16M4 15h10M4 20h10',
   maximize: 'M5 5h14v14H5z',

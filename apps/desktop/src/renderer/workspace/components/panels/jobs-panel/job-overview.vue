@@ -2,7 +2,7 @@
 import type { JobOverviewState, JobTab } from '@/renderer/workspace/job-console'
 import type { DesktopJob } from '@/shared/contracts'
 
-import { ClientTooltip } from '@/renderer/ui'
+import { ClientEmptyValue, ClientTooltip } from '@/renderer/ui'
 import ClientIcon from '@/renderer/ui/client-icon.vue'
 import {
   jobOverviewState,
@@ -46,9 +46,13 @@ const { openDetails } = useJobActions()
     >
       <span class="grid gap-1">
         <span class="text-xs">{{ label(`metrics.${metric}`) }}</span>
-        <strong class="text-xl leading-tight font-semibold tabular-nums">
-          {{ ready ? counts[metric] : '—' }}
+        <strong
+          v-if="ready"
+          class="text-xl leading-tight font-semibold tabular-nums"
+        >
+          {{ counts[metric] }}
         </strong>
+        <client-empty-value v-else class="leading-tight" />
       </span>
     </t-button>
   </div>

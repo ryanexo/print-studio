@@ -7,6 +7,7 @@ import { classifyMessage, requestId } from '../protocol/envelope.ts'
 import { ProtocolError } from '../protocol/errors.ts'
 import { PROTOCOL_VERSION } from '../protocol/version.ts'
 import { HeartbeatMonitor } from '../runtime/heartbeat.ts'
+import { exceedsByteLimit } from '../transport/utf8.ts'
 
 /** 单连接分派与会话；业务数据由宿主拥有。 */
 export class ServerConnection {
@@ -227,9 +228,7 @@ export class ServerConnection {
   private receive(text: string): void {
     if (this.closed) return
     this.heartbeat.onFrame()
-    if (
-      new TextEncoder().encode(text).length > this.server.limits.maxMessageBytes
-    ) {
+    if (exceedsByteLimit(text, this.server.limits.maxMessageBytes)) {
       this.close({ kind: 'policy', message: 'message too large' })
       return
     }
@@ -383,17 +382,14 @@ export class ServerConnection {
         if (count <= 1) this.methodCounts.delete(frame.method)
         else this.methodCounts.set(frame.method, count - 1)
         this.server.release(frame.method)
-      } else if (reservation === 'core' && core)
-        this.server.release(frame.method, true)
+      } else if (reservation === 'core') this.server.release(frame.method, true)
     }
   }
 
   private send(frame: unknown): void {
-    if (this.closed) return
+    if (this.closed) throw new Error('Connection closed')
     const text = JSON.stringify(frame)
-    if (
-      new TextEncoder().encode(text).length > this.server.limits.maxMessageBytes
-    )
+    if (exceedsByteLimit(text, this.server.limits.maxMessageBytes))
       throw new Error('Outbound message too large')
     this.transport.send(text)
   }
