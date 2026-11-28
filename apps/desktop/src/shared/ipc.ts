@@ -1,9 +1,13 @@
 import type {
   ConnectionConfig,
   DesktopJob,
+  DesktopJobDetail,
+  DesktopJobStatistics,
+  DesktopJobStatisticsQuery,
   DesktopShellState,
-  JobAction,
   JobOverrides,
+  JobResubmitAction,
+  JobStateAction,
   ListenerAddress,
   PairingApproval,
   PairingCodeInfo,
@@ -34,12 +38,18 @@ type Request<Input, Output> = { input: Input; output: Output }
 
 /** 渲染进程向主进程发起的请求契约。 */
 export interface DesktopIpcRequests {
-  'jobs:action': Request<
-    { action: JobAction; id: string; overrides?: JobOverrides },
-    boolean
-  >
+  'jobs:action': Request<{ action: JobStateAction; id: string }, boolean>
+  'jobs:detail': Request<string, DesktopJobDetail | null>
   'jobs:list': Request<undefined, DesktopJob[]>
   'jobs:remove': Request<string, boolean>
+  'jobs:reprint': Request<
+    { action: JobResubmitAction; id: string; overrides?: JobOverrides },
+    null | PrintJob
+  >
+  'jobs:statistics': Request<
+    DesktopJobStatisticsQuery | undefined,
+    DesktopJobStatistics
+  >
   'jobs:submit': Request<PrintRequest, PrintJob>
   'logs:clear': Request<undefined, void>
   'logs:list': Request<undefined, string[]>

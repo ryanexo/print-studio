@@ -9,7 +9,7 @@ import type {
   ElectronPreparedPrint,
 } from '../infrastructure/executor/electron-executor'
 import type { createConfigStore } from '../infrastructure/storage/config'
-import type { openJobRepository } from '../infrastructure/storage/jobs'
+import type { openJobStore } from '../infrastructure/storage/job-store'
 import type { openTrustStore } from '../infrastructure/storage/trust'
 import type { createDesktopWindow } from '../interaction/desktop-window'
 import type { createIpcManager } from '../interaction/ipc-manager'
@@ -43,6 +43,7 @@ export interface ClientServices {
   executor: ReturnType<typeof createElectronExecutor>
   generalPreferences: ReturnType<typeof createGeneralPreferences>
   ipc: ReturnType<typeof createIpcManager>
+  jobStore: ReturnType<typeof openJobStore>
   notifications: ReturnType<typeof createNotificationManager>
   pairingApproval: ReturnType<typeof createPairingApproval>
   pairingCode: ReturnType<typeof createPairingCodeService>
@@ -50,7 +51,6 @@ export interface ClientServices {
   printerSelection: ReturnType<typeof createPrinterSelection>
   printPreview: ReturnType<typeof createPrintPreview>
   queue: ReturnType<typeof createJobQueue<ElectronPreparedPrint>>
-  repository: ReturnType<typeof openJobRepository>
   tray: ReturnType<typeof createDesktopTray>
   trust: ReturnType<typeof openTrustStore>
   windows: ReturnType<typeof createWindowManager>

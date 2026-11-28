@@ -11,7 +11,10 @@
 | 受管页面 | Managed Page / `interaction.window.open` | 由客户端窗口管理器创建并装配主题、标题栏和 preload 的页面。 |
 | 连接服务 | Connection Service / `manageConnection`、`createConnectionServer` | 管理本地 WebSocket 监听、协议服务和连接生命周期。 |
 | 配对 | Pairing / `pairing-approval`、`trust` | 网页来源获得客户端信任的交互流程。 |
-| 打印任务 | Print Job / `PrintJob`、`StoredJob` | 从持久化、渲染到系统打印提交的任务记录。 |
+| 打印任务 | Print Job / `PrintJob`、`JobRecord` | 从持久化、渲染到系统打印提交的任务记录。 |
+| 执行尝试 | Print Attempt / `DesktopJobAttempt` | 任务每次从渲染开始到结束的一次执行记录。 |
+| 任务事件 | Job Event / `DesktopJobEvent` | 任务阶段变化及暂停、恢复、取消请求等操作记录。 |
+| 内容快照 | Print Snapshot / `print_snapshots` | 按内容哈希共享的模板、直接打印内容或业务数据，用于重印。 |
 | 打印队列 | Print Queue / `createJobQueue` | 串行协调任务持久化、执行、重启恢复和状态更新的服务。 |
 | 打印执行器 | Print Executor / `PrintExecutor`、`createElectronExecutor` | 把渲染内容交给 Electron 系统打印能力的适配器。 |
 | 工作区命令 | Workspace Command / `workspaceCommands` | 工作区导航和动作的统一描述，不等同于协议方法或 IPC channel。 |

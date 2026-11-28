@@ -13,6 +13,7 @@ import { openTrustStore } from '../main/infrastructure/storage/trust'
 import { createConnectionServer } from '../main/infrastructure/transport/server'
 import { createPairingCodeService } from '../main/services/pairing-code'
 import { createPrinterSelection } from '../main/services/printer-selection'
+import { createTestJobStore } from './support/job-store'
 
 const origin = 'https://app.example.com'
 const port = 18792
@@ -67,10 +68,7 @@ describe('desktop web SDK', () => {
       listPrinters: executor.listPrinters,
       publish() {},
     })
-    const queue = createJobQueue(
-      { findRemoved: () => undefined, load: () => [], remove() {}, save() {} },
-      executor,
-    )
+    const queue = createJobQueue(createTestJobStore(), executor)
     const server = await createConnectionServer({
       approve: async () => true,
       config: {
@@ -138,10 +136,7 @@ describe('desktop web SDK', () => {
       preview: async () => {},
       submit: async () => {},
     }
-    const queue = createJobQueue(
-      { findRemoved: () => undefined, load: () => [], remove() {}, save() {} },
-      executor,
-    )
+    const queue = createJobQueue(createTestJobStore(), executor)
     const server = await createConnectionServer({
       approve: async () => true,
       config: {
@@ -190,10 +185,7 @@ describe('desktop web SDK', () => {
       preview: async () => {},
       submit: async () => {},
     }
-    const queue = createJobQueue(
-      { findRemoved: () => undefined, load: () => [], remove() {}, save() {} },
-      executor,
-    )
+    const queue = createJobQueue(createTestJobStore(), executor)
     const approve = vi.fn(async () => true)
     const pairing = createPairingCodeService()
     const server = await createConnectionServer({
@@ -280,10 +272,7 @@ describe('desktop web SDK', () => {
       preview: async () => {},
       submit,
     }
-    const queue = createJobQueue(
-      { findRemoved: () => undefined, load: () => [], remove() {}, save() {} },
-      executor,
-    )
+    const queue = createJobQueue(createTestJobStore(), executor)
     const config: ConnectionConfig = {
       allowedOrigins: [origin],
       certificatePath: '',

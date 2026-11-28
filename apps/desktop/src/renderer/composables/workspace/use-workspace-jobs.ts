@@ -3,6 +3,8 @@ import { onBeforeUnmount, ref } from 'vue'
 import type {
   DesktopApi,
   DesktopJob,
+  DesktopJobDetail,
+  DesktopJobStatistics,
   JobAction,
   JobOverrides,
 } from '@/shared/contracts'
@@ -16,7 +18,15 @@ import { isResubmitAction } from '../../services/job-console'
 
 /** 管理任务快照与批量操作。 */
 export function useWorkspaceJobs(
-  desktop: Pick<DesktopApi, 'actOnJob' | 'listJobs' | 'onJobsChanged'>,
+  desktop: Pick<
+    DesktopApi,
+    | 'actOnJob'
+    | 'getJobDetail'
+    | 'getJobStatistics'
+    | 'listJobs'
+    | 'onJobsChanged'
+    | 'reprintJob'
+  >,
   options: {
     dialog: Pick<InteractionDialogApi, 'confirm'>
     feedback: Pick<WorkspaceFeedback, 'reportError'>
@@ -33,7 +43,14 @@ export function useWorkspaceJobs(
   const jobsUpdatedAt = ref<number>()
   const requestedJobId = ref('')
   const jobsStatus = ref<'loading' | 'ready' | 'unavailable'>('loading')
+  const jobDetail = ref<DesktopJobDetail | null>(null)
+  const jobDetailStatus = ref<'idle' | 'loading' | 'ready' | 'unavailable'>(
+    'idle',
+  )
+  const jobStatistics = ref<DesktopJobStatistics>()
   let jobsVersion = 0
+  let detailVersion = 0
+  let detailId = ''
   let disposed = false
 
   async function refreshJobs(): Promise<boolean> {
@@ -41,6 +58,14 @@ export function useWorkspaceJobs(
       return false
     }
     const version = ++jobsVersion
+    if (detailId) {
+      void refreshJobDetail(detailId)
+    }
+    const statistics = desktop.getJobStatistics().catch((cause: unknown) => {
+      // 统计不可用时仍显示任务列表；主进程已记录错误。
+      console.error(cause)
+      return undefined
+    })
     try {
       const result = await desktop.listJobs()
       if (disposed || version !== jobsVersion) {
@@ -49,6 +74,10 @@ export function useWorkspaceJobs(
       jobs.value = result
       jobsUpdatedAt.value = Date.now()
       jobsStatus.value = 'ready'
+      const summary = await statistics
+      if (!disposed && version === jobsVersion) {
+        jobStatistics.value = summary
+      }
       return true
     } catch {
       if (!disposed && version === jobsVersion) {
@@ -56,6 +85,39 @@ export function useWorkspaceJobs(
       }
       return false
     }
+  }
+
+  /** 读取任务详情及其尝试和事件；只采用最近一次请求的结果。 */
+  async function refreshJobDetail(id: string): Promise<boolean> {
+    const version = ++detailVersion
+    if (detailId !== id) {
+      detailId = id
+      jobDetail.value = null
+      jobDetailStatus.value = 'loading'
+    }
+    try {
+      const result = await desktop.getJobDetail(id)
+      if (disposed || version !== detailVersion) {
+        return false
+      }
+      jobDetail.value = result
+      jobDetailStatus.value = result ? 'ready' : 'unavailable'
+      return Boolean(result)
+    } catch (cause) {
+      if (!disposed && version === detailVersion) {
+        jobDetailStatus.value = 'unavailable'
+      }
+      console.error(cause)
+      return false
+    }
+  }
+
+  /** 清除已关闭任务的详情，避免抽屉再次打开时显示旧记录。 */
+  function clearJobDetail(): void {
+    detailVersion++
+    detailId = ''
+    jobDetail.value = null
+    jobDetailStatus.value = 'idle'
   }
 
   /** 危险操作统一确认，重试未知状态时使用专用提示。 */
@@ -113,7 +175,10 @@ export function useWorkspaceJobs(
         continue
       }
       try {
-        if (await desktop.actOnJob(action, job.id, overrides)) {
+        const done = isResubmitAction(action)
+          ? (await desktop.reprintJob(action, job.id, overrides)) !== null
+          : await desktop.actOnJob(action, job.id)
+        if (done) {
           completed++
         }
       } catch (cause) {
@@ -185,10 +250,15 @@ export function useWorkspaceJobs(
 
   return {
     actOnJobs,
+    clearJobDetail,
+    jobDetail,
+    jobDetailStatus,
     jobs,
     jobsBusy,
     jobsStatus,
+    jobStatistics,
     jobsUpdatedAt,
+    refreshJobDetail,
     refreshJobs,
     requestedJobId,
   }

@@ -4,6 +4,8 @@ import { computed, ref, watch } from 'vue'
 
 import type {
   DesktopJob,
+  DesktopJobAttempt,
+  DesktopJobEvent,
   JobAction,
   JobOverrides,
   PrinterInfo,
@@ -24,12 +26,15 @@ import {
 } from '@/renderer/services/job-console'
 import { describePrintSettings } from '@/renderer/utils/print-settings-labels'
 
-import { label } from './job-labels'
+import { jobSourceLabel, label } from './job-labels'
 
 /** 显示任务快照、执行记录和重新提交表单。 */
 const props = defineProps<{
+  attempts: DesktopJobAttempt[]
   busy: boolean
+  detailStatus: 'idle' | 'loading' | 'ready' | 'unavailable'
   duration?: string
+  events: DesktopJobEvent[]
   job: DesktopJob | undefined
   printers: PrinterInfo[]
   printersReady: boolean
@@ -117,6 +122,16 @@ watch(
 /** 格式化完整时间用于详情。 */
 function date(value: number): string {
   return new Date(value).toLocaleString()
+}
+
+/** 以秒为单位显示单次尝试耗时，不足一秒时显示毫秒。 */
+function attemptDuration(ms: number): string {
+  return ms < 1000
+    ? label('durationMs', { value: String(ms) })
+    : label('durationValue', {
+        minutes: String(Math.floor(ms / 60_000)),
+        seconds: String(Math.floor(ms / 1000) % 60),
+      })
 }
 
 /** 使用经过校验的参数重新提交，其他操作不带参数。 */
@@ -441,26 +456,112 @@ function containTabFocus(event: KeyboardEvent): void {
       </section>
       <section class="job-drawer__section min-w-0">
         <h3 class="job-drawer__section-title">{{ label('timeline') }}</h3>
+        <t-loading v-if="detailStatus === 'loading'" size="small" />
+        <t-alert
+          v-else-if="detailStatus === 'unavailable'"
+          theme="warning"
+          :message="label('detailUnavailable')"
+        />
+        <p v-else-if="!events.length" class="m-0 text-ink-dim">
+          {{ label('noEvents') }}
+        </p>
         <t-timeline
+          v-else
           class="job-drawer__timeline"
           theme="dot"
           mode="same"
           label-align="left"
         >
-          <t-timeline-item
-            v-for="(event, index) in job.events ?? [
-              { at: job.updatedAt, state: job.status },
-            ]"
-            :key="index"
-          >
+          <t-timeline-item v-for="event in events" :key="event.id">
             <div class="flex flex-wrap items-start justify-between gap-x-2">
-              <span>{{ label(`status.${event.state}`) }}</span>
+              <span>{{ label(`status.${event.eventType}`) }}</span>
               <time class="tabular-nums text-ink-muted">
-                {{ date(event.at) }}
+                {{ date(event.timestamp) }}
               </time>
             </div>
+            <p
+              v-if="event.actor !== 'system'"
+              class="m-0 text-xs text-ink-dim [overflow-wrap:anywhere]"
+            >
+              {{
+                label('eventActor', {
+                  actor:
+                    event.actor === job.source
+                      ? sourceLabel
+                      : jobSourceLabel(event.actor),
+                })
+              }}
+            </p>
           </t-timeline-item>
         </t-timeline>
+      </section>
+      <section
+        v-if="detailStatus === 'ready' && attempts.length"
+        class="job-drawer__section min-w-0"
+      >
+        <h3 class="job-drawer__section-title">{{ label('attempts') }}</h3>
+        <ol class="m-0 grid list-none gap-2 p-0">
+          <li
+            v-for="attempt in attempts"
+            :key="attempt.id"
+            class="rounded border border-edge p-2"
+          >
+            <div class="flex flex-wrap items-start justify-between gap-x-2">
+              <strong>
+                {{
+                  label('attemptNumber', {
+                    number: String(attempt.attemptNumber),
+                  })
+                }}
+              </strong>
+              <span>{{ label(`attemptStatus.${attempt.status}`) }}</span>
+            </div>
+            <dl class="job-drawer__attempt m-0 mt-1 text-xs text-ink-dim">
+              <dt>{{ label('attemptStarted') }}</dt>
+              <dd class="tabular-nums">{{ date(attempt.startedAt) }}</dd>
+              <dt>{{ label('printer') }}</dt>
+              <dd class="[overflow-wrap:anywhere]">
+                {{ attempt.printerName }}
+              </dd>
+              <dt>{{ label('copies') }}</dt>
+              <dd>{{ attempt.copies }}</dd>
+              <template v-if="attempt.pages !== undefined">
+                <dt>{{ label('pages') }}</dt>
+                <dd>{{ attempt.pages }}</dd>
+              </template>
+              <template v-if="attempt.durationMs !== undefined">
+                <dt>{{ label('duration') }}</dt>
+                <dd class="tabular-nums">
+                  {{ attemptDuration(attempt.durationMs) }}
+                </dd>
+              </template>
+              <dt>{{ label('artifact') }}</dt>
+              <dd>
+                {{
+                  label(
+                    attempt.hasArtifact ? 'artifactSaved' : 'artifactMissing',
+                  )
+                }}
+              </dd>
+            </dl>
+            <details
+              v-if="attempt.error || attempt.warnings.length"
+              class="mt-1 text-xs text-ink-dim [overflow-wrap:anywhere]"
+            >
+              <summary class="cursor-pointer">
+                {{ label('technicalDetails') }}
+              </summary>
+              <p v-if="attempt.error" data-selectable-text>
+                {{ attempt.error }}
+              </p>
+              <ul v-if="attempt.warnings.length" class="m-0 pl-4">
+                <li v-for="(warning, index) in attempt.warnings" :key="index">
+                  {{ warning }}
+                </li>
+              </ul>
+            </details>
+          </li>
+        </ol>
       </section>
     </div>
     <template #footer>
@@ -532,6 +633,14 @@ function containTabFocus(event: KeyboardEvent): void {
 }
 .job-drawer :deep(.t-descriptions__label) {
   width: 94px;
+}
+.job-drawer__attempt {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 2px 12px;
+}
+.job-drawer__attempt dd {
+  margin: 0;
 }
 </style>
 

@@ -21,7 +21,9 @@ for (const [name, entry] of [
       },
       outDir: 'dist',
       rolldownOptions: {
-        external: (id) => id === 'electron' || isBuiltin(id),
+        // 原生模块需从 node_modules 加载预编译二进制，不能打入包内。
+        external: (id) =>
+          id === 'electron' || id === 'better-sqlite3' || isBuiltin(id),
       },
       target: 'node22',
     },

@@ -7,6 +7,7 @@ import type {
   DesktopApi,
   DesktopDialogResult,
   DesktopJob,
+  DesktopJobDetail,
   PrintJob,
   PrintPreferences,
   ServerInfo,
@@ -79,7 +80,7 @@ const queuedJob: PrintJob = {
   warnings: [],
 }
 
-const jobs: PrintJob[] = [
+const jobs: DesktopJob[] = [
   queuedJob,
   {
     createdAt: 2000,
@@ -140,6 +141,19 @@ async function createFixture() {
     }),
     discardPrintPreview: vi.fn(async () => {}),
     getGeneralPreferences: vi.fn(async () => general),
+    getJobDetail: vi.fn(async (id: string) => {
+      const job = jobs.find((entry) => entry.id === id)
+      return job ? { attempts: [], events: [], job } : null
+    }),
+    getJobStatistics: vi.fn(async () => {
+      return {
+        canceled: 0,
+        failed: 0,
+        submitted: 0,
+        total: jobs.length,
+        unknown: 0,
+      }
+    }),
     getPairingApproval: vi.fn(async () => null),
     getPrinterSelection: vi.fn(async () => null),
     getPrintPreferences: vi.fn(async (): Promise<PrintPreferences> => {
@@ -160,6 +174,7 @@ async function createFixture() {
     }),
     reconnect: vi.fn(async () => server),
     removeJob: vi.fn(async () => true),
+    reprintJob: vi.fn(async () => queuedJob),
     revokeTrust: vi.fn(async () => {}),
     selectLogDirectory: vi.fn(async () => null),
     selectTlsFile: vi.fn(async () => null),
@@ -1161,11 +1176,7 @@ describe('desktop workspace', () => {
     await nextTick()
     clickButton(container, '删除记录')
     await vi.waitFor(() => {
-      expect(desktop.actOnJob).toHaveBeenCalledWith(
-        'remove',
-        'canceled-job',
-        undefined,
-      )
+      expect(desktop.actOnJob).toHaveBeenCalledWith('remove', 'canceled-job')
     })
   })
 
@@ -1221,11 +1232,7 @@ describe('desktop workspace', () => {
     vi.mocked(interaction.dialog.confirm).mockResolvedValueOnce(true)
     clickButton(container, '删除记录')
     await vi.waitFor(() => {
-      expect(desktop.actOnJob).toHaveBeenCalledWith(
-        'remove',
-        'unknown-job',
-        undefined,
-      )
+      expect(desktop.actOnJob).toHaveBeenCalledWith('remove', 'unknown-job')
     })
   })
 
@@ -1316,14 +1323,48 @@ describe('desktop workspace', () => {
     expect(workspace.error.value).toBe('')
   })
 
+  it('keeps only the latest job detail response and reports failures', async () => {
+    const { desktop, workspace } = await createFixture()
+    const [first, second] = jobs
+    if (!first || !second) {
+      throw new Error('Job fixtures are missing')
+    }
+    const pending: ((value: DesktopJobDetail | null) => void)[] = []
+    vi.mocked(desktop.getJobDetail).mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          pending.push(resolve)
+        }),
+    )
+    const stale = workspace.refreshJobDetail(first.id)
+    const latest = workspace.refreshJobDetail(second.id)
+    expect(workspace.jobDetailStatus.value).toBe('loading')
+    pending[1]?.({ attempts: [], events: [], job: second })
+    pending[0]?.({ attempts: [], events: [], job: first })
+    expect(await latest).toBe(true)
+    expect(await stale).toBe(false)
+    expect(workspace.jobDetail.value?.job.id).toBe(second.id)
+    expect(workspace.jobDetailStatus.value).toBe('ready')
+
+    workspace.clearJobDetail()
+    expect(workspace.jobDetail.value).toBeNull()
+    expect(workspace.jobDetailStatus.value).toBe('idle')
+
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.mocked(desktop.getJobDetail).mockRejectedValueOnce(new Error('gone'))
+    expect(await workspace.refreshJobDetail(first.id)).toBe(false)
+    expect(workspace.jobDetailStatus.value).toBe('unavailable')
+    error.mockRestore()
+  })
+
   it('keeps list filters and open details when a live task changes phase', async () => {
     const { container, desktop, workspace } = await createFixture()
     const live: DesktopJob = {
       ...queuedJob,
-      events: [{ at: 1200, state: 'rendering' }],
       id: 'live-job',
       name: 'Live packing list',
       printerName: 'office',
+      startedAt: 1200,
       status: 'rendering',
     }
     vi.mocked(desktop.listJobs).mockResolvedValue([live, ...jobs])
@@ -1452,7 +1493,7 @@ describe('desktop workspace', () => {
     clickButton(reprintable, '重新打印')
     await vi.waitFor(() => {
       expect(interaction.dialog.confirm).toHaveBeenCalled()
-      expect(desktop.actOnJob).toHaveBeenCalledWith(
+      expect(desktop.reprintJob).toHaveBeenCalledWith(
         'reprint',
         target.id,
         undefined,
@@ -1468,7 +1509,7 @@ describe('desktop workspace', () => {
       findControl<HTMLElement>(document.body, '[role="dialog"]'),
     )
     expect(dialog.textContent).toContain('原打印机已不在系统列表中')
-    expect(desktop.actOnJob).toHaveBeenCalledTimes(1)
+    expect(desktop.reprintJob).toHaveBeenCalledTimes(1)
   })
 
   it('supports reprinting an off-page task selected from workspace search', async () => {
@@ -1506,7 +1547,7 @@ describe('desktop workspace', () => {
     await nextTick()
     clickButton(dialog, '重新打印')
     await vi.waitFor(() =>
-      expect(desktop.actOnJob).toHaveBeenCalledWith('reprint', target.id, {
+      expect(desktop.reprintJob).toHaveBeenCalledWith('reprint', target.id, {
         copies: 3,
         printerName: target.printerName,
       }),
@@ -1540,7 +1581,7 @@ describe('desktop workspace', () => {
       (button) => button.textContent?.trim() === '重试任务',
     )
     expect(retry?.disabled).toBe(true)
-    expect(desktop.actOnJob).not.toHaveBeenCalled()
+    expect(desktop.reprintJob).not.toHaveBeenCalled()
 
     const select = findControl<HTMLElement>(
       dialog,
@@ -1561,7 +1602,7 @@ describe('desktop workspace', () => {
     expect(retry?.disabled).toBe(false)
     retry?.click()
     await vi.waitFor(() =>
-      expect(desktop.actOnJob).toHaveBeenCalledWith('retry', target.id, {
+      expect(desktop.reprintJob).toHaveBeenCalledWith('retry', target.id, {
         copies: 1,
         printerName: 'office',
       }),
@@ -1591,8 +1632,8 @@ describe('desktop workspace', () => {
     const warning = vi.spyOn(interaction.message, 'warning')
     await workspace.actOnJobs('retry', [available, removed])
     expect(desktop.listPrinters).toHaveBeenCalledWith(true)
-    expect(desktop.actOnJob).toHaveBeenCalledTimes(1)
-    expect(desktop.actOnJob).toHaveBeenCalledWith(
+    expect(desktop.reprintJob).toHaveBeenCalledTimes(1)
+    expect(desktop.reprintJob).toHaveBeenCalledWith(
       'retry',
       available.id,
       undefined,
@@ -1605,7 +1646,7 @@ describe('desktop workspace', () => {
       new Error('enumeration failed'),
     )
     await workspace.actOnJobs('retry', [available])
-    expect(desktop.actOnJob).toHaveBeenCalledTimes(1)
+    expect(desktop.reprintJob).toHaveBeenCalledTimes(1)
     expect(workspace.printersStatus.value).toBe('unavailable')
     expect(warning).toHaveBeenCalledWith('无法确认打印机列表，请刷新后重试。')
   })
@@ -1622,7 +1663,7 @@ describe('desktop workspace', () => {
     const warning = vi.spyOn(interaction.message, 'warning')
     vi.mocked(desktop.listPrinters).mockResolvedValueOnce([])
     await workspace.actOnJobs('retry', [target], { printerName: 'office' })
-    expect(desktop.actOnJob).not.toHaveBeenCalled()
+    expect(desktop.reprintJob).not.toHaveBeenCalled()
     expect(workspace.printers.value).toEqual([])
     expect(warning).toHaveBeenCalledWith(
       expect.stringContaining('打印机已不存在'),
@@ -1674,7 +1715,7 @@ describe('desktop workspace', () => {
     expect(reprint?.disabled).toBe(false)
     reprint?.click()
     await vi.waitFor(() =>
-      expect(desktop.actOnJob).toHaveBeenCalledWith('reprint', target.id, {
+      expect(desktop.reprintJob).toHaveBeenCalledWith('reprint', target.id, {
         copies: 1,
         printerName: 'backup',
       }),
@@ -1734,7 +1775,7 @@ describe('desktop workspace', () => {
     await workspace.refreshPrinters(true)
     finish?.(printers)
     await submitting
-    expect(desktop.actOnJob).not.toHaveBeenCalled()
+    expect(desktop.reprintJob).not.toHaveBeenCalled()
     expect(warning).toHaveBeenCalledWith('无法确认打印机列表，请刷新后重试。')
   })
 

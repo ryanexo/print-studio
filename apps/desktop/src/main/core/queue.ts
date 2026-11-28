@@ -11,82 +11,34 @@ import { v7 as uuidv7 } from 'uuid'
 
 import type {
   DesktopJob,
-  JobAction,
+  DesktopJobDetail,
+  DesktopJobStatistics,
+  DesktopJobStatisticsQuery,
+  JobEventType,
   JobOverrides,
+  JobResubmitAction,
+  JobStateAction,
   PrinterInfo,
   PrintJob,
   PrintRequest,
 } from '@/shared/contracts'
 
-/** 持久化的任务包含执行所需的内容与调用方身份。 */
-export interface StoredJob extends JobReceipt {
-  /** 渲染结束前收到的取消请求，重启时也必须生效。 */
-  cancelRequested?: true
-  desktop?: Omit<DesktopJob, keyof PrintJob>
-  /** 执行所需的打印请求；过期终态任务剥离后省略。 */
-  request?: PrintRequest
-}
+import type {
+  AttemptChange,
+  JobMetadata,
+  JobReceipt,
+  JobRecord,
+  JobRetention,
+  JobStore,
+} from './job-model'
 
-/** 用于去重的记录；任务淘汰后只保留快照和请求摘要。 */
-export interface JobReceipt {
-  /** 提交去重键；内容过期剥离后仍用于识别重复提交。 */
-  idempotencyKey: string
-  job: PrintJob
-  owner: string
-  /** 用于比较已经剥离内容的请求；旧记录可能没有摘要。 */
-  requestDigest?: string
-}
+import {
+  isTerminalJobStatus as isTerminalStatus,
+  resolveJobRetention,
+} from './job-model'
 
-/** 终态任务的内容与记录保留策略。 */
-export interface JobRetention {
-  /** 队列中保留的最大终态任务数，超出时按更新时间淘汰最老的记录。 */
-  maxTerminalJobs: number
-  /** 终态任务内容保留时长（毫秒），超期后剥离内容仅保留快照。 */
-  terminalTtlMs: number
-}
-
-/** 默认保留策略：终态记录最多 200 条，内容保留 7 天。 */
-export const DEFAULT_JOB_RETENTION: Readonly<JobRetention> = Object.freeze({
-  maxTerminalJobs: 200,
-  terminalTtlMs: 7 * 24 * 60 * 60 * 1000,
-})
-
-/** 不再执行的任务状态；保留策略只作用于这些记录。 */
-const terminalStatuses: readonly PrintJob['status'][] = Object.freeze([
-  'canceled',
-  'failed',
-  'submitted',
-  'unknown',
-])
-
-function isTerminalStatus(status: PrintJob['status']): boolean {
-  return terminalStatuses.includes(status)
-}
-
-/** 校验并合并开发者提供的保留策略。 */
-export function resolveJobRetention(
-  value: Partial<JobRetention> = {},
-): JobRetention {
-  const merged = { ...DEFAULT_JOB_RETENTION, ...value }
-  if (
-    !Number.isInteger(merged.maxTerminalJobs) ||
-    merged.maxTerminalJobs < 1 ||
-    !Number.isInteger(merged.terminalTtlMs) ||
-    merged.terminalTtlMs < 1
-  ) {
-    throw new RangeError('Retention values must be positive integers')
-  }
-  return merged
-}
-
-/** 任务持久化接口；单条更新须在返回前持久提交。 */
-export interface JobRepository {
-  findRemoved(owner: string, idempotencyKey: string): JobReceipt | undefined
-  load(): StoredJob[]
-  /** 原子移除历史条目并保留用于去重的快照。 */
-  remove(receipt: JobReceipt): void
-  save(job: StoredJob): void
-}
+export type { JobReceipt, JobRecord, JobRetention, JobStore } from './job-model'
+export { DEFAULT_JOB_RETENTION, isTerminalJobStatus } from './job-model'
 
 /** 渲染结果及供预览、提交共用的产物。 */
 export interface PreparedPrint {
@@ -105,6 +57,8 @@ export interface PrintExecutor<Prepared extends PreparedPrint = PreparedPrint> {
     signal: AbortSignal,
   ): Promise<void>
   submit(prepared: Prepared, request: PrintRequest): Promise<void>
+  /** 返回可归档的渲染产物；未实现时不保存产物。 */
+  toArtifact?(prepared: Prepared): Buffer | undefined
 }
 
 /** 在设备调用前确定失败时使用，表示没有产生打印副作用。 */
@@ -130,15 +84,34 @@ export class PrintQueueError extends Error {
 const STOP_GRACE_MS = 10_000
 const RETENTION_RETRY_MS = 60_000
 const MAX_TIMER_MS = 2_147_483_647
+/** 系统发起的状态变化使用的事件主体。 */
+const SYSTEM_ACTOR = 'system'
 
 /** 计算规范化请求摘要；字段顺序不同的 JSON 对象共享同一摘要。 */
 function digestRequest(request: PrintRequest): string {
   return createHash('sha256').update(stringify(request)).digest('hex')
 }
 
+/** 提取可在打印内容过期后保留的任务参数。 */
+function jobMetadata(request: PrintRequest): JobMetadata {
+  const name =
+    request.document && 'name' in request.document
+      ? request.document.name
+      : undefined
+  return {
+    copies: request.copies,
+    format: request.content?.type ?? 'template',
+    ...(typeof name === 'string' && name.trim()
+      ? { name: name.trim().slice(0, 256) }
+      : {}),
+    ...(request.options ? { options: request.options } : {}),
+    ...(request.document ? { pages: request.document.pages.length } : {}),
+  }
+}
+
 /** 创建持久任务队列并恢复上次未完成的任务。 */
 export function createJobQueue<Prepared extends PreparedPrint>(
-  repository: JobRepository,
+  store: JobStore,
   executor: PrintExecutor<Prepared>,
   options: {
     limits?: Partial<PrintLimits>
@@ -153,7 +126,7 @@ export function createJobQueue<Prepared extends PreparedPrint>(
   const limits = resolvePrintLimits(options.limits)
   const onError = options.onError ?? console.error
   const retention = resolveJobRetention(options.retention)
-  const jobs = repository.load()
+  const jobs = store.load()
   let running = false
   let stopped = false
   let abandoned = false
@@ -178,11 +151,25 @@ export function createJobQueue<Prepared extends PreparedPrint>(
     active = processQueue().catch(onError)
   }
 
+  /** 持久化新的记录后再更新内存，存储失败时内存状态保持不变。 */
+  function commit(
+    stored: JobRecord,
+    next: JobRecord,
+    transition: Parameters<JobStore['update']>[1],
+  ): void {
+    store.update(next, transition)
+    Object.assign(stored, next)
+    publishChange(stored.owner)
+  }
+
+  /**
+   * 写入任务的新状态；阶段变化时同步推进当前执行尝试并记录事件。
+   * 进入 `rendering` 开始新的尝试，回到排队或进入终态时结束该尝试。
+   */
   function update(
-    stored: StoredJob,
+    stored: JobRecord,
     patch: Partial<Pick<PrintJob, 'error' | 'status' | 'warnings'>>,
-    cancelRequested = stored.cancelRequested,
-    pages = stored.desktop?.pages,
+    change: { actor?: string; cancelRequested?: boolean; pages?: number } = {},
   ): void {
     const job = {
       ...stored.job,
@@ -190,123 +177,147 @@ export function createJobQueue<Prepared extends PreparedPrint>(
       sequence: stored.job.sequence + 1,
       updatedAt: Date.now(),
     }
-    const pending = isTerminalStatus(job.status) ? undefined : cancelRequested
-    const events: NonNullable<DesktopJob['events']> = [
-      ...(stored.desktop?.events ?? [
-        { at: stored.job.updatedAt, state: stored.job.status },
-      ]),
-    ]
-    const desktop = {
-      ...jobMetadata(stored.request),
-      ...stored.desktop,
-      events,
-      pages,
-      paused: isTerminalStatus(job.status) ? undefined : stored.desktop?.paused,
+    const terminal = isTerminalStatus(job.status)
+    const pending =
+      !terminal && (change.cancelRequested ?? Boolean(stored.cancelRequested))
+    const statusChanged = job.status !== stored.job.status
+    let attemptId = stored.attemptId
+    let attempt: AttemptChange | undefined
+    if (statusChanged && job.status === 'rendering') {
+      attemptId = uuidv7()
+      attempt = {
+        copies: stored.metadata.copies ?? 1,
+        id: attemptId,
+        kind: 'start',
+        printerName: job.printerName,
+      }
+    } else if (attemptId && (statusChanged || patch.warnings)) {
+      attempt = {
+        id: attemptId,
+        kind: 'stage',
+        pages: change.pages,
+        status: job.status === 'queued' ? 'interrupted' : job.status,
+        warnings: job.warnings,
+        ...(job.error === undefined ? {} : { error: job.error }),
+      }
     }
-    if (
-      job.status !== stored.job.status ||
-      (pending && !stored.cancelRequested)
-    ) {
-      events.push({
-        at: job.updatedAt,
-        state:
-          pending && job.status === stored.job.status
-            ? 'cancelPending'
-            : job.status,
-      })
+    let eventType: JobEventType | undefined
+    if (statusChanged) {
+      eventType = job.status
+    } else if (pending && !stored.cancelRequested) {
+      eventType = 'cancelPending'
     }
-    repository.save({ ...stored, cancelRequested: pending, desktop, job })
-    stored.desktop = desktop
-    stored.job = job
-    stored.cancelRequested = pending
-    publishChange(stored.owner)
+    commit(
+      stored,
+      {
+        ...stored,
+        attemptId: terminal || job.status === 'queued' ? undefined : attemptId,
+        cancelRequested: pending ? true : undefined,
+        job,
+        metadata: {
+          ...stored.metadata,
+          pages: change.pages ?? stored.metadata.pages,
+          paused: terminal ? undefined : stored.metadata.paused,
+          startedAt:
+            stored.metadata.startedAt ??
+            (attempt?.kind === 'start' ? job.updatedAt : undefined),
+        },
+      },
+      {
+        attempt,
+        event: eventType && {
+          actor: change.actor ?? SYSTEM_ACTOR,
+          eventType,
+          ...(statusChanged && job.error
+            ? { detail: { error: job.error } }
+            : {}),
+        },
+      },
+    )
   }
 
   function snapshot(stored: JobReceipt): PrintJob {
     return structuredClone(stored.job)
   }
 
+  /** 终态任务在内容保留期内可基于快照重新提交。 */
+  function canReprint(stored: JobRecord, now: number): boolean {
+    return (
+      isTerminalStatus(stored.job.status) &&
+      stored.hasContent &&
+      stored.job.updatedAt + retention.terminalTtlMs > now
+    )
+  }
+
+  function desktopJob(stored: JobRecord, now: number): DesktopJob {
+    return structuredClone({
+      ...stored.metadata,
+      ...stored.job,
+      cancelPending: Boolean(stored.cancelRequested),
+      canReprint: canReprint(stored, now),
+    })
+  }
+
   /** 返回工作区摘要，不传输原始打印内容。 */
   function listDesktop(): DesktopJob[] {
     const now = Date.now()
-    return jobs
-      .map((stored) =>
-        structuredClone({
-          ...(stored.desktop ?? jobMetadata(stored.request)),
-          ...stored.job,
-          cancelPending: Boolean(stored.cancelRequested),
-          canReprint: Boolean(
-            isTerminalStatus(stored.job.status) &&
-            stored.request &&
-            stored.job.updatedAt + retention.terminalTtlMs > now,
-          ),
-        }),
-      )
-      .reverse()
+    return jobs.map((stored) => desktopJob(stored, now)).reverse()
   }
 
-  /** 提取可在打印内容过期后保留的任务参数。 */
-  function jobMetadata(
-    request?: PrintRequest,
-  ): Omit<DesktopJob, keyof PrintJob> {
-    if (!request) {
-      return {}
+  /** 返回任务摘要及其执行尝试和事件时间线。 */
+  function getDesktopDetail(id: string): DesktopJobDetail | null {
+    const stored = jobs.find((entry) => entry.job.id === id)
+    if (!stored) {
+      return null
     }
-    const name =
-      request.document && 'name' in request.document
-        ? request.document.name
-        : undefined
     return {
-      copies: request.copies,
-      format: request.content?.type ?? 'template',
-      name: typeof name === 'string' ? name.trim().slice(0, 256) : undefined,
-      options: request.options,
-      pages: request.document?.pages.length,
+      attempts: store.listAttempts(id),
+      events: store.listEvents(id),
+      job: desktopJob(stored, Date.now()),
     }
+  }
+
+  /** 聚合统计未删除的任务。 */
+  function statistics(query?: DesktopJobStatisticsQuery): DesktopJobStatistics {
+    return store.getStatistics(query)
   }
 
   /** 持久化等待任务的暂停状态并记录操作。 */
-  function setPaused(stored: StoredJob, paused: boolean): boolean {
+  function setPaused(
+    stored: JobRecord,
+    paused: boolean,
+    actor: string,
+  ): boolean {
     if (
       stored.job.status !== 'queued' ||
-      Boolean(stored.desktop?.paused) === paused
+      Boolean(stored.metadata.paused) === paused
     ) {
       return false
     }
-    const at = Date.now()
-    const events: NonNullable<DesktopJob['events']> = [
-      ...(stored.desktop?.events ?? [
-        { at: stored.job.updatedAt, state: stored.job.status },
-      ]),
-      { at, state: paused ? 'paused' : 'resumed' },
-    ]
-    const desktop = {
-      ...jobMetadata(stored.request),
-      ...stored.desktop,
-      events,
-      paused,
-    }
-    const job = {
-      ...stored.job,
-      sequence: stored.job.sequence + 1,
-      updatedAt: at,
-    }
-    repository.save({ ...stored, desktop, job })
-    stored.desktop = desktop
-    stored.job = job
-    publishChange(stored.owner)
+    commit(
+      stored,
+      {
+        ...stored,
+        job: {
+          ...stored.job,
+          sequence: stored.job.sequence + 1,
+          updatedAt: Date.now(),
+        },
+        metadata: { ...stored.metadata, paused: paused || undefined },
+      },
+      { event: { actor, eventType: paused ? 'paused' : 'resumed' } },
+    )
     if (!paused) {
       wake()
     }
     return true
   }
 
-  /** 在队列中校验并应用工作区操作。 */
+  /** 在队列中校验并应用工作区的状态操作。 */
   function actDesktop(
     owner: string,
     id: string,
-    action: JobAction,
-    overrides?: JobOverrides,
+    action: JobStateAction,
   ): boolean {
     const stored = jobs.find((entry) => entry.job.id === id)
     if (!stored || stopped) {
@@ -323,39 +334,52 @@ export function createJobQueue<Prepared extends PreparedPrint>(
         ) {
           return false
         }
-        return Boolean(cancel(stored.owner, id))
+        cancelRecord(stored, owner)
+        return true
       case 'pause':
-        return setPaused(stored, true)
+        return setPaused(stored, true, owner)
       case 'remove':
         return remove(id)
-      case 'reprint':
-      case 'retry': {
-        const allowed =
-          action === 'retry'
-            ? status === 'failed' || status === 'unknown'
-            : status === 'submitted' || status === 'canceled'
-        if (
-          !allowed ||
-          !stored.request ||
-          stored.job.updatedAt + retention.terminalTtlMs <= Date.now()
-        ) {
-          return false
-        }
-        submit(
-          owner,
-          {
-            ...stored.request,
-            copies: overrides?.copies ?? stored.request.copies,
-            idempotencyKey: uuidv7(),
-            printerName: overrides?.printerName ?? stored.request.printerName,
-          },
-          id,
-        )
-        return true
-      }
       case 'resume':
-        return setPaused(stored, false)
+        return setPaused(stored, false, owner)
     }
+  }
+
+  /**
+   * 以任务快照中的模板和数据创建新任务，新任务通过 `previousJobId` 关联来源。
+   * `retry` 用于失败或结果不确定的任务，`reprint` 用于已提交或已取消的任务。
+   *
+   * @returns 新任务快照；状态不允许或内容已过期时返回 null。
+   */
+  function reprint(
+    owner: string,
+    id: string,
+    action: JobResubmitAction,
+    overrides: JobOverrides = {},
+  ): null | PrintJob {
+    const stored = jobs.find((entry) => entry.job.id === id)
+    if (!stored || stopped || !canReprint(stored, Date.now())) {
+      return null
+    }
+    const { status } = stored.job
+    const allowed =
+      action === 'retry'
+        ? status === 'failed' || status === 'unknown'
+        : status === 'submitted' || status === 'canceled'
+    const request = allowed ? store.loadRequest(id) : null
+    if (!request) {
+      return null
+    }
+    return enqueue(
+      owner,
+      {
+        ...request,
+        copies: overrides.copies ?? request.copies,
+        idempotencyKey: uuidv7(),
+        printerName: overrides.printerName ?? request.printerName,
+      },
+      id,
+    )
   }
 
   function list(owner?: string): PrintJob[] {
@@ -400,23 +424,24 @@ export function createJobQueue<Prepared extends PreparedPrint>(
     const stored = jobs.find(
       (entry) => entry.owner === owner && entry.job.id === id,
     )
-    if (!stored) {
-      return null
-    }
+    return stored ? cancelRecord(stored, owner) : null
+  }
+
+  function cancelRecord(stored: JobRecord, actor: string): PrintJob {
     const status = stored.job.status
     if (status === 'submitting' || isTerminalStatus(status)) {
       throw new PrintQueueError('conflict', 'Job is no longer cancellable')
     }
     if (status === 'previewing') {
-      update(stored, { status: 'canceled' })
+      update(stored, { status: 'canceled' }, { actor })
       previewAbort?.abort()
     } else if (status === 'rendering') {
       if (!stored.cancelRequested) {
-        update(stored, {}, true)
+        update(stored, {}, { actor, cancelRequested: true })
       }
     } else {
-      update(stored, { status: 'canceled' })
-      reviewedPrints.delete(id)
+      update(stored, { status: 'canceled' }, { actor })
+      reviewedPrints.delete(stored.job.id)
       maintainRetention()
     }
     return snapshot(stored)
@@ -433,14 +458,9 @@ export function createJobQueue<Prepared extends PreparedPrint>(
     return true
   }
 
-  /** 留下独立的去重快照，再从队列移除终态记录。 */
-  function removeTerminalJob(stored: StoredJob, index: number): void {
-    repository.remove({
-      idempotencyKey: stored.idempotencyKey,
-      job: stored.job,
-      owner: stored.owner,
-      requestDigest: stored.requestDigest,
-    })
+  /** 留下去重收据，再从队列移除终态记录。 */
+  function removeTerminalJob(stored: JobRecord, index: number): void {
+    store.remove(stored.job.id)
     jobs.splice(index, 1)
     publishChange(stored.owner)
   }
@@ -449,21 +469,19 @@ export function createJobQueue<Prepared extends PreparedPrint>(
   function pruneExpiredContent(now: number): void {
     for (const stored of jobs) {
       if (
-        stored.request === undefined ||
-        !isTerminalStatus(stored.job.status) ||
-        stored.job.updatedAt + retention.terminalTtlMs > now
+        stored.hasContent &&
+        isTerminalStatus(stored.job.status) &&
+        stored.job.updatedAt + retention.terminalTtlMs <= now
       ) {
-        continue
+        store.pruneContent(stored.job.id)
+        stored.hasContent = false
+        publishChange(stored.owner)
       }
-      const desktop = stored.desktop ?? jobMetadata(stored.request)
-      repository.save({ ...stored, desktop, request: undefined })
-      stored.desktop = desktop
-      stored.request = undefined
     }
   }
 
   /** 按更新时间返回可自动淘汰的终态任务。 */
-  function oldestTerminalJobs(count: number): StoredJob[] {
+  function oldestTerminalJobs(count: number): JobRecord[] {
     return jobs
       .filter((stored) => isTerminalStatus(stored.job.status))
       .sort((first, second) => first.job.updatedAt - second.job.updatedAt)
@@ -490,7 +508,7 @@ export function createJobQueue<Prepared extends PreparedPrint>(
     }
     let nextExpiry = Infinity
     for (const stored of jobs) {
-      if (stored.request !== undefined && isTerminalStatus(stored.job.status)) {
+      if (stored.hasContent && isTerminalStatus(stored.job.status)) {
         nextExpiry = Math.min(
           nextExpiry,
           stored.job.updatedAt + retention.terminalTtlMs,
@@ -523,7 +541,7 @@ export function createJobQueue<Prepared extends PreparedPrint>(
     return (
       jobs.find(
         (entry) => entry.owner === owner && entry.idempotencyKey === key,
-      ) ?? repository.findRemoved(owner, key)
+      ) ?? store.findRemoved(owner, key)
     )
   }
 
@@ -537,10 +555,7 @@ export function createJobQueue<Prepared extends PreparedPrint>(
     if (!existing) {
       return undefined
     }
-    if (
-      existing.requestDigest !== undefined &&
-      existing.requestDigest !== digest
-    ) {
+    if (existing.requestDigest !== digest) {
       throw new PrintQueueError(
         'conflict',
         'Idempotency key already belongs to a different request',
@@ -585,10 +600,7 @@ export function createJobQueue<Prepared extends PreparedPrint>(
     )
     const requestDigest = submissionDigest ?? digestRequest(normalized)
     if (existing) {
-      if (
-        existing.requestDigest !== undefined &&
-        existing.requestDigest !== requestDigest
-      ) {
+      if (existing.requestDigest !== requestDigest) {
         throw new PrintQueueError(
           'conflict',
           'Idempotency key already belongs to a different request',
@@ -601,12 +613,8 @@ export function createJobQueue<Prepared extends PreparedPrint>(
       throw new PrintQueueError('full', 'Reviewed print queue is full')
     }
     const now = Date.now()
-    const stored: StoredJob = {
-      desktop: {
-        ...jobMetadata(normalized),
-        events: [{ at: now, state: 'queued' }],
-        previousJobId,
-      },
+    const stored: JobRecord = {
+      hasContent: true,
       idempotencyKey: normalized.idempotencyKey,
       job: {
         createdAt: now,
@@ -618,8 +626,11 @@ export function createJobQueue<Prepared extends PreparedPrint>(
         updatedAt: now,
         warnings: [],
       },
+      metadata: {
+        ...jobMetadata(normalized),
+        ...(previousJobId ? { previousJobId } : {}),
+      },
       owner,
-      request: normalized,
       requestDigest,
     }
     if (jobs.length >= limits.maxJobs) {
@@ -633,13 +644,8 @@ export function createJobQueue<Prepared extends PreparedPrint>(
       }
       scheduleRetention()
     }
+    store.create(stored, normalized, { actor: owner, eventType: 'queued' })
     jobs.push(stored)
-    try {
-      repository.save(stored)
-    } catch (error) {
-      jobs.pop()
-      throw error
-    }
     if (reviewed) {
       reviewedPrints.set(stored.job.id, reviewed)
     }
@@ -668,31 +674,37 @@ export function createJobQueue<Prepared extends PreparedPrint>(
   }
 
   /** 判断条目是否可执行；已剥离内容的任务不可能处于待处理阶段。 */
-  function isExecutable(
-    entry: StoredJob,
-  ): entry is StoredJob & { job: PrintJob; request: PrintRequest } {
+  function isExecutable(entry: JobRecord): boolean {
     return (
       entry.job.status === 'queued' &&
-      !entry.desktop?.paused &&
-      entry.request !== undefined
+      !entry.metadata.paused &&
+      entry.hasContent
     )
+  }
+
+  /** 保存渲染产物供详情查看；失败只报告，不影响打印。 */
+  function archive(stored: JobRecord, prepared: Prepared): void {
+    try {
+      const content = executor.toArtifact?.(prepared)
+      if (content && stored.attemptId) {
+        store.saveArtifact(stored.attemptId, content)
+      }
+    } catch (error) {
+      onError(error)
+    }
   }
 
   /** 在调用系统前等待用户确认；取消后不产生打印副作用。 */
   async function confirmPrint(
-    stored: StoredJob & { request: PrintRequest },
+    stored: JobRecord,
+    request: PrintRequest,
     prepared: Prepared,
   ): Promise<void> {
     const controller = new AbortController()
     previewAbort = controller
     try {
-      update(
-        stored,
-        { status: 'previewing' },
-        undefined,
-        prepared.pages ?? stored.desktop?.pages,
-      )
-      await executor.preview(prepared, stored.request, controller.signal)
+      update(stored, { status: 'previewing' }, { pages: prepared.pages })
+      await executor.preview(prepared, request, controller.signal)
     } finally {
       previewAbort = undefined
     }
@@ -710,6 +722,12 @@ export function createJobQueue<Prepared extends PreparedPrint>(
           break
         }
         try {
+          const request = store.loadRequest(stored.job.id)
+          if (!request) {
+            store.pruneContent(stored.job.id)
+            stored.hasContent = false
+            throw new PrintPreparationError('Print content is unavailable')
+          }
           update(stored, { status: 'rendering' })
           const printers = await executor.listPrinters()
           if (abandoned) {
@@ -720,17 +738,16 @@ export function createJobQueue<Prepared extends PreparedPrint>(
             continue
           }
           if (
-            !printers.some(
-              (printer) => printer.name === stored.request.printerName,
-            )
+            !printers.some((printer) => printer.name === request.printerName)
           ) {
             throw new Error('Selected printer is unavailable')
           }
           const reviewed = reviewedPrints.get(stored.job.id)
-          const prepared = reviewed ?? (await executor.prepare(stored.request))
+          const prepared = reviewed ?? (await executor.prepare(request))
           if (abandoned) {
             return
           }
+          archive(stored, prepared)
           if (stored.cancelRequested) {
             update(stored, { status: 'canceled', warnings: prepared.warnings })
             continue
@@ -752,12 +769,12 @@ export function createJobQueue<Prepared extends PreparedPrint>(
             continue
           }
 
-          if (!reviewed && stored.request.options?.mode !== 'silent') {
+          if (!reviewed && request.options?.mode !== 'silent') {
             if (stopped) {
               update(stored, { status: 'canceled' })
               return
             }
-            await confirmPrint(stored, prepared)
+            await confirmPrint(stored, request, prepared)
           }
           if (abandoned) {
             return
@@ -769,13 +786,8 @@ export function createJobQueue<Prepared extends PreparedPrint>(
           if (stored.job.status === 'canceled') {
             continue
           }
-          update(
-            stored,
-            { status: 'submitting' },
-            undefined,
-            prepared.pages ?? stored.desktop?.pages,
-          )
-          await executor.submit(prepared, stored.request)
+          update(stored, { status: 'submitting' }, { pages: prepared.pages })
+          await executor.submit(prepared, request)
           if (!abandoned) {
             update(stored, { status: 'submitted' })
           }
@@ -816,9 +828,6 @@ export function createJobQueue<Prepared extends PreparedPrint>(
   }
 
   for (const stored of jobs) {
-    if (stored.request !== undefined && stored.requestDigest === undefined) {
-      stored.requestDigest = digestRequest(parsePrintRequest(stored.request))
-    }
     if (stored.job.status === 'rendering') {
       update(stored, { status: stored.cancelRequested ? 'canceled' : 'queued' })
     } else if (stored.job.status === 'previewing') {
@@ -868,6 +877,7 @@ export function createJobQueue<Prepared extends PreparedPrint>(
     actDesktop,
     cancel,
     get,
+    getDesktopDetail,
     getSubmission,
     get limits() {
       return { ...limits }
@@ -876,9 +886,11 @@ export function createJobQueue<Prepared extends PreparedPrint>(
     listDesktop,
     listJobs,
     remove,
+    reprint,
     get retention() {
       return { ...retention }
     },
+    statistics,
     stop,
     submit,
     submitReviewed,

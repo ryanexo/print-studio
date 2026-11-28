@@ -10,8 +10,8 @@ const ipc = createPreloadIpc()
 installPreloadTheme('workspace')
 
 const api: DesktopApi = {
-  actOnJob(action, id, overrides) {
-    return ipc.invoke('jobs:action', { action, id, overrides })
+  actOnJob(action, id) {
+    return ipc.invoke('jobs:action', { action, id })
   },
   clearLogs() {
     return ipc.invoke('logs:clear')
@@ -33,6 +33,12 @@ const api: DesktopApi = {
   },
   getGeneralPreferences() {
     return ipc.invoke('preference:get-general')
+  },
+  getJobDetail(id) {
+    return ipc.invoke('jobs:detail', id)
+  },
+  getJobStatistics(query) {
+    return ipc.invoke('jobs:statistics', query)
   },
   getPairingApproval() {
     return ipc.invoke('pairing:approval')
@@ -81,6 +87,9 @@ const api: DesktopApi = {
   },
   removeJob(id) {
     return ipc.invoke('jobs:remove', id)
+  },
+  reprintJob(action, id, overrides) {
+    return ipc.invoke('jobs:reprint', { action, id, overrides })
   },
   revokeTrust(id) {
     return ipc.invoke('pairing:revoke', id)

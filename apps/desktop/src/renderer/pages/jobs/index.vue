@@ -30,14 +30,19 @@ const props = defineProps<{
   workspace: Pick<
     ReturnType<typeof useDesktopWorkspace>,
     | 'actOnJobs'
+    | 'clearJobDetail'
     | 'dispatchMenuAction'
     | 'info'
+    | 'jobDetail'
+    | 'jobDetailStatus'
     | 'jobs'
     | 'jobsBusy'
     | 'jobsStatus'
+    | 'jobStatistics'
     | 'jobsUpdatedAt'
     | 'printers'
     | 'printersStatus'
+    | 'refreshJobDetail'
     | 'refreshJobs'
     | 'refreshPrinters'
     | 'requestedJobId'
@@ -48,14 +53,19 @@ const props = defineProps<{
 }>()
 const {
   actOnJobs,
+  clearJobDetail,
   dispatchMenuAction,
   info,
+  jobDetail,
+  jobDetailStatus,
   jobs,
   jobsBusy,
   jobsStatus,
+  jobStatistics,
   jobsUpdatedAt,
   printers,
   printersStatus,
+  refreshJobDetail,
   refreshJobs,
   refreshPrinters,
   requestedJobId,
@@ -72,8 +82,13 @@ let detailTrigger: HTMLElement | undefined
 const table = ref<InstanceType<typeof JobTable>>()
 const refreshButton = ref<{ $el: HTMLButtonElement }>()
 const now = ref(Date.now())
-const detail = computed(() =>
-  jobs.value.find((job) => job.id === detailId.value),
+/** 优先使用实时列表中的任务快照，列表已不含该任务时使用详情快照。 */
+const detail = computed(
+  () =>
+    jobs.value.find((job) => job.id === detailId.value) ??
+    (jobDetail.value?.job.id === detailId.value
+      ? jobDetail.value.job
+      : undefined),
 )
 const liveJobs = computed(() => jobs.value.filter(isRunning))
 const printersByName = computed(
@@ -129,6 +144,26 @@ const batchActions = computed(() =>
       )
     : [],
 )
+/** 累计统计中展示的指标；尚无已结束尝试时不显示平均耗时。 */
+const statisticsMetrics = computed(() => {
+  const value = jobStatistics.value
+  if (!value) {
+    return []
+  }
+  const metrics = [
+    { key: 'total', value: String(value.total) },
+    { key: 'submitted', value: String(value.submitted) },
+    { key: 'failed', value: String(value.failed) },
+  ]
+  if (value.averageDurationMs !== undefined) {
+    const seconds = value.averageDurationMs / 1000
+    metrics.push({
+      key: 'averageDuration',
+      value: label('statistics.seconds', { value: seconds.toFixed(1) }),
+    })
+  }
+  return metrics
+})
 let clockTimer: number | undefined
 /** 显示实际执行耗时，不把排队时间混入其中；尚无耗时时返回空。 */
 function duration(job: DesktopJob): string | undefined {
@@ -205,11 +240,13 @@ function openDetails(job: DesktopJob, trigger?: EventTarget | null): void {
   detailTrigger = trigger instanceof HTMLElement ? trigger : undefined
   table.value?.closeMenu()
   detailId.value = job.id
+  void run(() => refreshJobDetail(job.id))
 }
 
 /** 关闭详情并将焦点还给原操作入口。 */
 async function closeDetails(): Promise<void> {
   detailId.value = ''
+  clearJobDetail()
   const trigger = detailTrigger
   detailTrigger = undefined
   await nextTick()
@@ -254,6 +291,7 @@ async function navigate(target: 'logs' | 'printers'): Promise<void> {
   const job = detail.value
   const printer = job?.printerName
   detailId.value = ''
+  clearJobDetail()
   if (target === 'printers') {
     selectedPrinter.value =
       printersStatus.value === 'ready' &&
@@ -287,6 +325,7 @@ onMounted(() => {
   }, 1000)
 })
 onBeforeUnmount(() => {
+  clearJobDetail()
   if (clockTimer !== undefined) {
     window.clearInterval(clockTimer)
   }
@@ -317,6 +356,28 @@ onBeforeUnmount(() => {
           {{ label(refreshing ? 'refreshing' : 'refresh') }}
         </t-button>
       </header>
+
+      <t-card
+        v-if="jobStatistics"
+        class="min-w-0"
+        :body-style="{ padding: '12px 16px' }"
+      >
+        <dl
+          class="m-0 flex flex-wrap gap-x-5 gap-y-1 text-xs text-ink-dim"
+          :aria-label="label('statistics.title')"
+        >
+          <div
+            v-for="metric in statisticsMetrics"
+            :key="metric.key"
+            class="flex gap-1"
+          >
+            <dt>{{ label(`statistics.${metric.key}`) }}</dt>
+            <dd class="m-0 font-semibold text-ink tabular-nums">
+              {{ metric.value }}
+            </dd>
+          </div>
+        </dl>
+      </t-card>
 
       <job-overview
         :counts="counts"
@@ -386,6 +447,9 @@ onBeforeUnmount(() => {
 
     <job-details-drawer
       :job="detail"
+      :attempts="jobDetail?.attempts ?? []"
+      :events="jobDetail?.events ?? []"
+      :detail-status="jobDetailStatus"
       :busy="jobsBusy"
       :duration="detail ? duration(detail) : undefined"
       :printers="printers"
