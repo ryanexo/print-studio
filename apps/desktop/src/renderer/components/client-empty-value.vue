@@ -7,7 +7,7 @@ defineProps<{ inline?: boolean }>()
 
 <template>
   <span
-    class="font-normal text-client-ink-placeholder"
+    class="font-normal text-ink-placeholder"
     :class="inline ? 'text-client-body-sm' : 'text-client-body-md'"
   >
     {{ trans('client.workspace.emptyValue') }}

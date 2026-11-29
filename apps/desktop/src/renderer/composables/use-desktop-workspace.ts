@@ -56,6 +56,7 @@ export function useDesktopWorkspace(
     refresh: connection.refresh,
     refreshLogs: logs.refreshLogs,
     refreshPrinters: printers.refreshPrinters,
+    requestedJobId: jobs.requestedJobId,
     submitTestPage,
   })
 

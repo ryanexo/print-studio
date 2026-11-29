@@ -27,13 +27,16 @@ import {
 const props = defineProps<{
   copies: number | string
   disabled?: boolean
+  hideMode?: boolean
   printerName: string
   printers: PrinterInfo[]
   printersStatus: 'loading' | 'ready' | 'unavailable'
   refreshing?: boolean
+  showPreferences?: boolean
   values: PrintParameterDraft
 }>()
 const emit = defineEmits<{
+  preferences: []
   refresh: []
   'update:copies': [value: number | string]
   'update:printerName': [value: string]
@@ -136,6 +139,14 @@ function changeSelect(field: 'paperName' | 'parity', value: SelectValue): void {
             />
           </div>
           <t-button
+            v-if="showPreferences"
+            :disabled="disabled || !selectedPrinter"
+            variant="outline"
+            @click="emit('preferences')"
+          >
+            {{ trans('client.printPreview.properties') }}
+          </t-button>
+          <t-button
             :aria-label="trans('client.printers.refresh')"
             :disabled="disabled"
             :loading="refreshing"
@@ -153,7 +164,7 @@ function changeSelect(field: 'paperName' | 'parity', value: SelectValue): void {
       </div>
       <p
         v-if="printersStatus !== 'ready' || !printers.length"
-        class="m-0 text-client-warning text-client-body-sm"
+        class="m-0 text-warning text-client-body-sm"
         role="status"
       >
         {{
@@ -198,7 +209,7 @@ function changeSelect(field: 'paperName' | 'parity', value: SelectValue): void {
       <p
         v-if="copiesInvalid"
         :id="`${id}-copies-error`"
-        class="m-0 text-client-danger text-client-body-sm"
+        class="m-0 text-danger text-client-body-sm"
       >
         {{
           trans('client.jobs.invalidCopies', {
@@ -215,6 +226,7 @@ function changeSelect(field: 'paperName' | 'parity', value: SelectValue): void {
         {{ settingLabel('sections.options') }}
       </h3>
       <div
+        v-if="!hideMode"
         class="grid min-w-0 grid-cols-[4.5rem_minmax(0,1fr)] items-center gap-2"
       >
         <span class="text-ink-dim text-client-body-md">
@@ -282,7 +294,7 @@ function changeSelect(field: 'paperName' | 'parity', value: SelectValue): void {
           <p
             v-if="singleStatus === 'error'"
             :id="`${id}-single-error`"
-            class="m-0 text-client-danger text-client-body-sm"
+            class="m-0 text-danger text-client-body-sm"
           >
             {{ settingLabel('invalidSingle') }}
           </p>
@@ -309,7 +321,7 @@ function changeSelect(field: 'paperName' | 'parity', value: SelectValue): void {
           <p
             v-if="rangesStatus === 'error'"
             :id="`${id}-ranges-error`"
-            class="m-0 text-client-danger text-client-body-sm"
+            class="m-0 text-danger text-client-body-sm"
           >
             {{ settingLabel('invalidRanges') }}
           </p>
@@ -386,7 +398,7 @@ function changeSelect(field: 'paperName' | 'parity', value: SelectValue): void {
           <p
             v-if="percentStatus === 'error'"
             :id="`${id}-percent-error`"
-            class="m-0 text-client-danger text-client-body-sm"
+            class="m-0 text-danger text-client-body-sm"
           >
             {{ settingLabel('invalidPercent') }}
           </p>

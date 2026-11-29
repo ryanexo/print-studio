@@ -3,17 +3,34 @@ import type { PopupInstanceFunctions } from 'tdesign-vue-next'
 
 import { computed, nextTick, ref, watch } from 'vue'
 
-import type { DesktopJob, JobAction } from '@/shared/contracts'
+import type {
+  DesktopJob,
+  JobAction,
+  JobReorderTarget,
+} from '@/shared/contracts'
 
-import { canActOnJob, jobActions } from '@/renderer/services/job-console'
+import {
+  canActOnJob,
+  canEditJob,
+  canPreviewJob,
+  canReorderJob,
+  jobActions,
+} from '@/renderer/services/job-console'
 
 import { useJobActions } from './job-actions-context'
 import { label } from './job-labels'
 
 /** 为当前可见任务提供共享的行操作弹层及键盘导航。 */
 const props = defineProps<{ rows: DesktopJob[] }>()
-const { actionDisabled, actionLabel, openDetails, requestAction } =
-  useJobActions()
+const {
+  actionDisabled,
+  actionLabel,
+  openDetails,
+  requestAction,
+  requestEdit,
+  requestPreview,
+  requestReorder,
+} = useJobActions()
 const contextJobId = ref('')
 const contextPopup = ref<PopupInstanceFunctions>()
 const contextPlacement = ref<'bottom-left' | 'bottom-right'>('bottom-left')
@@ -36,6 +53,22 @@ function applyAction(action: JobAction, job: DesktopJob): void {
   const trigger = menuTrigger
   closeMenu(true)
   requestAction(action, job, undefined, trigger)
+}
+
+/** 收起菜单后打开编辑或预览弹层。 */
+function openDialog(
+  open: (job: DesktopJob, trigger?: EventTarget | null) => void,
+  target: DesktopJob,
+): void {
+  const trigger = menuTrigger
+  closeMenu()
+  open(target, trigger)
+}
+
+/** 收起菜单后调整队列顺序。 */
+function applyReorder(target: JobReorderTarget, targetJob: DesktopJob): void {
+  closeMenu(true)
+  requestReorder(targetJob, target)
 }
 
 /** 收起菜单；按 Escape 或执行操作时还原焦点。 */
@@ -167,6 +200,14 @@ defineExpose({ closeMenu, contextJobId, openContextMenu })
         >
           {{ label('details') }}
         </t-button>
+        <t-button
+          v-if="canPreviewJob(job)"
+          variant="text"
+          class="w-full justify-start! text-left"
+          @click="openDialog(requestPreview, job)"
+        >
+          {{ label('actions.preview') }}
+        </t-button>
         <template v-for="action in jobActions" :key="action">
           <t-button
             v-if="canActOnJob(job, action)"
@@ -179,6 +220,24 @@ defineExpose({ closeMenu, contextJobId, openContextMenu })
             {{ actionLabel(job, action) }}
           </t-button>
         </template>
+        <t-button
+          v-if="canEditJob(job)"
+          variant="text"
+          class="w-full justify-start! text-left"
+          :disabled="actionDisabled"
+          @click="openDialog(requestEdit, job)"
+        >
+          {{ label('actions.edit') }}
+        </t-button>
+        <t-button
+          v-if="canReorderJob(job)"
+          variant="text"
+          class="w-full justify-start! text-left"
+          :disabled="actionDisabled"
+          @click="applyReorder('top', job)"
+        >
+          {{ label('actions.top') }}
+        </t-button>
       </div>
     </template>
   </t-popup>

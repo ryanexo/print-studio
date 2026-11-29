@@ -1,10 +1,22 @@
-import type { PrintPreviewData } from './contracts'
+import type {
+  PrinterInfo,
+  PrintWindowData,
+  PrintWindowSettings,
+  PrintWindowUpdate,
+} from './contracts'
+import type { InteractionPageApi } from './interaction'
 
-/** 预览窗口只可读取本次版面并确认提交。 */
-export interface PrintPreviewApi {
+/** 打印窗口的当前会话和自身标题栏操作。 */
+export interface PrintPreviewApi extends Pick<
+  InteractionPageApi,
+  'action' | 'onState'
+> {
   confirm(): Promise<void>
   fail(): Promise<void>
-  getData(): Promise<PrintPreviewData>
+  getData(): Promise<PrintWindowData>
+  listPrinters(refresh?: boolean): Promise<PrinterInfo[]>
+  openPrinterPreferences(printerName: string): Promise<void>
+  update(settings: PrintWindowSettings): Promise<PrintWindowUpdate>
 }
 
 declare global {

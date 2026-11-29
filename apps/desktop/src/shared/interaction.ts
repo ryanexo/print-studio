@@ -2,6 +2,8 @@ import type {
   DesktopDialogRequest,
   DesktopDialogResult,
   DesktopShellState,
+  PrintJob,
+  TemplatePrintInput,
   WindowAction,
 } from './contracts'
 
@@ -77,6 +79,10 @@ export interface InteractionPageApi {
   ): () => void
   onMessage(listener: (message: WindowMessage) => void): () => void
   onState(listener: (maximized: boolean) => void): () => void
+  print(
+    document: TemplatePrintInput['document'],
+    input: TemplatePrintInput['input'],
+  ): Promise<null | PrintJob>
   send(id: string, data: unknown): Promise<void>
 }
 

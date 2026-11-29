@@ -250,16 +250,21 @@ describe('Electron printer enumeration', () => {
   })
 
   it('reuses the render window across preparations and rebuilds after failures', async () => {
+    const layout = {
+      pages: 1,
+      sheet: { height: 792, width: 612 },
+      warnings: [],
+    }
     mocks.executeJavaScript
-      .mockResolvedValueOnce({ content: '<html>first</html>', warnings: [] })
-      .mockResolvedValueOnce({ content: '<html>second</html>', warnings: [] })
+      .mockResolvedValueOnce({ ...layout, content: '<html>first</html>' })
+      .mockResolvedValueOnce({ ...layout, content: '<html>second</html>' })
       .mockRejectedValueOnce(new Error('Rendering timed out'))
-      .mockResolvedValueOnce({ content: '<html>third</html>', warnings: [] })
+      .mockResolvedValueOnce({ ...layout, content: '<html>third</html>' })
     const executor = createElectronExecutor('render.html')
     await executor.prepare(printRequest())
     await executor.prepare(printRequest())
     expect(mocks.loadFile).toHaveBeenCalledOnce()
-    expect(mocks.windows).toBe(2)
+    expect(mocks.windows).toBe(1)
 
     await expect(executor.prepare(printRequest())).rejects.toThrow(
       'Rendering timed out',
@@ -267,12 +272,14 @@ describe('Electron printer enumeration', () => {
     expect(mocks.destroy).toHaveBeenCalledOnce()
     await executor.prepare(printRequest())
     expect(mocks.loadFile).toHaveBeenCalledTimes(2)
-    expect(mocks.windows).toBe(3)
+    expect(mocks.windows).toBe(2)
   })
 
   it('fails fast when the rendered content exceeds the size limit', async () => {
     mocks.executeJavaScript.mockResolvedValue({
       content: 'x'.repeat(64),
+      pages: 1,
+      sheet: { height: 792, width: 612 },
       warnings: [],
     })
     const executor = createElectronExecutor(
@@ -289,6 +296,34 @@ describe('Electron printer enumeration', () => {
     )
     // 超限后窗口被丢弃重建，加载再次发生。
     expect(mocks.loadFile).toHaveBeenCalledTimes(2)
+  })
+
+  it('prints the prepared template HTML directly without converting it to PDF', async () => {
+    const html =
+      '<!doctype html><html><body><svg><text>vector</text></svg></body></html>'
+    mocks.executeJavaScript.mockResolvedValue({
+      content: html,
+      pages: 1,
+      sheet: { height: 792, width: 612 },
+      warnings: [],
+    })
+    mocks.print.mockImplementation((_options, callback) => callback(true))
+    const executor = createElectronExecutor('render.html')
+    const request = printRequest()
+    const prepared = await executor.prepare(request)
+    expect(prepared).toMatchObject({ content: html, format: 'html', pages: 1 })
+    await executor.submit(prepared, request)
+    expect(mocks.loadURL).toHaveBeenCalledWith(
+      `data:text/html;charset=utf-8,${encodeURIComponent(html)}`,
+    )
+    expect(mocks.print).toHaveBeenCalledOnce()
+    expect(mocks.printToPDF).not.toHaveBeenCalled()
+    const artifact = executor.toArtifact?.(prepared)
+    expect(artifact && JSON.parse(artifact.toString())).toMatchObject({
+      format: 'html',
+      html,
+      pages: 1,
+    })
   })
 
   it('rejects invalid timeout and size options', () => {

@@ -1,5 +1,6 @@
 import { join } from 'node:path'
 
+import type { ElectronPreparedPrint } from '../infrastructure/executor/electron-executor'
 import type {
   ClientRuntimeOptions,
   ClientServices,
@@ -33,7 +34,7 @@ export function registerPrintingServices(
 ): void {
   const { root, userData } = environment
   services.register('printPreview', ['ipc', 'windows'], ({ ipc, windows }) => {
-    const preview = createPrintPreview(windows)
+    const preview = createPrintPreview<ElectronPreparedPrint>(windows)
     preview.register(ipc)
     return preview
   })
@@ -41,7 +42,7 @@ export function registerPrintingServices(
     'executor',
     ['diagnostics', 'preferences', 'printPreview', 'windows'],
     ({ diagnostics, preferences, printPreview, windows }) => {
-      return createElectronExecutor(
+      const executor = createElectronExecutor(
         join(root, 'dist', 'ui', 'windows', 'render.html'),
         (error) => {
           diagnostics.record(`读取默认打印机失败：${String(error)}`)
@@ -55,6 +56,8 @@ export function registerPrintingServices(
           uiDirectory: join(root, 'dist', 'ui'),
         },
       )
+      printPreview.configure(executor)
+      return executor
     },
     (executor) => executor.dispose(),
   )

@@ -225,6 +225,13 @@ export function createWindowManager(root: string, developmentOrigin?: string) {
     window.webContents.setWindowOpenHandler(() => {
       return { action: 'deny' }
     })
+    if (canReceiveWindowEvent(options.role, 'window:page-state')) {
+      const publishState = () => {
+        window.webContents.send('window:page-state', window.isMaximized())
+      }
+      window.on('maximize', publishState)
+      window.on('unmaximize', publishState)
+    }
     if (options.role === 'print-preview') {
       window.webContents.on('will-navigate', (event) => event.preventDefault())
       window.webContents.on('will-redirect', (event) => event.preventDefault())
@@ -369,7 +376,7 @@ export function createWindowManager(root: string, developmentOrigin?: string) {
         }
       }
     },
-    /** 在受管页面自身窗口上执行已校验发送者的操作。 */
+    /** 在已校验的页面自身窗口上执行标题栏操作。 */
     pageAction(id: string, action: unknown): void {
       const window = getNative(id)
       if (!window) {
@@ -444,11 +451,6 @@ export function createWindowManager(root: string, developmentOrigin?: string) {
       throw new Error('Window is unavailable')
     }
     if (!previous) {
-      function publishState(): void {
-        window.webContents.send('window:page-state', window.isMaximized())
-      }
-      window.on('maximize', publishState)
-      window.on('unmaximize', publishState)
       try {
         entry.url = pathToFileURL(candidate).href
         window.webContents.on('will-navigate', (event) =>

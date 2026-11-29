@@ -21,7 +21,6 @@ import HintText from '../ui/hint-text.vue'
 import IconButton from '../ui/icon-button.vue'
 import Icon from '../ui/icon.vue'
 import PanelFrame from '../ui/panel-frame.vue'
-import InspectorButton from './inspector-button.vue'
 import InspectorFieldPanel from './inspector-field.vue'
 import { transformFieldsFor } from './transform-fields'
 
@@ -113,25 +112,17 @@ watch(
     <aside class="flex w-full shrink-0 flex-col bg-panel pb-2">
       <!-- 未选中：文档信息 -->
       <template v-if="!firstSelected">
-        <div class="flex flex-col gap-2 px-2.5 pt-2.5">
+        <form-block :title="trans('designer.controlPanel.documentSection')">
           <designer-form v-model="nameValues" :schema="nameSchema" />
-          <dl
-            class="grid grid-cols-[minmax(0,1fr)_auto] rounded-md border border-edge bg-panel-2"
-          >
-            <div class="min-w-0 px-2.5 py-2">
-              <dt
-                class="flex items-center gap-1 text-caption leading-4 text-ink-dim"
-              >
-                <icon name="file" class="size-3 shrink-0" aria-hidden="true" />
+          <dl class="mt-2 flex flex-col gap-2 text-xs leading-5">
+            <div class="flex min-w-0 items-start">
+              <dt class="w-20 shrink-0 pr-3 text-right text-ink-dim">
                 {{ trans('designer.controlPanel.currentPageLabel') }}
               </dt>
-              <dd class="mt-0.5 min-w-0">
-                <strong
-                  class="block truncate text-xs leading-4"
-                  :title="activePage.name"
-                >
+              <dd class="min-w-0 flex-1">
+                <span class="block truncate text-ink" :title="activePage.name">
                   {{ activePage.name }}
-                </strong>
+                </span>
                 <span
                   class="block text-caption leading-4 text-ink-dim tabular-nums"
                 >
@@ -144,11 +135,11 @@ watch(
                 </span>
               </dd>
             </div>
-            <div class="min-w-16 border-l border-edge px-2.5 py-2 text-right">
-              <dt class="text-caption leading-4 text-ink-dim">
+            <div class="flex min-w-0 items-start">
+              <dt class="w-20 shrink-0 pr-3 text-right text-ink-dim">
                 {{ trans('designer.controlPanel.pagesLabel') }}
               </dt>
-              <dd class="mt-0.5 text-xs font-semibold leading-4 tabular-nums">
+              <dd class="min-w-0 flex-1 text-ink tabular-nums">
                 {{
                   trans('designer.controlPanel.pageCount', {
                     count: store.page.list.length,
@@ -157,25 +148,7 @@ watch(
               </dd>
             </div>
           </dl>
-          <div
-            v-if="!store.panel.documentHintDismissed"
-            class="relative flex items-start gap-2 rounded-md border border-accent/40 bg-accent-subtle p-2.5 pr-9 text-compact leading-relaxed text-ink"
-            role="note"
-          >
-            <icon name="info" class="mt-0.5 size-4 shrink-0 text-accent" />
-            <div class="min-w-0 space-y-0.5">
-              <p>{{ trans('designer.controlPanel.drawElementHint') }}</p>
-              <p>{{ trans('designer.controlPanel.panAndZoomHint') }}</p>
-              <p>{{ trans('designer.controlPanel.guidesHint') }}</p>
-            </div>
-            <inspector-button
-              class="absolute top-1 right-1"
-              icon="close"
-              :label="trans('designer.controlPanel.dismissHintTitle')"
-              @click="store.panel.dismissDocumentHint"
-            />
-          </div>
-        </div>
+        </form-block>
       </template>
 
       <!-- 多选 -->

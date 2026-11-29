@@ -137,6 +137,13 @@ onBeforeUnmount(() => {
       <t-button
         variant="outline"
         :disabled="disabled || page <= 1"
+        @click="page = 1"
+      >
+        {{ trans('client.printPreview.firstPage') }}
+      </t-button>
+      <t-button
+        variant="outline"
+        :disabled="disabled || page <= 1"
         @click="page--"
       >
         {{ trans('client.printPreview.previousPage') }}
@@ -148,6 +155,13 @@ onBeforeUnmount(() => {
         @click="page++"
       >
         {{ trans('client.printPreview.nextPage') }}
+      </t-button>
+      <t-button
+        variant="outline"
+        :disabled="disabled || page >= total"
+        @click="page = total"
+      >
+        {{ trans('client.printPreview.lastPage') }}
       </t-button>
     </header>
     <section

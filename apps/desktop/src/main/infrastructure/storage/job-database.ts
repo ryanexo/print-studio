@@ -16,9 +16,6 @@ import type {
   PrintJob,
 } from '@/shared/contracts'
 
-/** 当前打印任务数据库的结构版本。 */
-export const JOB_SCHEMA_VERSION = 2
-
 /** 快照内容的类别：模板、直接打印内容或业务数据。 */
 export type SnapshotKind = 'content' | 'document' | 'input'
 
@@ -68,6 +65,7 @@ export const printJobs = sqliteTable(
     previousJobId: text('previous_job_id'),
     printerName: text('printer_name').notNull(),
     printOptions: text('print_options'),
+    queuePosition: integer('queue_position'),
     removedAt: integer('removed_at'),
     requestDigest: text('request_digest').notNull(),
     sequence: integer('sequence').notNull(),
@@ -160,40 +158,28 @@ export function createJobDatabase(path: string): {
   }
 }
 
-/** 版本 1 仅存在于未发布的开发构建中，升级时直接重建。 */
-const LEGACY_TABLES = [
-  'job_events',
-  'print_attempts',
-  'print_jobs',
-  'data_snapshots',
-  'template_snapshots',
-]
-
-/** 设置 SQLite 可靠性参数并创建当前版本的表和索引。 */
+/** 设置 SQLite 可靠性参数并创建业务表和索引。 */
 export function initializeJobDatabase(sqlite: BetterSqlite3.Database): void {
   sqlite.pragma('journal_mode = WAL')
   sqlite.pragma('synchronous = FULL')
   sqlite.pragma('foreign_keys = ON')
-  const version = Number(sqlite.pragma('user_version', { simple: true }))
-  if (version > JOB_SCHEMA_VERSION) {
-    throw new Error(`Unsupported print job schema version: ${version}`)
-  }
-  if (version === JOB_SCHEMA_VERSION) {
-    return
-  }
+
   sqlite.transaction(() => {
-    for (const table of LEGACY_TABLES) {
-      sqlite.exec(`DROP TABLE IF EXISTS ${table}`)
-    }
-    sqlite.exec('DROP TABLE IF EXISTS schema_meta')
     sqlite.exec(SCHEMA_SQL)
-    sqlite.pragma(`user_version = ${JOB_SCHEMA_VERSION}`)
+    const queuePosition = sqlite
+      .prepare(
+        "SELECT name FROM pragma_table_info('print_jobs') WHERE name = 'queue_position'",
+      )
+      .get()
+    if (!queuePosition) {
+      sqlite.exec('ALTER TABLE print_jobs ADD COLUMN queue_position INTEGER')
+    }
   })()
 }
 
 /** 与上方 Drizzle 表定义一致的建表语句。 */
 const SCHEMA_SQL = `
-  CREATE TABLE print_snapshots (
+  CREATE TABLE IF NOT EXISTS print_snapshots (
     id TEXT PRIMARY KEY,
     kind TEXT NOT NULL,
     content_hash TEXT NOT NULL,
@@ -202,10 +188,10 @@ const SCHEMA_SQL = `
     byte_size INTEGER NOT NULL,
     created_at INTEGER NOT NULL
   );
-  CREATE UNIQUE INDEX idx_snapshots_hash
+  CREATE UNIQUE INDEX IF NOT EXISTS idx_snapshots_hash
     ON print_snapshots (kind, content_hash);
 
-  CREATE TABLE print_jobs (
+  CREATE TABLE IF NOT EXISTS print_jobs (
     id TEXT PRIMARY KEY,
     owner TEXT NOT NULL,
     source TEXT NOT NULL,
@@ -220,6 +206,7 @@ const SCHEMA_SQL = `
     print_options TEXT,
     paused INTEGER NOT NULL DEFAULT 0,
     previous_job_id TEXT,
+    queue_position INTEGER,
     warnings TEXT NOT NULL DEFAULT '[]',
     document_snapshot_id TEXT REFERENCES print_snapshots(id) ON DELETE SET NULL,
     data_snapshot_id TEXT REFERENCES print_snapshots(id) ON DELETE SET NULL,
@@ -233,13 +220,14 @@ const SCHEMA_SQL = `
     error TEXT,
     cancel_requested INTEGER NOT NULL DEFAULT 0
   );
-  CREATE UNIQUE INDEX idx_jobs_owner_idempotency
+  CREATE UNIQUE INDEX IF NOT EXISTS idx_jobs_owner_idempotency
     ON print_jobs (owner, idempotency_key);
-  CREATE INDEX idx_jobs_active ON print_jobs (removed_at, created_at);
-  CREATE INDEX idx_jobs_statistics
+  CREATE INDEX IF NOT EXISTS idx_jobs_active
+    ON print_jobs (removed_at, created_at);
+  CREATE INDEX IF NOT EXISTS idx_jobs_statistics
     ON print_jobs (created_at, printer_name);
 
-  CREATE TABLE print_attempts (
+  CREATE TABLE IF NOT EXISTS print_attempts (
     id TEXT PRIMARY KEY,
     job_id TEXT NOT NULL REFERENCES print_jobs(id) ON DELETE CASCADE,
     attempt_number INTEGER NOT NULL,
@@ -256,10 +244,10 @@ const SCHEMA_SQL = `
     pages INTEGER,
     artifact_path TEXT
   );
-  CREATE UNIQUE INDEX idx_attempts_job_number
+  CREATE UNIQUE INDEX IF NOT EXISTS idx_attempts_job_number
     ON print_attempts (job_id, attempt_number);
 
-  CREATE TABLE job_events (
+  CREATE TABLE IF NOT EXISTS job_events (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     job_id TEXT NOT NULL REFERENCES print_jobs(id) ON DELETE CASCADE,
     attempt_id TEXT REFERENCES print_attempts(id) ON DELETE SET NULL,
@@ -268,5 +256,5 @@ const SCHEMA_SQL = `
     detail TEXT,
     actor TEXT NOT NULL
   );
-  CREATE INDEX idx_events_job ON job_events (job_id, id);
+  CREATE INDEX IF NOT EXISTS idx_events_job ON job_events (job_id, id);
 `

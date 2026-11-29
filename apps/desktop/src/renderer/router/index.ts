@@ -2,23 +2,17 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 
 import ConfigurationPanel from '../pages/configuration/index.vue'
 import ConnectionPanel from '../pages/connection/index.vue'
-import JobsPanel from '../pages/jobs/index.vue'
+import HistoryPage from '../pages/jobs/history-page.vue'
+import QueuePage from '../pages/jobs/queue-page.vue'
 import LogsPanel from '../pages/logs/index.vue'
 import OverviewPanel from '../pages/overview/index.vue'
 import PrintersPanel from '../pages/printers/index.vue'
 
-declare module 'vue-router' {
-  interface RouteMeta {
-    mode?: 'history' | 'jobs' | 'queue'
-  }
-}
-
-/** 工作区页面及任务视图的路由标识。 */
+/** 工作区页面的路由标识。 */
 export type WorkspaceRoute =
   | 'configuration'
   | 'connection'
   | 'history'
-  | 'jobs'
   | 'logs'
   | 'overview'
   | 'printers'
@@ -39,24 +33,9 @@ export function createWorkspaceRouter() {
       },
       { component: PrintersPanel, name: 'printers', path: '/printers' },
       { component: LogsPanel, name: 'logs', path: '/logs' },
-      {
-        component: JobsPanel,
-        meta: { mode: 'jobs' },
-        name: 'jobs',
-        path: '/jobs',
-      },
-      {
-        component: JobsPanel,
-        meta: { mode: 'queue' },
-        name: 'queue',
-        path: '/jobs/queue',
-      },
-      {
-        component: JobsPanel,
-        meta: { mode: 'history' },
-        name: 'history',
-        path: '/jobs/history',
-      },
+      { path: '/jobs', redirect: { name: 'queue' } },
+      { component: QueuePage, name: 'queue', path: '/jobs/queue' },
+      { component: HistoryPage, name: 'history', path: '/jobs/history' },
     ],
   })
 }

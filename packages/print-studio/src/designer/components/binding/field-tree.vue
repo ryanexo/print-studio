@@ -203,6 +203,13 @@ watch(
 </template>
 
 <style scoped>
+:global(
+  :root[theme-mode='light']
+    [data-component='field-tree__row'][aria-pressed='true']
+) {
+  background: var(--color-selected);
+  color: var(--color-on-selected);
+}
 [data-component='field-tree__row'][data-compact='true'] {
   min-height: 28px;
   padding: 4px 6px;

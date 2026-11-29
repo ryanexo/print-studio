@@ -193,6 +193,13 @@ export async function createConnectionServer(options: {
         } else {
           const defaults = printers.filter((item) => item.isDefault)
           printer = defaults.length === 1 ? defaults[0] : undefined
+          if (
+            !printer &&
+            printers.length > 0 &&
+            request.options?.mode !== 'silent'
+          ) {
+            printer = printers[0]
+          }
           if (!printer && printers.length > 0 && options.selectPrinter) {
             printer = await options.selectPrinter(trust, context.signal)
             if (!printer) {

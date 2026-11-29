@@ -157,14 +157,16 @@ export function registerWorkspace(
       'pairingApproval',
       'preferences',
       'printerSelection',
+      'printPreview',
       'queue',
       'windows',
     ],
     async (dependencies) => {
-      const { desktop } = dependencies
+      const { desktop, printPreview } = dependencies
       registerDesktopIpc(dependencies)
       try {
         await desktop.open(signal)
+        printPreview.workspaceReady()
       } catch (error) {
         if (!signal.aborted || error !== signal.reason) {
           throw error

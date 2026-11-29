@@ -95,10 +95,10 @@ for (const mode of ['iframe', 'standalone'] as const) {
     }, mode)
 
     const expected = {
-      barColor: 'rgb(22, 119, 255)',
+      barColor: 'rgb(57, 120, 255)',
       barRadius: '999px',
-      percentageColor: 'rgb(22, 119, 255)',
-      trackColor: 'rgb(32, 43, 58)',
+      percentageColor: 'rgb(57, 120, 255)',
+      trackColor: 'rgb(34, 37, 43)',
       trackRadius: '4px',
     }
     expect(styles.initial).toEqual(expected)
@@ -145,8 +145,8 @@ for (const mode of ['iframe', 'standalone'] as const) {
       await expect(shell).toHaveCSS('display', 'flex')
 
       for (const [theme, background, radius] of [
-        ['dark', 'rgb(26, 35, 48)', '10px'],
-        ['light', 'rgb(255, 255, 255)', '12px'],
+        ['dark', 'rgb(34, 37, 43)', '6px'],
+        ['light', 'rgb(255, 255, 255)', '6px'],
       ]) {
         if (theme === 'light') {
           await view.getByRole('button', { name: /^主题:/ }).click()
@@ -372,10 +372,8 @@ test('starts locally without SaaS API requests', async ({ page }) => {
     }
   })
   await page.goto('/')
-  const view = page.frameLocator('iframe[title="Print Studio"]')
-  await expect(view.locator('[data-designer-shell]')).toBeVisible({
-    timeout: 45000,
-  })
+  const view = page.locator('[data-designer-shell]')
+  await expect(view).toBeVisible({ timeout: 45000 })
   const logo = view.locator('img[data-brand-logo]')
   await expect(logo).toBeVisible()
   const logoBounds = await logo.boundingBox()
@@ -467,8 +465,8 @@ test('themes the iframe print preview and follows host theme changes', async ({
     printer.dispose()
     return { dark, light, lightPaper, paper }
   })
-  expect(colors.dark).toBe('rgb(15, 20, 28)')
-  expect(colors.light).toBe('rgb(240, 242, 245)')
+  expect(colors.dark).toBe('rgb(16, 17, 20)')
+  expect(colors.light).toBe('rgb(232, 232, 232)')
   expect(colors.paper).toBe(colors.lightPaper)
 })
 
@@ -616,10 +614,67 @@ test('covers the entire minimum workspace when scrolling a small viewport', asyn
       window.innerWidth - 10,
       window.innerHeight - 10,
     )
-    return target?.classList.contains('t-dialog__mask') ?? false
+    return (
+      Boolean(
+        target?.closest('[data-dialog-host][data-dialog-active="true"]'),
+      ) && !target?.closest('[data-dialog-panel]')
+    )
   })
   expect(hitMask).toBe(true)
 })
+
+for (const dialogType of ['table', 'template', 'preview'] as const) {
+  test(`keeps the ${dialogType} dialog proportional to the designer while resizing`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ height: 900, width: 1440 })
+    await page.goto('/tests/standalone.html')
+    await page.waitForFunction(() =>
+      window.__designer?.commands.has('file.templateLibrary'),
+    )
+    await page.addStyleTag({
+      content:
+        '[data-dialog-host] * { animation: none !important; transition: none !important; }',
+    })
+    await page.evaluate(async (type) => {
+      const ctx = window.__designer
+      const store = ctx.store()
+      store.document.create()
+      if (type === 'table') {
+        const table = store.element.add('table')
+        if (!table) {
+          throw new Error('Missing table')
+        }
+        store.selection.set([table.id])
+        store.ui.openDialog('element')
+      } else if (type === 'template') {
+        await ctx.commands.execute('file.templateLibrary')
+      } else {
+        await ctx.commands.execute('export.preview')
+      }
+    }, dialogType)
+
+    const shell = page.locator('[data-designer-shell]')
+    const dialog = page.locator(
+      '[data-dialog-host][data-dialog-active="true"] [data-dialog-panel]',
+    )
+    await expect(dialog).toBeVisible()
+    await expect(dialog).toHaveCSS('min-width', '0px')
+    for (const width of [1440, 1200, 1024, 800, 600]) {
+      await page.setViewportSize({ height: 900, width })
+      await expect
+        .poll(async () => {
+          const shellBounds = await shell.boundingBox()
+          const dialogBounds = await dialog.boundingBox()
+          if (!shellBounds || !dialogBounds) {
+            throw new Error('Missing designer or dialog bounds')
+          }
+          return dialogBounds.width / shellBounds.width
+        })
+        .toBeCloseTo(0.94, 2)
+    }
+  })
+}
 
 test('keeps dialog header action icons sized and aligned inside their buttons', async ({
   page,
@@ -701,13 +756,13 @@ test('keeps keyboard focus and invalid field styles visible in the light theme',
   const preview = page.getByRole('dialog', { name: '打印预览' })
   await expect(preview.locator('[data-dialog-panel]')).toHaveCSS(
     'border-radius',
-    '12px',
+    '6px',
   )
   await preview.getByRole('button', { exact: true, name: '打印数据' }).click()
 
   const printData = preview.getByRole('textbox')
   await printData.focus()
-  await expect(printData).toHaveCSS('border-top-color', 'rgb(9, 88, 217)')
+  await expect(printData).toHaveCSS('border-top-color', 'rgb(0, 82, 217)')
   await printData.fill('{')
   await expect(preview.getByText(/^JSON 解析失败/).first()).toBeVisible()
   await expect(printData).toHaveCSS('border-top-color', 'rgb(220, 38, 38)')
@@ -800,6 +855,18 @@ test('covers the minimum workspace in a small embedded designer', async ({
   }
   expect(maskBounds.width).toBeGreaterThanOrEqual(workspaceBounds.width)
   expect(maskBounds.height).toBeGreaterThanOrEqual(workspaceBounds.height)
+  const dialog = frame.locator(
+    '[data-dialog-host][data-dialog-active="true"] [data-dialog-panel]',
+  )
+  await expect
+    .poll(async () => {
+      const bounds = await dialog.boundingBox()
+      if (!bounds) {
+        throw new Error('Missing embedded dialog bounds')
+      }
+      return bounds.width / workspaceBounds.width
+    })
+    .toBeCloseTo(0.94, 2)
   const hitMask = await workspace.evaluate((element) => {
     const view = element.ownerDocument.defaultView
     if (!view) {
@@ -812,7 +879,10 @@ test('covers the minimum workspace in a small embedded designer', async ({
     )
     return (
       view.scrollX > 0 &&
-      (target?.classList.contains('t-dialog__mask') ?? false)
+      Boolean(
+        target?.closest('[data-dialog-host][data-dialog-active="true"]'),
+      ) &&
+      !target?.closest('[data-dialog-panel]')
     )
   })
   expect(hitMask).toBe(true)

@@ -1,4 +1,4 @@
-import { contextBridge } from 'electron'
+import { contextBridge, webUtils } from 'electron'
 
 import type { DesktopApi } from '../shared/contracts'
 import type { InteractionApi } from '../shared/interaction'
@@ -28,11 +28,14 @@ const api: DesktopApi = {
   createPairing() {
     return ipc.invoke('pairing:create')
   },
-  discardPrintPreview(id) {
-    return ipc.invoke('print:discard-preview', id)
+  editJob(id, update) {
+    return ipc.invoke('jobs:edit', { id, update })
   },
   getGeneralPreferences() {
     return ipc.invoke('preference:get-general')
+  },
+  getJobArtifact(id, attemptId) {
+    return ipc.invoke('jobs:artifact', { attemptId, id })
   },
   getJobDetail(id) {
     return ipc.invoke('jobs:detail', id)
@@ -79,14 +82,20 @@ const api: DesktopApi = {
   openLogDirectory() {
     return ipc.invoke('logs:open-directory')
   },
-  preparePrint(request) {
-    return ipc.invoke('print:prepare', request)
+  pathForFile(file) {
+    return webUtils.getPathForFile(file)
+  },
+  print(document, input) {
+    return ipc.invoke('print:open', { document, input })
   },
   reconnect() {
     return ipc.invoke('server:reconnect')
   },
   removeJob(id) {
     return ipc.invoke('jobs:remove', id)
+  },
+  reorderJob(id, target) {
+    return ipc.invoke('jobs:reorder', { id, target })
   },
   reprintJob(action, id, overrides) {
     return ipc.invoke('jobs:reprint', { action, id, overrides })
@@ -114,9 +123,6 @@ const api: DesktopApi = {
   },
   submit(request) {
     return ipc.invoke('jobs:submit', request)
-  },
-  submitPrintPreview(id) {
-    return ipc.invoke('print:submit-preview', id)
   },
   testListener(address) {
     return ipc.invoke('server:test-listener', address)

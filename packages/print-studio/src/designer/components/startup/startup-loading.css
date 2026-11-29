@@ -6,8 +6,8 @@
   place-items: center;
   -webkit-user-select: none;
   user-select: none;
-  background: var(--color-app, #141b26);
-  color: var(--color-ink, #f1f5f9);
+  background: var(--color-app, var(--dark-bg-base));
+  color: var(--color-ink, var(--dark-text-primary));
   font:
     14px/1.6 'Segoe UI',
     'Microsoft YaHei',
@@ -42,7 +42,7 @@
 }
 
 [data-component='startup-loading__percentage'] {
-  color: var(--color-accent, #1677ff);
+  color: var(--color-accent, var(--dark-primary));
   font-variant-numeric: tabular-nums;
 }
 
@@ -52,27 +52,27 @@
   margin: 12px 0 16px;
   overflow: hidden;
   border-radius: 4px;
-  background: var(--color-panel-2, #202b3a);
+  background: var(--color-panel-2, var(--dark-bg-surface));
 }
 
 [data-component='startup-loading__progress-bar'] {
   height: 100%;
-  background: var(--color-accent, #1677ff);
+  background: var(--color-accent, var(--dark-primary));
   border-radius: 999px;
   transition: width 0.2s cubic-bezier(0.38, 0, 0.24, 1);
 }
 
 [data-component='startup-loading__hint'] {
-  color: var(--color-ink-dim, #cbd5e1);
+  color: var(--color-ink-dim, var(--dark-text-secondary));
   font-size: 12px;
 }
 
 [data-component='startup-loading__retry'] {
   margin-top: 16px;
   padding: 6px 16px;
-  border: 1px solid var(--color-edge-2, #2a3545);
+  border: 1px solid var(--color-edge-2, var(--dark-border-strong));
   border-radius: 4px;
-  background: var(--color-panel, #202b3a);
+  background: var(--color-panel, var(--dark-bg-elevated));
   color: inherit;
   font: inherit;
   cursor: pointer;

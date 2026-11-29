@@ -64,6 +64,8 @@ export interface JobRecord extends JobReceipt {
   /** 模板与业务数据快照仍可用。 */
   hasContent: boolean
   metadata: JobMetadata
+  /** 持久化的队列排序值，仅未结束的任务持有；展示位置由队列计算。 */
+  queuePosition?: number
 }
 
 /** 随任务变化写入的事件；所属任务和尝试由存储补全。 */
@@ -105,12 +107,16 @@ export interface JobStore {
   findRemoved(owner: string, idempotencyKey: string): JobReceipt | undefined
   /** 按创建时间聚合统计未删除的任务。 */
   getStatistics(query?: DesktopJobStatisticsQuery): DesktopJobStatistics
+  /** 返回最新一次执行尝试仍保存渲染产物的任务标识集合。 */
+  latestArtifacts(jobIds: readonly string[]): Set<string>
   /** 按尝试序号返回任务的执行尝试。 */
   listAttempts(jobId: string): DesktopJobAttempt[]
   /** 按发生顺序返回任务事件。 */
   listEvents(jobId: string): DesktopJobEvent[]
   /** 返回未删除的任务，按创建时间升序。 */
   load(): JobRecord[]
+  /** 读取任务某次执行尝试保存的渲染产物；不存在时返回 null。 */
+  loadArtifact(jobId: string, attemptId: string): Buffer | null
   /**
    * 从快照恢复打印请求；份数、打印机和打印参数取自任务记录。
    * 内容已过期或快照不再符合请求契约时返回 null。
@@ -120,8 +126,14 @@ export interface JobStore {
   pruneContent(jobId: string): void
   /** 软删除任务并清理其内容，仅保留去重收据。 */
   remove(jobId: string): void
+  /** 按传入顺序重写未删除任务的队列位置；只接受未结束的任务。 */
+  reorder(orderedIds: readonly string[]): void
   /** 将渲染产物保存为尝试的附件。 */
-  saveArtifact(attemptId: string, content: Buffer): void
+  saveArtifact(
+    attemptId: string,
+    content: Buffer,
+    format?: 'html' | 'pdf',
+  ): void
   /** 写入任务的最新状态及伴随的尝试和事件变化。 */
   update(record: JobRecord, transition?: JobTransition): void
 }

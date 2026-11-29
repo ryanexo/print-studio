@@ -140,7 +140,6 @@ onMounted(() => {
     data-designer-shell
     class="flex h-full flex-col overflow-hidden bg-app text-ink"
     :style="{
-      minWidth: 'var(--designer-min-width)',
       minHeight: 'var(--designer-min-height)',
     }"
   >

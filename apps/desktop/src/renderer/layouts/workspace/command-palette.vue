@@ -119,14 +119,11 @@ onMounted(() => input.value?.focus())
       ref="root"
       :aria-label="trans('client.workspace.commandPalette')"
       aria-modal="true"
-      class="flex max-h-[min(520px,75vh)] w-full max-w-[560px] flex-col overflow-hidden rounded-client-panel border border-edge bg-client-floating shadow-client-panel"
+      class="flex max-h-[min(520px,75vh)] w-full max-w-[560px] flex-col overflow-hidden rounded-client-panel border border-edge bg-floating-panel shadow-client-panel"
       role="dialog"
     >
       <div class="flex min-h-14 items-center gap-3 border-b border-edge px-4">
-        <client-icon
-          class="size-4 flex-none text-client-ink-brand"
-          name="search"
-        />
+        <client-icon class="size-4 flex-none text-brand-ink" name="search" />
         <input
           ref="input"
           v-model="query"
@@ -164,7 +161,7 @@ onMounted(() => input.value?.focus())
           :id="`client-command-${index}`"
           :key="result.key"
           :aria-selected="selected === index"
-          class="flex min-h-9.5 w-full items-center gap-3 rounded-desktop border-0 bg-transparent px-2.5 text-left text-ink aria-selected:bg-accent-soft aria-selected:text-client-ink-brand"
+          class="flex min-h-9.5 w-full items-center gap-3 rounded-desktop border-0 bg-transparent px-2.5 text-left text-ink aria-selected:bg-accent-soft aria-selected:text-brand-ink"
           role="option"
           tabindex="-1"
           type="button"

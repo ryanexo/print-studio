@@ -8,13 +8,14 @@ import { promisify } from 'node:util'
 import { _electron as electron } from 'playwright'
 import { WebSocket } from 'ws'
 
-/** 确认基础表面为中性色，蓝色只用于选中态。 */
+/** 校验工作区表面与导航选中态使用对应主题色。 */
 async function checkWorkspaceAccent(page) {
+  await page.mouse.move(0, 0)
   await page.waitForFunction(() => {
     const elements = [
       ['.window-titlebar', '--color-panel'],
       ['.client-sidebar', '--color-panel'],
-      ['.client-sidebar [aria-current="page"]', '--color-accent-soft'],
+      ['.client-sidebar [aria-current="page"]', '--color-selected'],
       ['.overview-card', '--color-panel'],
     ]
     const swatch = document.createElement('span')
@@ -33,6 +34,23 @@ async function checkWorkspaceAccent(page) {
       swatch.remove()
     }
   })
+}
+
+async function checkNavigationColors(page, button, background, color, shadow) {
+  const element = await button.elementHandle()
+  await page.waitForFunction(
+    ([target, expectedBackground, expectedColor, expectedShadow]) => {
+      const style = getComputedStyle(target)
+      const icon = target.querySelector('svg')
+      return (
+        style.backgroundColor === expectedBackground &&
+        style.color === expectedColor &&
+        (!expectedShadow || style.boxShadow.includes(expectedShadow)) &&
+        (!icon || getComputedStyle(icon).color === expectedColor)
+      )
+    },
+    [element, background, color, shadow],
+  )
 }
 
 /** 状态圆点必须在文字前方，且与文字及标题栏垂直居中。 */
@@ -299,11 +317,10 @@ try {
   }
   const recentTasks = window.getByRole('region', { name: '最近任务' })
   const quickPrintAction = recentTasks.getByRole('button', { name: '快速打印' })
-  const fileChooser = window.waitForEvent('filechooser')
-  await quickPrintAction.press('Enter')
-  const chooser = await fileChooser
-  const templatePicker = recentTasks.locator('input[type=file]')
   const quickWizard = window.getByRole('dialog', { name: '快速打印' })
+  await quickPrintAction.press('Enter')
+  await quickWizard.waitFor()
+  const templatePicker = quickWizard.locator('input[type=file]')
   const inputData = quickWizard.getByRole('textbox', {
     name: '输入数据（JSON）',
   })
@@ -322,12 +339,12 @@ try {
     ],
     version: '1.0',
   })
-  await chooser.setFiles({
+  await templatePicker.setInputFiles({
     buffer: Buffer.from('{broken'),
     mimeType: 'application/json',
     name: 'invalid.json',
   })
-  await recentTasks.getByText('文件不是有效的打印模板 JSON').waitFor()
+  await quickWizard.getByText('文件不是有效的打印模板 JSON').waitFor()
   await app.evaluate(({ BrowserWindow }, id) => {
     BrowserWindow.fromId(id)?.setSize(960, 600)
   }, mainWindowId)
@@ -337,122 +354,14 @@ try {
     mimeType: 'application/json',
     name: longTemplateName,
   })
-  await quickWizard.waitFor()
-  await window.waitForFunction(() => {
-    const input = document.querySelector('#client-quick-input')
-    const modal = input?.closest('.client-dialog-card')
-    if (!modal || !input) return false
-    const bounds = modal.getBoundingClientRect()
-    return (
-      document.activeElement === input &&
-      bounds.left >= 0 &&
-      bounds.right <= innerWidth
-    )
-  })
+  await quickWizard.locator('#client-quick-template').waitFor()
   await inputData.fill('{"name":"Smoke"}')
   await quickWizard.getByRole('button', { name: '格式化 JSON' }).click()
   if ((await inputData.inputValue()) !== '{\n  "name": "Smoke"\n}') {
     throw new Error('Quick print did not format the JSON object')
   }
-  const printMode = quickWizard.locator('[aria-label="打印方式"]')
-  await printMode.getByText('静默打印', { exact: true }).click()
-  await quickWizard.getByRole('button', { name: '开始打印' }).waitFor()
-  await printMode.getByText('预览打印', { exact: true }).click()
-  await quickWizard.getByRole('button', { name: '打开打印预览' }).waitFor()
-  async function checkSegmentedField(group) {
-    const field = group.locator('xpath=following-sibling::*[1]/*[1]')
-    const [groupBox, fieldBox, buttons] = await Promise.all([
-      group.boundingBox(),
-      field.boundingBox(),
-      group.locator('.t-radio-button').evaluateAll((nodes) =>
-        nodes.map((node) => {
-          const { right, x, y } = node.getBoundingClientRect()
-          return { right, x, y }
-        }),
-      ),
-    ])
-    if (
-      !groupBox ||
-      !fieldBox ||
-      buttons.length < 2 ||
-      buttons.some(
-        ({ right, y }, index) =>
-          Math.abs(y - buttons[0].y) > 1 ||
-          right > groupBox.x + groupBox.width + 1 ||
-          (index > 0 && buttons[index - 1].right > buttons[index].x + 1),
-      ) ||
-      Math.abs(fieldBox.x - groupBox.x) > 1 ||
-      fieldBox.y <= groupBox.y + groupBox.height
-    ) {
-      throw new Error(
-        `Quick print field is not aligned below a horizontal radio group: ${JSON.stringify({ buttons, fieldBox, groupBox })}`,
-      )
-    }
-    return fieldBox
-  }
-  const pageRange = quickWizard.locator('.t-radio-group[aria-label="页码范围"]')
-  await pageRange.getByText('指定页面', { exact: true }).click()
-  const selectedPages = quickWizard.getByRole('textbox', { name: '指定页码' })
-  await selectedPages.fill('1-3')
-  await quickWizard.getByText('请输入用逗号分隔的页码，例如 1,3,5。').waitFor()
-  const selectedPagesBox = await checkSegmentedField(pageRange)
-  const summary = quickWizard.getByRole('complementary')
-  await summary.getByText(longTemplateName, { exact: true }).waitFor()
-  if (await summary.evaluate((card) => card.scrollWidth > card.clientWidth)) {
-    throw new Error('Quick print summary overflows with a long template name')
-  }
-  const rangeError = quickWizard.locator('.t-alert--error').filter({
-    hasText: '请检查份数、页码范围和缩放比例。',
-  })
-  await rangeError.waitFor()
-  const [summaryBox, errorBox] = await Promise.all([
-    summary.boundingBox(),
-    rangeError.boundingBox(),
-  ])
-  if (
-    !summaryBox ||
-    !errorBox ||
-    errorBox.y <= summaryBox.y + summaryBox.height ||
-    Math.abs(errorBox.x - summaryBox.x) > 1 ||
-    Math.abs(errorBox.width - summaryBox.width) > 1
-  ) {
-    throw new Error('Quick print error is not aligned below the summary card')
-  }
-  await selectedPages.fill('1,3,5')
-  await pageRange.getByText('指定范围', { exact: true }).click()
-  const selectedRanges = quickWizard.getByRole('textbox', { name: '页码范围' })
-  await selectedRanges.fill('1-5,8-10')
-  const selectedRangesBox = await checkSegmentedField(pageRange)
-  if (Math.abs(selectedPagesBox.width - selectedRangesBox.width) > 1) {
-    throw new Error('Quick print page range inputs have different widths')
-  }
-  await pageRange.getByText('所有页面', { exact: true }).click()
-  await selectedRanges.waitFor({ state: 'hidden' })
-  const scaling = quickWizard.locator('.t-radio-group[aria-label="打印比例"]')
-  await scaling.getByText('自定义比例').click()
-  const percent = quickWizard.locator('input[aria-label="比例（%）"]')
-  await percent.waitFor()
-  await checkSegmentedField(scaling)
-  await scaling.getByText('实际大小').click()
-  await percent.waitFor({ state: 'hidden' })
-  await quickWizard.locator('input[id$="-paper"]').click()
-  await window
-    .locator('.t-select-option:visible')
-    .getByText('A4', { exact: true })
-    .click()
-  await quickWizard
-    .getByRole('complementary')
-    .getByText('A4', { exact: true })
-    .waitFor()
-  await quickWizard.locator('[aria-label="纸张方向"]').getByText('横向').click()
-  await quickWizard
-    .getByRole('complementary')
-    .getByText('横向', { exact: true })
-    .waitFor()
   if ((await window.evaluate(() => window.desktop.listJobs())).length) {
-    throw new Error(
-      'Picking a template and editing JSON must not submit a print job',
-    )
+    throw new Error('Preparing a template must not submit a print job')
   }
   await window.keyboard.press('Escape')
   await quickWizard.waitFor({ state: 'hidden' })
@@ -461,9 +370,7 @@ try {
       document.activeElement !== action ||
       document.documentElement.scrollWidth > innerWidth
     ) {
-      throw new Error(
-        'Quick print must restore focus without overflowing the workbench',
-      )
+      throw new Error('Quick print must restore focus without overflow')
     }
   })
   await recentTasks.evaluate((target, source) => {
@@ -480,8 +387,8 @@ try {
     )
   }, template)
   await quickWizard.waitFor()
-  if (await inputData.inputValue()) {
-    throw new Error('A new quick print must start with empty input')
+  if ((await inputData.inputValue()) !== '{}') {
+    throw new Error('A new quick print must start with empty data')
   }
   await quickWizard.getByRole('button', { name: '取消' }).click()
   await quickWizard.waitFor({ state: 'hidden' })
@@ -527,11 +434,10 @@ try {
     }
     return {
       activeBackground: getComputedStyle(active).backgroundColor,
-      activeShadow: getComputedStyle(active).boxShadow,
       activeWeight: getComputedStyle(active).fontWeight,
-      expectedAccentBackground: (() => {
+      expectedSelectionBackground: (() => {
         const sample = document.createElement('span')
-        sample.style.backgroundColor = 'var(--color-accent-soft)'
+        sample.style.backgroundColor = 'var(--color-selected)'
         active.append(sample)
         const color = getComputedStyle(sample).backgroundColor
         sample.remove()
@@ -544,9 +450,8 @@ try {
   })
   if (
     workspaceStyles.activeBackground !==
-      workspaceStyles.expectedAccentBackground ||
+      workspaceStyles.expectedSelectionBackground ||
     workspaceStyles.activeWeight !== '600' ||
-    workspaceStyles.activeShadow !== 'none' ||
     workspaceStyles.textSelection !== 'none' ||
     workspaceStyles.headingSize !== '14px' ||
     parseFloat(workspaceStyles.statusSize) < 12
@@ -604,7 +509,48 @@ try {
   })
   await commandSearch.fill('打印任务')
   await commandSearch.press('Enter')
-  await window.getByRole('radiogroup', { name: '任务筛选' }).waitFor()
+  await window.locator('[data-job-metric]').first().waitFor()
+  // 进行中任务页的状态摘要卡可切换筛选，并保持选中态同步。
+  const runningChip = window
+    .locator('[data-job-metric]')
+    .filter({ hasText: '执行中' })
+  await runningChip.click()
+  if (
+    !(await runningChip.evaluate(
+      (chip) => chip.getAttribute('aria-pressed') === 'true',
+    ))
+  ) {
+    throw new Error('Queue state chip did not become active')
+  }
+  const allChip = window
+    .locator('[data-job-metric]')
+    .filter({ hasText: '全部' })
+  await allChip.click()
+  if (
+    !(await allChip.evaluate(
+      (chip) => chip.getAttribute('aria-pressed') === 'true',
+    ))
+  ) {
+    throw new Error('Queue state chip did not restore the full list')
+  }
+  const metricsSeparated = await window
+    .locator('[data-job-metric]')
+    .evaluateAll(
+      (cards) =>
+        cards.length > 0 &&
+        cards.every((card) => {
+          const count = card.querySelector('strong')
+          const label = count?.previousElementSibling
+          return (
+            label &&
+            count.getBoundingClientRect().top >
+              label.getBoundingClientRect().bottom
+          )
+        }),
+    )
+  if (!metricsSeparated) {
+    throw new Error('Job summary labels and values are not separated')
+  }
   const searchablePrinters = await window.evaluate(() =>
     window.desktop.listPrinters(),
   )
@@ -647,7 +593,7 @@ try {
     .getByRole('button', { exact: true, name: '打印任务' })
     .click()
   const noJobs = window.locator('[data-job-empty]')
-  await noJobs.getByText('暂无任务', { exact: true }).waitFor()
+  await noJobs.getByText('没有进行中的任务', { exact: true }).waitFor()
   const emptyLayout = await noJobs.evaluate((empty) => {
     const image = empty.querySelector('.t-empty__image')
     const title = empty.querySelector('.t-empty__title')
@@ -673,10 +619,15 @@ try {
       copies: 1,
       idempotencyKey: 'smoke-job-console',
       input: {},
+      options: { mode: 'silent' },
       printerName: '__missing_smoke_printer__',
     })
     return job.id
   })
+  // 提交失败的任务进入终态，显示在任务历史页。
+  await desktopMenu
+    .getByRole('button', { exact: true, name: '任务历史' })
+    .click()
   const row = window.getByRole('row').filter({
     has: window.locator(`[data-search-value="${jobId}"]`),
   })
@@ -713,57 +664,27 @@ try {
   await statusOptions.last().waitFor()
   const optionTexts = await statusOptions.allTextContents()
   const stateLabels = optionTexts.map((text) => text.trim())
-  if (stateLabels.join('|') !== '执行中|等待中|已提交|失败|状态未知|已取消') {
+  if (stateLabels.join('|') !== '已提交|失败|已取消|状态未知|异常') {
     throw new Error(`Unexpected job status options: ${stateLabels.join('|')}`)
   }
   await statusOptions.filter({ hasText: '失败' }).click()
   await row.waitFor()
   if (
-    !(await window
-      .locator('[data-job-metric]')
-      .filter({ hasText: '失败' })
-      .evaluate((card) => card.getAttribute('aria-pressed') === 'true'))
+    (await window.locator('[data-job-state-filter] input').inputValue()) !==
+    '失败'
   ) {
-    throw new Error('Job status filter and summary card are not synchronized')
+    throw new Error('Job status filter did not apply')
   }
   await window.locator('[data-job-state-filter] .t-select').click()
   await window
     .locator('.t-select-option:visible')
     .filter({ hasText: '全部状态' })
     .click()
-  if (
-    !(await window
-      .locator('[data-job-metric]')
-      .filter({ hasText: '任务总数' })
-      .evaluate((card) => card.getAttribute('aria-pressed') === 'true'))
-  ) {
-    throw new Error(
-      'All job statuses cannot be restored from the status filter',
-    )
-  }
   await row.waitFor()
   await app.evaluate(({ BrowserWindow }, id) => {
     BrowserWindow.fromId(id)?.setSize(960, 600)
   }, mainWindowId)
   await window.waitForFunction(() => innerWidth === 960 && innerHeight === 600)
-  const metricsSeparated = await window
-    .locator('[data-job-metric]')
-    .evaluateAll(
-      (cards) =>
-        cards.length > 0 &&
-        cards.every((card) => {
-          const count = card.querySelector('strong')
-          const label = count?.previousElementSibling
-          return (
-            label &&
-            count.getBoundingClientRect().top >
-              label.getBoundingClientRect().bottom
-          )
-        }),
-    )
-  if (!metricsSeparated) {
-    throw new Error('Job summary labels and values are not separated')
-  }
   const rowCheckbox = row.getByRole('checkbox', { name: /^选择 / })
   await rowCheckbox.waitFor()
   const selectionCenters = await row.evaluate((element) => {
@@ -1083,41 +1004,26 @@ try {
   await jobDetails.getByRole('button', { name: '重试任务' }).waitFor()
   await jobDetails.getByRole('button', { name: '关闭' }).press('Escape')
   await window.locator('.t-drawer').waitFor({ state: 'hidden' })
-  const filters = window.getByRole('radiogroup', { name: '任务筛选' })
-  for (const label of ['进行中', '已结束', '异常', '全部']) {
-    const filter = filters.getByRole('radio', {
-      name: new RegExp(`^${label}\\s`),
-    })
-    await filters.locator('label').filter({ hasText: label }).click()
-    if (!(await filter.isChecked())) {
-      throw new Error(`Job filter did not become active: ${label}`)
-    }
-  }
-  // 检查浅色任务筛选的低强调选中态。
-  const filterGroup = await filters.elementHandle()
-  await window.waitForFunction((group) => {
-    const selected = group.querySelector('.t-radio-button.t-is-checked')
-    const slider = group.querySelector('.t-radio-group__bg-block')
-    if (!selected || !slider) return false
-    const sliderStyle = getComputedStyle(slider)
-    return (
-      document.documentElement.getAttribute('theme-mode') === 'light' &&
-      getComputedStyle(group).backgroundColor === 'rgb(245, 247, 250)' &&
-      sliderStyle.backgroundColor === 'rgb(255, 255, 255)' &&
-      sliderStyle.boxShadow !== 'none' &&
-      getComputedStyle(selected).color === 'rgb(9, 88, 217)'
-    )
-  }, filterGroup)
-  await filters.locator('.t-radio-button').first().press('Tab')
-  await window.waitForFunction((group) => {
-    const focused = document.activeElement
-    return (
-      group.contains(focused) &&
-      focused.matches('.t-radio-button:focus-visible') &&
-      getComputedStyle(focused).outlineStyle === 'solid' &&
-      getComputedStyle(focused).outlineColor === 'rgb(9, 88, 217)'
-    )
-  }, filterGroup)
+  // 返回进行中任务页，检查状态摘要卡的键盘焦点样式。
+  await desktopMenu
+    .getByRole('button', { exact: true, name: '进行中任务' })
+    .click()
+  const queueChip = window
+    .locator('[data-job-metric]')
+    .filter({ hasText: '等待中' })
+  await queueChip.waitFor()
+  await queueChip.press('Tab')
+  await window.waitForFunction(
+    (group) => {
+      const focused = document.activeElement
+      return (
+        group.contains(focused) &&
+        focused.matches('button:focus-visible') &&
+        getComputedStyle(focused).outlineStyle === 'solid'
+      )
+    },
+    await window.getByRole('group', { name: '任务筛选' }).elementHandle(),
+  )
   await desktopMenu
     .getByRole('button', { exact: true, name: '打印机管理' })
     .click()
@@ -1351,46 +1257,266 @@ try {
     throw new Error('Log cleanup did not clear the in-memory diagnostics')
   }
   const themes = window.getByRole('radiogroup', { name: '主题模式' })
-  /** 校验主题切换后，选中滑块仍使用对应变体的主题色。 */
-  async function checkThemeHighlight() {
-    const highlight = await themes
-      .locator('.t-radio-group__bg-block')
-      .elementHandle()
-    await window.waitForFunction((element) => {
-      const group = element.closest('.t-radio-group')
-      const sample = document.createElement('span')
-      sample.style.color = group?.classList.contains(
-        't-radio-group--primary-filled',
-      )
-        ? 'var(--td-brand-color)'
-        : 'var(--td-bg-color-container-select)'
-      element.append(sample)
-      try {
+  async function checkRadioHighlight(groupLocator, background, color) {
+    const group = await groupLocator.elementHandle()
+    await window.waitForFunction(
+      ([element, expectedBackground, expectedColor]) => {
+        const highlight = element.querySelector('.t-radio-group__bg-block')
+        const selected = element.querySelector('.t-radio-button.t-is-checked')
         return (
-          getComputedStyle(element).backgroundColor ===
-          getComputedStyle(sample).color
+          highlight &&
+          selected &&
+          getComputedStyle(highlight).backgroundColor === expectedBackground &&
+          getComputedStyle(selected).color === expectedColor
         )
-      } finally {
-        sample.remove()
-      }
-    }, highlight)
+      },
+      [group, background, color],
+    )
   }
   await window.waitForFunction(
     () => document.documentElement.getAttribute('theme-mode') === 'light',
   )
-  await checkThemeHighlight()
-  await themes.locator('label').filter({ hasText: '午夜蓝' }).click()
+  await checkRadioHighlight(themes, 'rgb(255, 255, 255)', 'rgb(31, 31, 31)')
+  await themes.locator('label').filter({ hasText: '深色' }).click()
   await window.waitForFunction(
     () => document.documentElement.getAttribute('theme-mode') === 'dark',
   )
   if (
     !(await themes
-      .getByRole('radio', { exact: true, name: '午夜蓝' })
+      .getByRole('radio', { exact: true, name: '深色' })
       .isChecked())
   ) {
     throw new Error('Theme radio did not update after saving')
   }
-  await checkThemeHighlight()
+  await checkRadioHighlight(themes, 'rgb(16, 17, 20)', 'rgb(240, 241, 244)')
+  const selectedTheme = themes.locator('.t-radio-button.t-is-checked')
+  await selectedTheme.evaluate((element) =>
+    element.classList.add('t-is-disabled'),
+  )
+  await checkRadioHighlight(themes, 'rgb(34, 37, 43)', 'rgb(80, 85, 95)')
+  await selectedTheme.evaluate((element) =>
+    element.classList.remove('t-is-disabled'),
+  )
+  await checkRadioHighlight(themes, 'rgb(16, 17, 20)', 'rgb(240, 241, 244)')
+  const selectedNavigation = desktopMenu.getByRole('button', {
+    exact: true,
+    name: '设置',
+  })
+  const inactiveNavigation = desktopMenu.getByRole('button', {
+    exact: true,
+    name: '工作台',
+  })
+  const configurationTab = window.locator(
+    '[data-sticky-tabs] .t-tabs__nav-item.t-is-active',
+  )
+  const configurationIndicator = window.locator(
+    '[data-sticky-tabs] .t-tabs__bar',
+  )
+  await window.mouse.move(0, 0)
+  await checkNavigationColors(
+    window,
+    configurationTab,
+    'rgb(40, 100, 232)',
+    'rgb(255, 255, 255)',
+  )
+  await configurationIndicator.waitFor({ state: 'hidden' })
+  await checkNavigationColors(
+    window,
+    selectedNavigation,
+    'rgb(16, 17, 20)',
+    'rgb(240, 241, 244)',
+    'none',
+  )
+  await selectedNavigation.hover()
+  await checkNavigationColors(
+    window,
+    selectedNavigation,
+    'rgb(26, 32, 41)',
+    'rgb(240, 241, 244)',
+  )
+  await window.mouse.down()
+  await checkNavigationColors(
+    window,
+    selectedNavigation,
+    'rgb(11, 12, 15)',
+    'rgb(240, 241, 244)',
+  )
+  await window.mouse.up()
+  await window.mouse.move(0, 0)
+  await checkNavigationColors(
+    window,
+    inactiveNavigation,
+    'rgba(0, 0, 0, 0)',
+    'rgb(192, 197, 208)',
+  )
+  await inactiveNavigation.hover()
+  await checkNavigationColors(
+    window,
+    inactiveNavigation,
+    'rgb(41, 45, 54)',
+    'rgb(255, 255, 255)',
+  )
+  const customPalette = await window.addStyleTag({
+    content: `:root {
+      --dark-bg-base: #17293b;
+      --dark-bg-elevated: #283b4d;
+      --dark-bg-surface: #2f465c;
+      --dark-bg-floating: #405468;
+      --dark-bg-control: #36485a;
+      --dark-bg-control-strong: #627388;
+      --dark-border-focus: #9baddf;
+      --dark-bg-surface-hover: #425668;
+      --dark-text-secondary: #dce3ed;
+      --dark-navigation-hover-text: #fdf5ea;
+      --dark-selected-background: #3a2b46;
+      --dark-selected-hover: #54405a;
+      --dark-selected-active: #2c2034;
+      --dark-selected-text: #f4eaff;
+      --dark-primary-solid: #566990;
+      --dark-text-on-primary: #f2f5fc;
+    }`,
+  })
+  const traySwitch = await window
+    .getByRole('switch', { exact: true, name: '显示系统托盘图标' })
+    .elementHandle()
+  const themeGroup = await themes.elementHandle()
+  await window.mouse.move(0, 0)
+  await window.waitForFunction(
+    ([group, toggle]) => {
+      const titlebar = document.querySelector('.window-titlebar')
+      return (
+        getComputedStyle(document.body).backgroundColor === 'rgb(23, 41, 59)' &&
+        getComputedStyle(titlebar).backgroundColor === 'rgb(40, 59, 77)' &&
+        getComputedStyle(group).backgroundColor === 'rgb(54, 72, 90)' &&
+        getComputedStyle(group).boxShadow === 'none' &&
+        getComputedStyle(toggle).backgroundColor === 'rgb(98, 115, 136)'
+      )
+    },
+    [themeGroup, traySwitch],
+  )
+  await checkRadioHighlight(themes, 'rgb(58, 43, 70)', 'rgb(244, 234, 255)')
+  await checkNavigationColors(
+    window,
+    configurationTab,
+    'rgb(86, 105, 144)',
+    'rgb(242, 245, 252)',
+  )
+  await checkNavigationColors(
+    window,
+    selectedNavigation,
+    'rgb(58, 43, 70)',
+    'rgb(244, 234, 255)',
+    'none',
+  )
+  await selectedNavigation.hover()
+  await checkNavigationColors(
+    window,
+    selectedNavigation,
+    'rgb(84, 64, 90)',
+    'rgb(244, 234, 255)',
+  )
+  await window.mouse.down()
+  await checkNavigationColors(
+    window,
+    selectedNavigation,
+    'rgb(44, 32, 52)',
+    'rgb(244, 234, 255)',
+  )
+  await window.mouse.up()
+  await window.mouse.move(0, 0)
+  await checkNavigationColors(
+    window,
+    inactiveNavigation,
+    'rgba(0, 0, 0, 0)',
+    'rgb(220, 227, 237)',
+  )
+  await inactiveNavigation.hover()
+  await checkNavigationColors(
+    window,
+    inactiveNavigation,
+    'rgb(66, 86, 104)',
+    'rgb(253, 245, 234)',
+  )
+  const darkThemeLabel = themes.locator('label').filter({ hasText: '深色' })
+  await darkThemeLabel.click()
+  await darkThemeLabel.evaluate((element) => {
+    if (getComputedStyle(element).outlineStyle !== 'none') {
+      throw new Error('Mouse focus should not add a radio outline')
+    }
+  })
+  await window.keyboard.press('Tab')
+  await window.keyboard.press('Shift+Tab')
+  await darkThemeLabel.evaluate((element) => {
+    const style = getComputedStyle(element)
+    if (
+      document.activeElement !== element ||
+      style.outlineStyle !== 'solid' ||
+      style.outlineColor !== 'rgb(155, 173, 223)'
+    ) {
+      throw new Error('Keyboard focus did not use the shared theme color')
+    }
+  })
+  await clearLogs.click()
+  await clearLogsDialog.waitFor()
+  await clearLogsDialog.locator('.client-dialog-card').evaluate((element) => {
+    if (getComputedStyle(element).backgroundColor !== 'rgb(64, 84, 104)') {
+      throw new Error('Dialog did not use the shared floating surface')
+    }
+  })
+  await finishDialog(clearLogsDialog, () =>
+    clearLogsDialog.getByRole('button', { exact: true, name: '取消' }).click(),
+  )
+  const jobsNavigation = desktopMenu.getByRole('button', {
+    exact: true,
+    name: '打印任务',
+  })
+  await jobsNavigation.click()
+  const queueNavigation = desktopMenu.getByRole('button', {
+    exact: true,
+    name: '进行中任务',
+  })
+  await queueNavigation.waitFor()
+  await window.mouse.move(0, 0)
+  await checkNavigationColors(
+    window,
+    jobsNavigation,
+    'rgb(47, 70, 92)',
+    'rgb(240, 241, 244)',
+    'none',
+  )
+  await checkNavigationColors(
+    window,
+    queueNavigation,
+    'rgb(58, 43, 70)',
+    'rgb(244, 234, 255)',
+    'none',
+  )
+  await queueNavigation.hover()
+  await checkNavigationColors(
+    window,
+    queueNavigation,
+    'rgb(84, 64, 90)',
+    'rgb(244, 234, 255)',
+  )
+  await window.mouse.down()
+  await checkNavigationColors(
+    window,
+    queueNavigation,
+    'rgb(44, 32, 52)',
+    'rgb(244, 234, 255)',
+  )
+  await window.mouse.up()
+  await desktopMenu.getByRole('button', { name: '折叠侧栏' }).click()
+  await window.mouse.move(0, 0)
+  await checkNavigationColors(
+    window,
+    jobsNavigation,
+    'rgb(58, 43, 70)',
+    'rgb(244, 234, 255)',
+    'none',
+  )
+  await desktopMenu.getByRole('button', { name: '展开侧栏' }).click()
+  await customPalette.evaluate((element) => element.remove())
   await desktopMenu.getByRole('button', { exact: true, name: '工作台' }).click()
   await checkWorkspaceAccent(window)
   await checkTitlebarStatus(window)
@@ -1402,6 +1528,22 @@ try {
     .locator('.t-tabs__nav-item')
     .getByText('连接设置', { exact: true })
     .click()
+  await window.mouse.move(0, 0)
+  await window.waitForFunction(() => {
+    const active = document.querySelector('.t-tabs__nav-item.t-is-active')
+    const bar = document.querySelector('.t-tabs__bar')
+    if (!active || !bar) return false
+    return (
+      getComputedStyle(active).backgroundColor === 'rgb(40, 100, 232)' &&
+      getComputedStyle(active).color === 'rgb(255, 255, 255)' &&
+      getComputedStyle(bar).display === 'none'
+    )
+  })
+  await checkRadioHighlight(
+    window.getByRole('radiogroup', { name: '授权方式' }),
+    'rgb(16, 17, 20)',
+    'rgb(240, 241, 244)',
+  )
   await window.getByRole('button', { exact: true, name: '测试监听' }).click()
   const messages = window.locator('.t-message')
   await messages
@@ -1784,6 +1926,18 @@ try {
         .trim() !== ''
     )
   })
+  const managedPalette = await interactionPage.addStyleTag({
+    content: ':root { --dark-bg-base: #17293b; --dark-bg-elevated: #283b4d; }',
+  })
+  await interactionPage.waitForFunction(() => {
+    const titlebar = document.querySelector('.window-titlebar')
+    return (
+      getComputedStyle(document.body).backgroundColor === 'rgb(23, 41, 59)' &&
+      titlebar &&
+      getComputedStyle(titlebar).backgroundColor === 'rgb(40, 59, 77)'
+    )
+  })
+  await managedPalette.evaluate((element) => element.remove())
   await window.evaluate(() => window.desktop.setTheme('light'))
   await interactionPage.waitForFunction(
     () => document.documentElement.getAttribute('theme-mode') === 'light',
@@ -1855,6 +2009,146 @@ try {
   if (!invalidWindow) {
     throw new Error('Window URL validation did not reject an external file')
   }
+  await interactionPage.evaluate((document) => {
+    window.managedPrintResult = 'pending'
+    void window.interactionPage.print(document, { name: 'Managed' }).then(
+      (job) => {
+        window.managedPrintResult = job ? 'queued' : 'canceled'
+      },
+      (error) => {
+        window.managedPrintResult = String(error)
+      },
+    )
+  }, JSON.parse(template))
+  const managedPrint = await waitForClientWindow(app, 'print-preview.html')
+  await managedPrint.locator('iframe[title="第 1 / 1 页"]').waitFor()
+  await managedPrint.waitForFunction(() => document.hasFocus())
+  const printTitlebar = managedPrint.locator('.window-titlebar')
+  await printTitlebar
+    .getByRole('heading', { exact: true, name: '打印' })
+    .waitFor()
+  if (
+    (await printTitlebar.count()) !== 1 ||
+    (await managedPrint
+      .getByRole('heading', { exact: true, name: '打印' })
+      .count()) !== 1
+  ) {
+    throw new Error('Print window must have one title in its titlebar')
+  }
+  for (const mode of ['light', 'dark']) {
+    await window.evaluate((value) => window.desktop.setTheme(value), mode)
+    await managedPrint.waitForFunction(
+      (value) => document.documentElement.getAttribute('theme-mode') === value,
+      mode,
+    )
+    await window.waitForFunction(
+      (value) => document.documentElement.getAttribute('theme-mode') === value,
+      mode,
+    )
+    const workspaceColor = await window
+      .locator('.window-titlebar')
+      .evaluate((element) => getComputedStyle(element).backgroundColor)
+    const printColor = await printTitlebar.evaluate(
+      (element) => getComputedStyle(element).backgroundColor,
+    )
+    if (printColor !== workspaceColor) {
+      throw new Error(`Print titlebar does not match the ${mode} theme`)
+    }
+  }
+  await printTitlebar.getByRole('button', { name: '最大化' }).click()
+  await printTitlebar.getByRole('button', { name: '还原' }).waitFor()
+  await printTitlebar.getByRole('button', { name: '还原' }).click()
+  await printTitlebar.getByRole('button', { name: '最大化' }).waitFor()
+  const printViewport = await managedPrint.evaluate(() => ({
+    height: window.innerHeight,
+    width: window.innerWidth,
+  }))
+  await managedPrint.setViewportSize({ height: 580, width: 760 })
+  const printLayout = await managedPrint.evaluate(() => {
+    const titlebar = document.querySelector('.window-titlebar')
+    const content = document.querySelector('main > section')
+    const aside = content?.querySelector('aside')
+    const preview = content?.querySelector(':scope > section')
+    const footer = document.querySelector('main > footer')
+    if (!titlebar || !aside || !preview || !footer) return null
+    const [barBounds, asideBounds, previewBounds, footerBounds] = [
+      titlebar,
+      aside,
+      preview,
+      footer,
+    ].map((element) => element.getBoundingClientRect())
+    return {
+      asideRight: asideBounds.right,
+      barHeight: barBounds.height,
+      drag: getComputedStyle(titlebar).getPropertyValue('-webkit-app-region'),
+      footerBottom: footerBounds.bottom,
+      height: window.innerHeight,
+      previewLeft: previewBounds.left,
+    }
+  })
+  if (
+    !printLayout ||
+    printLayout.barHeight !== 48 ||
+    printLayout.asideRight > printLayout.previewLeft ||
+    printLayout.footerBottom > printLayout.height ||
+    printLayout.drag !== 'drag'
+  ) {
+    throw new Error(
+      `Invalid minimum print window layout: ${JSON.stringify(printLayout)}`,
+    )
+  }
+  await managedPrint.setViewportSize(printViewport)
+  const printPalette = await managedPrint.addStyleTag({
+    content: `:root {
+      --dark-bg-base: #17293b;
+      --dark-bg-control: #36485a;
+      --dark-border-control: #91a2b3;
+      --dark-selected-background: #3a2b46;
+      --dark-selected-text: #f4eaff;
+    }`,
+  })
+  await managedPrint.mouse.move(0, 0)
+  await managedPrint.waitForFunction(() => {
+    const content = document.querySelector('main')
+    const group = document.querySelector('.t-radio-group--filled')
+    const highlight = group?.querySelector('.t-radio-group__bg-block')
+    const selected = group?.querySelector('.t-radio-button.t-is-checked')
+    const checkbox = document.querySelector(
+      '.t-checkbox:not(.t-is-disabled, .t-is-checked) .t-checkbox__input',
+    )
+    return (
+      content &&
+      group &&
+      highlight &&
+      selected &&
+      getComputedStyle(content).backgroundColor === 'rgb(23, 41, 59)' &&
+      getComputedStyle(group).backgroundColor === 'rgb(54, 72, 90)' &&
+      getComputedStyle(group).boxShadow === 'none' &&
+      getComputedStyle(highlight).backgroundColor === 'rgb(58, 43, 70)' &&
+      getComputedStyle(selected).color === 'rgb(244, 234, 255)' &&
+      (!checkbox ||
+        getComputedStyle(checkbox).borderTopColor === 'rgb(145, 162, 179)')
+    )
+  })
+  await printPalette.evaluate((element) => element.remove())
+  const managedModal = await app.evaluate(({ BrowserWindow }) =>
+    BrowserWindow.getAllWindows().some((child) => {
+      const parent = child.getParentWindow()
+      return (
+        child.isModal() &&
+        parent?.isVisible() &&
+        parent.webContents.getURL().includes('/render.html')
+      )
+    }),
+  )
+  if (!managedModal) {
+    throw new Error('Print window is not modal to the managed page')
+  }
+  await printTitlebar.getByRole('button', { name: '关闭窗口' }).click()
+  await interactionPage.waitForFunction(
+    () => window.managedPrintResult === 'canceled',
+  )
+  await interactionPage.waitForFunction(() => document.hasFocus())
   await Promise.all([
     interactionPage.waitForEvent('close'),
     window.evaluate(() => window.interaction.window.close('interaction-test')),
@@ -2004,6 +2298,16 @@ try {
       app.on('web-contents-created', (_event, contents) => {
         const print = contents.print.bind(contents)
         contents.print = (options, callback) => {
+          if (contents.getURL().startsWith('data:text/html;')) {
+            const html = decodeURIComponent(
+              contents.getURL().split(',').slice(1).join(','),
+            )
+            callback(
+              html.includes('data-print-sheet=') && options.copies === 2,
+              'HTML layout or copies missing',
+            )
+            return
+          }
           if (!contents.getURL().startsWith('data:application/pdf;')) {
             print(options, callback)
             return
@@ -2053,6 +2357,29 @@ try {
     if (templateResult.status !== 'submitted') {
       throw new Error('Template print failed: ' + templateResult.error)
     }
+    const previewTemplate = JSON.parse(template)
+    previewTemplate.pages.push({ ...previewTemplate.pages[0], id: 'test-2' })
+    const remotePreview = await webClient.print({
+      copies: 2,
+      document: previewTemplate,
+      input: {},
+      options: { mode: 'preview' },
+      printerId: printers[0].name,
+    })
+    const remoteWindow = await waitForClientWindow(app, 'print-preview.html')
+    await remoteWindow.locator('iframe[title="第 1 / 2 页"]').waitFor()
+    await remoteWindow.getByRole('button', { name: '属性' }).waitFor()
+    await remoteWindow.getByRole('button', { name: '末页' }).click()
+    await remoteWindow.locator('iframe[title="第 2 / 2 页"]').waitFor()
+    await remoteWindow.getByRole('button', { name: '首页' }).click()
+    await remoteWindow.locator('iframe[title="第 1 / 2 页"]').waitFor()
+    await remoteWindow.getByRole('button', { name: '取消' }).first().click()
+    const canceled = await webClient.jobs.wait(remotePreview.id, {
+      timeoutMs: 10000,
+    })
+    if (canceled.status !== 'canceled') {
+      throw new Error('Remote print cancellation did not cancel the job')
+    }
   }
   if (printers.length) {
     const before = new Set(
@@ -2063,14 +2390,16 @@ try {
     await desktopMenu
       .getByRole('button', { exact: true, name: '工作台' })
       .click()
+    await quickPrintAction.click()
+    const wizard = window.getByRole('dialog', { name: '快速打印' })
+    await wizard.waitFor()
     await templatePicker.setInputFiles({
       buffer: Buffer.from(template),
       mimeType: 'application/json',
       name: 'quick-print.json',
     })
-    const wizard = window.getByRole('dialog', { name: '快速打印' })
     const data = wizard.getByRole('textbox', { name: '输入数据（JSON）' })
-    const confirm = wizard.getByRole('button', { name: '打开打印预览' })
+    const confirm = wizard.getByRole('button', { name: '下一步' })
     await data.fill('[]')
     await data.blur()
     await wizard
@@ -2080,32 +2409,33 @@ try {
       throw new Error('Invalid quick print data should not be accepted')
     }
     await data.fill('{"name":"Smoke"}')
-    const printer = wizard.locator('input[id$="-printer"]')
+    await confirm.click()
+    const printWindow = await waitForClientWindow(app, 'print-preview.html')
+    await printWindow.locator('iframe[title="第 1 / 1 页"]').waitFor()
+    const modal = await app.evaluate(({ BrowserWindow }, id) => {
+      const parent = BrowserWindow.fromId(id)
+      return BrowserWindow.getAllWindows().some(
+        (child) => child.isModal() && child.getParentWindow() === parent,
+      )
+    }, mainWindowId)
+    if (!modal) {
+      throw new Error('Print window is not modal to the workspace')
+    }
+    const printer = printWindow.locator('input[id$="-printer"]')
     await printer.click()
-    await window
+    await printWindow
       .locator('.t-select-option:visible')
       .filter({ hasText: printers[0].displayName || printers[0].name })
       .first()
       .click()
-    const copies = wizard.locator('input[id$="-copies"]')
+    const copies = printWindow.locator('input[id$="-copies"]')
     await copies.fill('2')
     await copies.press('Tab')
-    await confirm.click()
-    const paper = wizard.getByRole('img', { name: '第 1 / 1 页' })
-    await paper.waitFor()
     const pending = await window.evaluate(() => window.desktop.listJobs())
     if (pending.some(({ id }) => !before.has(id))) {
-      throw new Error('Opening the inline preview must not enqueue a job')
+      throw new Error('Opening the print window must not enqueue a job')
     }
-    await wizard.getByRole('button', { name: '返回设置' }).click()
-    if ((await data.inputValue()) !== '{"name":"Smoke"}') {
-      throw new Error(
-        'Returning from preview must preserve print settings and JSON',
-      )
-    }
-    await confirm.click()
-    await paper.waitFor()
-    await wizard.getByRole('button', { name: '确认打印' }).click()
+    await printWindow.getByRole('button', { name: '确认打印' }).click()
     await wizard.waitFor({ state: 'hidden' })
     await window.waitForFunction(
       async (ids) => {
@@ -2123,6 +2453,44 @@ try {
         return job?.status === 'submitted'
       },
       [...before],
+    )
+    const quickJobId = await window.evaluate(
+      async (ids) => {
+        const jobs = await window.desktop.listJobs()
+        return jobs.find(
+          ({ copies, format, id, name, source }) =>
+            !ids.includes(id) &&
+            source === 'desktop' &&
+            name === 'Quick print draft' &&
+            format === 'template' &&
+            copies === 2,
+        )?.id
+      },
+      [...before],
+    )
+    if (!quickJobId) {
+      throw new Error('Quick print history record is missing')
+    }
+    await desktopMenu
+      .getByRole('button', { exact: true, name: '打印任务' })
+      .click()
+    await desktopMenu
+      .getByRole('button', { exact: true, name: '任务历史' })
+      .click()
+    const quickRow = window.getByRole('row').filter({
+      has: window.locator(`[data-search-value="${quickJobId}"]`),
+    })
+    await quickRow.getByRole('button', { name: '预览产物' }).click()
+    const artifactPreview = window.getByRole('dialog', {
+      name: '任务预览 · Quick print draft',
+    })
+    await artifactPreview.locator('iframe[title="第 1 / 1 页"]').waitFor()
+    await artifactPreview
+      .frameLocator('iframe')
+      .locator('[data-print-sheet="1"]')
+      .waitFor()
+    await finishDialog(artifactPreview, () =>
+      artifactPreview.getByRole('button', { name: '关闭' }).click(),
     )
   }
   webClient.disconnect()

@@ -58,7 +58,7 @@ function onSelect(item: MenuItemAction): void {
           :data-command="option.commandId"
           :disabled="option.disabled"
           :aria-pressed="option.checked"
-          class="rounded-xs text-ink-dim disabled:text-ink-disabled [padding:3px_7px] focus-visible:[outline:2px_solid_var(--color-accent)] focus-visible:[outline-offset:2px] hover:bg-panel-3 hover:text-ink"
+          class="rounded-xs border border-transparent text-ink-dim disabled:text-ink-disabled [padding:3px_7px] focus-visible:[outline:2px_solid_var(--color-accent)] focus-visible:[outline-offset:2px] hover:bg-panel-3 hover:text-ink"
           :class="[
             bem('menu-items__option'),
             { [bem('menu-items__option--checked')]: option.checked },
@@ -121,6 +121,7 @@ function onSelect(item: MenuItemAction): void {
 [data-component='menu-items__option'][data-checked='true']:hover {
   background: var(--color-menu-selected);
   color: var(--color-menu-selected-ink);
+  border-color: var(--color-tab-selected-border);
 }
 
 /* 悬停时勾选和快捷键沿用菜单项前景色。 */

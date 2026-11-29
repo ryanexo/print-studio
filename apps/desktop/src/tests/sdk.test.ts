@@ -45,7 +45,7 @@ function memoryStorage(): Storage {
 afterEach(() => vi.unstubAllGlobals())
 
 describe('desktop web SDK', () => {
-  it('routes a missing-default submission through desktop selection before queuing', async () => {
+  it('routes a missing-default preview submission directly to the print window', async () => {
     vi.stubGlobal('WebSocket', BrowserSocket)
     const directory = mkdtempSync(join(tmpdir(), 'print-sdk-selection-'))
     const trust = openTrustStore(join(directory, 'trust.sqlite'))
@@ -60,7 +60,7 @@ describe('desktop web SDK', () => {
       prepare: async () => {
         return { content: '', warnings: [] }
       },
-      preview: async () => {},
+      preview: vi.fn(async () => {}),
       submit: async () => {},
     }
     const selection = createPrinterSelection({
@@ -94,19 +94,13 @@ describe('desktop web SDK', () => {
       await client.connect()
       const printers = await client.printers.list()
       expect(printers[0]?.id).toBe(printer.name)
-      const submission = client.print({ document: { pages: [{}] }, input: {} })
-      await vi.waitFor(() =>
-        expect(selection.current()).toMatchObject({ account: 'Alice', origin }),
-      )
-      expect(queue.list()).toHaveLength(0)
-      const request = selection.current()
-      if (!request) {
-        throw new Error('Missing printer selection')
-      }
-      expect(selection.complete(request.id, printer.name)).toBe(true)
-      await expect(submission).resolves.toMatchObject({
+      await expect(
+        client.print({ document: { pages: [{}] }, input: {} }),
+      ).resolves.toMatchObject({
         printerName: printer.name,
       })
+      await vi.waitFor(() => expect(executor.preview).toHaveBeenCalledOnce())
+      expect(selection.current()).toBeNull()
       expect(queue.list()).toHaveLength(1)
     } finally {
       client.dispose()
@@ -161,7 +155,11 @@ describe('desktop web SDK', () => {
     try {
       await client.connect()
       await expect(
-        client.print({ document: { pages: [{}] }, input: {} }),
+        client.print({
+          document: { pages: [{}] },
+          input: {},
+          options: { mode: 'silent' },
+        }),
       ).rejects.toMatchObject({ code: 'PRINTER_SELECTION_CANCELLED' })
       expect(queue.list()).toHaveLength(0)
     } finally {

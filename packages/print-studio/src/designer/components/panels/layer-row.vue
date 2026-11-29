@@ -131,7 +131,7 @@ function openMenu(event: MouseEvent): void {
       {
         [bem('layer-row--selected')]: isSelected,
         'hover:bg-panel-3': !isSelected,
-        'bg-panel-2': isHovered && !isSelected,
+        'bg-panel-3': isHovered && !isSelected,
       },
     ]"
     :style="{

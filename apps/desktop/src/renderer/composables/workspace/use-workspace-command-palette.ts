@@ -9,6 +9,7 @@ import type { WorkspaceSearchTarget } from '../../services/search'
 import type { useDesktopWorkspace } from '../use-desktop-workspace'
 
 import { workspaceCommands } from '../../services/commands'
+import { jobCategory } from '../../services/job-console'
 
 /** 管理命令面板的显示、焦点恢复及搜索结果跳转。 */
 export function useWorkspaceCommandPalette(options: {
@@ -17,7 +18,12 @@ export function useWorkspaceCommandPalette(options: {
   isDeveloper: () => boolean
   workspace: Pick<
     ReturnType<typeof useDesktopWorkspace>,
-    'printers' | 'refreshLogs' | 'requestedJobId' | 'run' | 'selectedPrinter'
+    | 'jobs'
+    | 'printers'
+    | 'refreshLogs'
+    | 'requestedJobId'
+    | 'run'
+    | 'selectedPrinter'
   >
 }) {
   const { dialogRequest, workspace } = options
@@ -43,17 +49,24 @@ export function useWorkspaceCommandPalette(options: {
     target: WorkspaceSearchTarget,
   ): Promise<void> {
     closePalette()
+    if (target.kind === 'job') {
+      // 任务分布在两个任务页面，按状态路由到所属页面。
+      const job = workspace.jobs.value.find(
+        (entry) => entry.id === target.value,
+      )
+      const destination =
+        job && jobCategory(job) !== 'active' ? 'history' : 'queue'
+      await run(() => options.invokeCommand(destination))
+      workspace.requestedJobId.value = target.value
+      return
+    }
+    const { kind } = target
     const action = {
-      job: 'jobs',
       log: 'logs',
       printer: 'printers',
       trust: 'connection',
     } as const
-    await run(() => options.invokeCommand(action[target.kind]))
-    if (target.kind === 'job') {
-      workspace.requestedJobId.value = target.value
-      return
-    }
+    await run(() => options.invokeCommand(action[kind]))
     if (
       target.kind === 'printer' &&
       workspace.printers.value.some((printer) => printer.name === target.value)

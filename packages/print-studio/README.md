@@ -78,7 +78,11 @@ const studio = useDesigner()
 
 加载页由库显示和关闭；宿主无需导入 Vue 或加载页样式。独立部署可使用 `studio.mount({ el, mode: 'standalone', setup })`，在 `setup({ use })` 中装配可选插件。
 
-Vue 宿主可从 `@printstack/print-studio/ui` 导入 `SForm`、`ButtonGroup`、表单注册接口及 `useKeyboardShortcuts`，并通过支持 Tailwind CSS 4 的构建工具引入 `@printstack/print-studio/design-system.css` 复用主题样式。如宿主自行定义组件密度，可在 Tailwind 入口引入 TDesign 基础样式与 `@printstack/print-studio/theme.css`，只复用语义色和 TDesign 颜色映射。表单文案使用 Print Studio 的语言设置。
+Vue 宿主可从 `@printstack/print-studio/ui` 导入 `SForm`、`ButtonGroup`、表单注册接口及 `useKeyboardShortcuts`，并通过支持 Tailwind CSS 4 的构建工具引入 `@printstack/print-studio/design-system.css` 复用主题样式。如宿主自行定义组件密度，可在 Tailwind 入口引入 TDesign 基础样式与 `@printstack/print-studio/theme.css`，复用语义色和 TDesign 主题样式。表单文案使用 Print Studio 的语言设置。
+
+浅色主题色板位于 `src/styles/theme-colors.css`；`--light-bg-*` 控制中性背景和控件层级，`--light-primary` 及 `--light-primary-*` 控制品牌色和导航选中态。默认填充分段控件使用 `--light-bg-control` 作为轨道色，`--light-bg-surface` 作为选中块颜色。
+
+设计器深色色板位于 `src/styles/dark-theme.css`；修改该文件并重新构建即可更新设计器、加载页和打印预览的深色界面。导航选中背景、悬停、按下和文字分别使用 `--dark-selected-background`、`--dark-selected-hover`、`--dark-selected-active` 和 `--dark-selected-text`；未选中导航的文字和悬停颜色使用 `--dark-text-secondary`、`--dark-bg-surface-hover` 和 `--dark-navigation-hover-text`。选中标签和菜单悬停使用 `--dark-primary-solid`，标签边框使用 `--dark-primary`。填充分段选项共用选中背景和文字色，控件轨道使用 `--dark-bg-control`。状态背景可使用 `--color-success-surface`、`--color-warning-surface` 和 `--color-danger-surface`，均由共享色板派生。历史午夜蓝色板保存在 `src/styles/themes/midnight-blue/dark-theme.css`，可复制到 `src/styles/dark-theme.css` 后重新构建以恢复。共享的 `theme.css` 也使用当前色板，桌面客户端通过该入口复用；主题不改变打印页面内容。
 
 设计器的 BEM 类名和 TDesign 组件类名默认使用 `ps` 前缀。可在创建时传入 `createDesigner({ classPrefix: 'ps2' })`，或在挂载视图时传入 `studio.mount({ el, classPrefix: 'ps2' })` 覆盖该视图的前缀；Vue 组件也支持 `class-prefix` prop。前缀以小写字母开头，仅允许小写字母、数字和由连字符分隔的非空段；修改配置需重新挂载视图。
 

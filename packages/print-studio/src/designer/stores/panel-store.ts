@@ -277,7 +277,7 @@ function createMovedColumn(
  * - 拖拽：`beginDrag` / `updateDrag` / `moveDrag` / `finishDrag` / `cancelDrag`，落点经 `movePanels` 应用；
  * - 尺寸调整：`resizeColumn` / `resizeGroups` / `resizeFloating`；
  * - 布局持久化到界面偏好存储，`restorePreferences` 重新加载；
- * - 页面面板视图 `pagesView`、弹出组 `openGroupId` 与文档提示 `documentHintDismissed`。
+ * - 页面面板视图 `pagesView` 与弹出组 `openGroupId`。
  *
  * 经聚合入口装配，通过 `store.panel.*` 命名空间访问。
  *
@@ -302,7 +302,6 @@ export function createPanelStore(
     const layout = ref<PanelLayout>(
       persistPreferences ? loadLayout(storage) : { columns: [], version: 1 },
     )
-    const documentHintDismissed = ref(false)
     const pagesView = ref<PagesPanelView>('pages')
     const openGroupId = ref<null | string>(null)
     const drag = ref<null | PanelDragState>(null)
@@ -455,10 +454,6 @@ export function createPanelStore(
         return true
       }
       return false
-    }
-
-    function dismissDocumentHint(): void {
-      documentHintDismissed.value = true
     }
 
     function setPagesView(view: PagesPanelView): void {
@@ -800,9 +795,7 @@ export function createPanelStore(
       cancelDrag,
       closePopout,
       definitions,
-      dismissDocumentHint,
       dockedColumns,
-      documentHintDismissed,
       drag,
       dragLayout,
       ensureVisible,

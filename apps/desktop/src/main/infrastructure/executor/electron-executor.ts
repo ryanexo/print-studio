@@ -16,10 +16,15 @@ import type { PrinterInfo, PrintRequest } from '@/shared/contracts'
 import type { PreparedPrint, PrintExecutor } from '../../core/queue'
 import type { createWindowManager } from '../../interaction/window-manager'
 
-import { PrintCanceledError, PrintPreparationError } from '../../core/queue'
+import {
+  PrintCanceledError,
+  PrintPageSelectionError,
+  PrintPreparationError,
+} from '../../core/queue'
 import { PDF_PRINT_PARTITION } from '../../interaction/window-registry'
 import { getDefaultPrinter } from './default-printer'
 import { composePrintPdf } from './print-pdf'
+import { openPrinterPreferences } from './printer-preferences'
 
 /** 渲染窗口与打印输出窗口的固定复用 ID。 */
 const RENDER_WINDOW_ID = 'print:render'
@@ -43,7 +48,7 @@ export interface ElectronExecutorOptions {
   /** 渲染产物允许的最大 UTF-8 字节数，默认 20 MiB。 */
   maxRenderBytes?: number
   /** 在向设备提交前，使用预览交互确认已渲染的产物。 */
-  preview: PrintExecutor['preview']
+  preview: PrintExecutor<ElectronPreparedPrint>['preview']
   /** 在每个执行阶段开始时读取最新的超时。 */
   readTiming?: () => Pick<
     ElectronExecutorOptions,
@@ -100,6 +105,7 @@ export function createElectronExecutor(
   dispose(): void
   /** 枚举系统打印机；`refresh` 为 `true` 时穿透列表缓存。 */
   listPrinters(refresh?: boolean): Promise<PrinterInfo[]>
+  openPrinterPreferences(printerName: string): Promise<void>
 } {
   const defaultTiming = resolveExecutorTiming(options)
   const timingProvider = options.readTiming
@@ -299,7 +305,9 @@ export function createElectronExecutor(
   }
 
   /** 读取模板渲染产物及告警。 */
-  async function renderTemplate(request: PrintRequest): Promise<PreparedPrint> {
+  async function renderTemplate(
+    request: PrintRequest,
+  ): Promise<ElectronPreparedPrint> {
     const timing = readTiming()
     if (!request.document) {
       throw new PrintPreparationError(
@@ -320,17 +328,30 @@ export function createElectronExecutor(
         JSON.stringify({
           document: request.document,
           input: request.input,
+          maxPages,
+          settings: request.options ?? {},
         }),
       ).toString('base64')
-      const expression = `(() => { const bytes = Uint8Array.from(atob('${payload}'), c => c.charCodeAt(0)); const value = JSON.parse(new TextDecoder().decode(bytes)); return window.renderPrintDocument(value.document, value.input) })()`
+      const expression = `(() => { const bytes = Uint8Array.from(atob('${payload}'), c => c.charCodeAt(0)); const value = JSON.parse(new TextDecoder().decode(bytes)); return window.renderPrintDocument(value.document, value.input, value.settings, value.maxPages) })()`
       const result: unknown = await withTimeout(
         window.webContents.executeJavaScript(expression),
         timing.renderTimeoutMs,
         'Rendering timed out',
       )
+      if (isRecord(result) && result.error === 'pages') {
+        throw new PrintPageSelectionError('Invalid print page selection')
+      }
       if (
         !isRecord(result) ||
         typeof result.content !== 'string' ||
+        typeof result.pages !== 'number' ||
+        !Number.isSafeInteger(result.pages) ||
+        result.pages < 1 ||
+        !isRecord(result.sheet) ||
+        typeof result.sheet.width !== 'number' ||
+        typeof result.sheet.height !== 'number' ||
+        !Number.isFinite(result.sheet.width) ||
+        !Number.isFinite(result.sheet.height) ||
         !Array.isArray(result.warnings) ||
         !result.warnings.every(
           (warning: unknown) => typeof warning === 'string',
@@ -345,6 +366,10 @@ export function createElectronExecutor(
       }
       return {
         content: result.content,
+        format: 'html',
+        grayscale: request.options?.grayscale,
+        pages: result.pages,
+        sheet: { height: result.sheet.height, width: result.sheet.width },
         warnings: result.warnings,
       }
     } catch (error) {
@@ -379,14 +404,15 @@ export function createElectronExecutor(
     }
   }
 
-  /** 生成两个打印模式共用的 PDF，确保页码基于实际分页结果。 */
+  /** 生成预览和设备提交共用的排版产物。 */
   async function preparePdf(
     request: PrintRequest,
   ): Promise<ElectronPreparedPrint> {
     const direct = request.content
-    const rendered = direct
-      ? { content: decodeDirectContent(direct), warnings: [] }
-      : await renderTemplate(request)
+    if (!direct) {
+      return renderTemplate(request)
+    }
+    const rendered = { content: decodeDirectContent(direct), warnings: [] }
     const source =
       direct?.type === 'pdf'
         ? Buffer.from(rendered.content, 'base64')
@@ -400,6 +426,7 @@ export function createElectronExecutor(
     }
     return {
       content: Buffer.from(pdf.bytes).toString('base64'),
+      format: 'pdf',
       pages: pdf.pages,
       sheet: pdf.sheet,
       warnings: rendered.warnings,
@@ -444,6 +471,29 @@ export function createElectronExecutor(
     prepared: ElectronPreparedPrint,
     request: PrintRequest,
   ): Promise<void> {
+    if (prepared.format === 'html') {
+      const window = createWindow('print-output', OUTPUT_WINDOW_ID)
+      try {
+        const { renderTimeoutMs, submitTimeoutMs } = readTiming()
+        const url = `data:text/html;charset=utf-8,${encodeURIComponent(prepared.content)}`
+        await withTimeout(
+          window.loadURL(url),
+          renderTimeoutMs,
+          'Print page load timed out',
+        )
+        await withTimeout(
+          printWithSystem(
+            window.webContents,
+            buildPrintOptions(prepared, request),
+          ),
+          submitTimeoutMs,
+          'System print request timed out',
+        )
+      } finally {
+        discardWindow(OUTPUT_WINDOW_ID)
+      }
+      return
+    }
     const window = createWindow('print-pdf', PDF_WINDOW_ID)
     const url = `data:application/pdf;base64,${prepared.content}`
     try {
@@ -470,15 +520,31 @@ export function createElectronExecutor(
       discardWindow(PDF_WINDOW_ID)
     },
     listPrinters,
+    openPrinterPreferences,
     prepare,
     preview: options.preview,
     submit,
-    toArtifact: (prepared) => Buffer.from(prepared.content, 'base64'),
+    toArtifact: (prepared) => {
+      if (prepared.format === 'html') {
+        return Buffer.from(
+          JSON.stringify({
+            format: 'html',
+            grayscale: prepared.grayscale,
+            html: prepared.content,
+            pages: prepared.pages,
+            sheet: prepared.sheet,
+          }),
+        )
+      }
+      return Buffer.from(prepared.content, 'base64')
+    },
   }
 }
 
 /** 已规范化的 PDF 以及驱动所需的纸张尺寸。 */
 export interface ElectronPreparedPrint extends PreparedPrint {
+  format: 'html' | 'pdf'
+  grayscale?: boolean
   sheet: { height: number; width: number }
 }
 

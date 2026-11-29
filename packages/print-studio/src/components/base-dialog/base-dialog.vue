@@ -351,20 +351,20 @@ onBeforeUnmount(restoreFocus)
 }
 
 [data-component='base-dialog-host'] .t-dialog__mask {
-  min-width: var(--popup-mask-min-width, 0px);
   min-height: var(--popup-mask-min-height, 0px);
 }
 
 [data-component='base-dialog-host'] .t-dialog__position {
   height: 100%;
   min-height: 0;
-  padding: 16px;
+  padding: 16px 0;
 }
 
 [data-component='base-dialog-host'] [data-component='base-dialog'] {
   display: flex;
   flex-direction: column;
-  max-width: 100%;
+  min-width: 0;
+  max-width: calc(100% - 32px);
   max-height: 100%;
   padding: 0;
   overflow: hidden;
@@ -456,6 +456,7 @@ onBeforeUnmount(restoreFocus)
   flex: 1;
   min-height: 0;
   padding: 0;
+  background: var(--td-bg-color-container);
   color: var(--td-text-color-primary);
 }
 

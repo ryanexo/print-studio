@@ -2,10 +2,6 @@
 html:root,
 html:root[theme-mode='light'],
 html:root[theme-mode='dark'] {
-  /* ---------- 字体 ---------- */
-  --td-font-family:
-    'Segoe UI', 'PingFang SC', 'Microsoft YaHei', -apple-system, system-ui,
-    sans-serif;
   /* 字号：全局 12px 基准；size-s 控件与 tips 用 11px（对话框现有紧凑字号）。
      body-large 同时是输入框前后缀图标的字号基准（16px → 12px）。 */
   --td-font-size-body-small: 11px;
@@ -14,13 +10,6 @@ html:root[theme-mode='dark'] {
   --td-line-height-body-small: 16px;
   --td-line-height-body-medium: 18px;
   --td-line-height-body-large: 18px;
-
-  /* ---------- 圆角 ---------- */
-  /* default 3px 与现状一致（显式声明为基准）；medium 供弹层等（6px → 4px，对齐现有按钮） */
-  --td-radius-small: 2px;
-  --td-radius-default: 3px;
-  --td-radius-medium: 4px;
-  --td-radius-large: 6px;
 
   /* ---------- 密度：控件高度 ---------- */
   /* medium=24px 对齐现有 field-input / dialog-btn；各档保持一档 2~4px 的递进 */
@@ -43,24 +32,6 @@ html:root[theme-mode='dark'] {
      xxxl：t-form__label 的 line-height 基准（须与控件高度一致，保证右对齐 label 垂直居中） */
   --td-comp-margin-xxl: 10px;
   --td-comp-margin-xxxl: 24px;
-}
-
-html:root[theme-mode='light'] {
-  --td-radius-small: 4px;
-  --td-radius-default: 6px;
-  --td-radius-medium: 8px;
-  --td-radius-large: 12px;
-}
-
-html:root:not([theme-mode='light']) {
-  --td-radius-small: var(--studio-control-radius-sm);
-  --td-radius-default: var(--studio-control-radius-md);
-  --td-radius-medium: var(--studio-control-radius-lg);
-  --td-radius-large: var(--studio-control-radius-xl);
-}
-
-:root:not([theme-mode='light']) .t-checkbox__input {
-  border-radius: var(--studio-control-radius-sm);
 }
 
 :root

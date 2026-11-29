@@ -1,7 +1,12 @@
+import { parsePrintRequest } from '@printstack/print-client/contracts'
+
 import type {
   DesktopJobStatisticsQuery,
+  JobEditInput,
   JobOverrides,
+  JobReorderTarget,
   JobStatisticsGroup,
+  PrintSettings,
 } from '@/shared/contracts'
 
 import type { createJobQueue } from '../../core/queue'
@@ -11,11 +16,11 @@ import type {
 } from '../../infrastructure/executor/electron-executor'
 import type { createPrinterSelection } from '../../services/printer-selection'
 import type { DesktopIpcScope } from '../ipc-manager'
-
-import { createWorkspacePrintPreview } from '../../services/workspace-print-preview'
+import type { createPrintPreview } from '../print-preview'
 
 const OWNER = 'desktop'
 const MAX_ID_LENGTH = 128
+const reorderTargets: readonly JobReorderTarget[] = ['down', 'top', 'up']
 const statisticsGroups: readonly JobStatisticsGroup[] = [
   'day',
   'month',
@@ -29,38 +34,64 @@ const statisticsGroups: readonly JobStatisticsGroup[] = [
 export function registerPrintingIpc(
   { handle }: DesktopIpcScope,
   options: {
-    executor: Pick<
-      ReturnType<typeof createElectronExecutor>,
-      'listPrinters' | 'prepare'
-    >
+    executor: Pick<ReturnType<typeof createElectronExecutor>, 'listPrinters'>
     printerSelection: Pick<
       ReturnType<typeof createPrinterSelection>,
       'complete' | 'current'
     >
+    printPreview: Pick<
+      ReturnType<typeof createPrintPreview<ElectronPreparedPrint>>,
+      'open'
+    >
     queue: Pick<
       ReturnType<typeof createJobQueue<ElectronPreparedPrint>>,
       | 'actDesktop'
+      | 'editDesktop'
+      | 'getDesktopArtifact'
       | 'getDesktopDetail'
       | 'limits'
       | 'listDesktop'
       | 'remove'
+      | 'reorderDesktop'
       | 'reprint'
       | 'statistics'
       | 'submit'
       | 'submitReviewed'
     >
   },
-): void {
+): (
+  value: unknown,
+  parentId: string,
+) => Promise<import('@/shared/contracts').PrintJob | null> {
   const { executor, queue } = options
-  const preview = createWorkspacePrintPreview({
-    limits: () => queue.limits,
-    prepare: executor.prepare,
-    submit: (request, prepared) =>
-      queue.submitReviewed(OWNER, request, prepared),
-  })
-  handle('print:prepare', preview.prepare)
-  handle('print:discard-preview', preview.discard)
-  handle('print:submit-preview', preview.submit)
+  function openPrint(value: unknown, parentId: string) {
+    if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+      throw new Error('Invalid template print input')
+    }
+    const input = value as Record<string, unknown>
+    const request = parsePrintRequest(
+      {
+        copies: 1,
+        document: input.document,
+        idempotencyKey: 'print-window',
+        input: input.input,
+        printerName: 'unresolved',
+      },
+      queue.limits,
+    )
+    if (
+      !request.document ||
+      Buffer.byteLength(JSON.stringify(request)) > queue.limits.maxJobBytes
+    ) {
+      throw new Error('Print request is too large or missing a template')
+    }
+    return options.printPreview.open(
+      { document: request.document, input: request.input },
+      parentId,
+      (selected, prepared) => queue.submitReviewed(OWNER, selected, prepared),
+    )
+  }
+  handle('print:open', (value) => openPrint(value, 'main'))
   handle('printers:list', (refresh) => executor.listPrinters(refresh === true))
   handle('printers:selection', options.printerSelection.current)
   handle('printers:selection:complete', (value) => {
@@ -111,6 +142,46 @@ export function registerPrintingIpc(
   })
   handle('jobs:remove', (id) => queue.remove(jobId(id)))
   handle('jobs:submit', (request) => queue.submit(OWNER, request))
+  handle('jobs:edit', (value) => {
+    if (
+      typeof value !== 'object' ||
+      value === null ||
+      !('id' in value) ||
+      !('update' in value)
+    ) {
+      throw new Error('Invalid job edit')
+    }
+    return queue.editDesktop(OWNER, jobId(value.id), jobEdit(value.update))
+  })
+  handle('jobs:reorder', (value) => {
+    if (
+      typeof value !== 'object' ||
+      value === null ||
+      !('id' in value) ||
+      !('target' in value)
+    ) {
+      throw new Error('Invalid reorder target')
+    }
+    const target = reorderTargets.find((entry) => entry === value.target)
+    if (!target) {
+      throw new Error('Invalid reorder target')
+    }
+    return queue.reorderDesktop(jobId(value.id), target)
+  })
+  handle('jobs:artifact', (value) => {
+    if (
+      typeof value !== 'object' ||
+      value === null ||
+      !('attemptId' in value) ||
+      !('id' in value)
+    ) {
+      throw new Error('Invalid artifact request')
+    }
+    const attemptId = jobId(value.attemptId)
+    const artifact = queue.getDesktopArtifact(jobId(value.id), attemptId)
+    return artifact ? artifact.toString('base64') : null
+  })
+  return openPrint
 }
 
 function jobId(value: unknown): string {
@@ -148,6 +219,25 @@ function jobOverrides(value: unknown): JobOverrides {
     ...(copies === undefined ? {} : { copies }),
     ...(printerName === undefined ? {} : { printerName }),
   }
+}
+
+/** 校验任务编辑输入；只做结构检查，打印参数深度校验由队列的请求契约承担。 */
+function jobEdit(value: unknown): JobEditInput {
+  const overrides = jobOverrides(value)
+  const options =
+    typeof value === 'object' && value !== null && 'options' in value
+      ? value.options
+      : undefined
+  if (
+    options !== undefined &&
+    (typeof options !== 'object' || options === null || Array.isArray(options))
+  ) {
+    throw new Error('Invalid print options')
+  }
+  if (options === undefined) {
+    return overrides
+  }
+  return { ...overrides, options: options as PrintSettings }
 }
 
 /** 校验统计查询，只保留已知字段。 */

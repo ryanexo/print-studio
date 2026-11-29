@@ -3,9 +3,11 @@ import type { RouteLocationRaw } from 'vue-router'
 import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 
-import type { MenuAction } from '@/shared/contracts'
+import type { DesktopJob, MenuAction } from '@/shared/contracts'
 
 import type { WorkspaceRoute } from '../../router'
+
+import { jobCategory } from '../../services/job-console'
 
 /** 统一导航和命令触发后的刷新，领域操作由调用方提供。 */
 export function useWorkspaceNavigation(options: {
@@ -14,6 +16,7 @@ export function useWorkspaceNavigation(options: {
   refresh: () => Promise<void>
   refreshLogs: () => Promise<void>
   refreshPrinters: () => Promise<unknown>
+  requestedJobId: { value: string }
   submitTestPage: () => Promise<void>
 }) {
   const router = useRouter()
@@ -41,7 +44,7 @@ export function useWorkspaceNavigation(options: {
 
   async function printTestPage(): Promise<void> {
     await options.submitTestPage()
-    await navigate({ name: 'jobs' }, options.refresh)
+    await navigate({ name: 'queue' }, options.refresh)
   }
 
   async function viewLogs(search: string): Promise<void> {
@@ -49,7 +52,14 @@ export function useWorkspaceNavigation(options: {
   }
 
   async function viewPrinterJobs(printer: string): Promise<void> {
-    await navigate({ name: 'jobs', query: { printer } }, options.refresh)
+    await navigate({ name: 'history', query: { printer } }, options.refresh)
+  }
+
+  /** 打开任务所在的任务页面并定位到详情；进行中任务与历史任务分属两个页面。 */
+  async function openJob(job: DesktopJob): Promise<void> {
+    const active = jobCategory(job) === 'active'
+    await navigate({ name: active ? 'queue' : 'history' }, options.refresh)
+    options.requestedJobId.value = job.id
   }
 
   const actions = {
@@ -57,8 +67,8 @@ export function useWorkspaceNavigation(options: {
     connection: () => navigate({ name: 'connection' }, options.refresh),
     history: () => navigate({ name: 'history' }, options.refresh),
     'job-issues': () =>
-      navigate({ name: 'jobs', query: { tab: 'issues' } }, options.refresh),
-    jobs: () => navigate({ name: 'jobs' }, options.refresh),
+      navigate({ name: 'history', query: { tab: 'issues' } }, options.refresh),
+    jobs: () => navigate({ name: 'queue' }, options.refresh),
     logs: () => navigate({ name: 'logs' }, options.refreshLogs),
     overview: () => navigate({ name: 'overview' }, options.refresh),
     pairing: createPairing,
@@ -87,6 +97,7 @@ export function useWorkspaceNavigation(options: {
   return {
     createPairing,
     dispatchMenuAction,
+    openJob,
     printTestPage,
     section,
     showPrinters,

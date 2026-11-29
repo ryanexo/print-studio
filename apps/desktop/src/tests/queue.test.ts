@@ -120,6 +120,62 @@ describe('print job queue', () => {
     await queue.stop()
   })
 
+  it('persists reviewed settings while preserving the original web submission identity', async () => {
+    const store = repository()
+    const execute = executor()
+    const printers = await execute.listPrinters()
+    const originalPrinter = printers[0]
+    if (!originalPrinter) {
+      throw new Error('Printer missing')
+    }
+    execute.listPrinters = vi.fn(async () => [
+      originalPrinter,
+      { ...originalPrinter, name: 'other' },
+    ])
+    const prepared = {
+      content: '<html>reviewed</html>',
+      format: 'html' as const,
+      pages: 2,
+      warnings: [],
+    }
+    execute.preview = vi.fn(async (_prepared, submitted) => {
+      const result = {
+        prepared,
+        request: {
+          ...submitted,
+          copies: 3,
+          options: { grayscale: true },
+          printerName: 'other',
+        },
+      }
+      return result
+    })
+    execute.submit = vi.fn(execute.submit)
+    const queue = createJobQueue(store, execute)
+    const job = queue.submit('web:source', request(), undefined, 'web:original')
+    await vi.waitFor(() =>
+      expect(queue.get('web:source', job.id)?.status).toBe('submitted'),
+    )
+    expect(execute.submit).toHaveBeenCalledWith(
+      prepared,
+      expect.objectContaining({ copies: 3, printerName: 'other' }),
+    )
+    expect(store.loadRequest(job.id)).toMatchObject({
+      copies: 3,
+      options: { grayscale: true },
+      printerName: 'other',
+    })
+    expect(
+      queue.getSubmission('web:source', 'order-1', 'web:original')?.id,
+    ).toBe(job.id)
+    expect(store.listAttempts(job.id)[0]).toMatchObject({
+      copies: 3,
+      pages: 2,
+      printerName: 'other',
+    })
+    await queue.stop()
+  })
+
   it('cancels the active preview and never submits its output', async () => {
     const execute = executor()
     execute.preview = vi.fn(
@@ -799,4 +855,221 @@ describe('print job queue', () => {
       await queue.stop()
     },
   )
+
+  it('edits waiting jobs and records the change as an event', async () => {
+    const store = repository()
+    const execute = executor()
+    let confirm = () => {}
+    execute.preview = () =>
+      new Promise<void>((resolve) => {
+        confirm = resolve
+      })
+    execute.submit = vi.fn(execute.submit)
+    const queue = createJobQueue(store, execute)
+    const blocker = queue.submit('desktop', request())
+    await vi.waitFor(() =>
+      expect(queue.get('desktop', blocker.id)?.status).toBe('previewing'),
+    )
+    const job = queue.submit('desktop', {
+      ...request(),
+      idempotencyKey: 'b',
+      options: { mode: 'silent' },
+    })
+
+    expect(
+      queue.editDesktop('desktop', job.id, {
+        copies: 3,
+        options: { grayscale: true, mode: 'silent' },
+        printerName: 'printer',
+      }),
+    ).toBe(true)
+    expect(
+      queue.listDesktop().find((entry) => entry.id === job.id),
+    ).toMatchObject({ copies: 3, options: { grayscale: true } })
+    expect(store.loadRequest(job.id)).toMatchObject({
+      copies: 3,
+      options: { grayscale: true, mode: 'silent' },
+    })
+    expect(store.listEvents(job.id).map((event) => event.eventType)).toEqual([
+      'queued',
+      'updated',
+    ])
+
+    // 参数违规抛出校验异常，状态不允许或内容缺失时拒绝。
+    expect(() => queue.editDesktop('desktop', job.id, { copies: 0 })).toThrow()
+    expect(() =>
+      queue.editDesktop('desktop', job.id, { printerName: '' }),
+    ).toThrow()
+    expect(queue.editDesktop('desktop', blocker.id, { copies: 2 })).toBe(false)
+    expect(queue.editDesktop('desktop', 'missing', { copies: 2 })).toBe(false)
+
+    confirm()
+    await vi.waitFor(() =>
+      expect(queue.get('desktop', job.id)?.status).toBe('submitted'),
+    )
+    expect(execute.submit).toHaveBeenLastCalledWith(
+      expect.anything(),
+      expect.objectContaining({ copies: 3, printerName: 'printer' }),
+    )
+    await queue.stop()
+  })
+
+  it('preserves the original submission digest after editing a queued job', async () => {
+    const store = repository()
+    const queue = createJobQueue(store, executor())
+    queue.submit('desktop', request())
+    const original = { ...request(), idempotencyKey: 'remote-job' }
+    const digest = 'original-submission-digest'
+    const job = queue.submit('remote', original, undefined, digest)
+    expect(queue.editDesktop('desktop', job.id, { copies: 3 })).toBe(true)
+
+    expect(
+      queue.getSubmission('remote', original.idempotencyKey, digest)?.id,
+    ).toBe(job.id)
+    expect(queue.submit('remote', original, undefined, digest).id).toBe(job.id)
+    expect(() =>
+      queue.getSubmission('remote', original.idempotencyKey, 'other-digest'),
+    ).toThrow()
+    expect(store.loadRequest(job.id)?.copies).toBe(3)
+    await queue.stop()
+  })
+
+  it('invalidates reviewed output so edited jobs rerender with new parameters', async () => {
+    const store = repository()
+    const execute = executor()
+    let confirm = () => {}
+    execute.preview = () =>
+      new Promise<void>((resolve) => {
+        confirm = resolve
+      })
+    execute.prepare = vi.fn(execute.prepare)
+    execute.submit = vi.fn(execute.submit)
+    const queue = createJobQueue(store, execute)
+    const blocker = queue.submit('desktop', request())
+    await vi.waitFor(() =>
+      expect(queue.get('desktop', blocker.id)?.status).toBe('previewing'),
+    )
+    const job = queue.submitReviewed(
+      'desktop',
+      { ...request(), idempotencyKey: 'reviewed' },
+      {
+        content: 'reviewed PDF',
+        pages: 1,
+        warnings: [],
+      },
+    )
+    expect(queue.editDesktop('desktop', job.id, { copies: 2 })).toBe(true)
+    confirm()
+    await vi.waitFor(() =>
+      expect(queue.get('desktop', blocker.id)?.status).toBe('submitted'),
+    )
+    await vi.waitFor(() =>
+      expect(queue.get('desktop', job.id)?.status).toBe('previewing'),
+    )
+    confirm()
+    await vi.waitFor(() =>
+      expect(queue.get('desktop', job.id)?.status).toBe('submitted'),
+    )
+    expect(execute.prepare).toHaveBeenCalledTimes(2)
+    expect(execute.prepare).toHaveBeenLastCalledWith(
+      expect.objectContaining({ copies: 2 }),
+    )
+    await queue.stop()
+  })
+
+  it('reorders waiting jobs and executes them by queue position', async () => {
+    const store = repository()
+    const execute = executor()
+    let confirm = () => {}
+    execute.preview = () =>
+      new Promise<void>((resolve) => {
+        confirm = resolve
+      })
+    execute.submit = vi.fn(execute.submit)
+    const queue = createJobQueue(store, execute)
+    const blocker = queue.submit('desktop', request())
+    await vi.waitFor(() =>
+      expect(queue.get('desktop', blocker.id)?.status).toBe('previewing'),
+    )
+    const first = queue.submit('desktop', {
+      ...request(),
+      idempotencyKey: 'b',
+      options: { mode: 'silent' },
+    })
+    const second = queue.submit('desktop', {
+      ...request(),
+      idempotencyKey: 'c',
+      options: { mode: 'silent' },
+    })
+    const positionOf = (id: string) =>
+      queue.listDesktop().find((entry) => entry.id === id)?.queuePosition
+    expect(positionOf(blocker.id)).toBe(1)
+    expect(positionOf(first.id)).toBe(2)
+    expect(positionOf(second.id)).toBe(3)
+
+    expect(queue.reorderDesktop(second.id, 'top')).toBe(true)
+    expect(positionOf(second.id)).toBe(1)
+    expect(positionOf(blocker.id)).toBe(2)
+    expect(positionOf(first.id)).toBe(3)
+    expect(
+      store.load().find((entry) => entry.job.id === second.id),
+    ).toMatchObject({ queuePosition: 1 })
+    expect(queue.reorderDesktop(second.id, 'up')).toBe(true)
+    expect(positionOf(second.id)).toBe(1)
+    expect(queue.reorderDesktop(blocker.id, 'top')).toBe(false)
+
+    // 已暂停的任务仍在等待队列中，可以继续调整顺序。
+    expect(queue.actDesktop('desktop', first.id, 'pause')).toBe(true)
+    expect(queue.reorderDesktop(first.id, 'down')).toBe(true)
+    expect(positionOf(first.id)).toBe(3)
+
+    confirm()
+    await vi.waitFor(() =>
+      expect(queue.get('desktop', blocker.id)?.status).toBe('submitted'),
+    )
+    await vi.waitFor(() =>
+      expect(queue.get('desktop', second.id)?.status).toBe('submitted'),
+    )
+    expect(positionOf(first.id)).toBe(1)
+    expect(queue.getDesktopDetail(first.id)?.job.queuePosition).toBe(1)
+    expect(queue.actDesktop('desktop', first.id, 'resume')).toBe(true)
+    await vi.waitFor(() =>
+      expect(queue.get('desktop', first.id)?.status).toBe('submitted'),
+    )
+    expect(execute.submit).toHaveBeenNthCalledWith(
+      2,
+      expect.anything(),
+      expect.objectContaining({ idempotencyKey: 'c' }),
+    )
+    expect(execute.submit).toHaveBeenNthCalledWith(
+      3,
+      expect.anything(),
+      expect.objectContaining({ idempotencyKey: 'b' }),
+    )
+    await queue.stop()
+  })
+
+  it('exposes artifacts of the latest attempt on workspace summaries', async () => {
+    const store = repository()
+    const execute = executor()
+    execute.toArtifact = (prepared) => Buffer.from(prepared.content)
+    const queue = createJobQueue(store, execute)
+    const job = queue.submit('desktop', {
+      ...request(),
+      options: { mode: 'silent' },
+    })
+    await vi.waitFor(() =>
+      expect(queue.get('desktop', job.id)?.status).toBe('submitted'),
+    )
+    const attempt = store.listAttempts(job.id)[0]
+    expect(attempt).toBeDefined()
+    expect(
+      queue.listDesktop().find((entry) => entry.id === job.id),
+    ).toMatchObject({ hasArtifact: true })
+    const artifact = queue.getDesktopArtifact(job.id, attempt?.id ?? '')
+    expect(artifact?.toString('utf8')).toBe('<html></html>')
+    expect(queue.getDesktopArtifact(job.id, 'missing')).toBeNull()
+    expect(queue.getDesktopArtifact('missing', attempt?.id ?? '')).toBeNull()
+    await queue.stop()
+  })
 })

@@ -15,6 +15,7 @@ import { ClientEmptyValue, ClientTooltip } from '@/renderer/components'
 import ClientIcon from '@/renderer/components/client-icon.vue'
 import {
   canActOnJob,
+  canEditJob,
   isListedPrinter,
   isResubmitAction,
   jobActions,
@@ -45,7 +46,9 @@ const props = defineProps<{
 const emit = defineEmits<{
   action: [action: JobAction, job: DesktopJob, overrides?: JobOverrides]
   close: []
+  edit: [job: DesktopJob]
   navigate: [target: 'logs' | 'printers']
+  preview: [attempt: DesktopJobAttempt]
   refreshPrinters: []
 }>()
 const copies = ref<number | string>('')
@@ -277,6 +280,12 @@ function containTabFocus(event: KeyboardEvent): void {
       >
         <t-descriptions-item :label="label('id')">
           <span data-selectable-text class="font-mono">{{ job.id }}</span>
+        </t-descriptions-item>
+        <t-descriptions-item
+          v-if="job.status === 'queued' && job.queuePosition !== undefined"
+          :label="label('queuePosition')"
+        >
+          <span class="tabular-nums">{{ job.queuePosition }}</span>
         </t-descriptions-item>
         <t-descriptions-item :label="label('source')">
           {{ sourceLabel }}
@@ -514,7 +523,17 @@ function containTabFocus(event: KeyboardEvent): void {
                   })
                 }}
               </strong>
-              <span>{{ label(`attemptStatus.${attempt.status}`) }}</span>
+              <span class="flex items-center gap-2">
+                <span>{{ label(`attemptStatus.${attempt.status}`) }}</span>
+                <t-button
+                  v-if="attempt.hasArtifact"
+                  variant="text"
+                  size="small"
+                  @click="emit('preview', attempt)"
+                >
+                  {{ label('actions.preview') }}
+                </t-button>
+              </span>
             </div>
             <dl class="job-drawer__attempt m-0 mt-1 text-xs text-ink-dim">
               <dt>{{ label('attemptStarted') }}</dt>
@@ -569,6 +588,14 @@ function containTabFocus(event: KeyboardEvent): void {
         v-if="job"
         class="job-details-drawer__actions flex flex-wrap justify-end gap-2"
       >
+        <t-button
+          v-if="canEditJob(job)"
+          :disabled="busy || stale"
+          variant="outline"
+          @click="emit('edit', job)"
+        >
+          {{ label('actions.edit') }}
+        </t-button>
         <t-button
           v-for="action in availableActions"
           :key="action"

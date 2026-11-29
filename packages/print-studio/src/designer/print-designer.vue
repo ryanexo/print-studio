@@ -205,6 +205,10 @@ onBeforeUnmount(() => {
     :class="bem('print-studio')"
     data-print-studio
     :lang="i18n.global.locale.value"
+    :style="{
+      minWidth: 'var(--designer-min-width, 0px)',
+      '--popup-mask-min-height': 'var(--designer-min-height, 0px)',
+    }"
     tabindex="-1"
   >
     <error-boundary :runtime="ctx.errors">
@@ -247,8 +251,6 @@ onBeforeUnmount(() => {
 
 <style scoped>
 [data-print-studio] {
-  --popup-mask-min-width: var(--designer-min-width, 0px);
-  --popup-mask-min-height: var(--designer-min-height, 0px);
   isolation: isolate;
 }
 </style>

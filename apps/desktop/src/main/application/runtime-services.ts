@@ -49,7 +49,7 @@ export interface ClientServices {
   pairingCode: ReturnType<typeof createPairingCodeService>
   preferences: ReturnType<typeof createPreferenceService>
   printerSelection: ReturnType<typeof createPrinterSelection>
-  printPreview: ReturnType<typeof createPrintPreview>
+  printPreview: ReturnType<typeof createPrintPreview<ElectronPreparedPrint>>
   queue: ReturnType<typeof createJobQueue<ElectronPreparedPrint>>
   tray: ReturnType<typeof createDesktopTray>
   trust: ReturnType<typeof openTrustStore>

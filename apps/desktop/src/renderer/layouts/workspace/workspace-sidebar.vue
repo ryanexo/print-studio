@@ -87,7 +87,7 @@ const sidebarStatus = computed<Partial<Record<WorkspaceCommandId, string>>>(
 /** 保持任务子页面与侧栏父项的选中态联动。 */
 function isActiveItem(item: WorkspaceCommand): boolean {
   if (item.id === 'jobs') {
-    return ['history', 'jobs', 'queue'].includes(props.section)
+    return ['history', 'queue'].includes(props.section)
   }
   return item.id === props.section
 }
@@ -171,7 +171,7 @@ defineExpose({ toggleSidebar })
                 <t-badge
                   v-if="sidebarStatus[item.id]"
                   aria-hidden="true"
-                  color="var(--color-client-warning)"
+                  color="var(--color-warning)"
                   class="ml-auto"
                   :class="sidebarCollapsed ? 'absolute top-0 right-0' : ''"
                   :count="
