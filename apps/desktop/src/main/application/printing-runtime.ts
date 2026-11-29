@@ -32,7 +32,7 @@ export function registerPrintingServices(
   options: ClientRuntimeOptions,
   events: RuntimeEvents,
 ): void {
-  const { root, userData } = environment
+  const { root, storageDirectory } = environment
   services.register('printPreview', ['ipc', 'windows'], ({ ipc, windows }) => {
     const preview = createPrintPreview<ElectronPreparedPrint>(windows)
     preview.register(ipc)
@@ -116,7 +116,7 @@ export function registerPrintingServices(
     'jobStore',
     ['diagnostics'],
     ({ diagnostics }) =>
-      openJobStore(join(userData, 'print-jobs.sqlite'), {
+      openJobStore(join(storageDirectory, 'print-jobs.sqlite'), {
         onError(error) {
           diagnostics.record(`任务存储错误：${String(error)}`)
           console.error(error)
@@ -127,7 +127,7 @@ export function registerPrintingServices(
   services.register(
     'trust',
     [],
-    () => openTrustStore(join(userData, 'trust.sqlite')),
+    () => openTrustStore(join(storageDirectory, 'trust.sqlite')),
     (trust) => trust.close(),
   )
   services.register(

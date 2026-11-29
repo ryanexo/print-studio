@@ -17,6 +17,7 @@
   "build": {
     "appId": "org.printstack.studio.client",
     "productName": "Print Studio",
+    "npmRebuild": false,
     "directories": {
       "output": "release"
     },
@@ -39,7 +40,7 @@
     },
     "win": {
       "target": [
-        "nsis"
+        "portable"
       ]
     }
   },

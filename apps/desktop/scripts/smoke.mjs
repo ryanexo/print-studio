@@ -8,6 +8,8 @@ import { promisify } from 'node:util'
 import { _electron as electron } from 'playwright'
 import { WebSocket } from 'ws'
 
+import { prepareSmokeProfile, selectSmokePort } from './smoke-profile.mjs'
+
 /** 校验工作区表面与导航选中态使用对应主题色。 */
 async function checkWorkspaceAccent(page) {
   await page.mouse.move(0, 0)
@@ -292,26 +294,6 @@ async function checkHistoryPreview(page, jobId, title) {
   }
 }
 
-/** 选择冒烟测试使用的本机临时端口。 */
-async function selectSmokePort() {
-  const listener = createServer()
-  await new Promise((resolve, reject) => {
-    listener.once('error', reject)
-    listener.listen(0, '127.0.0.1', resolve)
-  })
-  try {
-    const address = listener.address()
-    if (!address || typeof address === 'string') {
-      throw new Error('Could not select a test port')
-    }
-    return address.port
-  } finally {
-    await new Promise((resolve, reject) =>
-      listener.close((error) => (error ? reject(error) : resolve())),
-    )
-  }
-}
-
 /** 在专用数据目录中启动开发版或已打包的客户端。 */
 function launchClient(data) {
   const profile = `--user-data-dir=${data}`
@@ -340,16 +322,7 @@ let webClient
 let closed = false
 try {
   const port = await selectSmokePort()
-  await writeFile(
-    join(data, 'connection.json'),
-    JSON.stringify({
-      allowedOrigins: [],
-      certificatePath: '',
-      host: '127.0.0.1',
-      keyPath: '',
-      port,
-    }),
-  )
+  await prepareSmokeProfile(data, port)
   app = await launchClient(data)
   const window = await waitForClientWindow(app, 'windows/index.html')
   window.context().setDefaultTimeout(15_000)

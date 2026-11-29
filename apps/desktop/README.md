@@ -1,105 +1,431 @@
 # Print Studio 桌面客户端
 
-客户端提供系统打印机、持久打印队列和网页连接。首次安装依赖时，`better-sqlite3` 的原生构建需要 Python 3 和 C++ 编译工具链。在仓库根目录运行以下命令。
+Print Studio 桌面客户端连接业务网页与本机打印机。它接收网页发送的打印任务，在本地渲染、预览并提交到系统打印队列，也可以直接选择模板文件发起打印。任务、打印配置和网页授权保存在本机。
+
+## 功能
+
+- **本地打印**：选择模板 JSON 和业务数据，预览排版后选择打印机、份数和打印参数。网页也可提交模板、HTML 或 PDF。
+- **打印任务**：查看进行中任务和历史记录，调整等待中任务的顺序或参数，按任务状态暂停、取消、重试或重新打印。
+- **打印机管理**：查看系统识别的打印机和驱动报告的状态，设置客户端默认打印机，提交测试页。
+- **网页接入**：通过本地 WebSocket 与网页 SDK 通信，首次连接需要在客户端确认授权，也可启用一次性配对码。
+- **运行管理**：查看诊断日志，配置连接、打印超时和主题；启用系统托盘后，关闭窗口仍可继续处理打印任务。
+
+## 快速开始
+
+开发环境建议使用 Node.js 24 和 `pnpm@12.6.0`。打包使用 `better-sqlite3` 自带的对应平台预编译模块。
+
+在仓库根目录运行：
 
 ```bash
 pnpm install
 pnpm desktop
 ```
 
-`pnpm desktop` 和 `pnpm desktop:dev` 会先构建客户端，再启动仅监听 `127.0.0.1` 的 Vite 开发服务器。保存主窗口或对话框的 Vue 组件和样式即可热更新。修改主进程、Preload、打印渲染或工作区依赖包后，请重新运行开发命令。
+客户端启动后可直接打印本地模板，或供业务网页连接。开发模式下，主窗口及对话框的 Vue 组件和样式支持热更新；修改主进程、preload、打印渲染或工作区依赖包后，需重新运行开发命令。
 
-`pnpm desktop:build` 构建客户端，`pnpm desktop:start` 启动已构建的客户端，`pnpm desktop:dist` 打包当前平台的安装包，`pnpm desktop:smoke` 执行 Electron 冒烟检查。主窗口使用 210px 侧栏、48px 工作区标题栏和独立内容区；侧栏可折叠为图标栏，折叠后可通过鼠标悬停或键盘聚焦查看图标提示。客户端提示、配对确认及打印机选择使用模态子窗口，关闭前无法操作主窗口；Windows 下可通过标题栏独立移动。桌面窗口默认使用浅色主题，并同步已保存的主题偏好。「开发者工具」在独立窗口中打开，开发运行时显示；打包后可通过环境变量 `PRINT_STUDIO_DEVELOPER=1` 启用。
+### 打印本地模板
 
-浅色和深色主题通过 `@printstack/print-studio/theme.css` 与设计器共用配色及控件状态样式，客户端只调整控件尺寸和密度。深色色板位于 `packages/print-studio/src/styles/dark-theme.css`，浅色色板位于 `packages/print-studio/src/styles/theme-colors.css`；修改后重新构建设计器包和桌面客户端即可生效。普通文字不支持拖选；输入、编辑区和需要复制的诊断内容保留文本选择。
+1. 在「打印机管理」中检查系统打印机，必要时设置客户端默认打印机。
+2. 在「工作台」的「最近任务」中点击「快速打印」，选择模板 JSON 文件并输入数据 JSON 对象；没有数据时输入 `{}`。也可以将模板文件拖入「最近任务」区域。
+3. 点击「下一步」，在打印窗口选择打印机并检查预览和参数，确认后提交。
+4. 在「进行中任务」或「任务历史」中查看状态和详情。
 
-客户端偏好和连接配置存放在用户数据目录的 `settings.sqlite`。升级后首次启动会导入已有的 `preferences.json` 和 `connection.json`。工作区的页面导航使用窗口内存路由，打印任务拆分为「进行中任务」和「任务历史」两个页面。
+模板可由 Print Studio 设计器创建。任务显示「已提交」表示系统队列已接收，不能证明已经出纸；结果未知时，请先检查系统队列和设备，再决定是否重试。
 
-## 桌面导航
+### 连接业务网页
 
-- 「工作台」顶部以指标卡展示今日任务、成功率、平均耗时与累计任务（取自当前队列记录）；下方三张卡片分别汇总本地服务、系统打印机与打印队列，卡片内提供相关管理或恢复入口，运行中的服务地址可一键复制。最近任务显示最新提交的 5 条记录，并在标题栏提供快速打印入口；点击任一行可进入任务详情，表格列出打印来源、提交时间、页数和份数，空间不足时可在表格内横向滚动。
-- 点击「最近任务」标题栏的「快速打印」，选择模板 JSON 文件并输入数据 JSON 对象；没有数据时使用 `{}`。也可将模板文件拖到「最近任务」区域。点击「下一步」打开独立的模态打印窗口，窗口标题栏与主窗口使用相同主题和窗口控件：左侧设置打印机、份数、颜色、页面筛选、缩放、双面、纸型和方向，右侧预览并切换首页、上一页、下一页和末页。指定页码支持 `1,3,5`，指定范围支持 `1-5,8-10`；有效页数以渲染结果为准。确认打印前不会创建任务，关闭打印窗口可返回数据表单。Windows 可通过打印机旁的「属性」打开该设备的系统打印首选项；关闭首选项后窗口会自动刷新设备列表，窗口中的打印参数用于本次任务。渲染产生的警告在预览上方以折叠条汇总，展开后逐条列出。驱动明确报告不支持彩色或双面时，对应选项不可用；能力未知时保留选项。提交后可在「最近任务」查看状态。完整请求上限为 5 MB。
-- 侧栏将「工作台」「打印任务」「打印机管理」「网页配对」与「运行日志」「设置」分组。进入打印任务后，展开的侧栏提供「进行中任务」和「任务历史」。任务徽标统计失败和状态未知的任务，点击直达历史页的异常筛选；待确认配对、打印机报告异常或未检测到打印机时，相应入口显示提示。
-- 「进行中任务」按队列执行顺序展示任务。表格上方的状态标签显示全部、等待中、执行中和已暂停的数量，切换状态时保留搜索词。搜索支持任务名称、打印机和来源。任务变化时自动更新，页面可见时每 15 秒补查一次，也可在页首手动刷新并查看最近更新时间。行内「顺序」列显示队列位置，悬停后出现上移和下移按钮，「⋯」或行右键菜单提供「移到最前」；顺序调整即时生效并持久保存，客户端重启后仍保留。等待中的任务（含已暂停）可「编辑参数」，在弹窗中调整打印机、份数、双面、灰度、纸张、缩放与页面筛选，模板和数据保持只读；保存后立即生效，任务执行时按新参数重新渲染，队列顺序不变。已渲染过的任务可「预览产物」查看实际排版效果。暂停仅适用于等待中的任务；任务交给系统前可在排队、渲染或等待预览确认阶段取消。批量操作栏显示选中总数和适用于全部所选任务的操作，取消任务在确认后执行。
-- 「任务历史」顶部汇总仍保留的任务记录，显示累计任务和执行尝试的平均耗时。分布条按已提交、失败、已取消和结果未知的数量分段，数量为零的状态只显示在图例中。刷新与筛选位于同一工具栏。可搜索任务名、打印机、来源或任务 ID，按打印机和状态（含「异常」聚合）筛选，并通过提交时间或状态表头排序；排序保留有效勾选，分页显示结果。任务名打开详情抽屉，顶部显示任务状态和打印目标，正文分为「任务信息」「文件信息」「打印参数」「执行记录」。打印警告在「任务信息」的「技术详情」中按需展开。执行记录按时间从新到旧排列，可在对应节点展开执行详情并查看已保存的渲染产物。任务恢复执行时会记录新的执行次数，只有多次执行的任务才在详情入口显示编号。右侧固定的操作列按状态显示「重打」或「重试」。打开「更多」或右键点击任务行可查看其他可用操作。保存的版面可通过「预览」打开 Print Studio 的只读预览，沿用工作区主题并支持翻页、缩放，不能拖动弹窗。重试和重新打印基于原任务保存的模板与业务数据快照创建新任务，并保留原记录及与新任务的关联；内容仍可用时，可在抽屉底部点击「重新打印」，在弹层中选择打印机、调整份数并确认。历史打印机不在当前系统列表中时，记录仍保留原名称，需在弹层中选择其他打印机。提交前会刷新并校验目标打印机，批量操作会跳过已不存在的打印机。状态未知时请先核对系统队列和实际出纸，避免重复打印。
-- 「已提交」表示系统队列已接收，不代表已出纸。客户端不提供实际页码和预计剩余时间；打印机异常仅在系统报告相关状态时显示，已识别不代表设备在线。「打印机管理」提供系统队列详情、测试打印、关联任务及日志搜索入口。
+1. 保持客户端运行，默认连接地址为 `ws://127.0.0.1:17890/v2`。
+2. 网页使用 `@printstack/print-client` 连接客户端并发起打印。首次连接时，在客户端确认网页来源并授权。
+3. 如在「连接设置」中选择「配对码」，先在客户端生成一次性配对码，由网页提交配对码后再确认授权。
+4. 在「网页配对」中查看或撤销授权；清除网页凭据或撤销授权后需要重新配对。
 
-客户端工作区可使用 `window.desktop.print(template, data)` 打开模板打印窗口；受管页面使用 `window.interactionPage.print(template, data)`。两者接收模板对象和数据对象，确认入队后返回任务，取消时返回 `null`。
+接入代码、打印参数和错误处理见下方的[网页开发指南](#网页开发指南)。
 
-使用 Ctrl+B（macOS 为 Cmd+B）折叠或展开侧栏，展开状态在重启后保留。
+## 使用说明
 
-「打印机管理」在设备列表中用「默认」标记客户端的默认打印机，并显示驱动报告的异常。选中设备可查看系统队列名、队列状态和驱动提供的彩色、双面能力，并可按设备查看任务历史与诊断日志。点击「打印测试页」会用默认参数向选中的设备静默提交一份测试页，并打开「进行中任务」。客户端尚未设置默认打印机时，会自动保存识别到的系统默认项。选中某台打印机后，点击「设为默认」即可更改。客户端会保留已设置的默认项。设备在线状态请在系统中查看。
+### 打印任务
 
-「设置 → 常规」可选择浅色、深色或跟随系统。开启系统托盘后，关闭窗口只会隐藏工作区，打印服务继续运行；可从托盘恢复窗口或退出。开机自启仅适用于 Windows 和 macOS 的打包版本。
+「进行中任务」展示排队及执行中的任务。等待中的任务可以调整顺序、暂停或编辑打印参数；任务提交给系统前可以取消。已渲染的任务可预览保存的产物。
 
-「设置 → 常规 → 诊断日志」可关闭诊断记录，或通过「选择目录」更改保存目录（默认使用用户数据目录下的 `logs`）。日志按本地日期写入 `client-YYYY-MM-DD.log`。默认保留 7 天，可选择 30 天或自定义 1–3650 天，含今天。选中预设即保存。自定义天数在失焦时自动保存，输入 7 或 30 时自动选中对应预设，输入无效时恢复上次保存的天数。修改保留时间后清理当前目录的超期文件，关闭记录时也可修改。关闭记录本身不会删除历史日志。日志目录只读，仅在开启记录时可更改或打开。开启记录后可使用「打开目录」查看日志文件。点击旁边的「清理日志」并确认，可删除当前目录中的诊断日志文件并清空运行日志列表；清理不更改日志记录开关，也不删除其他文件。
+「任务历史」提供搜索、筛选、详情及执行记录。重试和重新打印会使用已保存的模板及数据创建新任务，原记录仍会保留。打印内容过期后，记录仍可查看，但不能再基于该内容重印。
 
-「设置 → 常规」中的「打印设置」提供：渲染超时（默认 60000 毫秒）、提交超时（默认 30000 毫秒）和渲染警告策略（默认阻止打印，可改为记录警告并继续）。超时值须为 1–2147483647 之间的整数，按 Enter 或移出输入框时校验并应用；无效或保存失败时通过消息提示，并恢复已生效的值。设置修改后立即应用，无需重启；已开始的计时不会重新计时。标签机等慢驱动可调大提交超时，降低提交结果不确定的概率；PDF 虚拟打印机的系统保存对话框等待时间也计入提交超时。
+客户端重启后会恢复排队和渲染中的任务；等待预览确认的任务会取消，中断提交的任务标记为结果未知，不会自动重打。默认最多保留 10,000 条终态记录，打印内容默认保留 90 天。
 
-「静默打印设备」针对网页未指定设备的静默请求，可选择默认打印机、上一次成功提交给系统的打印机，或指定打印机。没有成功提交记录时，「上一次打印机」使用客户端默认项。目标不可用且系统还有其他打印机时，客户端会说明原因并打开选择窗口。选用的设备用于本次任务，取消则不提交。
+### 连接与授权
 
-「设置 → 连接设置」可测试本机能否连接当前生效的监听端口，结果通过消息提示，不会更改配置，也不会验证 TLS 证书、网页来源或配对。
+默认使用本机回环地址。端口被占用时，可在「设置 → 连接设置」更换端口，或释放端口后重新连接。更改监听地址或端口后，网页也需要使用相同的 WebSocket 地址。
 
-「连接新网页」固定展示「打开业务网页」「填写配对码」「确认授权」三步。在「确认授权」模式下可跳过第二步。生成的配对码、剩余有效秒数与待确认请求在步骤下方显示。「已配对网页」按网页来源与账号列出授权，支持打开该来源的运行日志和撤销授权。页面顶部可查看已授权在线连接数、复制通信地址、打开连接设置或重新连接。
+监听非本机地址前必须启用 TLS，证书需要覆盖连接地址并受到浏览器信任。允许的网页来源为 HTTPS，或本机回环地址的 HTTP；来源列表为空时，符合规则的网页仍需经过人工授权。更改连接配置会重启服务并断开现有连接。
 
-「运行日志」以虚拟滚动表格展示单个本地日期的记录，默认打开最近有日志的一天。通过日历切换有记录的日期，页面读取当天最近 5 MiB 内的完整记录，可组合筛选日志分类和关键词，并导出匹配记录的原文。完整日志可在保存目录查看。任务详情、打印机管理和已配对网页按任务 ID、系统队列名或网页来源预填关键词，匹配范围取决于原始日志内容。
+授权允许该网页来源枚举打印机和提交任务；网页提供的账号仅用于提示，不验证网页的登录身份。网页默认将凭据保存在该来源的 `localStorage`，客户端保存凭据摘要。业务系统应自行控制页面访问并防范脚本注入。
 
-工作区页面调用 `workspace.viewLogs({ kind: 'error', search: '队列', date: '2026-11-26' })` 可打开日志并替换筛选条件。三个字段均可省略，`viewLogs()` 显示最近有日志的一天。
+### 设置与日志
 
-「设置」按主题分组，每张卡片内逐行展示设置。切换标签页或工作区页面会保留尚未应用的输入；日志目录保存失败时保留原目录，可重新选择。窄窗口下，控件显示在对应名称下方。滚动时标签页固定在顶部；客户端隐藏滚动条，但仍可用滚轮或键盘滚动。
+「设置」提供主题、托盘、开机自启、连接和打印设置。开机自启适用于 Windows 和 macOS 的打包版本；移动或重命名 Windows 便携版前，先关闭开机自启。移动完成后可重新开启。渲染超时默认 60 秒，提交超时默认 30 秒；渲染警告默认阻止打印，可改为记录警告并继续。
 
-## 客户端交互接口
+「运行日志」支持按日期、分类和关键词查询及导出。诊断日志默认保存在用户数据目录的 `logs` 下，可在设置中关闭记录、更改目录或调整保留时间。
 
-主窗口的组件、组合函数和业务服务可通过 `src/renderer/services/interaction.ts` 的 `useInteraction()` 使用窗口、对话框、应用内消息和系统通知：
+## 数据与备份
 
-```ts
-const interaction = useInteraction()
-const confirmed = await interaction.dialog.confirm({
-  title: '确认',
-  message: '确定继续吗？',
-})
-const value = await interaction.dialog.prompt({
-  title: '输入名称',
-  defaultValue: '',
-})
-const loading = await interaction.message.loading('处理中')
-loading.close()
-await interaction.message.success('操作完成')
-await interaction.notification.show({
-  title: '任务完成',
-  body: '打印任务已提交',
-})
+| 内容                   | 存储位置            |
+| ---------------------- | ------------------- |
+| 客户端设置和连接配置   | `settings.sqlite`   |
+| 网页授权记录           | `trust.sqlite`      |
+| 任务、执行记录和事件   | `print-jobs.sqlite` |
+| 任务内容快照及渲染产物 | `artifacts/`        |
+
+Windows 单文件版运行时会将程序解压到临时目录，并将这些数据文件放在 exe 同级目录，数据库不存在时自动创建。目录必须可写；运行后请连同数据库和 `artifacts/` 一起移动或备份，而不只是复制 exe。其他运行环境使用用户数据目录。诊断日志默认保存在用户数据目录。任务数据库未加密。
+
+更换版本前请退出客户端并备份以上三个数据库和 `artifacts/`。如需沿用旧版用户数据目录中的数据，退出后将它们一起复制到 Windows 便携版启动器所在目录；程序不会自动迁移。首次创建设置库时会从用户数据目录导入已有的 `preferences.json` 和 `connection.json`。
+
+## 网页开发指南
+
+网页通过 `@printstack/print-client` 与运行中的桌面客户端通信。SDK 负责连接、配对、认证和请求编码；打印由桌面客户端执行。下列示例使用 TypeScript，适用于浏览器页面。
+
+### 安装与首次打印
+
+在业务网页项目中安装 SDK（在本仓库的 workspace 内开发时也可使用该包）：
+
+```bash
+pnpm add @printstack/print-client
 ```
 
-`alert`、`confirm`、`prompt` 支持自定义标题和按钮文字；`confirm` 在取消或关闭时返回 `false`，`prompt` 在取消或关闭时返回 `null`，确认空输入返回空字符串。弹层按请求顺序在主窗口内显示，跟随桌面主题和视口尺寸，正文过长时可滚动，不可拖动。`dialog.open` 和 `dismiss` 用于需要按请求 ID 主动撤回的配对和打印机选择。
+启动桌面客户端，并确保系统已安装可用打印机。在网页中创建客户端，连接并提交 HTML：
 
-通过 `interaction.window.open` 可打开在 `src/main/interaction/window-registry.ts` 注册的页面，使用 `page` 标识选择入口，当前提供 `render`；支持 `page`、`drawer`、`popup` 和 `tool` 窗口类型、尺寸、父窗口、单例及复用。`get`、`getAll`、`show`、`hide`、`focus`、`close`、`destroy`、`closeAll` 管理窗口，关闭操作仍遵循窗口自身的关闭策略。通过 `data` 传入初始数据，复用时更新数据；子页面使用 `window.interactionPage.getData()`、`onData()` 和 `onMessage()` 接收数据，使用 `send()` 向主窗口或其他受管页面发送消息。`interactionPage.chrome` 提供标题和是否允许最大化，`action()` 可最小化、切换最大化或关闭本窗口，`onState()` 订阅最大化状态。订阅方法返回取消订阅函数。预加载接口不暴露 Electron 对象或原始 IPC。
+```ts
+import { createPrintClient, PrintClientError } from '@printstack/print-client'
 
-受管页面自动加载客户端主题、同步深浅色并提供统一标题栏；页面内容从标题栏下方开始。页面样式使用设计系统的语义色变量，以适配浅色和深色主题。开发者工具保留原生界面。
+const client = createPrintClient({ account: '订单工作台' })
 
-工作区、对话框和受管页面共用客户端的 TDesign 字号、控件尺寸与间距；与网页设计器共享配色，不共享紧凑布局。
+async function connect() {
+  try {
+    await client.connect()
+  } catch (error) {
+    if (
+      !(error instanceof PrintClientError) ||
+      error.code !== 'PAIRING_CODE_REQUIRED'
+    ) {
+      throw error
+    }
+    const code = window.prompt('请输入桌面客户端生成的六位配对码')
+    if (code === null) throw error
+    await client.pair(code)
+  }
+}
 
-对话框由工作区的 TDesign Dialog 和内置内容组件提供，不使用独立窗口。应用内消息使用 TDesign Message，系统通知依赖操作系统支持。
+async function printOrder() {
+  await connect()
+  const job = await client.printHTML('<h1>订单示例</h1><p>打印内容</p>')
+  const result = await client.jobs.wait(job.id, { timeoutMs: 60_000 })
+  console.log('打印任务状态', result.status, result.error)
+}
 
-## 配对与连接
+printOrder().catch(console.error)
+```
 
-启动时若监听端口被占用，客户端仍可打开，标题栏会显示「端口被占用」。点击状态进入「连接设置」，可更换端口，或在释放端口后点击「重新连接」。
+首次配对时请在桌面客户端确认授权；配对码模式还需先在客户端生成配对码。默认是预览模式，需在桌面打印窗口确认或取消。`printHTML()` 返回已接收的任务快照，`jobs.wait()` 等待终态；二者均不保证实际出纸。等待超时不会取消任务，用户确认预览可能超过示例中的等待时间，可稍后使用任务 ID 查询。页面不再使用客户端时调用 `client.dispose()`。
 
-客户端默认监听 `ws://127.0.0.1:17890/v2`。网页 SDK 首次连接或提交时，在客户端弹窗中确认网页来源。「连接设置」的「配对方式」可切换授权方式：「确认授权」（默认）在网页连接时弹窗确认；「配对码」要求网页先携带桌面生成的六位一次性配对码，确认弹窗仍会出现。点击「生成配对码」创建新码并替换旧码；配对码有效期 120 秒，使用一次后失效，同一码累计输错五次后作废。网页重新连接时会自动恢复已保存的授权。可在「网页配对」撤销单项授权。「重新连接」会重启本地服务，已授权的网页随后自动重连。
+### 创建客户端与连接
 
-「连接设置」的「当前监听」卡片显示运行状态、监听地址与连接数，并提供监听测试。点击「网络监听」中的只读地址与端口可打开编辑弹窗。地址须为有效的 IPv4 或 IPv6（不支持通配地址），端口须为 1–65535 的整数。弹窗中的「测试」在地址和端口未修改时检查本机能否连接当前服务；填写新地址或端口时检查本机能否在该地址和端口上监听。测试结果通过消息提示，不保存配置、不重启服务，也不验证 TLS；输入不合法时会通过消息提示并恢复原值；点击「确认」后立即应用有效的配置。TLS 证书和私钥路径为只读，通过文件选择器选取。文件未选齐时，「启用 TLS」开关不可操作，旁边会提示还需选择的文件；关闭开关会保留路径。点击输入框尾部的清除图标只清空对应路径，不会删除文件；若 TLS 已开启，确认清除后也会停用 TLS。切换到非本机监听前须先启用 TLS；非本机监听不允许停用 TLS 或清除路径。证书必须被浏览器信任且覆盖连接地址，客户端不会安装或信任证书。网页来源逐条输入，按 Enter 或点击「添加来源」后立即生效；失焦或提交时，无效或重复的来源会被清空并通过消息提示；点击「删除」并确认后移除。来源较多时可在列表内滚动。列表为空时允许符合来源规则的网页发起配对，新建信任仍需人工确认。配置更新会重新启动连接服务并断开现有连接；更新失败时通过消息提示；TLS 的错误仍显示在 TLS 设置区块。开发模式下，可从此页标题栏打开「开发者工具」。修改地址后，平台也要配置相同的 WebSocket URL。浏览器的本地网络权限、混合内容和证书策略可能阻止连接，需在目标浏览器验证。
+```ts
+createPrintClient(options?: PrintClientOptions): PrintClient
+```
 
-网页凭据默认存储在该来源的 `localStorage`，客户端 SQLite 只保存其摘要。信任授予网页来源枚举打印机和提交打印任务的权限；账号字段只是由网页提供的提示，不验证 Web 登录身份，也不能包含控制字符或双向控制符。平台应自行控制页面访问和防范脚本注入。清除网页存储或撤销信任后须重新配对。连接配置位于用户数据目录的 `settings.sqlite`，信任记录位于 `trust.sqlite`。
+| 配置 | 类型和默认值 | 说明 |
+| --- | --- | --- |
+| `url` | `string`，默认 `ws://127.0.0.1:17890/v2` | 桌面服务地址；启用 TLS 时使用 `wss:`。 |
+| `account` | `string`，默认 `Web Print` | 桌面授权界面的账号提示，非空、最多 128 字符，不能含控制字符或双向控制符。 |
+| `storage` | `Storage` 的 `getItem`、`setItem`、`removeItem`，默认浏览器 `localStorage` | 传入自定义存储；传 `null` 或存储不可用时凭据仅保存在实例内。 |
+| `open` | `OpenTransport`，默认浏览器 WebSocket | 自定义传输打开器，通常无需设置。 |
 
-网页 SDK、插件和 WebSocket 消息格式见 [通信 API](api.md)。
+凭据按网页来源、服务地址和账号区分。调用 `connect()` 或业务方法时按需连接；已有有效凭据时自动认证，否则发起配对。已就绪后连接意外中断会自动尝试重连，只恢复会话，不重发业务请求。
 
-## 任务状态和限制
+| 方法或属性 | 签名 / 返回值 | 说明 |
+| --- | --- | --- |
+| `connect` | `(): Promise<void>` | 建立连接并完成授权；已就绪时直接返回。 |
+| `pair` | `(code: string): Promise<void>` | 使用六位数字配对码配对，之后仍需桌面确认；已就绪时直接返回。 |
+| `state` | `PrintClientState` | 当前状态：`disconnected`、`connecting`、`authorization-required`、`ready` 或 `reconnecting`。 |
+| `subscribe` | `(listener: (state: PrintClientState) => void): () => void` | 订阅后续状态变化，返回取消订阅函数；需要当前状态时读取 `state`。 |
+| `disconnect` | `(): void` | 断开连接并停止重连；之后仍可再次连接。 |
+| `dispose` | `(): void` | 断开并释放实例，之后不可再次使用。 |
 
-- `queued`：已持久化，等待执行；`rendering`：正在准备打印内容。
-- `previewing`：正在等待桌面端确认；关闭预览即取消任务。
-- `submitting`：正在提交系统打印队列；`submitted`：Electron 已确认提交，不能证明实际出纸。
-- `canceled`：已取消，或系统报告任务已取消；`failed`：已知处理失败；`unknown`：提交过程结果不确定，需检查设备和系统队列后人工决定是否重新提交。
-- 客户端重启后恢复排队和渲染中的任务，等待预览确认的任务转为 `canceled`，提交中断的任务保留为 `unknown`，不会自动重打。任务元数据、执行尝试和事件存储在用户数据目录的 `print-jobs.sqlite` 中。客户端启动时会为已有任务库补齐队列位置字段，并按原入队顺序初始化尚未排序的任务。模板、直接打印内容和业务数据快照按内容去重，不超过 1 MB 的内联在数据库中，更大的保存在同级 `artifacts/snapshots/`；每次执行尝试的 HTML 或 PDF 渲染产物保存在 `artifacts/jobs/<任务 ID>/`。终态记录按滚动保留策略清理：默认最多保留 10,000 条（超出时按更新时间淘汰最老记录），打印内容默认最多保留 90 天，客户端空闲时也会清理。打印内容过期后，快照和渲染产物被清理，任务仍可查看状态、打印参数、执行尝试和事件，但不能重印；任务被淘汰或手动删除后，只保留去重所需的状态和请求摘要，执行尝试、事件、快照和产物一并清理；也可在客户端删除终态记录，删除 `unknown` 记录前会要求确认。队列满时先淘汰终态记录，仅当全部任务都在进行中才拒绝新任务。渲染产物大小上限为 20 MB，超限任务立即失败。退出时队列最多等待 10 秒在途任务完成，超时被中断的提交在下次启动转为 `unknown`。
-- 网页可取消排队、渲染或等待预览确认的任务（`jobs.cancel`），按条件查询任务快照（`jobs.list`），并可通过 `jobs.watch` 接收队列变更推送。网页提交支持网页自带的幂等键：同一信任下，同一键在客户端持久去重，历史记录清理后仍能防止重复打印。
-- 支持模板和数据、PDF 与 HTML 直接打印（与模板二选一，直接内容同样仅支持内嵌 base64 数据）、同尺寸页面、份数和系统队列选择。模板经 HTML 排版后直接预览和提交，选择系统 PDF 虚拟打印机可输出 PDF；直接内容沿用 PDF 排版流程。打印选项及其默认值见[打印参数](api.md#打印参数)。渲染告警默认阻止打印，可在打印设置中改为继续；页面尺寸在 10–2000 mm 范围内且仍受平台和驱动限制。
-- 客户端运行时提供网页通信；当前不包含后台常驻服务、远程任务服务、spooler 级出纸反馈、权限细分、自动更新或集中设备管理。任务数据库未加密。
+配对码有效期为 120 秒，使用一次后失效；同一码累计输错五次后作废。重新生成会替换旧码。桌面拒绝授权或撤销已保存的授权后，需要重新授权。
+
+### 提交打印
+
+```ts
+print(input: PrintInput): Promise<PrintJob>
+printHTML(html: string, options?: SubmitOptions): Promise<PrintJob>
+printPDF(pdf: ArrayBuffer | Blob | Uint8Array, options?: SubmitOptions): Promise<PrintJob>
+```
+
+`print` 恰好接收以下三种内容之一：`{ document, input }`、`{ html }` 或 `{ pdf }`。`document` 是 Print Studio 模板，须包含至少一个页面；`input` 是提供给模板的数据对象，没有数据时传 `{}`。直接提交 HTML 或 PDF 时无需 `input`。例如：
+
+```ts
+const response = await fetch('/templates/order.json')
+if (!response.ok) throw new Error('无法读取打印模板')
+const document = await response.json()
+const job = await client.print({
+  document,
+  input: { orderNo: 'SO-001' },
+  copies: 2,
+  options: { mode: 'preview', paperName: 'A4' },
+})
+console.log(job.id, job.status)
+
+const pdfResponse = await fetch('/documents/order.pdf')
+if (!pdfResponse.ok) throw new Error('无法读取 PDF')
+const pdfJob = await client.printPDF(await pdfResponse.blob(), {
+  options: { mode: 'silent' },
+})
+console.log(pdfJob.id)
+```
+
+上例中的 URL 和模板数据字段需替换为业务系统实际值。静默打印不显示预览，但未指定打印机且配置的目标不可用时，桌面端可能要求选择设备。
+
+三个提交方法均支持以下 `SubmitOptions`；`print` 将这些字段与内容放在同一个对象中：
+
+| 字段 | 类型 / 默认值 | 说明 |
+| --- | --- | --- |
+| `copies` | `number`，默认 `1` | 正整数；桌面默认上限为 100。 |
+| `printerId` | `string`，可省略 | 使用 `printers.list()` 返回的 `id`；不指定时由桌面按预览或静默设置选择。 |
+| `idempotencyKey` | `string`，自动生成 | 1–128 字符；同一授权下，同键同请求返回原任务或收据，同键不同请求返回 `IDEMPOTENCY_CONFLICT`。 |
+| `options` | `PrintSettings` | 打印执行参数，见下表。 |
+
+`PrintSettings` 的字段均可省略，设备是否支持取决于系统和驱动：
+
+| 字段 | 取值 | 省略时 |
+| --- | --- | --- |
+| `mode` | `preview`、`silent` | 预览并等待确认 |
+| `paperName` | `A0`–`A6`、`Legal`、`Letter`、`Tabloid` | 使用源页面纸张 |
+| `orientation` | `portrait`、`landscape` | 使用源页面方向 |
+| `duplex` | `none`、`long-edge`、`short-edge` | 单面 |
+| `grayscale` | `boolean` | 彩色 |
+| `pageRanges` | `Array<{ from: number; to: number }>` | 所有页；页码从 1 开始且包含两端 |
+| `pageParity` | `all`、`odd`、`even` | `all`，按原始页码筛选 |
+| `scaling` | `{ mode: 'actual' | 'fit' | 'shrink' }`或`{ mode: 'custom', percent: number }` | 实际大小；自定义百分比为 10–200 的整数 |
+
+例如，`options: { pageRanges: [{ from: 1, to: 5 }], pageParity: 'odd', scaling: { mode: 'fit' } }` 选择源文件的第 1、3、5 页。区间不能为空，范围和奇偶筛选必须匹配实际渲染页数。
+
+完整协议消息默认上限为 5 MiB，包含请求信封；HTML 和 PDF 经 Base64 编码后计入消息大小。桌面默认最多接受 500 个模板页面，页面尺寸和设备能力还受系统及驱动限制。
+
+### 打印机与任务
+
+```ts
+printers.list(): Promise<Printer[]>
+jobs.get(id: string): Promise<PrintJob>
+jobs.list(options?: { limit?: number; status?: JobStatus }): Promise<PrintJob[]>
+jobs.cancel(id: string): Promise<PrintJob>
+jobs.wait(id: string, options?: { intervalMs?: number; timeoutMs?: number; signal?: AbortSignal }): Promise<PrintJob>
+```
+
+`printers.list()` 返回的每个设备包含 `id`、`displayName`、`description`、`isDefault`，以及驱动提供时的 `options`。`id` 是提交时的 `printerId`；`isDefault` 表示识别出的系统默认打印机，不一定是客户端设置的默认项。
+
+`jobs.list()` 按当前授权查询，`limit` 为 1–1000，`status` 使用下表状态。`jobs.get()` 和 `jobs.cancel()` 也只能访问当前授权的任务；只有提交系统前的任务可取消。`jobs.wait()` 默认每 500 毫秒轮询一次，60 秒超时；两个时间参数均为 1–2147483647 的整数。中止 `signal` 只停止等待，不取消打印任务。
+
+```ts
+const printers = await client.printers.list()
+const printer = printers[0]
+if (!printer) throw new Error('没有可用打印机')
+
+const job = await client.printHTML('<p>测试页</p>', { printerId: printer.id })
+const current = await client.jobs.get(job.id)
+const recent = await client.jobs.list({ limit: 20 })
+console.log(current.status, recent)
+// 需要取消时，在任务提交系统前调用：await client.jobs.cancel(job.id)
+```
+
+`PrintJob` 不包含打印内容，其字段如下：
+
+| 字段                     | 类型        | 含义                               |
+| ------------------------ | ----------- | ---------------------------------- |
+| `id`                     | `string`    | 任务 ID，用于查询和取消。          |
+| `status`                 | `JobStatus` | 当前任务状态。                     |
+| `printerName`、`source`  | `string`    | 系统队列名称和任务来源。           |
+| `sequence`               | `number`    | 桌面队列分配的顺序编号。           |
+| `createdAt`、`updatedAt` | `number`    | 创建和更新时间，Unix 毫秒时间戳。  |
+| `warnings`               | `string[]`  | 处理期间的警告，无警告时为空数组。 |
+| `error`                  | `string?`   | 宿主记录的错误说明。               |
+
+| 状态         | 含义                                                   |
+| ------------ | ------------------------------------------------------ |
+| `queued`     | 已入队，等待执行。                                     |
+| `rendering`  | 正在渲染打印内容。                                     |
+| `previewing` | 等待桌面端确认预览。                                   |
+| `submitting` | 正在提交系统队列。                                     |
+| `submitted`  | 系统已接收，不代表实际出纸。                           |
+| `canceled`   | 提交前取消，或系统报告取消。                           |
+| `failed`     | 已知处理失败，可查看 `error`。                         |
+| `unknown`    | 提交结果无法确认；检查设备和系统队列后再决定是否重打。 |
+
+后四种状态是 `jobs.wait()` 的终态。当前 SDK 使用查询和轮询获取任务状态，不提供任务变更订阅。
+
+### 错误与重试
+
+SDK 方法失败时可通过 `PrintClientError` 的 `code`、`message` 判断原因；提交失败还可读取 `idempotencyKey`，原始错误保存在 `cause`。任务已入队后执行失败则通过任务的 `status` 和 `error` 表达。
+
+| 错误码 | 常见原因和处理方式 |
+| --- | --- |
+| `CONNECT_FAILED` | 无法连接客户端；检查客户端是否运行、地址和端口是否一致，以及浏览器网络权限和证书。 |
+| `AUTHENTICATION_REQUIRED`、`AUTHENTICATION_FAILED` | 缺少有效授权或桌面拒绝授权；重新连接并在桌面确认。 |
+| `PAIRING_CODE_REQUIRED` | 桌面要求配对码；取得新码并调用 `pair(code)`。 |
+| `PAIRING_INVALID` | 配对码格式错误、过期、已使用或尝试次数超限；重新生成后配对。 |
+| `PRINTER_UNAVAILABLE`、`PRINTER_SELECTION_CANCELLED` | 目标不可用或用户取消选择；检查设备或重新选择。 |
+| `INVALID_PARAMS`、`MESSAGE_TOO_LARGE` | 参数不合法或消息过大；修正输入后重新提交。 |
+| `QUEUE_FULL` | 队列已满；稍后重试。 |
+| `IDEMPOTENCY_CONFLICT` | 同一幂等键对应不同请求；新任务使用新键。 |
+| `JOB_NOT_FOUND`、`JOB_NOT_CANCELLABLE` | 任务不存在或当前状态不允许取消；重新查询任务。 |
+| `REQUEST_TIMEOUT`、`CLOSED` | 请求超时或连接关闭；提交可能已被接收，先用相同请求和幂等键恢复结果。 |
+| `REQUEST_CANCELLED` | 请求或等待被取消；取消等待不等于取消任务。 |
+| `PROTOCOL_MISMATCH` | 桌面与 SDK 的协议能力不匹配；检查版本。 |
+| `SERVER_BUSY`、`CLIENT_OVERLOADED` | 服务端或客户端请求容量已满；稍后重试。 |
+| `INTERNAL_ERROR` | 内部错误；查看桌面运行日志排查。 |
+
+例如，提交超时后保留原始请求，用错误携带的键恢复，而不是直接发起新的打印：
+
+```ts
+const request = { html: '<p>订单 SO-001</p>' }
+try {
+  const job = await client.print(request)
+  console.log(job.id)
+} catch (error) {
+  if (
+    error instanceof PrintClientError &&
+    error.code === 'REQUEST_TIMEOUT' &&
+    error.idempotencyKey
+  ) {
+    // 连接恢复后由调用方决定何时执行；请求内容必须保持一致。
+    const recovered = await client.print({
+      ...request,
+      idempotencyKey: error.idempotencyKey,
+    })
+    console.log(recovered.id, recovered.status)
+  } else {
+    throw error
+  }
+}
+```
+
+### 在 Print Studio 中使用
+
+设计器可注册桌面打印目标，继续保留浏览器打印。调用方负责释放共享客户端：
+
+```ts
+import { createDesigner } from '@printstack/print-studio'
+import { createPrintClient } from '@printstack/print-client'
+import { createPrintPlugin } from '@printstack/print-client/studio'
+
+const client = createPrintClient({ account: '订单工作台' })
+const studio = createDesigner()
+await studio.plugins.use(createPrintPlugin({ client }))
+const job = await studio.print(
+  { orderNo: 'SO-001' },
+  {
+    target: 'desktop',
+    options: { mode: 'silent' },
+  },
+)
+console.log(job.id)
+```
+
+此例需先在设计器中加载业务模板。可通过 `createPrintPlugin({ client, defaultTarget: 'desktop' })` 设置默认输出目标。无界面打印器可使用 `createPrintTarget({ client })`；详见 [Print Client SDK](../../packages/print-client/README.md)。
+
+### WebSocket 协议
+
+自行实现客户端时，连接 `/v2` 并协商 `print-client` 版本 2。WebSocket 升级校验 `Host` 和 `Origin`；握手、认证、心跳、取消和消息信封见 [Print Protocol v2](../../packages/protocol/docs/protocol.md)。首次调用 `print-client.pair`，参数为 `{ account, code? }`，结果为 `{ token }`；随后调用 `session.authenticate`，参数为 `{ credentials: { token } }`。除配对外，下列方法均需认证，返回结果直接放在成功响应的 `result` 中。
+
+| 方法 | `params` | `result` |
+| --- | --- | --- |
+| `print-client.printers` | `{}` | `Printer[]` |
+| `print-client.submit` | `{ copies, idempotencyKey, input?, printerId?, options?, document?, content? }` | `PrintJob` |
+| `print-client.get` | `{ id }` | `PrintJob` |
+| `print-client.list` | `{ limit?, status? }` | `PrintJob[]` |
+| `print-client.cancel` | `{ id }` | `PrintJob` |
+
+提交时 `document` 与 `content` 二选一；模板须提供 `input`，直接内容为 `{ type: 'html' | 'pdf', data: string }`，其中 `data` 是 UTF-8 HTML 或原始 PDF 字节的 Base64。底层协议请求为 `{ id, method, params }`，成功响应为 `{ id, ok: true, result }`，失败响应为 `{ id, ok: false, error: { code, message, ... } }`。
+
+例如，建立 WebSocket 后先发送握手，声明本次需要的方法：
+
+```json
+{
+  "id": "1",
+  "method": "handshake",
+  "params": {
+    "protocol": [2],
+    "extensions": { "print-client": 2 },
+    "capabilities": {
+      "methods": [
+        "print-client.pair",
+        "print-client.printers",
+        "print-client.submit",
+        "print-client.get"
+      ],
+      "events": []
+    }
+  }
+}
+```
+
+确认响应的 `result` 中已协商 `print-client` 和所需方法后，没有凭据时发送配对请求：
+
+```json
+{
+  "id": "2",
+  "method": "print-client.pair",
+  "params": { "account": "订单工作台" }
+}
+```
+
+配对码模式须在 `params` 中加入 `"code":"123456"`，替换为实际配对码。桌面批准后响应的 `result` 为 `{ "token": "..." }`；保存该凭据，随后用它认证（已有凭据时可跳过配对）：
+
+```json
+{
+  "id": "3",
+  "method": "session.authenticate",
+  "params": { "credentials": { "token": "替换为配对返回的令牌" } }
+}
+```
+
+认证成功后可查询打印机：
+
+```json
+{ "id": "request-1", "method": "print-client.printers", "params": {} }
+```
+
+成功响应示例：
+
+```json
+{
+  "id": "request-1",
+  "ok": true,
+  "result": [
+    {
+      "id": "Office Printer",
+      "displayName": "Office Printer",
+      "description": "",
+      "isDefault": true
+    }
+  ]
+}
+```
+
+`id` 是连接内请求关联 ID，与打印任务 ID 和幂等键不同；每次请求必须使用未使用过的 ID。连接需要处理协议心跳及断线，扩展当前未声明任务推送事件；自行实现客户端应通过查询获取状态。
+
+## 开发与验证
+
+以下命令均在仓库根目录执行：
+
+| 命令 | 用途 |
+| --- | --- |
+| `pnpm desktop` 或 `pnpm desktop:dev` | 构建依赖和客户端，启动开发环境 |
+| `pnpm desktop:build` | 构建依赖和客户端 |
+| `pnpm desktop:start` | 启动已构建的客户端 |
+| `pnpm desktop:dist` | 构建并打包当前平台；Windows 生成 `apps/desktop/release/` 下的单文件便携版 |
+| `pnpm desktop:smoke` | 构建并执行 Electron 冒烟检查 |
+| `node apps/desktop/scripts/smoke-portable.mjs` | 在 Windows 检查便携版建库及切换用户数据目录后的设置保留，须先打包 |
+| `pnpm test apps/desktop/src/tests` | 运行客户端测试，可进一步指定测试文件 |
+| `pnpm --filter @printstack/desktop typecheck` | 检查客户端类型 |
+
+客户端基于 Electron、Vue 3 和 TypeScript。`src/main/` 负责连接、存储、队列和系统打印，`src/preload/` 提供受限的宿主接口，`src/renderer/` 实现工作区和打印界面，`src/shared/` 保存跨进程契约。开发约束和扩展方式见 [AGENTS.md](AGENTS.md)。
+
+开发模式可打开独立的开发者工具窗口；打包后可通过环境变量 `PRINT_STUDIO_DEVELOPER=1` 启用。

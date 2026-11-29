@@ -51,6 +51,18 @@ afterEach(() => {
 })
 
 describe('desktop settings store', () => {
+  it('imports legacy settings from the user data directory into the storage directory', () => {
+    const storageDirectory = temporaryDirectory()
+    const legacyDirectory = temporaryDirectory()
+    writeFileSync(
+      join(legacyDirectory, 'preferences.json'),
+      JSON.stringify({ theme: 'dark' }),
+    )
+    const store = openSettingsStore(storageDirectory, legacyDirectory)
+    closes.add(store.close)
+    expect(store.preferences.load()).toEqual({ theme: 'dark' })
+  })
+
   it('retries an incomplete import and keeps database settings across restarts', () => {
     const path = temporaryDirectory()
     const preferencesPath = join(path, 'preferences.json')

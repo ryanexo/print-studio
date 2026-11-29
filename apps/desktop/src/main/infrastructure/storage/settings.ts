@@ -50,8 +50,11 @@ function parsePrinterSettings(value: unknown): StoredPrinterSettings {
 }
 
 /** 打开独立设置表，并将旧版配置作为一次性事务导入。 */
-export function openSettingsStore(userData: string): SettingsStore {
-  return openDatabase(join(userData, 'settings.sqlite'), (database) => {
+export function openSettingsStore(
+  storageDirectory: string,
+  legacyDirectory = storageDirectory,
+): SettingsStore {
+  return openDatabase(join(storageDirectory, 'settings.sqlite'), (database) => {
     database.exec(`
       CREATE TABLE IF NOT EXISTS settings (
         key TEXT NOT NULL PRIMARY KEY, value TEXT NOT NULL
@@ -65,11 +68,11 @@ export function openSettingsStore(userData: string): SettingsStore {
 
     if (!read.get('legacy-imported')) {
       const preferences = parseStoredPreferences(
-        readLegacy(join(userData, 'preferences.json'), {}),
+        readLegacy(join(legacyDirectory, 'preferences.json'), {}),
       )
       const connection = parseConnectionConfig(
         readLegacy(
-          join(userData, 'connection.json'),
+          join(legacyDirectory, 'connection.json'),
           DEFAULT_CONNECTION_CONFIG,
         ),
       )

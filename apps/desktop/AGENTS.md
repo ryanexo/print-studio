@@ -25,4 +25,4 @@
 
 - 从仓库根目录用 `pnpm test apps/desktop/src/tests` 运行客户端测试，可进一步指定受影响的测试文件。
 - 客户端类型检查使用 `pnpm --filter @printstack/desktop typecheck`；构建及 Electron 冒烟测试使用根目录的 `pnpm desktop:build` 和 `pnpm desktop:smoke`，两者会先构建依赖。
-- 客户端用法变更更新 [README.md](README.md)，网页通信契约变更更新 [api.md](api.md)。
+- 客户端用法或网页通信契约变更更新 [README.md](README.md)。
