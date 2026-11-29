@@ -4,6 +4,7 @@ packages:
   - docs
 
 allowBuilds:
+  better-sqlite3: true
   core-js: false
   electron-winstaller: false
   esbuild: true

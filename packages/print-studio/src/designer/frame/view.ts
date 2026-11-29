@@ -1,6 +1,6 @@
 import { createApp, h } from 'vue'
 
-import type { Designer } from '@/designer-types'
+import type { Designer, PreviewDialogOptions } from '@/designer-types'
 
 import type { PrintPreviewSource } from '../components/dialogs/print-preview-source'
 import type { StartupWorkspace } from '../startup/bootstrap'
@@ -16,8 +16,9 @@ export interface DesignerFrameProps extends PrintDesignerProps {
   onError(error: unknown): void
   onReady?(): void
   preview?: {
-    onError(error: unknown): void
-    onReady(element: HTMLIFrameElement, warnings: string[]): void
+    dialog?: PreviewDialogOptions
+    onError?(error: unknown): void
+    onReady?(element: HTMLIFrameElement, warnings: string[]): void
     source: PrintPreviewSource
     themeMode?: ThemeMode
     timeoutMs?: number

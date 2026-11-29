@@ -43,12 +43,28 @@ export type { DesignerMountOptions }
 /** 设计器模式预览的选项：预览视图中附带可交互的设计器界面。 */
 export interface DesignerPreviewOptions extends BrowserOutputOptions {
   designer?: {
+    /** 本次预览的弹窗尺寸、关闭行为与拖动设置。 */
+    dialog?: PreviewDialogOptions
     /** 预览视图是否直接展示注入的打印数据；缺省为 `false`。 */
     showPrintData?: boolean
     /** 预览视图的主题外观；缺省沿用当前编辑器主题。 */
     themeMode?: ThemeMode
   }
   mode: 'designer'
+}
+
+/** 打印预览弹窗的尺寸与交互选项。 */
+export interface PreviewDialogOptions {
+  /** 是否允许按 Esc 关闭，默认允许。 */
+  closeOnEscKeydown?: boolean
+  /** 是否允许点击遮罩关闭，默认不允许。 */
+  closeOnOverlayClick?: boolean
+  /** 是否允许拖动弹窗，默认允许。 */
+  draggable?: boolean
+  /** 弹窗高度，默认 '92%'。 */
+  height?: number | string
+  /** 弹窗宽度，默认 '94%'。 */
+  width?: number | string
 }
 
 /**

@@ -2,6 +2,7 @@ import { v7 as uuidv7 } from 'uuid'
 
 import type { PrinterInfo, PrinterSelection } from '@/shared/contracts'
 
+/** 一项等待工作区确认或通信会话取消的选择。 */
 interface PendingSelection {
   abort: () => void
   request: PrinterSelection
@@ -17,10 +18,12 @@ export function createPrinterSelection(options: {
 }) {
   const pending: PendingSelection[] = []
 
+  /** 读取队首待处理请求。 */
   function current(): null | PrinterSelection {
     return pending[0]?.request ?? null
   }
 
+  /** 释放该请求并展示下一项选择。 */
   function finish(entry: PendingSelection, printer: null | PrinterInfo): void {
     const index = pending.indexOf(entry)
     if (index < 0) {
@@ -37,9 +40,11 @@ export function createPrinterSelection(options: {
     }
   }
 
+  /** 读取可选设备并为信任来源提交一次选择。 */
   async function select(
     trust: { account: string; origin: string },
     signal: AbortSignal,
+    unavailableTarget?: null | string,
   ): Promise<null | PrinterInfo> {
     if (signal.aborted) {
       return null
@@ -51,7 +56,13 @@ export function createPrinterSelection(options: {
     return new Promise((resolve) => {
       const entry: PendingSelection = {
         abort: () => finish(entry, null),
-        request: { ...trust, id: uuidv7(), printers },
+        request: {
+          account: trust.account,
+          id: uuidv7(),
+          origin: trust.origin,
+          printers,
+          unavailableTarget,
+        },
         resolve,
         signal,
       }
@@ -65,6 +76,7 @@ export function createPrinterSelection(options: {
   }
 
   return {
+    /** 接受队首请求的选项或取消结果。 */
     complete(id: string, name: null | string): boolean {
       const entry = pending[0]
       if (!entry || entry.request.id !== id) {

@@ -9,6 +9,7 @@ import type {
   JobReorderTarget,
 } from '@/shared/contracts'
 
+import ClientIcon from '@/renderer/components/client-icon.vue'
 import {
   canActOnJob,
   canEditJob,
@@ -21,7 +22,7 @@ import { useJobActions } from './job-actions-context'
 import { label } from './job-labels'
 
 /** 为当前可见任务提供共享的行操作弹层及键盘导航。 */
-const props = defineProps<{ rows: DesktopJob[] }>()
+const props = defineProps<{ rows: DesktopJob[]; variant?: 'history' }>()
 const {
   actionDisabled,
   actionLabel,
@@ -31,6 +32,13 @@ const {
   requestPreview,
   requestReorder,
 } = useJobActions()
+const historyActionIcons: Partial<
+  Record<JobAction, 'delete' | 'print' | 'refresh'>
+> = {
+  remove: 'delete',
+  reprint: 'print',
+  retry: 'refresh',
+}
 const contextJobId = ref('')
 const contextPopup = ref<PopupInstanceFunctions>()
 const contextPlacement = ref<'bottom-left' | 'bottom-right'>('bottom-left')
@@ -137,7 +145,10 @@ function handleMenuKeydown(event: KeyboardEvent): void {
     return
   }
   const offset = event.key === 'ArrowDown' ? 1 : -1
-  let next = (index + offset + buttons.length) % buttons.length
+  let next = event.key === 'ArrowUp' ? buttons.length - 1 : 0
+  if (index !== -1) {
+    next = (index + offset + buttons.length) % buttons.length
+  }
   if (event.key === 'Home') {
     next = 0
   }
@@ -150,7 +161,7 @@ function handleMenuKeydown(event: KeyboardEvent): void {
 watch(
   [contextMenu, contextJobId],
   ([menu]) => {
-    menu?.querySelector('button')?.focus()
+    menu?.querySelector<HTMLElement>('button:not(:disabled)')?.focus()
   },
   { flush: 'post' },
 )
@@ -188,7 +199,7 @@ defineExpose({ closeMenu, contextJobId, openContextMenu })
         v-if="job"
         id="job-actions"
         ref="contextMenu"
-        class="grid min-w-40"
+        :class="variant === 'history' ? 'grid min-w-28' : 'grid min-w-40'"
         role="group"
         :aria-label="label('operations')"
         @keydown="handleMenuKeydown"
@@ -198,7 +209,12 @@ defineExpose({ closeMenu, contextJobId, openContextMenu })
           class="w-full justify-start! text-left"
           @click="showDetails(job)"
         >
-          {{ label('details') }}
+          <template v-if="variant === 'history'" #icon>
+            <client-icon class="size-4" name="document" />
+          </template>
+          {{
+            label(variant === 'history' ? 'historyActions.details' : 'details')
+          }}
         </t-button>
         <t-button
           v-if="canPreviewJob(job)"
@@ -206,18 +222,41 @@ defineExpose({ closeMenu, contextJobId, openContextMenu })
           class="w-full justify-start! text-left"
           @click="openDialog(requestPreview, job)"
         >
-          {{ label('actions.preview') }}
+          <template v-if="variant === 'history'" #icon>
+            <client-icon class="size-4" name="eye" />
+          </template>
+          {{
+            label(
+              variant === 'history'
+                ? 'historyActions.preview'
+                : 'actions.preview',
+            )
+          }}
         </t-button>
         <template v-for="action in jobActions" :key="action">
           <t-button
-            v-if="canActOnJob(job, action)"
+            v-if="
+              canActOnJob(job, action) &&
+              (variant !== 'history' || historyActionIcons[action])
+            "
             variant="text"
             class="w-full justify-start! text-left"
             :theme="action === 'remove' ? 'danger' : 'default'"
             :disabled="actionDisabled"
             @click="applyAction(action, job)"
           >
-            {{ actionLabel(job, action) }}
+            <template v-if="variant === 'history'" #icon>
+              <client-icon
+                v-if="historyActionIcons[action]"
+                class="size-4"
+                :name="historyActionIcons[action]"
+              />
+            </template>
+            {{
+              variant === 'history'
+                ? label(`historyActions.${action}`)
+                : actionLabel(job, action)
+            }}
           </t-button>
         </template>
         <t-button

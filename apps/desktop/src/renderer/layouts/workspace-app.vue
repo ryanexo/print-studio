@@ -36,7 +36,7 @@ const serviceBadgeClasses = {
 
 const pageVariants = {
   configuration: 'compact',
-  connection: 'split',
+  connection: 'compact',
   printers: 'split',
 } as const
 
@@ -54,11 +54,10 @@ const interaction = useInteraction()
 const { dialog, message } = interaction
 const dialogRequest = dialog.request
 const workspace = useDesktopWorkspace(window.desktop, interaction)
-const { error, run, section, serviceStatus } = workspace
+const { error, run, section, serviceIssue, serviceStatus } = workspace
 const workspaceHeading = ref<HTMLElement>()
 const sidebar = ref<InstanceType<typeof WorkspaceSidebar>>()
 const isMac = /Mac|iPhone|iPad/.test(navigator.platform)
-const commandShortcut = isMac ? '⌘ K' : 'Ctrl K'
 
 const { maximized, shell, windowAction } = useWorkspaceWindow({
   cancelDialogs: dialog.cancelAll,
@@ -85,7 +84,6 @@ const {
   closePalette,
   commandPaletteOpen,
   executeCommand,
-  openPalette,
   recentCommands,
   selectSearchResult,
   yieldFocusToDialog,
@@ -116,7 +114,11 @@ function toggleSidebar(): void {
   sidebar.value?.toggleSidebar()
 }
 
+/** 显示连接服务状态及已知的端口冲突。 */
 function serviceLabel(): string {
+  if (serviceIssue.value === 'address-in-use') {
+    return trans('client.workspace.serviceAddressInUse')
+  }
   if (serviceStatus.value === 'running') {
     return trans('client.workspace.serviceRunning')
   }
@@ -127,10 +129,6 @@ function serviceLabel(): string {
 }
 useKeyboardShortcuts(
   [
-    {
-      run: () => openPalette(),
-      shortcut: isMac ? 'Meta+K' : 'Ctrl+K',
-    },
     {
       run: toggleSidebar,
       shortcut: isMac ? 'Meta+B' : 'Ctrl+B',
@@ -174,7 +172,7 @@ useKeyboardShortcuts(
           @minimize="windowAction('minimize')"
         >
           <div
-            class="flex h-full min-w-0 items-center justify-between gap-4 pr-3 pl-6 max-[1100px]:pl-5"
+            class="flex h-full min-w-0 items-center pr-3 pl-6 max-[1100px]:pl-5"
           >
             <h1
               ref="workspaceHeading"
@@ -187,23 +185,6 @@ useKeyboardShortcuts(
                   : trans('client.overview.navigation')
               }}
             </h1>
-            <t-button
-              class="shrink-0 [-webkit-app-region:no-drag]"
-              theme="default"
-              variant="outline"
-              @click.stop="openPalette()"
-              @dblclick.stop
-            >
-              <template #icon>
-                <client-icon class="size-4" name="search" />
-              </template>
-              <span>{{ trans('client.workspace.search') }}</span>
-              <kbd
-                class="ml-2 border-l border-edge pl-2 font-[inherit] text-xs text-ink-dim"
-              >
-                {{ commandShortcut }}
-              </kbd>
-            </t-button>
           </div>
           <template #actions>
             <t-button
@@ -223,7 +204,9 @@ useKeyboardShortcuts(
               variant="text"
               @click="
                 executeCommand(
-                  serviceStatus === 'running' ? 'overview' : 'configuration',
+                  serviceStatus === 'running'
+                    ? 'overview'
+                    : 'connection-settings',
                 )
               "
             >
@@ -233,7 +216,10 @@ useKeyboardShortcuts(
                   class="relative size-2 shrink-0 rounded-full bg-current motion-safe:after:absolute motion-safe:after:inset-0 motion-safe:after:rounded-[inherit] motion-safe:after:bg-current motion-safe:after:content-[''] motion-safe:after:animate-client-breathe"
                   :class="serviceBadgeClasses[serviceStatus]"
                 ></span>
-                <span class="workspace-service-status__label">
+                <span
+                  aria-live="polite"
+                  class="workspace-service-status__label"
+                >
                   {{ serviceLabel() }}
                 </span>
               </span>
@@ -260,7 +246,6 @@ useKeyboardShortcuts(
       v-if="commandPaletteOpen"
       :developer="shell.developer"
       :recent="recentCommands"
-      :shortcut="commandShortcut"
       :workspace="workspace"
       @close="closePalette"
       @execute="executeCommand"
@@ -289,6 +274,7 @@ useKeyboardShortcuts(
     v-if="dialogRequest"
     :key="dialogRequest.id"
     :request="dialogRequest"
+    :workspace="workspace"
     @complete="dialog.complete"
   />
 </template>

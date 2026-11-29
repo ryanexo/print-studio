@@ -1,8 +1,6 @@
 <script setup lang="ts">
 import type { PDFDocumentProxy, RenderTask } from 'pdfjs-dist'
 
-import { getDocument, PDFWorker } from 'pdfjs-dist'
-import PdfWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?worker&inline'
 import {
   computed,
   onBeforeUnmount,
@@ -13,6 +11,7 @@ import {
 } from 'vue'
 
 import { trans } from '@/renderer/locales/runtime'
+import { openPreviewPdf } from '@/renderer/services/preview-pdf'
 
 /** 绘制一份已排版的 PDF，不嵌入查看器或暴露文档操作。数据变化时由调用方重新挂载。 */
 const props = defineProps<{
@@ -37,9 +36,7 @@ const pageLabel = computed(() =>
   }),
 )
 let document: PDFDocumentProxy | undefined
-let loading: ReturnType<typeof getDocument> | undefined
-let worker: undefined | Worker
-let pdfWorker: PDFWorker | undefined
+let loading: ReturnType<typeof openPreviewPdf> | undefined
 let task: RenderTask | undefined
 let generation = 0
 let disposed = false
@@ -88,16 +85,10 @@ async function renderPage(): Promise<void> {
 /** 使用独立 worker 载入 PDF，避免多个预览共用全局端口。 */
 async function load(): Promise<void> {
   try {
-    worker = new PdfWorker()
-    pdfWorker = PDFWorker.create({ port: worker })
-    loading = getDocument({
-      data: Uint8Array.from(atob(props.pdf), (character) =>
-        character.charCodeAt(0),
-      ),
-      useWasm: false,
-      worker: pdfWorker,
-    })
-    document = await loading.promise
+    loading = openPreviewPdf(
+      Uint8Array.from(atob(props.pdf), (character) => character.charCodeAt(0)),
+    )
+    document = await loading.document
     if (disposed) {
       return
     }
@@ -117,14 +108,9 @@ onBeforeUnmount(() => {
   disposed = true
   generation++
   task?.cancel()
-  void Promise.resolve(loading?.destroy())
-    .catch((error: unknown) => {
-      console.error('Failed to release print preview', error)
-    })
-    .finally(() => {
-      pdfWorker?.destroy()
-      worker?.terminate()
-    })
+  void loading?.close().catch((error: unknown) => {
+    console.error('Failed to release print preview', error)
+  })
 })
 </script>
 

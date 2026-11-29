@@ -1,8 +1,9 @@
 import type { Ref } from 'vue'
 
 import { useResizeObserver } from '@vueuse/core'
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 
+import { useKeyboardShortcuts } from '@/composables/use-keyboard-shortcuts'
 import { clamp, mmToPx } from '@/core/units'
 import scrollbarStyles from '@/styles/scrollbar.css?raw'
 
@@ -13,13 +14,24 @@ const PREVIEW_THEME_PROPERTIES = [
   '--color-shadow-soft',
 ] as const
 
+/** 预览导览使用的物理尺寸与缩略图。 */
 interface PreviewPage {
   height: number
   thumbnail: string
   width: number
 }
 
-export function usePreviewViewport(frame: Ref<HTMLIFrameElement | null>) {
+/**
+ * 管理预览 iframe 的分页、缩放和导览状态。
+ *
+ * @param frame - 承载打印 HTML 的 iframe 引用。
+ * @param onEscape - 预览内容获焦时将 Esc 交给弹窗处理。
+ * @returns 预览视口状态和操作。HTML 加载后调用 `onFrameLoad()` 初始化。
+ */
+export function usePreviewViewport(
+  frame: Ref<HTMLIFrameElement | null>,
+  onEscape?: (event: KeyboardEvent) => void,
+) {
   const pages = ref<PreviewPage[]>([])
   const currentPage = ref(1)
   const zoom = ref(1)
@@ -27,8 +39,15 @@ export function usePreviewViewport(frame: Ref<HTMLIFrameElement | null>) {
   const layout = ref<'continuous' | 'single'>('continuous')
   const ready = ref(false)
   const activePage = computed(() => pages.value[currentPage.value - 1])
+  const keyboardTarget = shallowRef<Document>()
   let elements: HTMLElement[] = []
   let disposeListeners: (() => void) | undefined
+  let selectedScrollTop: number | undefined
+
+  useKeyboardShortcuts(
+    [{ preventDefault: false, run: forwardEscape, shortcut: 'Escape' }],
+    { enabled: () => ready.value, target: keyboardTarget },
+  )
 
   function updateScreen(): void {
     const document = frame.value?.contentDocument
@@ -40,8 +59,11 @@ export function usePreviewViewport(frame: Ref<HTMLIFrameElement | null>) {
     const viewport = document.documentElement
     if (page && fitMode.value !== 'manual') {
       const visiblePages = layout.value === 'continuous' ? pages.value : [page]
-      const width = Math.max(...visiblePages.map((item) => item.width))
-      const height = Math.max(...visiblePages.map((item) => item.height))
+      let { height, width } = page
+      for (const item of visiblePages) {
+        height = Math.max(height, item.height)
+        width = Math.max(width, item.width)
+      }
       const widthScale = (viewport.clientWidth - 64) / mmToPx(width)
       const heightScale = (viewport.clientHeight - 64) / mmToPx(height)
       const scale =
@@ -76,6 +98,8 @@ export function usePreviewViewport(frame: Ref<HTMLIFrameElement | null>) {
         behavior: 'instant',
         top: element.getBoundingClientRect().top,
       })
+      selectedScrollTop =
+        frame.value?.contentDocument?.scrollingElement?.scrollTop
     }
   }
 
@@ -105,17 +129,22 @@ export function usePreviewViewport(frame: Ref<HTMLIFrameElement | null>) {
   }
 
   function onWheel(event: WheelEvent): void {
-    if (!(event.ctrlKey || event.metaKey)) {
+    if (
+      !(event.ctrlKey || event.metaKey) ||
+      !ready.value ||
+      pages.value.length === 0
+    ) {
       return
     }
     event.preventDefault()
-    if (!ready.value) {
-      return
-    }
     setZoom(zoom.value * Math.exp(-event.deltaY * 0.0018), {
       x: event.clientX,
       y: event.clientY,
     })
+  }
+
+  function forwardEscape(event: KeyboardEvent): void {
+    onEscape?.(event)
   }
 
   function setFitMode(value: 'page' | 'width'): void {
@@ -133,6 +162,13 @@ export function usePreviewViewport(frame: Ref<HTMLIFrameElement | null>) {
       return
     }
     const viewport = frame.value?.contentDocument?.scrollingElement
+    if (
+      selectedScrollTop !== undefined &&
+      viewport?.scrollTop === selectedScrollTop
+    ) {
+      return
+    }
+    selectedScrollTop = undefined
     const maxScrollTop = viewport
       ? viewport.scrollHeight - viewport.clientHeight
       : 0
@@ -151,6 +187,8 @@ export function usePreviewViewport(frame: Ref<HTMLIFrameElement | null>) {
   function reset(): void {
     disposeListeners?.()
     disposeListeners = undefined
+    keyboardTarget.value = undefined
+    selectedScrollTop = undefined
     elements = []
     pages.value = []
     ready.value = false
@@ -165,31 +203,60 @@ export function usePreviewViewport(frame: Ref<HTMLIFrameElement | null>) {
     }
 
     disposeListeners?.()
-    elements = Array.from(
-      document.querySelectorAll<HTMLElement>('[data-print-page]'),
+    disposeListeners = undefined
+    keyboardTarget.value = document
+    selectedScrollTop = undefined
+    const pageSelector = document.querySelector('[data-print-sheet]')
+      ? '[data-print-sheet]'
+      : '[data-print-page]'
+    const pageElements = Array.from(
+      document.querySelectorAll<HTMLElement>(pageSelector),
     )
-    const styles = Array.from(document.querySelectorAll('style'))
-      .map((style) => style.outerHTML)
+    const styles = Array.from(
+      document.querySelectorAll(
+        'head meta[http-equiv="Content-Security-Policy" i], style',
+      ),
+    )
+      .map((element) => element.outerHTML)
       .join('')
-    pages.value = elements.map((element) => {
+    const previewPages: PreviewPage[] = []
+    for (const element of pageElements) {
       const width = Number.parseFloat(element.style.width)
       const height = Number.parseFloat(element.style.height)
-      const scale = 128 / ((width * 96) / 25.4)
-      return {
+      if (
+        !element.style.width.endsWith('mm') ||
+        !element.style.height.endsWith('mm') ||
+        !Number.isFinite(width) ||
+        !Number.isFinite(height) ||
+        width <= 0 ||
+        height <= 0
+      ) {
+        break
+      }
+      const scale = 128 / mmToPx(width)
+      previewPages.push({
         height,
         thumbnail: `<!doctype html><html><head>${styles}<style>
           html, body { margin: 0; padding: 0; overflow: hidden; }
-          [data-print-page] { margin: 0; box-shadow: none; zoom: ${scale}; }
-        </style></head><body>${element.outerHTML}</body></html>`,
+          ${pageSelector} { margin: 0; box-shadow: none; zoom: ${scale}; }
+        </style></head><body data-preview-thumbnail>${element.outerHTML}</body></html>`,
         width,
-      }
-    })
+      })
+    }
+    const hasPageSizes =
+      previewPages.length > 0 && previewPages.length === pageElements.length
+    elements = hasPageSizes ? pageElements : []
+    pages.value = hasPageSizes ? previewPages : []
     currentPage.value = clamp(
       currentPage.value,
       1,
       Math.max(pages.value.length, 1),
     )
-    ready.value = elements.length > 0
+    ready.value = true
+    if (!hasPageSizes) {
+      return
+    }
+
     const style = document.createElement('style')
     style.textContent = `@media screen {
       ${scrollbarStyles}
@@ -200,10 +267,10 @@ export function usePreviewViewport(frame: Ref<HTMLIFrameElement | null>) {
         background: var(--color-preview-canvas);
         overflow-anchor: none;
       }
-      body { background: transparent; padding: 32px; width: max-content; min-width: 100%; }
-      [data-print-page] { zoom: var(--preview-zoom, 1); margin: 0 auto 24px; box-shadow: 0 2px 10px var(--color-shadow-soft); }
-      [data-print-page]:last-child { margin-bottom: 0; }
-      [data-print-page][data-preview-hidden] { display: none; }
+      body { box-sizing: border-box; background: transparent; padding: 32px; width: max-content; min-width: 100%; }
+      ${pageSelector} { zoom: var(--preview-zoom, 1); margin: 0 auto 24px; box-shadow: 0 2px 10px var(--color-shadow-soft); }
+      ${pageSelector}:last-child { margin-bottom: 0; }
+      ${pageSelector}[data-preview-hidden] { display: none; }
     }`
     document.head.append(style)
     const previewRoot = document.documentElement

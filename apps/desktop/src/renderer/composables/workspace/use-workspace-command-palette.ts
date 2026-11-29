@@ -19,11 +19,13 @@ export function useWorkspaceCommandPalette(options: {
   workspace: Pick<
     ReturnType<typeof useDesktopWorkspace>,
     | 'jobs'
+    | 'logDate'
     | 'printers'
     | 'refreshLogs'
     | 'requestedJobId'
     | 'run'
     | 'selectedPrinter'
+    | 'viewLogs'
   >
 }) {
   const { dialogRequest, workspace } = options
@@ -60,13 +62,20 @@ export function useWorkspaceCommandPalette(options: {
       workspace.requestedJobId.value = target.value
       return
     }
-    const { kind } = target
-    const action = {
-      log: 'logs',
-      printer: 'printers',
-      trust: 'connection',
-    } as const
-    await run(() => options.invokeCommand(action[kind]))
+    if (target.kind === 'log') {
+      await run(() =>
+        workspace.viewLogs({
+          date: workspace.logDate.value ?? undefined,
+          search: target.value,
+        }),
+      )
+    } else {
+      await run(() =>
+        options.invokeCommand(
+          target.kind === 'printer' ? 'printers' : 'connection',
+        ),
+      )
+    }
     if (
       target.kind === 'printer' &&
       workspace.printers.value.some((printer) => printer.name === target.value)

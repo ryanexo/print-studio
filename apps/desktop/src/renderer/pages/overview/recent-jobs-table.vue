@@ -12,6 +12,7 @@ import { commonTableConfig } from '@/renderer/components/table-config'
 import { trans } from '@/renderer/locales/runtime'
 
 import { jobState, jobStatusTheme } from '../../services/job-console'
+import { renderJobEmpty } from '../jobs/job-cells'
 import { jobSourceLabel, jobTitle, label } from '../jobs/job-labels'
 
 /** 展示最近任务并将详情导航交还给工作台。 */
@@ -22,6 +23,10 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{ open: [job: DesktopJob] }>()
+
+/** 在卡片中展示与任务表格一致的空状态。 */
+const RecentJobsEmpty = () =>
+  renderJobEmpty({ content: { titleKey: 'empty' }, status: 'ready' })
 
 /** 打开所点击的最近任务详情。 */
 function handleRowClick({ row }: { row: DesktopJob }): void {
@@ -129,7 +134,13 @@ const columns = computed<PrimaryTableCol<DesktopJob>[]>(() => [
 </script>
 
 <template>
-  <div v-if="status === 'ready' && jobs.length" class="min-w-0">
+  <t-alert
+    v-if="status === 'unavailable'"
+    class="mx-4 my-3"
+    theme="warning"
+    :message="trans('client.overview.jobsUnavailable')"
+  />
+  <div v-if="jobs.length" class="min-w-0">
     <t-table
       v-bind="commonTableConfig"
       class="recent-jobs-table"
@@ -143,16 +154,10 @@ const columns = computed<PrimaryTableCol<DesktopJob>[]>(() => [
   </div>
   <t-loading
     v-else-if="status === 'loading'"
-    class="block px-4 py-5"
+    class="block px-4 py-8"
     :text="trans('client.overview.jobsLoading')"
   />
-  <t-alert
-    v-else-if="status === 'unavailable'"
-    class="mx-4 my-3"
-    theme="warning"
-    :message="trans('client.overview.jobsUnavailable')"
-  />
-  <t-empty v-else class="px-4 py-5" :title="trans('client.jobs.empty')" />
+  <recent-jobs-empty v-else-if="status === 'ready'" />
 </template>
 
 <style scoped>
@@ -174,5 +179,10 @@ const columns = computed<PrimaryTableCol<DesktopJob>[]>(() => [
 
 .recent-jobs-table :deep(th) {
   white-space: nowrap;
+}
+
+/* 表格贴住卡片底边时去掉末行分隔线，避免与卡片边框形成双线。 */
+.recent-jobs-table :deep(tbody tr:last-child td) {
+  border-bottom: 0;
 }
 </style>

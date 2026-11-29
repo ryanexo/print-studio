@@ -1,5 +1,13 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import {
+  computed,
+  defineAsyncComponent,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  watch,
+} from 'vue'
 import { useRoute } from 'vue-router'
 
 import type { DesktopJob, JobAction, JobOverrides } from '@/shared/contracts'
@@ -17,14 +25,18 @@ import {
 import HistoryTable from './history-table.vue'
 import { provideJobActions } from './job-actions-context'
 import JobDetailsDrawer from './job-details-drawer.vue'
-import { jobSourceLabel, jobTitle, label } from './job-labels'
-import JobPreviewDialog from './job-preview-dialog.vue'
+import { jobSourceLabel, label } from './job-labels'
 import JobStatisticsCard from './job-statistics-card.vue'
 import {
   canUseOriginalPrinter,
   historyStates,
   useHistoryList,
 } from './use-history-list'
+import { useJobArtifactPreview } from './use-job-artifact-preview'
+
+const HistoryPreview = defineAsyncComponent(
+  () => import('./history-preview.vue'),
+)
 
 /** 组装任务历史的筛选、统计、批量操作与详情。 */
 const props = defineProps<{
@@ -84,10 +96,6 @@ let detailTrigger: HTMLElement | undefined
 const table = ref<InstanceType<typeof HistoryTable>>()
 const refreshButton = ref<{ $el: HTMLButtonElement }>()
 const searchField = ref<HTMLElement>()
-const previewTarget = ref<DesktopJob>()
-const previewAttempt = ref('')
-const previewLoad = ref<() => Promise<null | string>>(async () => null)
-let previewTrigger: HTMLElement | undefined
 /** 优先使用实时列表中的任务快照，列表已不含该任务时使用详情快照。 */
 const detail = computed(
   () =>
@@ -96,6 +104,15 @@ const detail = computed(
       ? jobDetail.value.job
       : undefined),
 )
+const { closePreview, preview, previewAttemptArtifact, requestPreview } =
+  useJobArtifactPreview({
+    focusFallback: () =>
+      detail.value
+        ? document.getElementById('job-details-title')
+        : refreshButton.value?.$el,
+    loadJobArtifact,
+    loadJobPreview,
+  })
 const printersByName = computed(
   () => new Map(printers.value.map((printer) => [printer.name, printer])),
 )
@@ -111,19 +128,6 @@ function printerLabel(name: string): string {
 function jobPrinterLabel(job: DesktopJob): string {
   return printerLabel(job.printerName)
 }
-/** 预览弹层的标题；查看指定尝试时附带尝试序号。 */
-const previewTitle = computed(() => {
-  const job = previewTarget.value
-  if (!job) {
-    return ''
-  }
-  return previewAttempt.value
-    ? label('previewAttemptTitle', {
-        attempt: previewAttempt.value,
-        name: jobTitle(job),
-      })
-    : label('previewTitle', { name: jobTitle(job) })
-})
 /** 计算任务对应打印机的可见状态。 */
 function device(job: DesktopJob): string {
   return printerState(
@@ -258,7 +262,7 @@ async function closeDetails(): Promise<void> {
 function requestAction(
   action: JobAction,
   job: DesktopJob,
-  overrides?: JobOverrides,
+  overrides?: 'configure' | JobOverrides,
   trigger?: EventTarget | null,
 ): void {
   if (actionDisabled.value || !canActOnJob(job, action)) {
@@ -275,45 +279,32 @@ function requestAction(
     )
   ) {
     openDetails(job, trigger)
-    if (printersStatus.value !== 'ready') {
-      void run(() => refreshPrinters(true))
-    }
+    void actFromDetails(action, job, 'configure')
     return
   }
-  void run(() => actOnJobs(action, [job], overrides))
+  void actFromDetails(action, job, overrides, trigger)
 }
-/** 打开最新产物的预览弹层。 */
-function requestPreview(job: DesktopJob, trigger?: EventTarget | null): void {
-  previewTrigger = trigger instanceof HTMLElement ? trigger : undefined
-  previewAttempt.value = ''
-  previewLoad.value = () => loadJobPreview(job.id)
-  previewTarget.value = job
-}
-/** 从详情抽屉打开指定尝试的产物预览。 */
-function previewAttemptArtifact(attempt: {
-  attemptNumber: number
-  id: string
-}): void {
-  const job = detail.value
-  if (!job) {
-    return
-  }
-  previewAttempt.value = String(attempt.attemptNumber)
-  previewLoad.value = () => loadJobArtifact(job.id, attempt.id)
-  previewTrigger = undefined
-  previewTarget.value = job
-}
-/** 关闭预览并恢复焦点。 */
-async function closePreview(): Promise<void> {
-  previewTarget.value = undefined
-  previewAttempt.value = ''
-  const trigger = previewTrigger
-  previewTrigger = undefined
+
+/** 弹层结束后将焦点交还给仍可操作的抽屉入口。 */
+async function actFromDetails(
+  action: JobAction,
+  job: DesktopJob,
+  overrides?: 'configure' | JobOverrides,
+  trigger?: EventTarget | null,
+): Promise<void> {
+  await run(() => actOnJobs(action, [job], overrides))
   await nextTick()
-  if (trigger?.isConnected && !trigger.matches(':disabled')) {
+  if (detail.value?.id !== job.id) {
+    return
+  }
+  if (
+    trigger instanceof HTMLElement &&
+    trigger.isConnected &&
+    !trigger.matches(':disabled')
+  ) {
     trigger.focus()
   } else {
-    refreshButton.value?.$el.focus()
+    document.getElementById('job-details-title')?.focus()
   }
 }
 
@@ -342,7 +333,7 @@ async function navigate(target: 'logs' | 'printers'): Promise<void> {
         : ''
   }
   if (target === 'logs' && job) {
-    await run(() => viewLogs(job.id))
+    await run(() => viewLogs({ search: job.id }))
     return
   }
   await run(() => dispatchMenuAction(target))
@@ -387,29 +378,7 @@ function selectHistoryState(value: unknown): void {
 
 <template>
   <div class="min-w-0 text-ink">
-    <div :inert="Boolean(detail || previewTarget)" class="grid min-w-0 gap-3">
-      <header
-        class="flex flex-wrap items-center justify-end gap-2 text-xs text-ink-dim"
-      >
-        <span>
-          {{
-            jobsStatus === 'ready' && jobsUpdatedAt
-              ? label('lastUpdated', {
-                  time: new Date(jobsUpdatedAt).toLocaleTimeString(),
-                })
-              : label(jobsStatus === 'loading' ? 'loadingShort' : 'offlineSync')
-          }}
-        </span>
-        <t-button
-          ref="refreshButton"
-          variant="outline"
-          :loading="refreshing"
-          @click="reload"
-        >
-          {{ label(refreshing ? 'refreshing' : 'refresh') }}
-        </t-button>
-      </header>
-
+    <div :inert="Boolean(detail || preview)" class="grid min-w-0 gap-3">
       <job-statistics-card :statistics="jobStatistics" />
 
       <t-card data-job-list class="min-w-0" :body-style="{ padding: '0' }">
@@ -460,6 +429,32 @@ function selectHistoryState(value: unknown): void {
               />
             </t-select>
           </label>
+          <div
+            class="ms-auto flex flex-wrap items-center gap-2 text-client-body-sm text-ink-muted"
+          >
+            <span role="status">
+              {{
+                jobsStatus === 'ready' && jobsUpdatedAt
+                  ? label('lastUpdated', {
+                      time: new Date(jobsUpdatedAt).toLocaleTimeString(),
+                    })
+                  : label(
+                      jobsStatus === 'loading' ? 'loadingShort' : 'offlineSync',
+                    )
+              }}
+            </span>
+            <t-button
+              ref="refreshButton"
+              variant="outline"
+              :loading="refreshing"
+              @click="reload"
+            >
+              <template v-if="!refreshing" #icon>
+                <client-icon class="size-4" name="refresh" />
+              </template>
+              {{ label(refreshing ? 'refreshing' : 'refresh') }}
+            </t-button>
+          </div>
         </div>
         <section
           v-if="selectedJobs.length"
@@ -563,13 +558,11 @@ function selectHistoryState(value: unknown): void {
           @sort-change="changeSort"
         />
         <footer
-          class="flex flex-wrap items-center justify-between gap-2 border-t border-edge px-3 py-2 text-xs text-ink-dim"
+          v-if="rows.length"
+          class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-xs text-ink-dim"
         >
           <span>{{ label('submittedNote') }}</span>
-          <div
-            v-if="rows.length"
-            class="flex flex-wrap items-center gap-3 tabular-nums"
-          >
+          <div class="flex flex-wrap items-center gap-3 tabular-nums">
             <t-pagination
               v-model="page"
               :total="total"
@@ -593,19 +586,20 @@ function selectHistoryState(value: unknown): void {
       :printers-ready="printersStatus === 'ready'"
       :source-label="detail ? sourceLabel(detail) : ''"
       :stale="jobsStatus !== 'ready'"
-      :title="detail ? jobTitle(detail) : ''"
       @action="requestAction"
       @close="closeDetails"
       @navigate="navigate"
-      @preview="previewAttemptArtifact"
-      @refresh-printers="run(() => refreshPrinters(true))"
+      @preview="
+        (attempt, trigger) =>
+          detail && previewAttemptArtifact(detail, attempt, trigger)
+      "
     />
 
-    <job-preview-dialog
-      v-if="previewTarget"
-      :key="`${previewTarget.id}-${previewAttempt}`"
-      :load="previewLoad"
-      :title="previewTitle"
+    <history-preview
+      v-if="preview"
+      :key="preview.key"
+      :load="preview.load"
+      :title="preview.title"
       @close="closePreview"
     />
   </div>

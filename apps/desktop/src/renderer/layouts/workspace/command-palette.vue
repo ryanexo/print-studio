@@ -14,7 +14,6 @@ import { searchWorkspaceData } from '../../services/search'
 const props = defineProps<{
   developer: boolean
   recent: readonly WorkspaceCommandId[]
-  shortcut: string
   workspace: Pick<
     ReturnType<typeof useDesktopWorkspace>,
     'info' | 'jobs' | 'logs' | 'printers'
@@ -181,11 +180,8 @@ onMounted(() => input.value?.focus())
           <small class="ml-auto text-ink-dim">{{ result.group }}</small>
         </button>
       </div>
-      <footer
-        class="flex justify-between border-t border-edge px-4 py-2 text-xs text-ink-dim"
-      >
+      <footer class="border-t border-edge px-4 py-2 text-xs text-ink-dim">
         <span>{{ trans('client.workspace.commandHint') }}</span>
-        <span>{{ shortcut }}</span>
       </footer>
     </section>
   </div>

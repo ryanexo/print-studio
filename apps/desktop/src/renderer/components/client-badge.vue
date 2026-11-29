@@ -2,6 +2,7 @@
 withDefaults(defineProps<{ tone?: string }>(), { tone: '' })
 
 const toneClasses: Record<string, string | undefined> = {
+  accent: 'bg-accent-solid text-on-accent',
   canceled: 'bg-panel-2 text-ink-dim',
   cancelPending: 'bg-warning-surface text-warning',
   failed: 'bg-danger-surface text-danger',

@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 
+import type { useDesktopWorkspace } from '@/renderer/composables/use-desktop-workspace'
 import type {
   DesktopDialogRequest,
   DesktopDialogResult,
 } from '@/shared/contracts'
 
+import JobReprintDialog from './job-reprint-dialog.vue'
 import ListenerDialog from './listener-dialog.vue'
 import NoticeDialog from './notice-dialog.vue'
 import PairingApprovalDialog from './pairing-approval-dialog.vue'
@@ -14,7 +16,13 @@ import PromptDialog from './prompt-dialog.vue'
 import QuickPrintDialog from './quick-print-dialog.vue'
 
 /** 渲染队列当前的工作区弹层，并返回用户操作结果。 */
-const props = defineProps<{ request: DesktopDialogRequest }>()
+const props = defineProps<{
+  request: DesktopDialogRequest
+  workspace: Pick<
+    ReturnType<typeof useDesktopWorkspace>,
+    'printers' | 'printersStatus' | 'refreshPrinters' | 'run'
+  >
+}>()
 const emit = defineEmits<{
   complete: [id: string, result: DesktopDialogResult]
 }>()
@@ -36,6 +44,15 @@ function complete(result: DesktopDialogResult): void {
     :title="request.title"
     @close="complete(null)"
     @confirm="complete(true)"
+  />
+  <job-reprint-dialog
+    v-else-if="request.kind === 'job-reprint'"
+    :request="request.request"
+    :printers="workspace.printers.value"
+    :printers-ready="workspace.printersStatus.value === 'ready'"
+    @close="complete(null)"
+    @confirm="complete"
+    @refresh-printers="workspace.run(() => workspace.refreshPrinters(true))"
   />
   <listener-dialog
     v-else-if="request.kind === 'listener'"

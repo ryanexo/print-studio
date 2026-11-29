@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { computed, h, nextTick, ref, watch } from 'vue'
+import { computed, h, nextTick, ref, useTemplateRef, watch } from 'vue'
 
 import type {
   ActionProps,
   ButtonGroupClickContext,
 } from '@/components/button-group'
+import type { PreviewDialogOptions } from '@/designer-types'
 
 import { BaseDialog } from '@/components/base-dialog'
 import { ButtonGroup } from '@/components/button-group'
@@ -19,11 +20,16 @@ import { usePreviewViewport } from './use-preview-viewport'
 import { usePrintPreview } from './use-print-preview'
 
 const bem = useClassPrefix()
-const props = defineProps<{ source: PrintPreviewSource; timeoutMs?: number }>()
+const props = defineProps<{
+  dialog?: PreviewDialogOptions
+  source: PrintPreviewSource
+  timeoutMs?: number
+}>()
 const emit = defineEmits<{
   error: [error: unknown]
   ready: [element: HTMLIFrameElement, warnings: string[]]
 }>()
+const dialogRef = useTemplateRef('dialogRef')
 const navigationOpen = ref(true)
 const pageListRef = ref<HTMLElement>()
 const {
@@ -64,10 +70,15 @@ const {
   setLayout,
   setZoom,
   zoom,
-} = usePreviewViewport(frameRef)
+} = usePreviewViewport(frameRef, (event) => {
+  dialogRef.value?.closeFromKeyboard(event)
+})
 const busy = computed(() => loading.value || inputPending.value)
 const canPrint = computed(
   () => ready.value && !busy.value && !renderError.value && !jsonErrorKey.value,
+)
+const canNavigate = computed(
+  () => ready.value && !busy.value && pages.value.length > 0,
 )
 const showPrintData = computed(() => props.source.showPrintData ?? true)
 const headerActions = computed<ActionProps[]>(() => {
@@ -83,14 +94,16 @@ const headerActions = computed<ActionProps[]>(() => {
       variant: 'outline',
     })
   }
-  actions.push({
-    disabled: !canPrint.value,
-    id: 'print',
-    slots: {
-      icon: () => [h(Icon, { class: 'h-3.5 w-3.5', name: 'printer' })],
-    },
-    text: trans('designer.previewDialog.printButton'),
-  })
+  if (props.source.print) {
+    actions.push({
+      disabled: !canPrint.value,
+      id: 'print',
+      slots: {
+        icon: () => [h(Icon, { class: 'h-3.5 w-3.5', name: 'printer' })],
+      },
+      text: trans('designer.previewDialog.printButton'),
+    })
+  }
   return actions
 })
 const statusKey = computed(() => {
@@ -109,7 +122,7 @@ const statusKey = computed(() => {
 function onHeaderClick(context: ButtonGroupClickContext): void {
   if (context.id === 'toggle-data' && showPrintData.value) {
     dataPanelOpen.value = !dataPanelOpen.value
-  } else if (context.id === 'print' && canPrint.value) {
+  } else if (context.id === 'print' && props.source.print && canPrint.value) {
     printFrame()
   }
 }
@@ -175,11 +188,15 @@ watch(
 
 <template>
   <base-dialog
+    ref="dialogRef"
     :key="props.source.revision"
     :visible="props.source.request !== undefined"
     :title="trans('designer.previewDialog.dialogTitle')"
-    width="94%"
-    height="92%"
+    :width="props.dialog?.width ?? '94%'"
+    :height="props.dialog?.height ?? '92%'"
+    :draggable="props.dialog?.draggable ?? true"
+    :close-on-esc-keydown="props.dialog?.closeOnEscKeydown ?? true"
+    :close-on-overlay-click="props.dialog?.closeOnOverlayClick ?? false"
     :body-padding="false"
     :footer="false"
     @close="props.source.close()"
@@ -240,7 +257,7 @@ watch(
             bem('preview-dialog__icon-button'),
             bem('preview-dialog__previous'),
           ]"
-          :disabled="!ready || currentPage <= 1 || busy"
+          :disabled="!canNavigate || currentPage <= 1"
           :title="trans('designer.previewDialog.previousPage')"
           :aria-label="trans('designer.previewDialog.previousPage')"
           @click="selectPage(currentPage - 1)"
@@ -255,7 +272,7 @@ watch(
           min="1"
           :max="pages.length || 1"
           :value="currentPage"
-          :disabled="!ready || busy"
+          :disabled="!canNavigate"
           :aria-label="trans('designer.previewDialog.goToPage')"
           @change="onPageChange"
         />
@@ -273,7 +290,7 @@ watch(
           data-component="preview-dialog__icon-button"
           class="inline-flex shrink-0 items-center justify-center rounded bg-transparent cursor-pointer w-7 h-7 [border:1px_solid_transparent] [color:var(--td-text-color-secondary)]"
           :class="bem('preview-dialog__icon-button')"
-          :disabled="!ready || currentPage >= pages.length || busy"
+          :disabled="!canNavigate || currentPage >= pages.length"
           :title="trans('designer.previewDialog.nextPage')"
           :aria-label="trans('designer.previewDialog.nextPage')"
           @click="selectPage(currentPage + 1)"
@@ -289,7 +306,7 @@ watch(
           data-component="preview-dialog__icon-button"
           class="inline-flex shrink-0 items-center justify-center rounded bg-transparent cursor-pointer w-7 h-7 [border:1px_solid_transparent] [color:var(--td-text-color-secondary)]"
           :class="bem('preview-dialog__icon-button')"
-          :disabled="!ready || zoom <= 0.1 || busy"
+          :disabled="!canNavigate || zoom <= 0.1"
           :title="trans('designer.builtins.zoomOutTitle')"
           :aria-label="trans('designer.builtins.zoomOutTitle')"
           @click="setZoom(zoom / 1.25)"
@@ -301,7 +318,7 @@ watch(
           class="rounded bg-(--td-bg-color-container) text-xs w-28 [padding:0_6px]"
           :class="bem('preview-dialog__zoom-select')"
           :value="fitMode === 'manual' ? String(zoom) : fitMode"
-          :disabled="!ready || busy"
+          :disabled="!canNavigate"
           :aria-label="trans('designer.previewDialog.zoomLabel')"
           @change="onZoomChange"
         >
@@ -337,7 +354,7 @@ watch(
           data-component="preview-dialog__icon-button"
           class="inline-flex shrink-0 items-center justify-center rounded bg-transparent cursor-pointer w-7 h-7 [border:1px_solid_transparent] [color:var(--td-text-color-secondary)]"
           :class="bem('preview-dialog__icon-button')"
-          :disabled="!ready || zoom >= 3 || busy"
+          :disabled="!canNavigate || zoom >= 3"
           :title="trans('designer.builtins.zoomInTitle')"
           :aria-label="trans('designer.builtins.zoomInTitle')"
           @click="setZoom(zoom * 1.25)"
@@ -364,7 +381,7 @@ watch(
                   layout === 'single',
               },
             ]"
-            :disabled="!ready || busy"
+            :disabled="!canNavigate"
             :aria-pressed="layout === 'single'"
             :title="trans('designer.previewDialog.singlePage')"
             :aria-label="trans('designer.previewDialog.singlePage')"
@@ -383,7 +400,7 @@ watch(
                   layout === 'continuous',
               },
             ]"
-            :disabled="!ready || busy"
+            :disabled="!canNavigate"
             :aria-pressed="layout === 'continuous'"
             :title="trans('designer.previewDialog.continuousPages')"
             :aria-label="trans('designer.previewDialog.continuousPages')"
@@ -515,7 +532,11 @@ watch(
           :title="trans('designer.previewDialog.dialogTitle')"
           class="w-full h-full border-0"
           :class="bem('preview-dialog__frame')"
-          sandbox="allow-same-origin allow-modals"
+          :sandbox="
+            props.source.print
+              ? 'allow-same-origin allow-modals'
+              : 'allow-same-origin'
+          "
         ></iframe>
         <div
           v-if="loading"

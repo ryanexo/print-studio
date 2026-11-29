@@ -17,7 +17,7 @@ import {
   canPreviewJob,
 } from '@/renderer/services/job-console'
 
-import type { JobRow } from './job-cells'
+import type { JobEmptyContent, JobRow } from './job-cells'
 
 import { useJobActions } from './job-actions-context'
 import JobActionsMenu from './job-actions-menu.vue'
@@ -36,18 +36,12 @@ import { jobTitle, label } from './job-labels'
 const props = defineProps<{
   device: (job: DesktopJob) => string
   duration: (job: DesktopJob) => string | undefined
-  hasFilters: boolean
-  hasJobs: boolean
+  empty: JobEmptyContent
   maxPosition: number
   printerLabel: (job: DesktopJob) => string
-  refreshing: boolean
   rows: DesktopJob[]
   sourceLabel: (job: DesktopJob) => string
   status: 'loading' | 'ready' | 'unavailable'
-}>()
-const emit = defineEmits<{
-  refresh: []
-  resetFilters: []
 }>()
 const selected = defineModel<(number | string)[]>('selected', {
   required: true,
@@ -327,13 +321,7 @@ function renderDuration({ job }: JobRow) {
 /** 根据可用性和筛选结果渲染空表及其后续操作。 */
 function renderEmpty() {
   return renderJobEmpty({
-    emptyHintKey: 'queueEmptyHint',
-    emptyTitleKey: 'queueEmpty',
-    hasFilters: props.hasFilters,
-    hasJobs: props.hasJobs,
-    onRefresh: () => emit('refresh'),
-    onResetFilters: () => emit('resetFilters'),
-    refreshing: props.refreshing,
+    content: props.empty,
     status: props.status,
   })
 }

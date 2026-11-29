@@ -10,17 +10,19 @@ import type {
 } from '@/shared/contracts'
 
 import type { useDesktopWorkspace } from '../../composables/use-desktop-workspace'
+import type { JobEmptyContent } from './job-cells'
 
-import { ButtonGroup } from '../../components'
+import { ButtonGroup, ClientHeading } from '../../components'
 import ClientIcon from '../../components/client-icon.vue'
 import { printerState } from '../../services/job-console'
 import { provideJobActions } from './job-actions-context'
 import { waitingOrExecutionSeconds as queueSeconds } from './job-cells'
 import JobDetailsDrawer from './job-details-drawer.vue'
 import JobEditDialog from './job-edit-dialog.vue'
-import { jobSourceLabel, jobTitle, label } from './job-labels'
+import { jobSourceLabel, label } from './job-labels'
 import JobPreviewDialog from './job-preview-dialog.vue'
 import QueueTable from './queue-table.vue'
+import { useJobArtifactPreview } from './use-job-artifact-preview'
 import { queueStates, useQueueList } from './use-queue-list'
 
 /** 组装进行中任务的实时队列、操作与详情。 */
@@ -77,19 +79,19 @@ const {
   selectedPrinter,
   viewLogs,
 } = props.workspace
+const queueRefreshIntervalMs = 15_000
 const refreshing = ref(false)
+let refreshTimer: number | undefined
+let queueRefresh: Promise<boolean> | undefined
 const detailId = ref('')
 let detailTrigger: HTMLElement | undefined
 const table = ref<InstanceType<typeof QueueTable>>()
 const refreshButton = ref<{ $el: HTMLButtonElement }>()
 const searchField = ref<HTMLElement>()
+const stateGroup = ref<{ $el: HTMLElement }>()
 const now = ref(Date.now())
 const editTarget = ref<DesktopJob>()
 const editSaving = ref(false)
-const previewTarget = ref<DesktopJob>()
-const previewAttempt = ref('')
-const previewLoad = ref<() => Promise<null | string>>(async () => null)
-let previewTrigger: HTMLElement | undefined
 let editTrigger: HTMLElement | undefined
 /** 优先使用实时列表中的任务快照，列表已不含该任务时使用详情快照。 */
 const detail = computed(
@@ -99,16 +101,23 @@ const detail = computed(
       ? jobDetail.value.job
       : undefined),
 )
+const { closePreview, preview, previewAttemptArtifact, requestPreview } =
+  useJobArtifactPreview({
+    focusFallback: () =>
+      detail.value
+        ? document.getElementById('job-details-title')
+        : refreshButton.value?.$el,
+    loadJobArtifact,
+    loadJobPreview,
+  })
 const printersByName = computed(
   () => new Map(printers.value.map((printer) => [printer.name, printer])),
 )
 const {
-  activeJobs,
   batchActions,
   canMove,
   counts,
   filtered,
-  hasFilters,
   maxPosition,
   search,
   selected,
@@ -118,25 +127,72 @@ const {
 const actionDisabled = computed(
   () => jobsBusy.value || jobsStatus.value !== 'ready',
 )
-const previewTitle = computed(() => {
-  const job = previewTarget.value
-  if (!job) {
-    return ''
+
+const stateOptions = ['all', ...queueStates] as const
+const empty = computed<JobEmptyContent>(() => {
+  if (!counts.value.all) {
+    return {
+      titleKey: jobs.value.length ? 'queueIdle' : 'queueEmpty',
+    }
   }
-  return previewAttempt.value
-    ? label('previewAttemptTitle', {
-        attempt: previewAttempt.value,
-        name: jobTitle(job),
-      })
-    : label('previewTitle', { name: jobTitle(job) })
+  if (!counts.value[stateFilter.value]) {
+    return {
+      action: { labelKey: 'showAllQueueStates', onClick: showAllStates },
+      titleKey: 'queueCategoryEmpty',
+    }
+  }
+  return {
+    action: { labelKey: 'clearQueueSearch', onClick: clearSearch },
+    titleKey: 'queueSearchEmpty',
+  }
 })
 
-/** 关联当前授权快照，显示可确认的网页来源。 */
-function resetFilters(): void {
-  search.value = ''
+/** 返回全部任务并将焦点移到生效的状态筛选项。 */
+async function showAllStates(): Promise<void> {
   stateFilter.value = 'all'
+  await nextTick()
+  focusState('all')
 }
 
+/** 聚焦指定状态标签。 */
+function focusState(state: (typeof stateOptions)[number]): void {
+  stateGroup.value?.$el
+    .querySelector<HTMLElement>(`[data-job-state-filter="${state}"]`)
+    ?.focus()
+}
+
+/** 用方向键切换相邻状态；激活按键由单选组件处理。 */
+function handleStateKeydown(event: KeyboardEvent): void {
+  if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') {
+    return
+  }
+  const target = event.target
+  if (!(target instanceof HTMLElement)) {
+    return
+  }
+  const index = stateOptions.findIndex(
+    (state) => state === target.dataset.jobStateFilter,
+  )
+  if (index < 0) {
+    return
+  }
+  event.preventDefault()
+  const offset = event.key === 'ArrowLeft' ? -1 : 1
+  const state =
+    stateOptions[(index + offset + stateOptions.length) % stateOptions.length]
+  if (state) {
+    stateFilter.value = state
+    focusState(state)
+  }
+}
+
+/** 清空搜索词并把焦点移回搜索框。 */
+async function clearSearch(): Promise<void> {
+  search.value = ''
+  await focusSearch()
+}
+
+/** 关联当前授权快照，显示可确认的网页来源。 */
 function sourceLabel(job: DesktopJob): string {
   return jobSourceLabel(job.source, info.value?.trusts)
 }
@@ -182,6 +238,11 @@ function requestBatchAction(action: JobAction): void {
 /** 清除选中后把焦点移回搜索框。 */
 async function clearSelection(): Promise<void> {
   selected.value = []
+  await focusSearch()
+}
+
+/** 将焦点移到搜索输入框。 */
+async function focusSearch(): Promise<void> {
   await nextTick()
   searchField.value?.querySelector('input')?.focus()
 }
@@ -193,11 +254,33 @@ async function reload(): Promise<void> {
   }
   refreshing.value = true
   try {
-    await Promise.all([refreshJobs(), run(() => refreshPrinters(true))])
+    await Promise.all([refreshQueue(), run(() => refreshPrinters(true))])
   } finally {
     refreshing.value = false
   }
 }
+/** 复用本页正在进行的队列刷新请求。 */
+function refreshQueue(): Promise<boolean> {
+  queueRefresh ??= refreshJobs().finally(() => {
+    queueRefresh = undefined
+  })
+  return queueRefresh
+}
+
+/** 在页面可见时补查队列，避免与本页刷新或任务操作重叠。 */
+function pollQueue(): void {
+  if (
+    document.hidden ||
+    queueRefresh ||
+    refreshing.value ||
+    jobsBusy.value ||
+    jobsStatus.value === 'loading'
+  ) {
+    return
+  }
+  void refreshQueue()
+}
+
 /** 打开任务详情，并记住关闭后应恢复焦点的入口。 */
 function openDetails(job: DesktopJob, trigger?: EventTarget | null): void {
   detailTrigger = trigger instanceof HTMLElement ? trigger : undefined
@@ -267,40 +350,6 @@ async function closeEdit(): Promise<void> {
     refreshButton.value?.$el.focus()
   }
 }
-/** 打开最新产物的预览弹层。 */
-function requestPreview(job: DesktopJob, trigger?: EventTarget | null): void {
-  previewTrigger = trigger instanceof HTMLElement ? trigger : undefined
-  previewAttempt.value = ''
-  previewLoad.value = () => loadJobPreview(job.id)
-  previewTarget.value = job
-}
-/** 从详情抽屉打开指定尝试的产物预览。 */
-function previewAttemptArtifact(attempt: {
-  attemptNumber: number
-  id: string
-}): void {
-  const job = detail.value
-  if (!job) {
-    return
-  }
-  previewAttempt.value = String(attempt.attemptNumber)
-  previewLoad.value = () => loadJobArtifact(job.id, attempt.id)
-  previewTrigger = undefined
-  previewTarget.value = job
-}
-/** 关闭预览并恢复焦点。 */
-async function closePreview(): Promise<void> {
-  previewTarget.value = undefined
-  previewAttempt.value = ''
-  const trigger = previewTrigger
-  previewTrigger = undefined
-  await nextTick()
-  if (trigger?.isConnected && !trigger.matches(':disabled')) {
-    trigger.focus()
-  } else {
-    refreshButton.value?.$el.focus()
-  }
-}
 /** 调整任务在队列中的位置。 */
 function requestReorder(job: DesktopJob, target: JobReorderTarget): void {
   if (actionDisabled.value) {
@@ -337,7 +386,7 @@ async function navigate(target: 'logs' | 'printers'): Promise<void> {
         : ''
   }
   if (target === 'logs' && job) {
-    await run(() => viewLogs(job.id))
+    await run(() => viewLogs({ search: job.id }))
     return
   }
   await run(() => dispatchMenuAction(target))
@@ -361,11 +410,18 @@ onMounted(() => {
   clockTimer = window.setInterval(() => {
     now.value = Date.now()
   }, 1000)
+  refreshTimer = window.setInterval(
+    () => void pollQueue(),
+    queueRefreshIntervalMs,
+  )
 })
 onBeforeUnmount(() => {
   clearJobDetail()
   if (clockTimer !== undefined) {
     window.clearInterval(clockTimer)
+  }
+  if (refreshTimer !== undefined) {
+    window.clearInterval(refreshTimer)
   }
 })
 /** 详情抽屉只接受进行中的任务。 */
@@ -374,97 +430,85 @@ function isQueueTarget(job: DesktopJob): boolean {
     job.status,
   )
 }
-
-const stateChips = computed(() => {
-  const states = ['all', 'waiting', 'running', 'paused'] as const
-  return states.map((state) => {
-    return {
-      count: counts.value[state],
-      key: state,
-      label: label(
-        state === 'all' ? 'queueStates.all' : `queueStates.${state}`,
-      ),
-    }
-  })
-})
-/** 点击状态摘要切换筛选；再次点击回到全部。 */
-function selectState(key: 'all' | QueueStateKey): void {
-  stateFilter.value = stateFilter.value === key ? 'all' : key
-}
-
-type QueueStateKey = (typeof queueStates)[number]
 </script>
 
 <template>
   <div class="min-w-0 text-ink">
     <div
-      :inert="Boolean(detail || editTarget || previewTarget)"
+      :inert="Boolean(detail || editTarget || preview)"
       class="grid min-w-0 gap-3"
     >
-      <header
-        class="flex flex-wrap items-center justify-end gap-2 text-xs text-ink-dim"
-      >
-        <span>
-          {{
-            jobsStatus === 'ready' && jobsUpdatedAt
-              ? label('lastUpdated', {
-                  time: new Date(jobsUpdatedAt).toLocaleTimeString(),
-                })
-              : label(jobsStatus === 'loading' ? 'loadingShort' : 'offlineSync')
-          }}
-        </span>
-        <t-button
-          ref="refreshButton"
-          variant="outline"
-          :loading="refreshing"
-          @click="reload"
-        >
-          {{ label(refreshing ? 'refreshing' : 'refresh') }}
-        </t-button>
+      <header class="flex flex-wrap items-center justify-between gap-3">
+        <client-heading :title="label('queue')" />
+        <div class="flex flex-wrap items-center gap-3 text-xs text-ink-dim">
+          <span class="tabular-nums">
+            {{
+              jobsStatus === 'ready' && jobsUpdatedAt
+                ? label('lastUpdated', {
+                    time: new Date(jobsUpdatedAt).toLocaleTimeString(),
+                  })
+                : label(
+                    jobsStatus === 'loading' ? 'loadingShort' : 'offlineSync',
+                  )
+            }}
+          </span>
+          <t-button
+            ref="refreshButton"
+            theme="default"
+            variant="outline"
+            :loading="refreshing"
+            @click="reload"
+          >
+            <template v-if="!refreshing" #icon>
+              <client-icon name="refresh" class="size-4" />
+            </template>
+            {{ label(refreshing ? 'refreshing' : 'refresh') }}
+          </t-button>
+        </div>
       </header>
 
-      <div
-        class="flex flex-wrap items-center gap-2"
-        role="group"
-        :aria-label="label('filters')"
-      >
-        <t-button
-          v-for="chip in stateChips"
-          :key="chip.key"
-          :aria-pressed="stateFilter === chip.key"
-          :data-job-metric="chip.key"
-          class="h-auto! justify-start! px-3! py-2! text-left aria-pressed:border-accent! aria-pressed:bg-accent-soft!"
-          :theme="chip.key === 'paused' && chip.count ? 'warning' : 'default'"
-          variant="outline"
-          @click="selectState(chip.key)"
-        >
-          <span class="grid gap-1">
-            <span class="text-xs">{{ chip.label }}</span>
-            <strong
-              v-if="jobsStatus === 'ready'"
-              class="text-xl leading-tight font-semibold tabular-nums"
-            >
-              {{ chip.count }}
-            </strong>
-            <t-loading v-else size="small" class="h-6 w-6!" />
-          </span>
-        </t-button>
-        <label ref="searchField" class="ml-auto w-56 min-w-0">
-          <span class="sr-only">{{ label('search') }}</span>
-          <t-input
-            v-model="search"
-            type="search"
-            :placeholder="label('search')"
-            clearable
-          >
-            <template #prefix-icon>
-              <client-icon name="search" class="size-3.5" />
-            </template>
-          </t-input>
-        </label>
-      </div>
-
       <t-card data-job-list class="min-w-0" :body-style="{ padding: '0' }">
+        <div
+          class="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-edge px-3 py-2"
+        >
+          <t-radio-group
+            ref="stateGroup"
+            v-model="stateFilter"
+            role="radiogroup"
+            name="queue-state"
+            variant="default-filled"
+            :aria-label="label('filters')"
+            @keydown="handleStateKeydown"
+          >
+            <t-radio-button
+              v-for="state in stateOptions"
+              :key="state"
+              class="focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+              :data-job-state-filter="state"
+              :value="state"
+            >
+              <span class="inline-flex items-center gap-1.5">
+                {{ label(`queueStates.${state}`) }}
+                <span v-if="jobsStatus === 'ready'" class="tabular-nums">
+                  {{ counts[state] }}
+                </span>
+              </span>
+            </t-radio-button>
+          </t-radio-group>
+          <label ref="searchField" class="ms-auto w-60 max-w-full min-w-0">
+            <span class="sr-only">{{ label('search') }}</span>
+            <t-input
+              v-model="search"
+              type="search"
+              :placeholder="label('search')"
+              clearable
+            >
+              <template #prefix-icon>
+                <client-icon name="search" class="size-3.5" />
+              </template>
+            </t-input>
+          </label>
+        </div>
         <section
           v-if="selectedJobs.length"
           :aria-label="label('batchToolbar')"
@@ -545,16 +589,12 @@ type QueueStateKey = (typeof queueStates)[number]
           v-model:selected="selected"
           :device="device"
           :duration="duration"
-          :has-filters="hasFilters"
-          :has-jobs="activeJobs.length > 0"
+          :empty="empty"
           :max-position="maxPosition"
           :printer-label="printerLabel"
-          :refreshing="refreshing"
           :rows="filtered"
           :source-label="sourceLabel"
           :status="jobsStatus"
-          @refresh="reload"
-          @reset-filters="resetFilters"
         />
       </t-card>
     </div>
@@ -570,13 +610,14 @@ type QueueStateKey = (typeof queueStates)[number]
       :printers-ready="printersStatus === 'ready'"
       :source-label="detail ? sourceLabel(detail) : ''"
       :stale="jobsStatus !== 'ready'"
-      :title="detail ? jobTitle(detail) : ''"
-      @action="requestAction"
+      @action="(action, job) => requestAction(action, job)"
       @close="closeDetails"
       @edit="requestEdit"
       @navigate="navigate"
-      @preview="previewAttemptArtifact"
-      @refresh-printers="run(() => refreshPrinters(true))"
+      @preview="
+        (attempt, trigger) =>
+          detail && previewAttemptArtifact(detail, attempt, trigger)
+      "
     />
 
     <job-edit-dialog
@@ -592,10 +633,10 @@ type QueueStateKey = (typeof queueStates)[number]
     />
 
     <job-preview-dialog
-      v-if="previewTarget"
-      :key="`${previewTarget.id}-${previewAttempt}`"
-      :load="previewLoad"
-      :title="previewTitle"
+      v-if="preview"
+      :key="preview.key"
+      :load="preview.load"
+      :title="preview.title"
       @close="closePreview"
     />
   </div>

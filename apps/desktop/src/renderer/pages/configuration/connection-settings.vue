@@ -34,8 +34,11 @@ const props = defineProps<{
     | 'configuring'
     | 'info'
     | 'originInput'
+    | 'reconnectService'
+    | 'run'
     | 'savedConfig'
     | 'selectTlsFile'
+    | 'serviceIssue'
     | 'serviceStatus'
     | 'testListener'
   >
@@ -45,8 +48,11 @@ const {
   configuring,
   info,
   originInput,
+  reconnectService,
+  run,
   savedConfig,
   selectTlsFile,
+  serviceIssue,
   serviceStatus,
   testListener,
 } = props.workspace
@@ -445,7 +451,26 @@ async function removeOrigin(origin: string): Promise<void> {
   </client-hint>
   <template v-else>
     <settings-section :title="trans('client.configuration.activeConnection')">
-      <settings-item :label="trans('client.configuration.listenerStatus')">
+      <template #actions>
+        <t-button
+          v-if="serviceStatus !== 'running'"
+          :disabled="serviceStatus === 'loading'"
+          variant="outline"
+          @click="run(reconnectService)"
+        >
+          {{ trans('client.menu.reconnect') }}
+        </t-button>
+      </template>
+      <settings-item
+        :label="trans('client.configuration.listenerStatus')"
+        :error="
+          serviceIssue === 'address-in-use'
+            ? trans('client.connection.addressInUse', {
+                port: String(savedConfig.port),
+              })
+            : undefined
+        "
+      >
         <client-badge :tone="serviceStatus === 'running' ? 'success' : ''">
           {{ trans(statusLabel) }}
         </client-badge>

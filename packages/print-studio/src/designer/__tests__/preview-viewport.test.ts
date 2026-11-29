@@ -1,6 +1,6 @@
 import { mount } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
-import { defineComponent, h, ref } from 'vue'
+import { defineComponent, h, nextTick, ref } from 'vue'
 
 // @vitest-environment jsdom
 import { registerBuiltinElements } from '@/elements'
@@ -13,13 +13,19 @@ vi.mock('@/styles/scrollbar.css?raw', () => {
   return { default: '::-webkit-scrollbar-thumb { background: #4d4d4d; }' }
 })
 
-function mountViewport() {
+const printPages =
+  '<section data-print-page style="width:210mm;height:297mm">First</section><section data-print-page style="width:148mm;height:210mm">Second</section>'
+
+function mountViewport(
+  html = printPages,
+  onEscape?: (event: KeyboardEvent) => void,
+) {
   let viewport!: ReturnType<typeof usePreviewViewport>
   const wrapper = mount(
     defineComponent({
       setup() {
         const frame = ref<HTMLIFrameElement | null>(null)
-        viewport = usePreviewViewport(frame)
+        viewport = usePreviewViewport(frame, onEscape)
         return () => h('iframe', { ref: frame })
       },
     }),
@@ -34,8 +40,7 @@ function mountViewport() {
     throw new Error('Missing frame window')
   }
   vi.spyOn(document.defaultView, 'scrollBy').mockImplementation(() => {})
-  document.body.innerHTML =
-    '<section data-print-page style="width:210mm;height:297mm">First</section><section data-print-page style="width:148mm;height:210mm">Second</section>'
+  document.body.innerHTML = html
   Object.defineProperty(document.documentElement, 'clientWidth', { value: 900 })
   Object.defineProperty(document.documentElement, 'clientHeight', {
     value: 700,
@@ -45,6 +50,80 @@ function mountViewport() {
 }
 
 describe('preview viewport', () => {
+  it('uses physical sheets for navigation and keeps their resource policy in thumbnails', () => {
+    const html =
+      '<main data-print-sheet style="width:100mm;height:150mm">' +
+      printPages +
+      '</main>'
+    const { document, viewport, wrapper } = mountViewport(html)
+    try {
+      const policy = document.createElement('meta')
+      policy.httpEquiv = 'Content-Security-Policy'
+      policy.content = "default-src 'none'"
+      document.head.prepend(policy)
+      viewport.onFrameLoad()
+      expect(viewport.pages.value).toEqual([
+        {
+          height: 150,
+          thumbnail: expect.stringContaining(policy.outerHTML),
+          width: 100,
+        },
+      ])
+      expect(viewport.pages.value[0].thumbnail).toContain(
+        'data-preview-thumbnail',
+      )
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
+  it.each([
+    '<p>Preview</p>',
+    '<main data-print-sheet style="width:210mm"></main>',
+  ])(
+    'displays HTML without page navigation when dimensions are missing (%s)',
+    (html) => {
+      const { document, viewport, wrapper } = mountViewport(html)
+      try {
+        expect(viewport.ready.value).toBe(true)
+        expect(viewport.pages.value).toEqual([])
+        expect(document.head.querySelector('style')).toBeNull()
+      } finally {
+        wrapper.unmount()
+      }
+    },
+  )
+
+  it('forwards only unmodified Escape from the iframe until the preview is reset', async () => {
+    const onEscape = vi.fn()
+    const { document, viewport, wrapper } = mountViewport(printPages, onEscape)
+    try {
+      await nextTick()
+      document.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Escape', shiftKey: true }),
+      )
+      document.dispatchEvent(
+        new KeyboardEvent('keydown', { isComposing: true, key: 'Escape' }),
+      )
+      const prevented = new KeyboardEvent('keydown', {
+        cancelable: true,
+        key: 'Escape',
+      })
+      prevented.preventDefault()
+      document.dispatchEvent(prevented)
+      const escape = new KeyboardEvent('keydown', { key: 'Escape' })
+      document.dispatchEvent(escape)
+      expect(onEscape).toHaveBeenCalledExactlyOnceWith(escape)
+      viewport.reset()
+      document.dispatchEvent(escape)
+      await nextTick()
+      document.dispatchEvent(escape)
+      expect(onEscape).toHaveBeenCalledTimes(1)
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
   it('scrolls only the preview window when navigating pages', () => {
     const { document, viewport, wrapper } = mountViewport()
     try {
@@ -62,6 +141,37 @@ describe('preview viewport', () => {
         behavior: 'instant',
         top: 420,
       })
+      expect(viewport.currentPage.value).toBe(2)
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
+  it('keeps an explicitly selected page when scrolling to it reaches the bottom', () => {
+    const { document, viewport, wrapper } = mountViewport()
+    try {
+      const target = document.defaultView
+      if (!target) {
+        throw new Error('Missing frame window')
+      }
+      const scrollingElement = {
+        clientHeight: 700,
+        scrollHeight: 900,
+        scrollTop: 0,
+      }
+      Object.defineProperty(document, 'scrollingElement', {
+        value: scrollingElement,
+      })
+      vi.mocked(target.scrollBy).mockImplementation(() => {
+        scrollingElement.scrollTop = 200
+      })
+
+      viewport.selectPage(1)
+      target.dispatchEvent(new Event('scroll'))
+      expect(viewport.currentPage.value).toBe(1)
+
+      scrollingElement.scrollTop = 199
+      target.dispatchEvent(new Event('scroll'))
       expect(viewport.currentPage.value).toBe(2)
     } finally {
       wrapper.unmount()

@@ -52,7 +52,7 @@ export function useWorkspacePrinting(
   const quickPrintSubmittedId = ref('')
   let disposed = false
 
-  /** 使用已验证的当前打印机提交测试页。 */
+  /** 使用默认打印参数向已验证的当前打印机静默提交测试页。 */
   async function submitTestPage(): Promise<void> {
     const printerName = printers.selectedPrinter.value
     if (!printers.hasPrinter(printerName)) {
@@ -64,6 +64,7 @@ export function useWorkspacePrinting(
         document: createTestDocument(),
         idempotencyKey: uuidv7(),
         input: {},
+        options: { mode: 'silent' },
         printerName,
       }),
     )

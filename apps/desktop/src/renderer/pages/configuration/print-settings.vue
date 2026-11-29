@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { Input as TInput } from 'tdesign-vue-next'
-import { onMounted, reactive, ref, useId, watch } from 'vue'
+import { computed, onMounted, reactive, ref, useId, watch } from 'vue'
+
+import type { SilentPrinterPolicy } from '@/shared/preferences'
 
 import {
   SettingsItem,
@@ -19,14 +21,60 @@ import { useInteraction } from '../../services/interaction'
 const props = defineProps<{
   workspace: Pick<
     ReturnType<typeof useDesktopWorkspace>,
-    'loadPrintSettings' | 'printSettings' | 'run' | 'savePrintSettings'
+    | 'loadPrinterSettings'
+    | 'loadPrintSettings'
+    | 'printers'
+    | 'printerSettings'
+    | 'printerSettingsPending'
+    | 'printersStatus'
+    | 'printSettings'
+    | 'run'
+    | 'savePrinterSettings'
+    | 'savePrintSettings'
   >
 }>()
-const { loadPrintSettings, printSettings, run, savePrintSettings } =
-  props.workspace
+const {
+  loadPrinterSettings,
+  loadPrintSettings,
+  printers,
+  printerSettings,
+  printerSettingsPending,
+  printersStatus,
+  printSettings,
+  run,
+  savePrinterSettings,
+  savePrintSettings,
+} = props.workspace
 const { message } = useInteraction()
 const loading = ref(true)
 const id = useId()
+const choosingDevice = ref(false)
+const silentMode = computed(() =>
+  choosingDevice.value
+    ? 'specified'
+    : printerSettings.value?.silentPrinter.mode,
+)
+const specifiedPrinter = computed(() => {
+  const policy = printerSettings.value?.silentPrinter
+  return policy?.mode === 'specified' ? policy.printerName : undefined
+})
+const deviceOptions = computed(() => {
+  const available = printers.value.map((printer) => {
+    return { label: printer.displayName || printer.name, value: printer.name }
+  })
+  const name = specifiedPrinter.value
+  if (name && !available.some((printer) => printer.value === name)) {
+    return [
+      {
+        disabled: true,
+        label: trans('client.printSettings.silentDeviceUnavailable', { name }),
+        value: name,
+      },
+      ...available,
+    ]
+  }
+  return available
+})
 const timeouts = {
   renderTimeoutMs: 'renderTimeout',
   submitTimeoutMs: 'submitTimeout',
@@ -57,7 +105,7 @@ watch(
 async function reload(): Promise<void> {
   loading.value = true
   try {
-    await run(loadPrintSettings)
+    await Promise.all([run(loadPrintSettings), run(loadPrinterSettings)])
   } finally {
     loading.value = false
   }
@@ -105,6 +153,35 @@ async function applyPolicy(value: unknown): Promise<void> {
   }
 }
 
+/** 保存完整策略，指定模式须等用户选定打印机。 */
+async function applySilentPolicy(value: SilentPrinterPolicy): Promise<void> {
+  try {
+    await savePrinterSettings({ kind: 'silentPrinter', value })
+    choosingDevice.value = false
+  } catch {
+    await message.error(trans('client.printSettings.saveFailed'))
+  }
+}
+
+/** 选择静默打印模式。 */
+function chooseSilentMode(value: unknown): void {
+  if (value === 'specified') {
+    choosingDevice.value = true
+  } else if (value === 'default' || value === 'last') {
+    choosingDevice.value = false
+    if (value !== printerSettings.value?.silentPrinter.mode) {
+      void applySilentPolicy({ mode: value })
+    }
+  }
+}
+
+/** 在列表中选择静默打印的固定设备。 */
+function chooseSilentDevice(value: unknown): void {
+  if (typeof value === 'string' && value !== specifiedPrinter.value) {
+    void applySilentPolicy({ mode: 'specified', printerName: value })
+  }
+}
+
 /** 回车提交当前超时草稿，不触发外层表单。 */
 function applyTimeoutOnEnter(field: TimeoutField, event: KeyboardEvent): void {
   event.preventDefault()
@@ -115,7 +192,7 @@ function applyTimeoutOnEnter(field: TimeoutField, event: KeyboardEvent): void {
 <template>
   <settings-section :title="trans('client.printSettings.title')">
     <settings-load-state
-      :ready="!!printSettings"
+      :ready="!!printSettings && !!printerSettings"
       :loading="loading"
       @retry="reload"
     >
@@ -168,6 +245,63 @@ function applyTimeoutOnEnter(field: TimeoutField, event: KeyboardEvent): void {
               },
             ]"
             @change="applyPolicy"
+          />
+        </div>
+      </settings-item>
+      <settings-item
+        v-slot="{ labelId, descriptionIds }"
+        :label="trans('client.printSettings.silentPrinter')"
+        :description="trans('client.printSettings.silentPrinterHint')"
+      >
+        <div class="w-60 max-w-full">
+          <t-select
+            v-input-attributes="{
+              'aria-labelledby': labelId,
+              'aria-describedby': descriptionIds,
+            }"
+            :value="silentMode"
+            :disabled="printerSettingsPending"
+            :options="[
+              {
+                label: trans('client.printSettings.silentDefault'),
+                value: 'default',
+              },
+              {
+                label: trans('client.printSettings.silentLast'),
+                value: 'last',
+              },
+              {
+                label: trans('client.printSettings.silentSpecified'),
+                value: 'specified',
+              },
+            ]"
+            @change="chooseSilentMode"
+          />
+        </div>
+      </settings-item>
+      <settings-item
+        v-if="silentMode === 'specified'"
+        :control-id="`${id}-silent-device`"
+        :label="trans('client.printSettings.silentDevice')"
+      >
+        <div class="w-60 max-w-full">
+          <t-select
+            v-input-attributes="{ id: `${id}-silent-device` }"
+            :value="specifiedPrinter"
+            :disabled="
+              printerSettingsPending ||
+              printersStatus !== 'ready' ||
+              !printers.length
+            "
+            :options="deviceOptions"
+            :placeholder="
+              trans(
+                printersStatus === 'ready' && !printers.length
+                  ? 'client.selection.empty'
+                  : 'client.printers.select',
+              )
+            "
+            @change="chooseSilentDevice"
           />
         </div>
       </settings-item>

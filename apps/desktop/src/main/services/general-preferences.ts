@@ -3,6 +3,8 @@ import type {
   LoggingPreferences,
 } from '@/shared/preferences'
 
+import { isLogRetentionDays } from '@/shared/preferences'
+
 /** 应用常规偏好，并将持久化与系统状态保持一致。 */
 export function createGeneralPreferences(options: {
   logging: {
@@ -72,6 +74,8 @@ export function createGeneralPreferences(options: {
         if (previous.enabled !== value) {
           updateLogging({ ...previous, enabled: value })
         }
+      } else if (kind === 'logRetentionDays' && isLogRetentionDays(value)) {
+        updateLogging({ ...logging.settings(), retentionDays: value })
       } else if (kind === 'logDirectory' && typeof value === 'string') {
         const previous = logging.settings()
         if (!previous.enabled) {

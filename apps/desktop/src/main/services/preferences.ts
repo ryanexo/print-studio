@@ -10,22 +10,13 @@ import {
   isPrintPreferences,
 } from '@/shared/preferences'
 
-/** 保存于偏好存储的桌面配置。 */
-export interface StoredPreferences {
-  logging?: LoggingPreferences
-  print?: PrintPreferences
-  theme?: DesktopThemeMode
-  trayEnabled?: boolean
-}
+import type { PreferenceRepository } from '../core/settings'
 
 /** 管理持久化的桌面偏好并发布已提交的主题更改。 */
 export function createPreferenceService(options: {
   onError(error: unknown): void
   publish(theme: DesktopThemeMode): void
-  store: {
-    load(): StoredPreferences | undefined
-    save(patch: StoredPreferences): void
-  }
+  store: PreferenceRepository
 }) {
   const stored = options.store.load()
   let theme = stored?.theme

@@ -16,6 +16,7 @@ import type { PreparedPrint } from '../core/queue'
 import type { createIpcManager } from './ipc-manager'
 import type { createWindowManager } from './window-manager'
 
+import { previewPrinter } from '../core/printers'
 import { PrintCanceledError, PrintPageSelectionError } from '../core/queue'
 
 /** 用户确认的打印请求及对应版面。 */
@@ -376,12 +377,11 @@ export function createPrintPreview<
     value: TemplatePrintInput,
     parentId: string,
     submit: (request: PrintRequest, prepared: Prepared) => PrintJob,
+    resolveDefault: (printers: readonly PrinterInfo[]) => null | string,
   ): Promise<null | PrintJob> {
     const printers = await requireExecutor().listPrinters()
     const printerName =
-      printers.find((printer) => printer.isDefault)?.name ??
-      printers[0]?.name ??
-      'unresolved'
+      previewPrinter(printers, resolveDefault(printers))?.name ?? 'unresolved'
     const request = parsePrintRequest({
       copies: 1,
       document: value.document,

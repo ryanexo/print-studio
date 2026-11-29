@@ -20,6 +20,6 @@
 
 直接内容的 `type` 为 `html` 或 `pdf`，`data` 是 Base64 编码的 UTF-8 HTML 或原始 PDF。打印参数复用宿主的 `PrintSettings`，支持预览或静默、纸型、方向、双面、灰度、页码和缩放。宿主根据当前队列限制校验份数和页面数。任务以信任记录隔离，同一主体以相同去重键和原始请求再次提交时，返回已接收任务的当前快照，即使桌面端已修改打印参数。任务已被历史淘汰时，同键提交仍可返回已保存的收据。
 
-预览模式在桌面客户端的模态打印窗口中设置参数并确认；用户修改的打印机、份数和参数写回同一任务，关闭窗口则取消任务。模板和数据使用 HTML 预览并直接交给系统打印；输出 PDF 时可选择系统 PDF 虚拟打印机。静默模式不打开打印窗口。
+预览模式在桌面客户端的模态打印窗口中设置参数并确认；用户修改的打印机、份数和参数写回同一任务，关闭窗口则取消任务。模板和数据使用 HTML 预览并直接交给系统打印；输出 PDF 时可选择系统 PDF 虚拟打印机。网页提交提供 `printerId` 时，优先使用该设备。省略时，预览优先预选客户端默认打印机，静默打印按客户端的设备设置选择。静默目标不可用或未设置时，客户端会在存在可用设备的情况下请求用户为本次选择。用户取消时提交返回 `PRINTER_SELECTION_CANCELLED`。无可用设备或显式指定的 `printerId` 不可用时返回 `PRINTER_UNAVAILABLE`。
 
 主要错误码包括 `CONNECT_FAILED`、`AUTHENTICATION_REQUIRED`、`AUTHENTICATION_FAILED`、`PAIRING_CODE_REQUIRED`、`PAIRING_INVALID`、`PRINTER_UNAVAILABLE`、`PRINTER_SELECTION_CANCELLED`、`INVALID_PARAMS`、`MESSAGE_TOO_LARGE`、`IDEMPOTENCY_CONFLICT`、`QUEUE_FULL`、`JOB_NOT_FOUND`、`JOB_NOT_CANCELLABLE`。可重试的语义：`PAIRING_CODE_REQUIRED` 携带有效配对码重发即可；`PAIRING_INVALID` 需在桌面重新生成配对码后再试；`QUEUE_FULL` 可稍后重试；`IDEMPOTENCY_CONFLICT` 不可重试，须换新的去重键。模板不支持时，队列记录失败及诊断。终态 `submitted` 表示系统队列已接收。

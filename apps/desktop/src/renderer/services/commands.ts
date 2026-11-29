@@ -5,6 +5,7 @@ import { trans } from '../locales/runtime'
 /** 工作区可执行的页面、操作和界面命令。 */
 export type WorkspaceCommandId =
   | 'about'
+  | 'connection-settings'
   | 'devtools'
   | 'job-issues'
   | 'overview'
@@ -81,6 +82,12 @@ export const workspaceCommands: WorkspaceCommand[] = [
     id: 'configuration',
     label: 'client.configuration.title',
     navigation: true,
+  },
+  {
+    group: 'system',
+    icon: 'settings',
+    id: 'connection-settings',
+    label: 'client.configuration.connectionTitle',
   },
   {
     group: 'workspace',

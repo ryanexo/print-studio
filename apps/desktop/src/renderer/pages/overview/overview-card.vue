@@ -1,6 +1,7 @@
 <script setup lang="ts">
-/** 统一工作台卡片的标题和操作区；整块脚注操作可去除内边距。 */
+/** 统一工作台卡片的标题和操作区；整块内容或脚注操作可去除内边距。 */
 defineProps<{
+  flushBody?: boolean
   flushFooter?: boolean
   title: string
   titleId: string
@@ -11,6 +12,7 @@ defineProps<{
   <t-card
     class="overview-card min-w-0"
     :class="{
+      'overview-card--flush-body': flushBody,
       'overview-card--flush-footer': flushFooter,
     }"
     role="region"
@@ -65,6 +67,10 @@ defineProps<{
   padding: var(--spacing-client-inset-y-m) var(--spacing-client-inset-x-l);
   background: var(--color-panel-2);
   border-block-start: 1px solid var(--color-edge);
+}
+
+.overview-card--flush-body :deep(.t-card__body) {
+  padding: 0;
 }
 
 .overview-card--flush-footer :deep(.t-card__footer) {

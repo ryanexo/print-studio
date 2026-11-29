@@ -55,8 +55,13 @@ function setup() {
     },
   } as DesktopIpcScope
   registerPrintingIpc(scope, {
-    executor,
     printerSelection: { complete: vi.fn(), current: vi.fn(() => null) },
+    printerSettings: {
+      current: vi.fn(),
+      listPrinters: executor.listPrinters,
+      resolveDefault: vi.fn(),
+      set: vi.fn(),
+    },
     printPreview: { open: vi.fn(async () => null) },
     queue,
   })

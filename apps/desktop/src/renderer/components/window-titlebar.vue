@@ -5,6 +5,7 @@ import ClientIcon from './client-icon.vue'
 const props = withDefaults(
   defineProps<{
     compact?: boolean
+    draggable?: boolean
     mac?: boolean
     maximizable?: boolean
     maximized?: boolean
@@ -12,6 +13,7 @@ const props = withDefaults(
   }>(),
   {
     compact: false,
+    draggable: true,
     mac: false,
     maximizable: true,
     maximized: false,
@@ -29,11 +31,12 @@ function maximize(): void {
 
 <template>
   <header
-    class="window-titlebar flex flex-none items-center justify-between text-ink select-none [-webkit-app-region:drag]"
+    class="window-titlebar flex flex-none items-center justify-between text-ink select-none"
     :class="[
       compact
         ? 'h-10.5 w-full border-0 bg-transparent'
         : 'h-12 border-b border-edge bg-panel',
+      draggable ? '[-webkit-app-region:drag]' : '[-webkit-app-region:no-drag]',
       { 'flex-row-reverse': mac },
     ]"
     @dblclick="maximize"

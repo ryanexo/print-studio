@@ -10,11 +10,9 @@ import type {
 } from '@/shared/contracts'
 
 import type { createJobQueue } from '../../core/queue'
-import type {
-  createElectronExecutor,
-  ElectronPreparedPrint,
-} from '../../infrastructure/executor/electron-executor'
+import type { ElectronPreparedPrint } from '../../infrastructure/executor/electron-executor'
 import type { createPrinterSelection } from '../../services/printer-selection'
+import type { createPrinterSettings } from '../../services/printer-settings'
 import type { DesktopIpcScope } from '../ipc-manager'
 import type { createPrintPreview } from '../print-preview'
 
@@ -34,10 +32,13 @@ const statisticsGroups: readonly JobStatisticsGroup[] = [
 export function registerPrintingIpc(
   { handle }: DesktopIpcScope,
   options: {
-    executor: Pick<ReturnType<typeof createElectronExecutor>, 'listPrinters'>
     printerSelection: Pick<
       ReturnType<typeof createPrinterSelection>,
       'complete' | 'current'
+    >
+    printerSettings: Pick<
+      ReturnType<typeof createPrinterSettings>,
+      'current' | 'listPrinters' | 'resolveDefault' | 'set'
     >
     printPreview: Pick<
       ReturnType<typeof createPrintPreview<ElectronPreparedPrint>>,
@@ -63,7 +64,7 @@ export function registerPrintingIpc(
   value: unknown,
   parentId: string,
 ) => Promise<import('@/shared/contracts').PrintJob | null> {
-  const { executor, queue } = options
+  const { printerSettings, queue } = options
   function openPrint(value: unknown, parentId: string) {
     if (typeof value !== 'object' || value === null || Array.isArray(value)) {
       throw new Error('Invalid template print input')
@@ -89,10 +90,15 @@ export function registerPrintingIpc(
       { document: request.document, input: request.input },
       parentId,
       (selected, prepared) => queue.submitReviewed(OWNER, selected, prepared),
+      printerSettings.resolveDefault,
     )
   }
   handle('print:open', (value) => openPrint(value, 'main'))
-  handle('printers:list', (refresh) => executor.listPrinters(refresh === true))
+  handle('printers:list', (refresh) =>
+    printerSettings.listPrinters(refresh === true),
+  )
+  handle('printers:settings', options.printerSettings.current)
+  handle('printers:set-settings', options.printerSettings.set)
   handle('printers:selection', options.printerSelection.current)
   handle('printers:selection:complete', (value) => {
     if (

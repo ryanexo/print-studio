@@ -41,7 +41,7 @@ export function usePrintPreview(
   }
 
   function resetToSample(): void {
-    input.reset(source.getSampleInput())
+    input.reset(source.getSampleInput?.() ?? {})
   }
 
   function printFrame(): void {
@@ -55,7 +55,7 @@ export function usePrintPreview(
     }
     const target = frameRef.value?.contentWindow
     if (target) {
-      source.print(target)
+      source.print?.(target)
     }
   }
 
@@ -102,7 +102,7 @@ export function usePrintPreview(
       if (!request) {
         return
       }
-      input.reset(request.previewInput ?? source.getSampleInput())
+      input.reset(request.previewInput ?? source.getSampleInput?.() ?? {})
       clearTimeout(timer)
       inputPending.value = false
       dataPanelOpen.value = false

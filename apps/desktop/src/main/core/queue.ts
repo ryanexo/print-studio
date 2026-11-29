@@ -121,6 +121,8 @@ export function createJobQueue<Prepared extends PreparedPrint>(
     limits?: Partial<PrintLimits>
     onChange?: (owner: string) => void
     onError?: (error: unknown) => void
+    /** 系统确认接收任务后通知订阅方。 */
+    onSubmitted?: (printerName: string) => void
     /** 终态任务的内容与记录保留策略。 */
     retention?: Partial<JobRetention>
     /** `block` 遇到渲染警告时停止打印，`allow` 记录警告后继续提交。 */
@@ -1063,6 +1065,11 @@ export function createJobQueue<Prepared extends PreparedPrint>(
           await executor.submit(prepared, request)
           if (!abandoned) {
             update(stored, { status: 'submitted' })
+            try {
+              options.onSubmitted?.(request.printerName)
+            } catch (error) {
+              onError(error)
+            }
           }
         } catch (error) {
           if (abandoned) {

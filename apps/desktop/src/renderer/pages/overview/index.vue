@@ -1,16 +1,15 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref } from 'vue'
+import { computed, ref } from 'vue'
 
 import type { DesktopJob } from '@/shared/contracts'
 
 import ClientEmptyValue from '@/renderer/components/client-empty-value.vue'
-import ClientHeading from '@/renderer/components/client-heading.vue'
 import ClientIcon from '@/renderer/components/client-icon.vue'
 import { trans } from '@/renderer/locales/runtime'
 
 import type { useDesktopWorkspace } from '../../composables/use-desktop-workspace'
 
-import { useInteraction } from '../../services/interaction'
+import { useCopyServiceAddress } from '../../composables/use-copy-service-address'
 import {
   executionSeconds,
   isRunning,
@@ -36,6 +35,7 @@ const props = defineProps<{
       | 'openJob'
       | 'pairingApproval'
       | 'printers'
+      | 'printerSettings'
       | 'printersStatus'
       | 'reconnectService'
       | 'refreshJobs'
@@ -53,6 +53,7 @@ const {
   openJob,
   pairingApproval,
   printers,
+  printerSettings,
   printersStatus,
   reconnectService,
   refreshJobs,
@@ -83,11 +84,10 @@ const printerIssues = computed(
     ).length,
 )
 const defaultPrinter = computed(() => {
-  const printer = printers.value.find((item) => item.isDefault)
+  const name = printerSettings.value?.defaultPrinter
+  const printer = printers.value.find((item) => item.name === name)
   return (
-    printer?.displayName ||
-    printer?.name ||
-    trans('client.overview.noDefaultPrinter')
+    printer?.displayName || name || trans('client.overview.noDefaultPrinter')
   )
 })
 const serviceLabels = {
@@ -148,31 +148,7 @@ function formatDuration(seconds: number): string {
       })
 }
 
-const copied = ref(false)
-let copiedTimer: ReturnType<typeof setTimeout> | undefined
-
-/** 复制服务地址到剪贴板；失败时按工作区消息提示后续做法。 */
-async function copyAddress(): Promise<void> {
-  const url = info.value?.url
-  if (!url) {
-    return
-  }
-  try {
-    await navigator.clipboard.writeText(url)
-  } catch {
-    useInteraction().message.warning(trans('client.overview.copyFailed'))
-    return
-  }
-  copied.value = true
-  clearTimeout(copiedTimer)
-  copiedTimer = setTimeout(() => {
-    copied.value = false
-  }, 1500)
-}
-
-onBeforeUnmount(() => {
-  clearTimeout(copiedTimer)
-})
+const { copied, copyAddress } = useCopyServiceAddress(() => info.value?.url)
 
 /** 打开对应的工作区管理页。 */
 function navigate(action: Parameters<typeof dispatchMenuAction>[0]): void {
@@ -337,8 +313,8 @@ function openRecentJob(job: DesktopJob): void {
             <t-tooltip
               :content="
                 copied
-                  ? trans('client.overview.copied')
-                  : trans('client.overview.copyAddress')
+                  ? trans('client.connection.copied')
+                  : trans('client.connection.copyAddress')
               "
             >
               <t-button
@@ -347,7 +323,7 @@ function openRecentJob(job: DesktopJob): void {
                 shape="square"
                 size="small"
                 variant="outline"
-                :aria-label="trans('client.overview.copyAddress')"
+                :aria-label="trans('client.connection.copyAddress')"
                 @click="copyAddress"
               >
                 <template #icon>
@@ -359,7 +335,7 @@ function openRecentJob(job: DesktopJob): void {
               </t-button>
             </t-tooltip>
             <span aria-live="polite" class="sr-only">
-              {{ copied ? trans('client.overview.copied') : '' }}
+              {{ copied ? trans('client.connection.copied') : '' }}
             </span>
           </div>
           <div v-else class="flex min-w-0 flex-wrap items-center gap-2">
@@ -429,27 +405,26 @@ function openRecentJob(job: DesktopJob): void {
           }}
         </p>
         <template #footer>
-          <div
-            class="flex min-h-11 w-full cursor-pointer items-center justify-center gap-1.5 text-ink-placeholder text-client-body-sm hover:bg-surface-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
+          <t-button
+            block
+            class="min-h-11 rounded-none"
+            variant="text"
             :aria-busy="refreshingDevices"
-            :aria-disabled="refreshingDevices"
-            role="button"
-            tabindex="0"
+            :loading="refreshingDevices"
             @click="refreshCard('printers')"
-            @keydown.enter.prevent="refreshCard('printers')"
-            @keydown.space.prevent
-            @keyup.space.prevent="refreshCard('printers')"
           >
-            <t-loading v-if="refreshingDevices" size="small" />
-            <client-icon v-else class="size-4" name="refresh" />
+            <template v-if="!refreshingDevices" #icon>
+              <client-icon class="size-4" name="refresh" />
+            </template>
             {{ trans('client.printers.refresh') }}
-          </div>
+          </t-button>
         </template>
       </overview-card>
 
       <overview-card
         :title="trans('client.jobs.queue')"
         title-id="overview-queue"
+        flush-footer
       >
         <template #actions>
           <overview-link @click="navigate('queue')">
@@ -502,87 +477,88 @@ function openRecentJob(job: DesktopJob): void {
           }}
         </p>
         <template #footer>
-          <div
+          <t-button
             v-if="jobsStatus !== 'ready'"
-            class="flex min-w-0 flex-wrap items-center gap-2"
+            block
+            class="min-h-11 rounded-none"
+            role="button"
+            variant="text"
+            :aria-busy="refreshingJobs"
+            :loading="refreshingJobs"
+            @click="refreshCard('jobs')"
           >
-            <t-button
-              :loading="refreshingJobs"
-              size="small"
-              variant="outline"
-              @click="refreshCard('jobs')"
-            >
-              <template #icon>
-                <client-icon class="size-3.5" name="refresh" />
-              </template>
-              {{ trans('client.jobs.refresh') }}
-            </t-button>
-          </div>
-          <div v-else class="flex min-w-0 flex-wrap items-center gap-2">
-            <overview-link
-              v-if="jobCounts.issues"
-              @click="navigate('job-issues')"
-            >
-              {{ trans('client.overview.viewIssues') }}
-            </overview-link>
-            <span
-              v-else-if="jobCounts.active"
-              class="inline-flex flex-1 items-center justify-center gap-1.5 text-ink-placeholder text-client-body-sm"
-            >
-              <client-icon class="size-4" name="print" />
-              {{
-                trans('client.overview.queueActive', {
-                  count: String(jobCounts.active),
-                })
-              }}
-            </span>
-            <span
-              v-else
-              class="inline-flex flex-1 items-center justify-center gap-1.5 text-ink-placeholder text-client-body-sm"
-            >
-              <client-icon class="size-4" name="print" />
-              {{ trans('client.overview.queueIdle') }}
-            </span>
+            <template v-if="!refreshingJobs" #icon>
+              <client-icon class="size-4" name="refresh" />
+            </template>
+            {{ trans('client.jobs.refresh') }}
+          </t-button>
+          <t-button
+            v-else-if="jobCounts.issues"
+            block
+            class="min-h-11 rounded-none"
+            theme="primary"
+            variant="text"
+            @click="navigate('job-issues')"
+          >
+            <template #icon>
+              <client-icon class="size-4" name="chevron" />
+            </template>
+            {{ trans('client.overview.viewIssues') }}
+          </t-button>
+          <div
+            v-else
+            class="flex min-h-11 w-full items-center justify-center gap-1.5 text-ink-placeholder text-client-body-sm"
+          >
+            <client-icon class="size-4" name="print" />
+            {{
+              jobCounts.active
+                ? trans('client.overview.queueActive', {
+                    count: String(jobCounts.active),
+                  })
+                : trans('client.overview.queueIdle')
+            }}
           </div>
         </template>
       </overview-card>
     </div>
 
-    <section
-      aria-labelledby="overview-recent"
-      class="grid min-w-0 gap-3"
+    <div
+      class="grid min-w-0"
       @dragover="allowTemplateDrop"
       @drop="dropTemplate"
     >
-      <client-heading
+      <overview-card
         :title="trans('client.overview.recentJobs')"
         title-id="overview-recent"
+        flush-body
       >
-        <div class="flex flex-wrap justify-end gap-x-3 gap-y-1">
-          <overview-link
-            ref="quickPrintAction"
-            :disabled="quickPrint?.busy"
-            @click="quickPrint?.open()"
-          >
-            {{ trans('client.quickPrint.title') }}
-          </overview-link>
-          <overview-link @click="navigate('jobs')">
-            {{ trans('client.overview.viewJobs') }}
-          </overview-link>
-        </div>
-      </client-heading>
-      <quick-print-controls
-        ref="quickPrint"
-        :workspace="workspace"
-        @restore-focus="quickPrintAction?.focus()"
-      />
-      <recent-jobs-table
-        :trusts="info?.trusts"
-        :jobs="recentJobs"
-        :status="jobsStatus"
-        @open="openRecentJob"
-      />
-    </section>
+        <template #actions>
+          <div class="flex flex-wrap justify-end gap-x-3 gap-y-1">
+            <overview-link
+              ref="quickPrintAction"
+              :disabled="quickPrint?.busy"
+              @click="quickPrint?.open()"
+            >
+              {{ trans('client.quickPrint.title') }}
+            </overview-link>
+            <overview-link @click="navigate('jobs')">
+              {{ trans('client.overview.viewJobs') }}
+            </overview-link>
+          </div>
+        </template>
+        <quick-print-controls
+          ref="quickPrint"
+          :workspace="workspace"
+          @restore-focus="quickPrintAction?.focus()"
+        />
+        <recent-jobs-table
+          :trusts="info?.trusts"
+          :jobs="recentJobs"
+          :status="jobsStatus"
+          @open="openRecentJob"
+        />
+      </overview-card>
+    </div>
   </div>
 </template>
 

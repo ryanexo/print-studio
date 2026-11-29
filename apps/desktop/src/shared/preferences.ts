@@ -13,16 +13,33 @@ export interface GeneralPreferences {
   trayEnabled: boolean
 }
 
-/** 诊断日志的记录开关和保存目录。 */
+/** 默认保留最近七个本地日历日。 */
+export const DEFAULT_LOG_RETENTION_DAYS = 7
+/** 客户端允许配置的最长日志保留天数。 */
+export const MAX_LOG_RETENTION_DAYS = 3650
+
+/** 判断自定义保留天数是否在支持范围内。 */
+export function isLogRetentionDays(value: unknown): value is number {
+  return (
+    typeof value === 'number' &&
+    Number.isInteger(value) &&
+    value >= 1 &&
+    value <= MAX_LOG_RETENTION_DAYS
+  )
+}
+
+/** 诊断日志的记录开关、保存目录及保留天数。 */
 export interface LoggingPreferences {
   directory: string
   enabled: boolean
+  retentionDays: number
 }
 
 /** 常规偏好每次只提交一个独立变更。 */
 export type GeneralPreferenceChange =
   | { kind: 'launchAtLogin' | 'loggingEnabled' | 'trayEnabled'; value: boolean }
   | { kind: 'logDirectory'; value: string }
+  | { kind: 'logRetentionDays'; value: number }
 
 /** 校验跨进程和持久化的日志配置结构。 */
 export function isLoggingPreferences(
@@ -34,7 +51,9 @@ export function isLoggingPreferences(
     'directory' in value &&
     typeof value.directory === 'string' &&
     'enabled' in value &&
-    typeof value.enabled === 'boolean'
+    typeof value.enabled === 'boolean' &&
+    'retentionDays' in value &&
+    isLogRetentionDays(value.retentionDays)
   )
 }
 
@@ -86,5 +105,41 @@ export function isPrintPreferences(value: unknown): value is PrintPreferences {
     isMilliseconds(preferences.renderTimeoutMs) &&
     isMilliseconds(preferences.submitTimeoutMs) &&
     isPrintWarningPolicy(preferences.warningPolicy)
+  )
+}
+
+/** 静默打印请求未指定打印机时使用的设备策略。 */
+export type SilentPrinterPolicy =
+  { mode: 'default' | 'last' } | { mode: 'specified'; printerName: string }
+
+/** 工作区使用的已生效打印机设置。 */
+export interface PrinterSettings {
+  defaultPrinter: null | string
+  silentPrinter: SilentPrinterPolicy
+}
+
+/** 工作区一次只提交一个打印机设置变更。 */
+export type PrinterSettingsChange =
+  | { kind: 'defaultPrinter'; value: string }
+  | { kind: 'silentPrinter'; value: SilentPrinterPolicy }
+
+/** 校验可用于系统打印队列的标识。 */
+export function isPrinterName(value: unknown): value is string {
+  return typeof value === 'string' && !!value.trim() && value.length <= 512
+}
+
+/** 校验静默打印设备策略。 */
+export function isSilentPrinterPolicy(
+  value: unknown,
+): value is SilentPrinterPolicy {
+  if (typeof value !== 'object' || value === null || !('mode' in value)) {
+    return false
+  }
+  return (
+    value.mode === 'default' ||
+    value.mode === 'last' ||
+    (value.mode === 'specified' &&
+      'printerName' in value &&
+      isPrinterName(value.printerName))
   )
 }

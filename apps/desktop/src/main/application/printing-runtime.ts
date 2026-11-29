@@ -11,7 +11,6 @@ import type { ServiceContainer } from './service-container'
 
 import { createJobQueue } from '../core/queue'
 import { createElectronExecutor } from '../infrastructure/executor/electron-executor'
-import { createConfigStore } from '../infrastructure/storage/config'
 import { openJobStore } from '../infrastructure/storage/job-store'
 import { openTrustStore } from '../infrastructure/storage/trust'
 import {
@@ -24,6 +23,7 @@ import { manageConnection } from '../services/connection'
 import { createPairingApproval } from '../services/pairing-approval'
 import { createPairingCodeService } from '../services/pairing-code'
 import { createPrinterSelection } from '../services/printer-selection'
+import { createPrinterSettings } from '../services/printer-settings'
 
 /** 注册打印执行、任务队列及本机通信服务。 */
 export function registerPrintingServices(
@@ -62,12 +62,29 @@ export function registerPrintingServices(
     (executor) => executor.dispose(),
   )
   services.register(
+    'printerSettings',
+    ['diagnostics', 'executor', 'settingsStore'],
+    async ({ diagnostics, executor, settingsStore }) => {
+      const printerSettings = createPrinterSettings({
+        listPrinters: executor.listPrinters,
+        store: settingsStore.printers,
+      })
+      try {
+        await printerSettings.initialize()
+      } catch (error) {
+        diagnostics.record(`初始化客户端默认打印机失败：${String(error)}`)
+        console.error(error)
+      }
+      return printerSettings
+    },
+  )
+  services.register(
     'printerSelection',
-    ['desktop', 'executor'],
-    ({ desktop, executor }) =>
+    ['desktop', 'printerSettings'],
+    ({ desktop, printerSettings }) =>
       createPrinterSelection({
         activate: desktop.focus,
-        listPrinters: executor.listPrinters,
+        listPrinters: () => printerSettings.listPrinters(true),
         publish(request) {
           desktop.publish('printers:selection', request)
         },
@@ -113,13 +130,10 @@ export function registerPrintingServices(
     () => openTrustStore(join(userData, 'trust.sqlite')),
     (trust) => trust.close(),
   )
-  services.register('configStore', [], () =>
-    createConfigStore(join(userData, 'connection.json')),
-  )
   services.register(
     'queue',
-    ['diagnostics', 'executor', 'jobStore', 'preferences'],
-    ({ diagnostics, executor, jobStore, preferences }) =>
+    ['diagnostics', 'executor', 'jobStore', 'preferences', 'printerSettings'],
+    ({ diagnostics, executor, jobStore, preferences, printerSettings }) =>
       createJobQueue(jobStore, executor, {
         limits: options.limits?.print,
         onChange(owner) {
@@ -129,6 +143,7 @@ export function registerPrintingServices(
           diagnostics.record(`队列错误：${String(error)}`)
           console.error(error)
         },
+        onSubmitted: printerSettings.recordSubmission,
         retention: options.retention,
         warningPolicy: () => preferences.printPreferences().warningPolicy,
       }),
@@ -137,31 +152,31 @@ export function registerPrintingServices(
   services.register(
     'connection',
     [
-      'configStore',
       'desktop',
       'diagnostics',
-      'executor',
       'pairingApproval',
       'pairingCode',
       'printerSelection',
+      'printerSettings',
       'queue',
+      'settingsStore',
       'trust',
       'windows',
     ],
     async ({
-      configStore,
       desktop,
       diagnostics,
-      executor,
       pairingApproval,
       pairingCode,
       printerSelection,
+      printerSettings,
       queue,
+      settingsStore,
       trust,
       windows,
     }) => {
       const connection = await manageConnection({
-        configStore,
+        configStore: settingsStore.connection,
         create: (config) =>
           createConnectionServer({
             approve: (request, signal) =>
@@ -169,10 +184,10 @@ export function registerPrintingServices(
                 ? pairingApproval.approve(request, signal)
                 : Promise.resolve(false),
             config,
-            executor,
             limits: options.limits?.service,
             log: diagnostics.record,
             pairingCode,
+            printerSettings,
             queue,
             selectPrinter: printerSelection.select,
             trust,

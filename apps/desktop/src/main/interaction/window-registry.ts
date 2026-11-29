@@ -6,6 +6,7 @@ interface WindowRoleDefinition {
   file?: string
   frame?: boolean
   javascript?: boolean
+  movable?: boolean
   partition?: string
   plugins?: boolean
   preload?: 'desktop' | 'page' | 'preview'
@@ -95,6 +96,7 @@ export const windowRoles: Record<
   'print-preview': {
     file: 'windows/print-preview.html',
     frame: false,
+    movable: false,
     preload: 'preview',
     type: 'tool',
   },

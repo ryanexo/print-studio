@@ -15,6 +15,12 @@ import { createPairingCodeService } from '../main/services/pairing-code'
 import { createPrinterSelection } from '../main/services/printer-selection'
 import { createTestJobStore } from './support/job-store'
 
+const printerSettings = {
+  current: () => {
+    return { defaultPrinter: null }
+  },
+  silentTarget: () => null,
+}
 const origin = 'https://app.example.com'
 const port = 18792
 
@@ -80,7 +86,10 @@ describe('desktop web SDK', () => {
         port: 19843,
         tlsEnabled: false,
       },
-      executor,
+      printerSettings: {
+        ...printerSettings,
+        listPrinters: executor.listPrinters,
+      },
       queue,
       selectPrinter: selection.select,
       trust,
@@ -102,6 +111,108 @@ describe('desktop web SDK', () => {
       await vi.waitFor(() => expect(executor.preview).toHaveBeenCalledOnce())
       expect(selection.current()).toBeNull()
       expect(queue.list()).toHaveLength(1)
+    } finally {
+      client.dispose()
+      await server.close()
+      await queue.stop()
+      trust.close()
+      rmSync(directory, { force: true, recursive: true })
+    }
+  })
+
+  it('offers a one-time device choice when the configured silent target is unavailable', async () => {
+    vi.stubGlobal('WebSocket', BrowserSocket)
+    const directory = mkdtempSync(join(tmpdir(), 'print-sdk-fallback-'))
+    const trust = openTrustStore(join(directory, 'trust.sqlite'))
+    const printer = {
+      description: '',
+      displayName: 'Labels',
+      isDefault: true,
+      name: 'labels',
+    }
+    const explicit = { ...printer, isDefault: false, name: 'explicit' }
+    const listPrinters = vi.fn(async () => [printer, explicit])
+    const executor: PrintExecutor = {
+      listPrinters,
+      prepare: async () => {
+        return { content: '', warnings: [] }
+      },
+      preview: vi.fn(async () => {}),
+      submit: vi.fn(async () => {}),
+    }
+    const selection = createPrinterSelection({
+      activate() {},
+      listPrinters: executor.listPrinters,
+      publish() {},
+    })
+    const onSubmitted = vi.fn()
+    const queue = createJobQueue(createTestJobStore(), executor, {
+      onSubmitted,
+    })
+    const server = await createConnectionServer({
+      approve: async () => true,
+      config: {
+        allowedOrigins: [],
+        certificatePath: '',
+        host: '127.0.0.1',
+        keyPath: '',
+        pairingMode: 'approval',
+        port: 19846,
+        tlsEnabled: false,
+      },
+      printerSettings: {
+        ...printerSettings,
+        listPrinters: executor.listPrinters,
+        silentTarget: () => 'missing',
+      },
+      queue,
+      selectPrinter: selection.select,
+      trust,
+    })
+    const client = createPrintClient({
+      account: 'Alice',
+      storage: memoryStorage(),
+      url: server.info().url,
+    })
+    try {
+      await client.connect()
+      const request = {
+        document: { pages: [{}] },
+        idempotencyKey: 'fallback',
+        input: {},
+        options: { mode: 'silent' as const },
+      }
+      const pending = client.print(request)
+      await vi.waitFor(() =>
+        expect(selection.current()).toMatchObject({
+          unavailableTarget: 'missing',
+        }),
+      )
+      expect(queue.list()).toHaveLength(0)
+      const current = selection.current()
+      if (!current) {
+        throw new Error('Missing printer selection')
+      }
+      expect(selection.complete(current.id, printer.name)).toBe(true)
+      const job = await pending
+      expect(job.printerName).toBe(printer.name)
+      await vi.waitFor(() =>
+        expect(onSubmitted).toHaveBeenCalledExactlyOnceWith(printer.name),
+      )
+      await expect(client.print(request)).resolves.toMatchObject({ id: job.id })
+      await expect(
+        client.print({
+          ...request,
+          idempotencyKey: 'explicit',
+          printerId: explicit.name,
+        }),
+      ).resolves.toMatchObject({ printerName: explicit.name })
+      listPrinters.mockResolvedValue([])
+      await expect(
+        client.print({ ...request, idempotencyKey: 'no-printers' }),
+      ).rejects.toMatchObject({ code: 'PRINTER_UNAVAILABLE' })
+      expect(executor.preview).not.toHaveBeenCalled()
+      expect(selection.current()).toBeNull()
     } finally {
       client.dispose()
       await server.close()
@@ -142,7 +253,10 @@ describe('desktop web SDK', () => {
         port: 19844,
         tlsEnabled: false,
       },
-      executor,
+      printerSettings: {
+        ...printerSettings,
+        listPrinters: executor.listPrinters,
+      },
       queue,
       selectPrinter: async () => null,
       trust,
@@ -197,8 +311,11 @@ describe('desktop web SDK', () => {
         port: 19845,
         tlsEnabled: false,
       },
-      executor,
       pairingCode: pairing,
+      printerSettings: {
+        ...printerSettings,
+        listPrinters: executor.listPrinters,
+      },
       queue,
       trust,
     })
@@ -282,7 +399,16 @@ describe('desktop web SDK', () => {
     }
     const approve = vi.fn(async () => true)
     const start = () =>
-      createConnectionServer({ approve, config, executor, queue, trust })
+      createConnectionServer({
+        approve,
+        config,
+        printerSettings: {
+          ...printerSettings,
+          listPrinters: executor.listPrinters,
+        },
+        queue,
+        trust,
+      })
     let server = await start()
     const storage = memoryStorage()
     const url = server.info().url

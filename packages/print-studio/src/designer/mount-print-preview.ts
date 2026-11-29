@@ -119,6 +119,7 @@ export function mountPrintPreview(
           },
           onReady() {},
           preview: {
+            dialog: options.designer?.dialog,
             onError: reject,
             onReady(frame, messages) {
               element = frame

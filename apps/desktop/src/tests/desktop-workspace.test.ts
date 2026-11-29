@@ -8,6 +8,7 @@ import type {
   DesktopDialogResult,
   DesktopJob,
   DesktopJobDetail,
+  DesktopJobStatistics,
   PrintJob,
   PrintPreferences,
   ServerInfo,
@@ -19,6 +20,10 @@ import DesktopPanels from '../renderer/layouts/desktop-panels.vue'
 import { desktopI18n } from '../renderer/locales/runtime'
 import { createWorkspaceRouter } from '../renderer/router'
 import * as workspaceInteraction from '../renderer/services/interaction'
+import {
+  readPrintPreviewHtml,
+  serializePrintPreview,
+} from '../renderer/services/print-preview-html'
 
 vi.mock('../renderer/components/printing/print-sheet-preview.vue', async () => {
   const { defineComponent, h, onMounted } = await import('vue')
@@ -122,10 +127,10 @@ const printPreferences: PrintPreferences = {
 
 let dispose: (() => void) | undefined
 
-async function createFixture() {
+async function createFixture(addressInUse = false) {
   const general = {
     launchAtLogin: null,
-    logging: { directory: 'logs', enabled: true },
+    logging: { directory: 'logs', enabled: true, retentionDays: 7 },
     trayEnabled: false,
   }
   const desktop: DesktopApi = {
@@ -146,7 +151,7 @@ async function createFixture() {
       const job = jobs.find((entry) => entry.id === id)
       return job ? { attempts: [], events: [], job } : null
     }),
-    getJobStatistics: vi.fn(async () => {
+    getJobStatistics: vi.fn(async (): Promise<DesktopJobStatistics> => {
       return {
         canceled: 0,
         failed: 0,
@@ -157,12 +162,20 @@ async function createFixture() {
     }),
     getPairingApproval: vi.fn(async () => null),
     getPrinterSelection: vi.fn(async () => null),
+    getPrinterSettings: vi.fn(async () => {
+      return {
+        defaultPrinter: 'office',
+        silentPrinter: { mode: 'default' as const },
+      }
+    }),
     getPrintPreferences: vi.fn(async (): Promise<PrintPreferences> => {
       return printPreferences
     }),
     getTheme: vi.fn(async () => 'light' as const),
     listJobs: vi.fn(async () => jobs),
-    listLogs: vi.fn(async () => []),
+    listLogs: vi.fn(async () => {
+      return { date: null, dates: [], entries: [] }
+    }),
     listPrinters: vi.fn(async () => printers),
     onJobsChanged: vi.fn(() => () => {}),
     onPairingApproval: vi.fn(() => () => {}),
@@ -179,8 +192,19 @@ async function createFixture() {
     revokeTrust: vi.fn(async () => {}),
     selectLogDirectory: vi.fn(async () => null),
     selectTlsFile: vi.fn(async () => null),
-    serverInfo: vi.fn(async () => server),
+    serverInfo: vi.fn(async () =>
+      addressInUse
+        ? { config: server.config, error: 'address-in-use' as const }
+        : server,
+    ),
     setGeneralPreferences: vi.fn(async () => general),
+    setPrinterSettings: vi.fn(async (change) => {
+      return {
+        defaultPrinter: change.kind === 'defaultPrinter' ? change.value : null,
+        silentPrinter:
+          change.kind === 'silentPrinter' ? change.value : { mode: 'default' },
+      }
+    }),
     setPrintPreferences: vi.fn(async (value: PrintPreferences) => value),
     setTheme: vi.fn(async () => {}),
     submit: vi.fn(async () => {
@@ -215,6 +239,7 @@ async function createFixture() {
                   onComplete: (id: string, result: DesktopDialogResult) =>
                     interaction.dialog.complete(id, result),
                   request: request.value,
+                  workspace,
                 })
               : null,
           ])
@@ -369,11 +394,11 @@ describe('desktop workspace', () => {
     )
     const card = findControl(container, '[aria-labelledby="overview-printers"]')
     const footer = findControl<HTMLElement>(card, '.t-card__footer-wrapper')
-    const refresh = findControl<HTMLElement>(footer, 'div[role=button]')
+    const refresh = findControl<HTMLButtonElement>(footer, 'button')
     expect(footer.children).toHaveLength(1)
     expect(refresh.textContent?.trim()).toBe('刷新打印机')
     expect(refresh.tabIndex).toBe(0)
-    refresh.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }))
+    refresh.click()
     await nextTick()
     expect(refresh.getAttribute('aria-busy')).toBe('true')
     expect(refresh.querySelector('.t-loading')).not.toBeNull()
@@ -407,7 +432,8 @@ describe('desktop workspace', () => {
         cell.textContent?.trim(),
       ),
     ).toEqual(['6', '2'])
-    expect(list.closest('.t-card')).toBeNull()
+    // 最近任务已与其他概览卡片同构，表格承载在概览卡片内。
+    expect(list.closest('.t-card')).not.toBeNull()
     rows[0]?.cells[1]?.click()
     await vi.waitFor(() =>
       expect(router.currentRoute.value.name).toBe('history'),
@@ -480,17 +506,112 @@ describe('desktop workspace', () => {
       'Failed Printer',
     )
 
-    vi.mocked(desktop.listLogs).mockResolvedValue([
-      '2026-11-26T00:00:00.000Z 服务启动：ws://127.0.0.1',
-      '2026-11-26T00:00:01.000Z 网页连接：https://office.example',
-    ])
-    await workspace.viewLogs('https://office.example')
+    vi.mocked(desktop.listLogs).mockImplementation(
+      async (date = '2026-11-26') => {
+        return {
+          date,
+          dates: ['2026-11-26'],
+          entries:
+            date === '2026-11-26'
+              ? [
+                  '2026-11-26T00:00:00.000Z 服务启动：ws://127.0.0.1',
+                  '2026-11-26T00:00:01.000Z 网页连接：https://office.example',
+                ]
+              : [],
+        }
+      },
+    )
+    await workspace.viewLogs({
+      kind: 'connection',
+      search: 'https://office.example',
+    })
     await nextTick()
     expect(router.currentRoute.value.name).toBe('logs')
     expect(container.querySelectorAll('[data-search-kind="log"]')).toHaveLength(
       1,
     )
     expect(container.textContent).toContain('网页连接：https://office.example')
+    await workspace.viewLogs({ date: '2000-01-01', kind: 'service' })
+    expect(desktop.listLogs).toHaveBeenLastCalledWith('2000-01-01')
+    const logEmpty = findControl<HTMLElement>(container, '.logs-table .t-empty')
+    expect(logEmpty.querySelector('.t-empty__image svg')).not.toBeNull()
+    expect(logEmpty.querySelector('.t-empty__title')?.textContent).toBe(
+      '暂无日志',
+    )
+    expect(logEmpty.querySelector('.t-empty__description')).toBeNull()
+    await workspace.viewLogs({ kind: 'service' })
+    expect(container.querySelector('tbody')?.textContent).toContain('服务启动')
+    expect(container.querySelector('tbody')?.textContent).not.toContain(
+      '网页连接',
+    )
+    await workspace.viewLogs()
+    expect(container.querySelectorAll('[data-search-kind="log"]')).toHaveLength(
+      2,
+    )
+  })
+
+  it('reloads the selected log date when navigating back to it', async () => {
+    const { container, desktop, router, workspace } = await createFixture()
+    vi.mocked(desktop.listLogs).mockImplementation(
+      async (date = '2026-11-26') => {
+        return {
+          date,
+          dates: ['2026-11-26', '2026-11-25'],
+          entries: [date],
+        }
+      },
+    )
+    await workspace.viewLogs({ date: '2026-11-25' })
+    await workspace.viewLogs({ date: '2026-11-26' })
+    expect(container.querySelector('tbody')?.textContent).toContain(
+      '2026-11-26',
+    )
+
+    router.back()
+    await vi.waitFor(() => {
+      expect(vi.mocked(desktop.listLogs)).toHaveBeenLastCalledWith('2026-11-25')
+      expect(container.querySelector('tbody')?.textContent).toContain(
+        '2026-11-25',
+      )
+    })
+  })
+
+  it('keeps a successful printer refresh usable when printer settings cannot load', async () => {
+    const { desktop, workspace } = await createFixture()
+    await vi.waitFor(() => expect(workspace.printersStatus.value).toBe('ready'))
+    workspace.printerSettings.value = undefined
+    vi.mocked(desktop.getPrinterSettings).mockRejectedValueOnce(
+      new Error('Cannot read printer settings'),
+    )
+
+    await expect(workspace.refreshPrinters(true)).resolves.toEqual(printers)
+    expect(workspace.printersStatus.value).toBe('ready')
+    expect(workspace.error.value).toBe('Cannot read printer settings')
+  })
+
+  it('adds the same resource constraints to print sheets even with head attributes', () => {
+    const html =
+      '<html><head data-source="saved"><base href="https://example.test"><meta http-equiv="refresh" content="0"><style>section{color:black}</style></head><body><section data-print-sheet="1"><a href="https://example.test">Print content</a><iframe src="https://example.test"></iframe></section></body></html>'
+    const source = serializePrintPreview(
+      readPrintPreviewHtml(html),
+      'body { margin: 0 }',
+    )
+    const preview = new DOMParser().parseFromString(source, 'text/html')
+
+    expect(preview.head.firstElementChild?.getAttribute('http-equiv')).toBe(
+      'Content-Security-Policy',
+    )
+    expect(preview.head.firstElementChild?.getAttribute('content')).toContain(
+      "default-src 'none'",
+    )
+    expect(
+      preview.querySelector(
+        'base, iframe, meta[http-equiv="refresh"], a[href]',
+      ),
+    ).toBeNull()
+    expect(preview.querySelector('[data-print-sheet="1"]')?.textContent).toBe(
+      'Print content',
+    )
   })
 
   it('requires both paths to enable TLS and retains them when disabling it', async () => {
@@ -833,7 +954,53 @@ describe('desktop workspace', () => {
     await nextTick()
     expect(desktop.listJobs).toHaveBeenCalledTimes(calls + 1)
   })
-  it('prints a test page on the selected printer', async () => {
+  it('inspects driver reports and clears a removed selection without retargeting printing', async () => {
+    const { container, desktop, router, workspace } = await createFixture()
+    const viewLogs = vi
+      .spyOn(workspace, 'viewLogs')
+      .mockResolvedValue(undefined)
+    const labelPrinter = {
+      description: 'Front desk',
+      displayName: 'Label printer',
+      isDefault: false,
+      name: 'labels',
+      options: {
+        'color-supported': 'false',
+        'printer-state-reasons': 'media-empty-warning',
+        'sides-supported': 'one-sided',
+      },
+    }
+    vi.mocked(desktop.listPrinters).mockResolvedValue([
+      labelPrinter,
+      ...printers,
+    ])
+    await workspace.showPrinters()
+    expect(workspace.selectedPrinter.value).toBe('office')
+    findControl<HTMLButtonElement>(
+      container,
+      '[data-search-value="labels"]',
+    ).click()
+    await nextTick()
+    expect(container.textContent).toContain('黑白 · 单面')
+    expect(container.textContent).toContain('请检查纸盒和介质')
+    clickButton(container, '设为默认')
+    await vi.waitFor(() =>
+      expect(workspace.printerSettings.value?.defaultPrinter).toBe('labels'),
+    )
+    clickButton(container, '诊断日志')
+    expect(viewLogs).toHaveBeenCalledWith({ search: 'labels' })
+    clickButton(container, '关联任务')
+    await vi.waitFor(() =>
+      expect(router.currentRoute.value.query.printer).toBe('labels'),
+    )
+    await workspace.showPrinters()
+    vi.mocked(desktop.listPrinters).mockResolvedValue(printers)
+    clickButton(container, '刷新打印机')
+    await vi.waitFor(() => expect(workspace.selectedPrinter.value).toBe(''))
+    expect(container.textContent).toContain('默认打印机「labels」不可用')
+    expect(container.textContent).not.toContain('打印测试页')
+  })
+  it('prints a test page silently with default options on the selected printer', async () => {
     const { desktop, workspace } = await createFixture()
     vi.mocked(desktop.submit).mockResolvedValueOnce(queuedJob)
     workspace.selectedPrinter.value = 'office'
@@ -843,6 +1010,7 @@ describe('desktop workspace', () => {
         copies: 1,
         document: expect.objectContaining({ pages: [expect.any(Object)] }),
         input: {},
+        options: { mode: 'silent' },
         printerName: 'office',
       }),
     )
@@ -862,7 +1030,7 @@ describe('desktop workspace', () => {
     ).toContain('暂无任务')
   })
 
-  it('keeps queue summary chips and history filters in sync with row labels', async () => {
+  it('keeps queue state filters and history filters in sync with row labels', async () => {
     const { container, desktop, workspace } = await createFixture()
     const records: DesktopJob[] = [
       { ...queuedJob, id: 'waiting' },
@@ -877,34 +1045,27 @@ describe('desktop workspace', () => {
     vi.mocked(desktop.listJobs).mockResolvedValue(records)
     await workspace.dispatchMenuAction('queue')
     await nextTick()
-    const cards = Array.from(
-      container.querySelectorAll<HTMLButtonElement>('[data-job-metric]'),
-    )
-    const card = (name: string) => {
-      const element = cards.find((button) =>
-        button.textContent?.trim().startsWith(name),
-      )
-      if (!element) {
-        throw new Error(`Summary card not found: ${name}`)
-      }
-      return element
-    }
+    const state = (key: string) =>
+      findControl<HTMLElement>(container, `[data-job-state-filter="${key}"]`)
     const ids = () =>
       Array.from(container.querySelectorAll<HTMLElement>('tr[data-job-id]'))
         .map((row) => row.dataset.jobId)
         .sort()
-    expect(card('全部').textContent).toContain('4')
-    expect(card('执行中').textContent).toContain('2')
-    expect(card('等待中').textContent).toContain('1')
-    expect(card('已暂停').textContent).toContain('1')
-    card('执行中').click()
+    expect(state('all').textContent).toContain('4')
+    expect(state('running').textContent).toContain('2')
+    expect(state('waiting').textContent).toContain('1')
+    expect(state('paused').textContent).toContain('1')
+    state('running').click()
     await nextTick()
     expect(ids()).toEqual(['rendering', 'submitting'])
-    expect(card('执行中').getAttribute('aria-pressed')).toBe('true')
+    expect(
+      findControl<HTMLInputElement>(state('running'), 'input').checked,
+    ).toBe(true)
+    expect(container.querySelectorAll('[role="progressbar"]')).toHaveLength(2)
     for (const row of container.querySelectorAll('tr[data-job-id]')) {
       expect(row.querySelector('.t-tag')?.textContent).toContain('执行中')
     }
-    card('已暂停').click()
+    state('paused').click()
     await nextTick()
     expect(ids()).toEqual(['paused'])
     expect(
@@ -986,27 +1147,142 @@ describe('desktop workspace', () => {
     ])
   })
 
-  it('shows distinct, actionable empty, filtered and unavailable states', async () => {
+  it('distinguishes an empty queue, an empty category and an unmatched search', async () => {
     const { container, desktop, workspace } = await createFixture()
     vi.mocked(desktop.listJobs).mockResolvedValue([])
     await workspace.dispatchMenuAction('queue')
     await nextTick()
-    let empty = findControl<HTMLElement>(container, '[data-job-empty]')
+    const empty = findControl<HTMLElement>(container, '[data-job-empty]')
     expect(empty.querySelector('.t-empty__title')?.textContent).toBe(
-      '没有进行中的任务',
+      '尚未提交任何任务',
     )
-    expect(empty.querySelector('.t-empty__description')?.textContent).toContain(
-      '提交打印后',
-    )
+    expect(empty.querySelector('.t-empty__description')).toBeNull()
     expect(empty.querySelector('button')).toBeNull()
 
+    vi.mocked(desktop.listJobs).mockResolvedValue(
+      jobs.filter((job) => job.status !== 'queued'),
+    )
+    await workspace.refreshJobs()
+    await nextTick()
+    expect(empty.querySelector('.t-empty__title')?.textContent).toBe(
+      '队列暂时为空',
+    )
+
+    vi.mocked(desktop.listJobs).mockResolvedValue([
+      queuedJob,
+      {
+        ...queuedJob,
+        id: 'running-job',
+        printerName: 'Office',
+        status: 'rendering',
+      },
+    ])
+    await workspace.refreshJobs()
+    const search = findControl<HTMLInputElement>(
+      container,
+      'input[type=search]',
+    )
+    const queue = findControl<HTMLElement>(container, '[data-job-list]')
+    const state = (key: string) =>
+      findControl<HTMLElement>(queue, `[data-job-state-filter="${key}"]`)
+    const searchFor = async (value: string) => {
+      search.value = value
+      search.dispatchEvent(new Event('input', { bubbles: true }))
+      await nextTick()
+    }
+    const emptyTitle = () =>
+      queue.querySelector('[data-job-empty] .t-empty__title')?.textContent
+
+    await searchFor('Queue Printer')
+    expect(queue.querySelectorAll('tr[data-job-id]')).toHaveLength(1)
+    state('paused').click()
+    await nextTick()
+    expect(search.value).toBe('Queue Printer')
+    expect(emptyTitle()).toBe('当前分类没有任务')
+    clickButton(queue, '查看全部状态')
+    await nextTick()
+    expect(search.value).toBe('Queue Printer')
+    expect(findControl<HTMLInputElement>(state('all'), 'input').checked).toBe(
+      true,
+    )
+
+    state('all').dispatchEvent(
+      new KeyboardEvent('keydown', { bubbles: true, key: 'ArrowRight' }),
+    )
+    await searchFor('nothing matches')
+    expect(emptyTitle()).toBe('没有找到匹配的任务')
+    clickButton(queue, '清空搜索')
+    await nextTick()
+    expect(search.value).toBe('')
+    expect(state('waiting').classList.contains('t-is-checked')).toBe(true)
+    expect(queue.querySelectorAll('tr[data-job-id]')).toHaveLength(1)
+    expect(document.activeElement).toBe(search)
+  })
+
+  it('refreshes the visible queue and stops polling after leaving the page', async () => {
+    const { container, desktop, workspace } = await createFixture()
+    const listJobs = vi.mocked(desktop.listJobs)
+    const visibility = vi
+      .spyOn(document, 'hidden', 'get')
+      .mockReturnValue(false)
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+    try {
+      await workspace.dispatchMenuAction('queue')
+      await nextTick()
+      listJobs.mockClear()
+      listJobs.mockResolvedValue([{ ...queuedJob, status: 'rendering' }])
+      await vi.advanceTimersByTimeAsync(15_000)
+      expect(listJobs).toHaveBeenCalledTimes(1)
+      expect(
+        container.querySelector(
+          '[data-job-id="queued-job"] [role="progressbar"]',
+        ),
+      ).not.toBeNull()
+
+      visibility.mockReturnValue(true)
+      await vi.advanceTimersByTimeAsync(15_000)
+      expect(listJobs).toHaveBeenCalledTimes(1)
+
+      let finishRefresh: (value: DesktopJob[]) => void = () => {}
+      const refresh = new Promise<DesktopJob[]>((resolve) => {
+        finishRefresh = resolve
+      })
+      listJobs.mockReturnValueOnce(refresh)
+      clickButton(container, '刷新')
+      await nextTick()
+      expect(container.querySelector('header')?.textContent).toContain(
+        '刷新中…',
+      )
+      expect(listJobs).toHaveBeenCalledTimes(2)
+      finishRefresh([queuedJob])
+      await refresh
+      await vi.advanceTimersByTimeAsync(0)
+      expect(container.querySelector('header')?.textContent).toContain('更新于')
+      expect(container.querySelector('header')?.textContent).not.toContain(
+        '刷新中…',
+      )
+
+      await workspace.dispatchMenuAction('history')
+      await nextTick()
+      visibility.mockReturnValue(false)
+      listJobs.mockClear()
+      await vi.advanceTimersByTimeAsync(15_000)
+      expect(listJobs).not.toHaveBeenCalled()
+    } finally {
+      vi.useRealTimers()
+      visibility.mockRestore()
+    }
+  })
+
+  it('shows actionable history empty, filtered and unavailable states', async () => {
+    const { container, desktop, workspace } = await createFixture()
+    vi.mocked(desktop.listJobs).mockResolvedValue([])
     await workspace.dispatchMenuAction('history')
     await nextTick()
-    empty = findControl<HTMLElement>(container, '[data-job-empty]')
+    let empty = findControl<HTMLElement>(container, '[data-job-empty]')
     expect(empty.querySelector('.t-empty__title')?.textContent).toBe('暂无任务')
-    expect(empty.querySelector('.t-empty__description')?.textContent).toContain(
-      '任务记录会保留在这里',
-    )
+    expect(empty.querySelector('.t-empty__description')).toBeNull()
+    expect(container.querySelector('[data-job-list] footer')).toBeNull()
 
     vi.mocked(desktop.listJobs).mockResolvedValue(jobs)
     await workspace.refreshJobs()
@@ -1021,9 +1297,8 @@ describe('desktop workspace', () => {
     expect(empty.querySelector('.t-empty__title')?.textContent).toBe(
       '没有匹配的任务',
     )
-    expect(empty.querySelector('.t-empty__description')?.textContent).toContain(
-      '调整搜索或筛选',
-    )
+    expect(empty.querySelector('.t-empty__description')).toBeNull()
+    expect(container.querySelector('[data-job-list] footer')).toBeNull()
     expect(
       empty
         .querySelector('button')
@@ -1033,6 +1308,9 @@ describe('desktop workspace', () => {
     await nextTick()
     expect(search.value).toBe('')
     expect(container.querySelectorAll('tr[data-job-id]')).toHaveLength(2)
+    expect(
+      container.querySelector('[data-job-list] footer')?.textContent,
+    ).toContain('已提交表示系统已接收任务')
 
     workspace.jobs.value = []
     workspace.jobsStatus.value = 'unavailable'
@@ -1162,6 +1440,26 @@ describe('desktop workspace', () => {
     expect(workspace.serviceStatus.value).toBe('running')
   })
 
+  it('shows the occupied port in connection settings and clears it after reconnecting', async () => {
+    const { container, desktop, router, workspace } = await createFixture(true)
+    await vi.waitFor(() =>
+      expect(workspace.serviceStatus.value).toBe('unavailable'),
+    )
+    await workspace.dispatchMenuAction('connection-settings')
+    expect(router.currentRoute.value.query.tab).toBe('connection')
+    expect(container.textContent).toContain('端口 17890 已被占用')
+    expect(workspace.savedConfig.value).toEqual(server.config)
+    expect(errorMessages()).not.toContain('端口 17890 已被占用')
+
+    vi.mocked(desktop.serverInfo).mockResolvedValue(server)
+    clickButton(container, '重新连接')
+    await vi.waitFor(() =>
+      expect(workspace.serviceStatus.value).toBe('running'),
+    )
+    expect(desktop.reconnect).toHaveBeenCalledOnce()
+    expect(container.textContent).not.toContain('端口 17890 已被占用')
+  })
+
   it('keeps the service loading while a restart is in progress', async () => {
     const { desktop, workspace } = await createFixture()
     await vi.waitFor(() =>
@@ -1283,7 +1581,9 @@ describe('desktop workspace', () => {
     await workspace.refreshJobs()
     await nextTick()
     expect(document.body.contains(dialog)).toBe(true)
-    expect(dialog.textContent).toContain('已提交系统队列')
+    expect(dialog.querySelector('.t-drawer__header .t-tag')?.textContent).toBe(
+      '已提交',
+    )
     expect(search.value).toBe('packing')
     expect(container.querySelectorAll('tr[data-job-id]')).toHaveLength(0)
     expect(container.querySelector('[role="progressbar"]')).toBeNull()
@@ -1349,6 +1649,50 @@ describe('desktop workspace', () => {
     })
   })
 
+  it('shows only positive history results as proportional segments', async () => {
+    const { container, desktop, workspace } = await createFixture()
+    vi.mocked(desktop.getJobStatistics).mockResolvedValue({
+      averageDurationMs: 2700,
+      canceled: 2,
+      failed: 2,
+      submitted: 1,
+      total: 6,
+      unknown: 0,
+    })
+    await workspace.refreshJobs()
+    await workspace.dispatchMenuAction('history')
+    await nextTick()
+
+    const summary = findControl(container, '[aria-label="任务统计"]')
+    const legend = findControl(summary, '[aria-label="执行结果分布"]')
+    const segments = () =>
+      Array.from(
+        summary.querySelectorAll<HTMLElement>('[data-job-result-segment]'),
+        (segment) => [segment.dataset.jobResultSegment, segment.style.flexGrow],
+      )
+    expect(segments()).toEqual([
+      ['submitted', '1'],
+      ['failed', '2'],
+      ['canceled', '2'],
+    ])
+    expect(legend.textContent).toMatch(/结果未知\s*0/u)
+    expect(summary.textContent).toMatch(/累计任务\s*6/u)
+    expect(summary.textContent).toMatch(/平均耗时\s*2\.7 秒/u)
+
+    vi.mocked(desktop.getJobStatistics).mockResolvedValue({
+      canceled: 0,
+      failed: 0,
+      submitted: 0,
+      total: 0,
+      unknown: 0,
+    })
+    await workspace.refreshJobs()
+    await nextTick()
+    expect(segments()).toEqual([])
+    expect(summary.textContent).toMatch(/累计任务\s*0/u)
+    expect(summary.textContent).not.toContain('平均耗时')
+  })
+
   it('offers inline reprinting only for eligible history records', async () => {
     const { container, desktop, interaction, workspace } = await createFixture()
     const target: DesktopJob = {
@@ -1378,7 +1722,7 @@ describe('desktop workspace', () => {
       container,
       '[data-job-id="reprintable"]',
     )
-    clickButton(reprintable, '重新打印')
+    clickButton(reprintable, '重打')
     await vi.waitFor(() => {
       expect(interaction.dialog.confirm).toHaveBeenCalled()
       expect(desktop.reprintJob).toHaveBeenCalledWith(
@@ -1392,9 +1736,9 @@ describe('desktop workspace', () => {
       container,
       '[data-job-id="missing"]',
     )
-    clickButton(missing, '选择打印机')
+    clickButton(missing, '重打')
     const dialog = await vi.waitFor(() =>
-      findControl<HTMLElement>(document.body, '[role="dialog"]'),
+      findControl<HTMLElement>(document.body, '.client-dialog-card'),
     )
     expect(dialog.textContent).toContain('原打印机已不在系统列表中')
     expect(desktop.reprintJob).toHaveBeenCalledTimes(1)
@@ -1428,8 +1772,12 @@ describe('desktop workspace', () => {
       container.querySelector('[data-search-value="old-record"]'),
     ).toBeNull()
     workspace.requestedJobId.value = target.id
+    const drawer = await vi.waitFor(() =>
+      findControl<HTMLElement>(document.body, '.job-details-drawer'),
+    )
+    clickButton(drawer, '重新打印')
     const dialog = await vi.waitFor(() =>
-      findControl<HTMLElement>(document.body, '[role="dialog"]'),
+      findControl<HTMLElement>(document.body, '.client-dialog-card'),
     )
     const copies = findControl<HTMLInputElement>(
       dialog,
@@ -1438,13 +1786,114 @@ describe('desktop workspace', () => {
     copies.value = '3'
     copies.dispatchEvent(new Event('input', { bubbles: true }))
     await nextTick()
-    clickButton(dialog, '重新打印')
+    clickButton(dialog, '确认打印')
     await vi.waitFor(() =>
       expect(desktop.reprintJob).toHaveBeenCalledWith('reprint', target.id, {
         copies: 3,
         printerName: target.printerName,
       }),
     )
+  })
+
+  it('keeps print warnings inside collapsed details and groups linked attempts in the timeline', async () => {
+    const { desktop, workspace } = await createFixture()
+    const job: DesktopJob = {
+      ...queuedJob,
+      id: 'details-warnings',
+      status: 'submitted',
+      warnings: ['Printer used fallback paper size'],
+    }
+    vi.mocked(desktop.listJobs).mockResolvedValue([job])
+    const detail: DesktopJobDetail = {
+      attempts: [
+        {
+          attemptNumber: 1,
+          copies: 1,
+          finishedAt: 2000,
+          hasArtifact: true,
+          id: 'attempt',
+          jobId: job.id,
+          printerName: job.printerName,
+          startedAt: 1000,
+          status: 'submitted',
+          warnings: job.warnings,
+        },
+      ],
+      events: [
+        {
+          actor: 'system',
+          attemptId: 'attempt',
+          eventType: 'rendering',
+          id: 1,
+          jobId: job.id,
+          timestamp: 1000,
+        },
+        {
+          actor: 'system',
+          attemptId: 'attempt',
+          eventType: 'submitted',
+          id: 2,
+          jobId: job.id,
+          timestamp: 2000,
+        },
+      ],
+      job,
+    }
+    vi.mocked(desktop.getJobDetail).mockResolvedValue(detail)
+    await workspace.dispatchMenuAction('history')
+    workspace.requestedJobId.value = job.id
+    const drawer = await vi.waitFor(() =>
+      findControl<HTMLElement>(document.body, '.job-details-drawer'),
+    )
+    const taskPanel = findControl(drawer, '#job-panel-task')
+    expect(drawer.querySelector('.t-alert')).toBeNull()
+    const technical = findControl<HTMLDetailsElement>(taskPanel, 'details')
+    expect(technical.open).toBe(false)
+    expect(technical.querySelector('summary')?.textContent).toContain(
+      '1 条打印警告',
+    )
+    expect(technical.textContent).toContain(job.warnings[0])
+    await vi.waitFor(() =>
+      expect(workspace.jobDetailStatus.value).toBe('ready'),
+    )
+    findControl<HTMLButtonElement>(drawer, '#job-tab-history').click()
+    await nextTick()
+    const timeline = findControl(drawer, '.t-timeline')
+    expect(timeline.querySelectorAll('details')).toHaveLength(1)
+    const current = findControl(timeline, '.t-timeline-item')
+    expect(current.textContent).toContain('当前状态')
+    const attempt = findControl<HTMLDetailsElement>(current, 'details')
+    expect(attempt.open).toBe(false)
+    expect(attempt.querySelector('summary')?.textContent).not.toContain(
+      '第 1 次',
+    )
+    attempt.open = true
+    expect(attempt.querySelector('button')?.textContent?.trim()).toBe(
+      '查看渲染产物',
+    )
+    expect(drawer.textContent).not.toContain('已提交表示系统已接收任务')
+
+    vi.mocked(desktop.getJobDetail).mockResolvedValue({
+      ...detail,
+      attempts: [
+        {
+          ...detail.attempts[0],
+          hasArtifact: false,
+          id: 'interrupted',
+          startedAt: 500,
+          status: 'interrupted',
+          warnings: [],
+        },
+        { ...detail.attempts[0], attemptNumber: 2 },
+      ],
+    })
+    await workspace.refreshJobDetail(job.id)
+    await nextTick()
+    const summaries = [...timeline.querySelectorAll('summary')]
+    expect(summaries.map((summary) => summary.textContent?.trim())).toEqual([
+      '第 2 次执行详情 1 条打印警告',
+      '第 1 次执行详情',
+    ])
   })
 
   it('preserves removed printer history and requires a current destination', async () => {
@@ -1461,26 +1910,21 @@ describe('desktop workspace', () => {
     await workspace.dispatchMenuAction('history')
     await vi.waitFor(() => expect(workspace.printersStatus.value).toBe('ready'))
     await vi.waitFor(() =>
-      expect(container.textContent).toContain('系统未找到'),
+      expect(container.textContent).toContain('当前设备无此打印机'),
     )
     expect(container.textContent).toContain('Removed Printer')
-    clickButton(container, '选择打印机')
+    clickButton(container, '重试')
     const dialog = await vi.waitFor(() =>
-      findControl<HTMLElement>(document.body, '[role="dialog"]'),
+      findControl<HTMLElement>(document.body, '.client-dialog-card'),
     )
     expect(dialog.textContent).toContain('原打印机已不在系统列表中')
-    expect(dialog.textContent).toContain('请选择当前存在的打印机')
     const retry = Array.from(dialog.querySelectorAll('button')).find(
-      (button) => button.textContent?.trim() === '重试任务',
+      (button) => button.textContent?.trim() === '确认打印',
     )
     expect(retry?.disabled).toBe(true)
     expect(desktop.reprintJob).not.toHaveBeenCalled()
 
-    const select = findControl<HTMLElement>(
-      dialog,
-      '.job-drawer__resubmit .t-select',
-    )
-    select.click()
+    findControl<HTMLInputElement>(dialog, '.t-select input').click()
     const officeOption = await vi.waitFor(() => {
       const option = Array.from(
         document.querySelectorAll<HTMLElement>('.t-select-option'),
@@ -1500,11 +1944,23 @@ describe('desktop workspace', () => {
         printerName: 'office',
       }),
     )
+    await vi.waitFor(() => expect(workspace.jobsBusy.value).toBe(false))
+    clickButton(
+      findControl<HTMLElement>(document.body, '.job-details-drawer'),
+      '重新打印',
+    )
+    const nextDialog = await vi.waitFor(() =>
+      findControl<HTMLElement>(document.body, '.client-dialog-card'),
+    )
     vi.mocked(desktop.listPrinters).mockResolvedValue([])
     await workspace.refreshPrinters(true)
     await nextTick()
-    expect(dialog.textContent).toContain('系统中没有可用的打印机')
-    expect(retry?.disabled).toBe(true)
+    expect(nextDialog.textContent).toContain('系统中没有可用的打印机')
+    expect(
+      Array.from(nextDialog.querySelectorAll('button')).find(
+        (button) => button.textContent?.trim() === '确认打印',
+      )?.disabled,
+    ).toBe(true)
   })
 
   it('refreshes destinations and skips deleted printers during batch resubmission', async () => {
@@ -1583,13 +2039,17 @@ describe('desktop workspace', () => {
     await workspace.dispatchMenuAction('history')
     await workspace.refreshPrinters(true)
     workspace.requestedJobId.value = target.id
+    const drawer = await vi.waitFor(() =>
+      findControl<HTMLElement>(document.body, '.job-details-drawer'),
+    )
+    clickButton(drawer, '重新打印')
     const dialog = await vi.waitFor(() =>
-      findControl<HTMLElement>(document.body, '[role="dialog"]'),
+      findControl<HTMLElement>(document.body, '.client-dialog-card'),
     )
     const reprint = Array.from(dialog.querySelectorAll('button')).find(
-      (button) => button.textContent?.trim() === '重新打印',
+      (button) => button.textContent?.trim() === '确认打印',
     )
-    findControl<HTMLElement>(dialog, '.job-drawer__resubmit .t-select').click()
+    findControl<HTMLElement>(dialog, '.t-select input').click()
     const option = await vi.waitFor(() => {
       const entry = Array.from(
         document.querySelectorAll<HTMLElement>('.t-select-option'),
@@ -1604,7 +2064,7 @@ describe('desktop workspace', () => {
     vi.mocked(desktop.listPrinters).mockResolvedValue([alternate])
     await workspace.refreshPrinters(true)
     await nextTick()
-    expect(dialog.textContent).toContain('原打印机已不在系统列表中')
+    expect(drawer.textContent).toContain('系统未找到')
     expect(reprint?.disabled).toBe(false)
     reprint?.click()
     await vi.waitFor(() =>
@@ -1627,8 +2087,12 @@ describe('desktop workspace', () => {
     vi.mocked(desktop.listJobs).mockResolvedValue([target])
     await workspace.dispatchMenuAction('history')
     workspace.requestedJobId.value = target.id
+    const drawer = await vi.waitFor(() =>
+      findControl<HTMLElement>(document.body, '.job-details-drawer'),
+    )
+    clickButton(drawer, '重新打印')
     const dialog = await vi.waitFor(() =>
-      findControl<HTMLElement>(document.body, '[role="dialog"]'),
+      findControl<HTMLElement>(document.body, '.client-dialog-card'),
     )
     vi.mocked(desktop.listPrinters).mockRejectedValueOnce(
       new Error('enumeration failed'),
@@ -1637,7 +2101,7 @@ describe('desktop workspace', () => {
     await nextTick()
     expect(dialog.textContent).toContain('打印机列表尚未确认')
     const reprint = Array.from(dialog.querySelectorAll('button')).find(
-      (button) => button.textContent?.trim() === '重新打印',
+      (button) => button.textContent?.trim() === '确认打印',
     )
     expect(reprint?.disabled).toBe(true)
     clickButton(dialog, '刷新打印机')
@@ -1739,8 +2203,11 @@ describe('desktop workspace', () => {
     const printButton = Array.from(container.querySelectorAll('button')).find(
       (element) => element.textContent?.trim() === '打印测试页',
     )
-    expect(printerButton?.textContent).toContain('系统默认')
-    expect(printButton?.disabled).toBe(true)
+    expect(printerButton?.textContent).toContain('默认')
+    expect(container.textContent).not.toContain('系统默认')
+    expect(container.textContent).toContain('已设为默认')
+    expect(container.textContent).toContain('驱动未提供')
+    expect(printButton?.disabled).toBe(false)
     printerButton?.click()
     await nextTick()
     expect(workspace.selectedPrinter.value).toBe('office')

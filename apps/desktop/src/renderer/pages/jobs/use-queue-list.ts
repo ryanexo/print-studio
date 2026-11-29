@@ -70,9 +70,6 @@ export function useQueueList(
     }
     return result
   })
-  const hasFilters = computed(
-    () => Boolean(search.value.trim()) || stateFilter.value !== 'all',
-  )
   const filtered = computed(() => {
     const query = search.value.trim().toLocaleLowerCase()
     return ordered.value.filter((job) => {
@@ -126,12 +123,10 @@ export function useQueueList(
   })
 
   return {
-    activeJobs,
     batchActions,
     canMove,
     counts,
     filtered,
-    hasFilters,
     maxPosition,
     ordered,
     search,

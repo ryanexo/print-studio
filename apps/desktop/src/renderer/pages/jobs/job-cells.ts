@@ -1,13 +1,18 @@
 import type { VNode } from 'vue'
 
-import { Button, Empty, Tag } from 'tdesign-vue-next'
+import { Button, Tag } from 'tdesign-vue-next'
 import { h } from 'vue'
 
 import type { DesktopJob } from '@/shared/contracts'
 
-import { ClientEmptyValue, ClientTooltip } from '@/renderer/components'
+import {
+  ClientEmptyValue,
+  ClientTableEmpty,
+  ClientTooltip,
+} from '@/renderer/components'
 import { trans } from '@/renderer/locales/runtime'
 import {
+  executionSeconds,
   isRunning,
   jobOverviewState,
   jobStatusTheme,
@@ -28,22 +33,35 @@ export function renderSummary(
   content: VNode,
   description: string,
   needsAttention = false,
+  compact = false,
 ): VNode {
-  return h('div', { class: 'grid min-w-0 gap-1' }, [
-    h('div', { class: 'grid min-h-client-control-m min-w-0 items-center' }, [
-      h(ClientTooltip, { content: title }, () => content),
-    ]),
-    h(
-      'span',
-      {
-        class: [
-          'block truncate',
-          needsAttention ? 'text-danger' : 'text-ink-muted',
-        ],
-      },
-      description,
-    ),
-  ])
+  return h(
+    'div',
+    { class: compact ? 'grid min-w-0 gap-0.5' : 'grid min-w-0 gap-1' },
+    [
+      h(
+        'div',
+        {
+          class: [
+            'grid min-w-0 items-center',
+            !compact && 'min-h-client-control-m',
+          ],
+        },
+        [h(ClientTooltip, { content: title }, () => content)],
+      ),
+      h(
+        'span',
+        {
+          class: [
+            'block truncate',
+            compact && 'text-client-body-sm',
+            needsAttention ? 'text-danger' : 'text-ink-muted',
+          ],
+        },
+        description,
+      ),
+    ],
+  )
 }
 
 /** 渲染任务详情入口和可读的提交来源。 */
@@ -51,6 +69,7 @@ export function renderTaskCell(
   job: DesktopJob,
   sourceLabel: (job: DesktopJob) => string,
   openDetails: (job: DesktopJob, trigger?: EventTarget | null) => void,
+  density?: 'compact',
 ): VNode {
   const title = jobTitle(job)
   return renderSummary(
@@ -58,7 +77,10 @@ export function renderTaskCell(
     h(
       Button,
       {
-        class: 'job-table-task-title max-w-full px-0!',
+        class: [
+          'job-table-task-title max-w-full px-0!',
+          density === 'compact' && 'h-auto! justify-start! font-medium',
+        ],
         'data-search-kind': 'job',
         'data-search-value': job.id,
         onClick: (event: MouseEvent) => openDetails(job, event.currentTarget),
@@ -68,6 +90,8 @@ export function renderTaskCell(
       () => title,
     ),
     sourceLabel(job),
+    false,
+    density === 'compact',
   )
 }
 
@@ -76,15 +100,25 @@ export function renderPrinterCell(
   job: DesktopJob,
   printerLabel: (job: DesktopJob) => string,
   device: (job: DesktopJob) => string,
+  display?: 'anomalies',
 ): VNode {
   const state = device(job)
   const name = printerLabel(job)
   const needsAttention = !['available', 'unverified'].includes(state)
+  const content = h('span', { class: 'block truncate', tabindex: 0 }, name)
+  if (display === 'anomalies' && !needsAttention) {
+    return h(ClientTooltip, { content: name }, () => content)
+  }
   return renderSummary(
     name,
-    h('span', { class: 'block truncate', tabindex: 0 }, name),
-    label(`device.${state}`),
+    content,
+    label(
+      display === 'anomalies' && state === 'missing'
+        ? 'historyPrinterMissing'
+        : `device.${state}`,
+    ),
     needsAttention,
+    display === 'anomalies',
   )
 }
 
@@ -140,60 +174,53 @@ export function waitingOrExecutionSeconds(
   job: DesktopJob,
   now: number,
 ): number | undefined {
-  const started = job.status === 'queued' ? job.createdAt : job.startedAt
-  if (started === undefined) {
-    return undefined
+  if (job.status !== 'queued') {
+    return executionSeconds(job, now)
   }
-  const end = isRunning(job) ? now : job.updatedAt
-  return Math.max(0, Math.floor((end - started) / 1000))
+  return Math.max(0, Math.floor((now - job.createdAt) / 1000))
 }
 
-/** 根据可用性和筛选结果渲染空表及其后续操作。 */
+/** 任务表格在数据可用时的空状态文案及操作。 */
+export interface JobEmptyContent {
+  action?: { labelKey: string; onClick: () => void }
+  titleKey: string
+}
+
+/** 渲染任务表格的空状态及其恢复操作。 */
 export function renderJobEmpty(options: {
-  emptyHintKey: string
-  emptyTitleKey: string
-  hasFilters: boolean
-  hasJobs: boolean
-  onRefresh: () => void
-  onResetFilters: () => void
-  refreshing: boolean
+  content: JobEmptyContent
+  retry?: { onClick: () => void; refreshing: boolean }
   status: 'loading' | 'ready' | 'unavailable'
 }): VNode {
   if (options.status === 'loading') {
     return h('span')
   }
   const unavailable = options.status === 'unavailable'
-  const filtered = options.hasFilters && options.hasJobs
-  const action =
-    unavailable || filtered
-      ? () =>
-          h(
-            Button,
-            {
-              loading: unavailable && options.refreshing,
-              onClick: () => {
-                if (unavailable) {
-                  options.onRefresh()
-                } else {
-                  options.onResetFilters()
-                }
+  const retry = options.retry && { ...options.retry, labelKey: 'refresh' }
+  const action = unavailable ? retry : options.content.action
+
+  return h(
+    ClientTableEmpty,
+    {
+      'data-job-empty': '',
+      title: unavailable
+        ? trans('client.overview.jobsUnavailable')
+        : label(options.content.titleKey),
+      type: unavailable ? 'network-error' : 'empty',
+    },
+    action
+      ? {
+          action: () =>
+            h(
+              Button,
+              {
+                loading: unavailable && options.retry?.refreshing,
+                onClick: action.onClick,
+                variant: 'outline',
               },
-              variant: 'outline',
-            },
-            () => label(unavailable ? 'refresh' : 'resetFilters'),
-          )
-      : undefined
-  return h(Empty, {
-    action,
-    class:
-      'w-full px-3 py-5 [&_.t-empty__action]:mt-3 [&_.t-empty__description]:mt-2 [&_.t-empty__image]:text-[56px]! [&_.t-empty__image]:text-ink-placeholder! [&_.t-empty__title]:mt-2 [&_.t-empty__title]:font-semibold [&_.t-empty__title]:text-ink!',
-    'data-job-empty': '',
-    description: unavailable
-      ? undefined
-      : label(filtered ? 'changeFilters' : options.emptyHintKey),
-    title: unavailable
-      ? trans('client.overview.jobsUnavailable')
-      : label(filtered ? 'noMatches' : options.emptyTitleKey),
-    type: unavailable ? 'network-error' : 'empty',
-  })
+              () => label(action.labelKey),
+            ),
+        }
+      : undefined,
+  )
 }

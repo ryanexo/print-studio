@@ -59,6 +59,7 @@ console.log(embedded.element, embedded.warnings)
 <ApiParams
   label="designer"
   :rows="[
+    { name: 'dialog', type: 'PreviewDialogOptions', description: '弹窗尺寸、拖动和关闭方式' },
     { name: 'showPrintData', type: 'boolean', default: 'false', description: '设为 true 显示「打印数据」入口，可查看和编辑本次输入 JSON' },
     { name: 'themeMode', type: 'light | dark | system', description: '本次预览窗口主题，system 跟随系统。省略时沿用设计器主题偏好，不影响打印内容' },
   ]"
@@ -78,6 +79,26 @@ console.log(embedded.element, embedded.warnings)
 - 关闭窗口、调用 `close()` 或 `studio.dispose()` 会释放预览界面与预览渲染会话。`close()` 可以重复调用。
 
 `mode` 和 `designer` 仅用于 `studio.preview()`；`renderer.preview()` 和浏览器目标的 `BrowserOutputOptions` 只包含 `container`、`signal`、`timeoutMs`。
+
+### 预览弹窗选项
+
+`studio.preview()` 的 `designer.dialog` 与 `attachPrintPreview()` 的 `dialog` 使用同一套 `PreviewDialogOptions`。
+
+| 选项                  | 类型               | 默认值  | 用途         |
+| --------------------- | ------------------ | ------- | ------------ |
+| `draggable`           | `boolean`          | `true`  | 允许拖动弹窗 |
+| `width`               | `number \| string` | `'94%'` | 弹窗宽度     |
+| `height`              | `number \| string` | `'92%'` | 弹窗高度     |
+| `closeOnEscKeydown`   | `boolean`          | `true`  | 按 Esc 关闭  |
+| `closeOnOverlayClick` | `boolean`          | `false` | 点击遮罩关闭 |
+
+### 预览已排版的 HTML
+
+从 `@printstack/print-studio/designer` 导入 `attachPrintPreview({ container, name, load, onClose, onError, themeMode, dialog })`，可在指定容器挂载只读打印预览。`load(signal)` 返回完整 HTML，宿主负责限制 HTML 加载的外部资源。
+
+分页和缩放根据 `data-print-sheet` 标记的纸张或 `data-print-page` 标记的页面计算。两者同时存在时优先使用纸张。各页元素都须有正数毫米值的内联 `width` 和 `height`，否则只展示 HTML。
+
+`onClose` 通知宿主关闭，宿主调用返回的卸载函数释放视图并取消加载。`onError` 接收加载、渲染和预览窗口的运行时错误。`themeMode` 缺省为 `dark`。
 
 ## print()
 
