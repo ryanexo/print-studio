@@ -14,8 +14,10 @@ import type {
   DesktopJobDetail,
   DesktopJobStatistics,
   DesktopJobStatisticsQuery,
+  JobEditInput,
   JobEventType,
   JobOverrides,
+  JobReorderTarget,
   JobResubmitAction,
   JobStateAction,
   PrinterInfo,
@@ -43,7 +45,9 @@ export { DEFAULT_JOB_RETENTION, isTerminalJobStatus } from './job-model'
 /** 渲染结果及供预览、提交共用的产物。 */
 export interface PreparedPrint {
   content: string
+  format?: 'html' | 'pdf'
   pages?: number
+  sheet?: { height: number; width: number }
   warnings: string[]
 }
 
@@ -55,7 +59,7 @@ export interface PrintExecutor<Prepared extends PreparedPrint = PreparedPrint> {
     prepared: Prepared,
     request: PrintRequest,
     signal: AbortSignal,
-  ): Promise<void>
+  ): Promise<void | { prepared: Prepared; request: PrintRequest }>
   submit(prepared: Prepared, request: PrintRequest): Promise<void>
   /** 返回可归档的渲染产物；未实现时不保存产物。 */
   toArtifact?(prepared: Prepared): Buffer | undefined
@@ -222,6 +226,7 @@ export function createJobQueue<Prepared extends PreparedPrint>(
             stored.metadata.startedAt ??
             (attempt?.kind === 'start' ? job.updatedAt : undefined),
         },
+        queuePosition: terminal ? undefined : stored.queuePosition,
       },
       {
         attempt,
@@ -249,19 +254,50 @@ export function createJobQueue<Prepared extends PreparedPrint>(
     )
   }
 
-  function desktopJob(stored: JobRecord, now: number): DesktopJob {
-    return structuredClone({
+  function desktopJob(
+    stored: JobRecord,
+    now: number,
+    hasArtifact: boolean,
+    queuePosition?: number,
+  ): DesktopJob {
+    const result: DesktopJob = {
       ...stored.metadata,
       ...stored.job,
       cancelPending: Boolean(stored.cancelRequested),
       canReprint: canReprint(stored, now),
-    })
+      hasArtifact,
+    }
+    if (queuePosition !== undefined) {
+      result.queuePosition = queuePosition
+    }
+    return structuredClone(result)
+  }
+
+  /** 返回未结束任务的执行顺序，保留相同位置的原始入队顺序。 */
+  function orderedQueue(): JobRecord[] {
+    return jobs
+      .filter((entry) => !isTerminalStatus(entry.job.status))
+      .sort((first, second) => {
+        const firstPosition = first.queuePosition ?? Number.MAX_SAFE_INTEGER
+        const secondPosition = second.queuePosition ?? Number.MAX_SAFE_INTEGER
+        return firstPosition - secondPosition
+      })
   }
 
   /** 返回工作区摘要，不传输原始打印内容。 */
   function listDesktop(): DesktopJob[] {
     const now = Date.now()
-    return jobs.map((stored) => desktopJob(stored, now)).reverse()
+    const artifacts = store.latestArtifacts(jobs.map((entry) => entry.job.id))
+    const positions = new Map<string, number>()
+    orderedQueue().forEach((stored, index) => {
+      positions.set(stored.job.id, index + 1)
+    })
+    return jobs
+      .map((stored) => {
+        const id = stored.job.id
+        return desktopJob(stored, now, artifacts.has(id), positions.get(id))
+      })
+      .reverse()
   }
 
   /** 返回任务摘要及其执行尝试和事件时间线。 */
@@ -270,10 +306,17 @@ export function createJobQueue<Prepared extends PreparedPrint>(
     if (!stored) {
       return null
     }
+    const attempts = store.listAttempts(id)
+    const index = orderedQueue().indexOf(stored)
     return {
-      attempts: store.listAttempts(id),
+      attempts,
       events: store.listEvents(id),
-      job: desktopJob(stored, Date.now()),
+      job: desktopJob(
+        stored,
+        Date.now(),
+        attempts.at(-1)?.hasArtifact === true,
+        index === -1 ? undefined : index + 1,
+      ),
     }
   }
 
@@ -343,6 +386,102 @@ export function createJobQueue<Prepared extends PreparedPrint>(
       case 'resume':
         return setPaused(stored, false, owner)
     }
+  }
+
+  /**
+   * 编辑等待中任务的打印参数；模板与数据保持不变。
+   * 参数经请求契约校验，已审阅的排版产物随之失效，执行时按新参数重新渲染。
+   *
+   * @returns 任务不存在、未在排队或内容不可用时返回 `false`；参数违规时抛出校验异常。
+   */
+  function editDesktop(
+    owner: string,
+    id: string,
+    changes: JobEditInput,
+  ): boolean {
+    const stored = jobs.find((entry) => entry.job.id === id)
+    if (!stored || stopped || stored.job.status !== 'queued') {
+      return false
+    }
+    const request = store.loadRequest(id)
+    if (!request) {
+      return false
+    }
+    const draft = { ...request }
+    if (changes.copies !== undefined) {
+      draft.copies = changes.copies
+    }
+    if (changes.printerName !== undefined) {
+      draft.printerName = changes.printerName
+    }
+    if (changes.options !== undefined) {
+      draft.options = changes.options
+    }
+    const normalized = parsePrintRequest(draft, limits)
+    const next: JobRecord = {
+      ...stored,
+      job: {
+        ...stored.job,
+        printerName: normalized.printerName,
+        sequence: stored.job.sequence + 1,
+        updatedAt: Date.now(),
+      },
+      metadata: {
+        ...stored.metadata,
+        copies: normalized.copies,
+        options: normalized.options,
+      },
+    }
+    commit(stored, next, {
+      event: {
+        actor: owner,
+        detail: {
+          copies: normalized.copies,
+          options: normalized.options,
+          printerName: normalized.printerName,
+        },
+        eventType: 'updated',
+      },
+    })
+    reviewedPrints.delete(id)
+    return true
+  }
+
+  /**
+   * 调整等待中任务在队列中的位置；仅排队任务（含已暂停）可移动。
+   *
+   * @returns 任务不存在、未在排队或已停止时返回 `false`。
+   */
+  function reorderDesktop(id: string, target: JobReorderTarget): boolean {
+    const stored = jobs.find((entry) => entry.job.id === id)
+    if (!stored || stopped || stored.job.status !== 'queued') {
+      return false
+    }
+    const waiting = orderedQueue()
+    const index = waiting.indexOf(stored)
+    let targetIndex: number
+    if (target === 'top') {
+      targetIndex = 0
+    } else if (target === 'up') {
+      targetIndex = Math.max(index - 1, 0)
+    } else {
+      targetIndex = Math.min(index + 1, waiting.length - 1)
+    }
+    if (targetIndex === index) {
+      return true
+    }
+    waiting.splice(targetIndex, 0, ...waiting.splice(index, 1))
+    store.reorder(waiting.map((entry) => entry.job.id))
+    waiting.forEach((entry, position) => {
+      entry.queuePosition = position + 1
+    })
+    publishChange(stored.owner)
+    return true
+  }
+
+  /** 读取任务执行尝试保存的渲染产物，供工作区预览。 */
+  function getDesktopArtifact(id: string, attemptId: string): Buffer | null {
+    return store.loadArtifact(id, attemptId)
   }
 
   /**
@@ -631,6 +770,7 @@ export function createJobQueue<Prepared extends PreparedPrint>(
         ...(previousJobId ? { previousJobId } : {}),
       },
       owner,
+      queuePosition: nextQueuePosition(),
       requestDigest,
     }
     if (jobs.length >= limits.maxJobs) {
@@ -682,12 +822,63 @@ export function createJobQueue<Prepared extends PreparedPrint>(
     )
   }
 
+  /** 返回队列顺序最靠前的可执行任务。 */
+  function nextExecutableJob(): JobRecord | undefined {
+    let candidate: JobRecord | undefined
+    for (const stored of jobs) {
+      if (!isExecutable(stored)) {
+        continue
+      }
+      if (
+        !candidate ||
+        (stored.queuePosition ?? 0) < (candidate.queuePosition ?? 0)
+      ) {
+        candidate = stored
+      }
+    }
+    return candidate
+  }
+
+  /** 返回新任务的持久化排序值。 */
+  function nextQueuePosition(): number {
+    let max = 0
+    for (const stored of jobs) {
+      if (
+        !isTerminalStatus(stored.job.status) &&
+        (stored.queuePosition ?? 0) > max
+      ) {
+        max = stored.queuePosition ?? 0
+      }
+    }
+    return max + 1
+  }
+
+  /** 启动时归一化未结束任务的队列顺序。 */
+  function normalizeQueuePositions(): void {
+    const pending = orderedQueue()
+    const changed = pending.some(
+      (entry, index) => entry.queuePosition !== index + 1,
+    )
+    if (!changed) {
+      return
+    }
+    try {
+      store.reorder(pending.map((entry) => entry.job.id))
+    } catch (error) {
+      onError(error)
+      return
+    }
+    pending.forEach((entry, index) => {
+      entry.queuePosition = index + 1
+    })
+  }
+
   /** 保存渲染产物供详情查看；失败只报告，不影响打印。 */
   function archive(stored: JobRecord, prepared: Prepared): void {
     try {
       const content = executor.toArtifact?.(prepared)
       if (content && stored.attemptId) {
-        store.saveArtifact(stored.attemptId, content)
+        store.saveArtifact(stored.attemptId, content, prepared.format)
       }
     } catch (error) {
       onError(error)
@@ -699,12 +890,12 @@ export function createJobQueue<Prepared extends PreparedPrint>(
     stored: JobRecord,
     request: PrintRequest,
     prepared: Prepared,
-  ): Promise<void> {
+  ): Promise<void | { prepared: Prepared; request: PrintRequest }> {
     const controller = new AbortController()
     previewAbort = controller
     try {
       update(stored, { status: 'previewing' }, { pages: prepared.pages })
-      await executor.preview(prepared, request, controller.signal)
+      return await executor.preview(prepared, request, controller.signal)
     } finally {
       previewAbort = undefined
     }
@@ -717,12 +908,12 @@ export function createJobQueue<Prepared extends PreparedPrint>(
     running = true
     try {
       while (!stopped) {
-        const stored = jobs.find(isExecutable)
+        const stored = nextExecutableJob()
         if (!stored) {
           break
         }
         try {
-          const request = store.loadRequest(stored.job.id)
+          let request = store.loadRequest(stored.job.id)
           if (!request) {
             store.pruneContent(stored.job.id)
             stored.hasContent = false
@@ -737,17 +928,19 @@ export function createJobQueue<Prepared extends PreparedPrint>(
             update(stored, { status: 'canceled' })
             continue
           }
+          const requestedPrinter = request.printerName
           if (
-            !printers.some((printer) => printer.name === request.printerName)
+            (reviewedPrints.has(stored.job.id) ||
+              request.options?.mode === 'silent') &&
+            !printers.some((printer) => printer.name === requestedPrinter)
           ) {
             throw new Error('Selected printer is unavailable')
           }
           const reviewed = reviewedPrints.get(stored.job.id)
-          const prepared = reviewed ?? (await executor.prepare(request))
+          let prepared = reviewed ?? (await executor.prepare(request))
           if (abandoned) {
             return
           }
-          archive(stored, prepared)
           if (stored.cancelRequested) {
             update(stored, { status: 'canceled', warnings: prepared.warnings })
             continue
@@ -759,6 +952,7 @@ export function createJobQueue<Prepared extends PreparedPrint>(
                 ? options.warningPolicy()
                 : options.warningPolicy
             if (policy !== 'allow') {
+              archive(stored, prepared)
               throw new Error(
                 'Rendering produced warnings; printing was stopped',
               )
@@ -774,7 +968,70 @@ export function createJobQueue<Prepared extends PreparedPrint>(
               update(stored, { status: 'canceled' })
               return
             }
-            await confirmPrint(stored, request, prepared)
+            const result = await confirmPrint(stored, request, prepared)
+            if (result && !stored.cancelRequested && !stopped) {
+              request = parsePrintRequest(
+                {
+                  ...request,
+                  copies: result.request.copies,
+                  options: result.request.options,
+                  printerName: result.request.printerName,
+                },
+                limits,
+              )
+              prepared = result.prepared
+              const job = {
+                ...stored.job,
+                printerName: request.printerName,
+                sequence: stored.job.sequence + 1,
+                updatedAt: Date.now(),
+                warnings: prepared.warnings,
+              }
+              commit(
+                stored,
+                {
+                  ...stored,
+                  job,
+                  metadata: {
+                    ...stored.metadata,
+                    copies: request.copies,
+                    options: request.options,
+                    pages: prepared.pages,
+                  },
+                },
+                {
+                  attempt: stored.attemptId
+                    ? {
+                        id: stored.attemptId,
+                        kind: 'stage',
+                        pages: prepared.pages,
+                        status: 'previewing',
+                        warnings: prepared.warnings,
+                      }
+                    : undefined,
+                  event: {
+                    actor: 'desktop',
+                    detail: {
+                      copies: request.copies,
+                      options: request.options,
+                      printerName: request.printerName,
+                    },
+                    eventType: 'updated',
+                  },
+                },
+              )
+            }
+            if (!stopped && !stored.cancelRequested) {
+              const availablePrinters = await executor.listPrinters()
+              const selectedPrinter = request.printerName
+              if (
+                !availablePrinters.some(
+                  (printer) => printer.name === selectedPrinter,
+                )
+              ) {
+                throw new Error('Selected printer is unavailable')
+              }
+            }
           }
           if (abandoned) {
             return
@@ -785,6 +1042,22 @@ export function createJobQueue<Prepared extends PreparedPrint>(
           }
           if (stored.job.status === 'canceled') {
             continue
+          }
+          if (stored.cancelRequested) {
+            update(stored, { status: 'canceled' })
+            continue
+          }
+          archive(stored, prepared)
+          if (prepared.warnings.length > 0) {
+            const policy =
+              typeof options.warningPolicy === 'function'
+                ? options.warningPolicy()
+                : options.warningPolicy
+            if (policy !== 'allow') {
+              throw new Error(
+                'Rendering produced warnings; printing was stopped',
+              )
+            }
           }
           update(stored, { status: 'submitting' }, { pages: prepared.pages })
           await executor.submit(prepared, request)
@@ -839,6 +1112,7 @@ export function createJobQueue<Prepared extends PreparedPrint>(
       })
     }
   }
+  normalizeQueuePositions()
   maintainRetention()
   queueMicrotask(wake)
 
@@ -876,7 +1150,9 @@ export function createJobQueue<Prepared extends PreparedPrint>(
   return {
     actDesktop,
     cancel,
+    editDesktop,
     get,
+    getDesktopArtifact,
     getDesktopDetail,
     getSubmission,
     get limits() {
@@ -886,6 +1162,7 @@ export function createJobQueue<Prepared extends PreparedPrint>(
     listDesktop,
     listJobs,
     remove,
+    reorderDesktop,
     reprint,
     get retention() {
       return { ...retention }

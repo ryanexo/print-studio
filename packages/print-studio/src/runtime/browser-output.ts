@@ -1,6 +1,7 @@
 import { DesignerException } from '@/core/errors'
 import { loadFrameHtml } from '@/core/render/frame'
 import { trans } from '@/locales/runtime'
+import darkTheme from '@/styles/dark-theme.css?raw'
 import previewColors from '@/styles/preview-colors.css?raw'
 
 /** 预览句柄：持有承载输出的 iframe，由调用方控制关闭时机。 */
@@ -36,7 +37,7 @@ function installPreviewTheme(
   }
 
   const style = previewDocument.createElement('style')
-  style.textContent = `${previewColors}
+  style.textContent = `${darkTheme}\n${previewColors}
 @media screen { body { background: var(--preview-canvas-background); } }`
   previewDocument.head.append(style)
 

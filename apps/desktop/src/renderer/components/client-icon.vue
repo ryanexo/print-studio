@@ -3,6 +3,8 @@ const paths = {
   about: 'M12 17v-5M12 8h.01M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0',
   check: 'm20 6-11 11-5-5',
   chevron: 'm9 18 6-6-6-6',
+  'chevron-down': 'm6 9 6 6 6-6',
+  'chevron-up': 'm18 15-6-6-6 6',
   close: 'M6 6l12 12M18 6 6 18',
   connection:
     'M9 15 15 9M8 10l-2 2a4 4 0 0 0 6 6l2-2M16 14l2-2a4 4 0 0 0-6-6l-2 2',

@@ -15,40 +15,31 @@ import {
 } from '../../services/quick-print'
 import OverviewLink from './overview-link.vue'
 
-/** 选择本地模板后打开快速打印弹层，完成数据输入、打印参数与提交。 */
+/** 打开快速打印表单，或使用拖入的模板预填表单。 */
 const props = defineProps<{
   workspace: Pick<
     ReturnType<typeof useDesktopWorkspace>,
-    | 'discardPrintPreview'
     | 'dispatchMenuAction'
     | 'jobs'
-    | 'preparePrint'
-    | 'printers'
-    | 'printersStatus'
+    | 'pathForFile'
+    | 'printTemplate'
     | 'quickPrintOpening'
     | 'quickPrintSubmittedId'
-    | 'refreshPrinters'
     | 'requestedJobId'
     | 'run'
-    | 'submitQuickPrint'
   >
 }>()
 const emit = defineEmits<{ restoreFocus: [] }>()
 const {
-  discardPrintPreview,
   dispatchMenuAction,
   jobs,
-  preparePrint,
-  printers,
-  printersStatus,
+  pathForFile,
+  printTemplate,
   quickPrintOpening: opening,
   quickPrintSubmittedId: submittedId,
-  refreshPrinters,
   requestedJobId,
   run,
-  submitQuickPrint,
 } = props.workspace
-const fileInput = ref<HTMLInputElement>()
 const reading = ref(false)
 const busy = computed(() => reading.value || opening.value)
 const error = ref('')
@@ -120,51 +111,32 @@ async function selectFiles(files: File[]): Promise<void> {
     return
   }
   submittedId.value = ''
-  await openDialog(template)
+  const file = files[0]
+  const path = file ? pathForFile(file) : ''
+  await openDialog({ ...template, path: path || template.name })
 }
 
-/** 读取所选文件，并允许再次选择同一文件。 */
-function handleSelection(): void {
-  const input = fileInput.value
-  if (input) {
-    const files = Array.from(input.files ?? [])
-    input.value = ''
-    void selectFiles(files)
-  }
-}
-
-/** 从最近任务标题栏开始一次新的模板选择。 */
+/** 从最近任务标题栏打开快速打印表单。 */
 function open(): void {
   if (!busy.value) {
-    fileInput.value?.click()
+    void openDialog()
   }
 }
 
-/** 使用本次模板和默认打印设置打开弹层，不复用上一次的输入。 */
-async function openDialog(template: QuickPrintTemplate): Promise<void> {
+/** 打开本次数据准备表单，不复用上一次的输入。 */
+async function openDialog(
+  template?: QuickPrintTemplate & { path?: string },
+): Promise<void> {
   opening.value = true
+  submittedId.value = ''
   try {
     await dialog.open({
       id: uuidv7(),
       kind: 'quick-print',
       request: {
-        discardPreview: discardPrintPreview,
-        prepare: preparePrint,
-        printerName:
-          printers.value.find(({ isDefault }) => isDefault)?.name ??
-          printers.value[0]?.name ??
-          '',
-        printers: printers.value,
-        printersStatus: printersStatus.value,
-        refreshPrinters: async () => {
-          await run(() => refreshPrinters(true))
-          return {
-            printers: printers.value,
-            printersStatus: printersStatus.value,
-          }
-        },
-        submit: submitQuickPrint,
-        template: { document: template.document, name: template.name },
+        pathForFile,
+        print: printTemplate,
+        template,
       },
     })
   } catch (cause) {
@@ -188,14 +160,6 @@ defineExpose({ busy, open, selectFiles })
 </script>
 
 <template>
-  <input
-    ref="fileInput"
-    accept=".json,application/json"
-    type="file"
-    :disabled="busy"
-    hidden
-    @change="handleSelection"
-  />
   <div v-if="error || submittedId" class="grid gap-2 px-4 py-2">
     <t-alert v-if="error" role="alert" theme="error" :message="error" />
     <t-alert

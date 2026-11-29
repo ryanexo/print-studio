@@ -29,7 +29,7 @@ import {
 const bem = useClassPrefix()
 const OVERVIEW_SECTION = '__overview__'
 const navigationButtonClass =
-  'flex items-center justify-between rounded-md p-3 text-left text-ink-dim'
+  'flex items-center justify-between rounded-[var(--td-radius-default)] p-3 text-left text-ink-dim'
 
 const props = defineProps<{
   basicTab?: string
@@ -404,14 +404,54 @@ useRestoredUiState('section', (section) => {
   padding: 18px 10px;
 }
 
+:global(
+  :root[theme-mode='light'] [data-component='settings-workspace__secondary']
+) {
+  --color-selected: var(--color-accent-solid);
+  --color-selected-hover: var(--color-accent-solid-hover);
+  --color-selected-active: var(--color-accent-solid-active);
+  --color-on-selected: var(--color-on-accent);
+}
+
 [data-component='settings-workspace__navigation-button']:hover,
 [data-component='settings-workspace__navigation-button']:focus-visible {
-  background: var(--td-brand-color-1);
+  background: var(--color-navigation-hover);
+  color: var(--color-navigation-hover-ink);
 }
 [data-component='settings-workspace__navigation-button'][data-active='true'] {
   background: var(--color-selected);
   color: var(--color-on-selected);
   font-weight: 600;
+}
+[data-component='settings-workspace__navigation-button'][data-active='true']:hover {
+  background: var(--color-selected-hover);
+}
+[data-component='settings-workspace__navigation-button'][data-active='true']:active {
+  background: var(--color-selected-active);
+}
+:global(
+  :root:not([theme-mode='light'])
+    [data-component='settings-workspace__navigation']
+    [data-component='settings-workspace__navigation-button'][data-active='true']
+) {
+  background: var(--color-panel-2);
+  color: var(--color-ink);
+  box-shadow: none;
+}
+:global(
+  :root:not([theme-mode='light'])
+    [data-component='settings-workspace__navigation']
+    [data-component='settings-workspace__navigation-button'][data-active='true']:is(
+      :hover,
+      :active
+    )
+) {
+  background: var(--color-navigation-hover);
+  color: var(--color-navigation-hover-ink);
+}
+[data-component='settings-workspace__navigation-button']:focus-visible {
+  outline: 1px solid var(--color-focus-border);
+  outline-offset: -2px;
 }
 [data-component='settings-workspace__toolbar'] :deep(.t-select__wrap) {
   width: 84px;

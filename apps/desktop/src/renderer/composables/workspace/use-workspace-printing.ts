@@ -41,13 +41,10 @@ function createTestDocument() {
 
 /** 校验打印机并提交本地任务，同时跟踪快速打印提交结果。 */
 export function useWorkspacePrinting(
-  desktop: Pick<
-    DesktopApi,
-    'discardPrintPreview' | 'preparePrint' | 'submit' | 'submitPrintPreview'
-  >,
+  desktop: Pick<DesktopApi, 'pathForFile' | 'print' | 'submit'>,
   printers: Pick<
     ReturnType<typeof useWorkspacePrinters>,
-    'hasPrinter' | 'refreshPrinters' | 'selectedPrinter'
+    'hasPrinter' | 'selectedPrinter'
   >,
   refreshJobs: () => Promise<boolean>,
 ) {
@@ -72,18 +69,16 @@ export function useWorkspacePrinting(
     )
   }
 
-  /** 复核打印机后提交本地模板任务；成功入队不代表已经出纸。 */
-  async function submitQuickPrint(request: PrintRequest, previewId?: string) {
-    const { printerName } = request
-    await printers.refreshPrinters(true)
-    if (disposed || !printers.hasPrinter(printerName)) {
-      throw new Error(trans('client.jobs.printersUnavailable'))
+  /** 使用通用打印窗口提交模板和业务数据。 */
+  async function printTemplate(
+    document: NonNullable<PrintRequest['document']>,
+    input: Record<string, unknown>,
+  ) {
+    const job = await desktop.print(document, input)
+    if (job && !disposed) {
+      quickPrintSubmittedId.value = job.id
+      void refreshJobs()
     }
-    const job = await (previewId
-      ? desktop.submitPrintPreview(previewId)
-      : desktop.submit(request))
-    quickPrintSubmittedId.value = job.id
-    void refreshJobs()
     return job
   }
 
@@ -92,11 +87,10 @@ export function useWorkspacePrinting(
   })
 
   return {
-    discardPrintPreview: (id: string) => desktop.discardPrintPreview(id),
-    preparePrint: (request: PrintRequest) => desktop.preparePrint(request),
+    pathForFile: (file: File) => desktop.pathForFile(file),
+    printTemplate,
     quickPrintOpening,
     quickPrintSubmittedId,
-    submitQuickPrint,
     submitTestPage,
   }
 }

@@ -33,13 +33,13 @@ const props = defineProps<{
       | 'jobs'
       | 'jobsStatus'
       | 'jobsUpdatedAt'
+      | 'openJob'
       | 'pairingApproval'
       | 'printers'
       | 'printersStatus'
       | 'reconnectService'
       | 'refreshJobs'
       | 'refreshPrinters'
-      | 'requestedJobId'
       | 'run'
       | 'serviceStatus'
     >
@@ -50,13 +50,13 @@ const {
   jobs,
   jobsStatus,
   jobsUpdatedAt,
+  openJob,
   pairingApproval,
   printers,
   printersStatus,
   reconnectService,
   refreshJobs,
   refreshPrinters,
-  requestedJobId,
   run,
   serviceStatus,
 } = props.workspace
@@ -96,13 +96,10 @@ const serviceLabels = {
   unavailable: 'client.overview.unavailable',
 } as const
 
-/** 服务状态徽标的三种主题；颜色沿用 TDesign 状态色的客户端预设。 */
 const statusBadgeClasses = {
   loading: 'text-ink-dim bg-panel-2 border-edge-2',
-  running:
-    'text-client-success bg-client-success-soft border-client-success-soft-border',
-  unavailable:
-    'text-client-danger bg-client-danger-soft border-client-danger-soft-border',
+  running: 'text-success bg-success-subtle border-success-surface',
+  unavailable: 'text-danger bg-danger-subtle border-danger-surface',
 } as const
 
 /** 从当前队列快照派生今日量、成功率与平均耗时；无数据时展示占位符。 */
@@ -214,11 +211,8 @@ function dropTemplate(event: DragEvent): void {
 }
 
 /** 从最近任务直接打开所选记录的详情。 */
-function openJob(job: DesktopJob): void {
-  void run(async () => {
-    await dispatchMenuAction('jobs')
-    requestedJobId.value = job.id
-  })
+function openRecentJob(job: DesktopJob): void {
+  void run(() => openJob(job))
 }
 </script>
 
@@ -330,7 +324,7 @@ function openJob(job: DesktopJob): void {
             class="flex min-w-0 flex-wrap items-center gap-2"
           >
             <span
-              class="shrink-0 text-client-ink-placeholder text-client-body-sm @max-[15.5rem]/overview-card:hidden"
+              class="shrink-0 text-ink-placeholder text-client-body-sm @max-[15.5rem]/overview-card:hidden"
             >
               {{ trans('client.overview.serviceAddress') }}
             </span>
@@ -370,7 +364,7 @@ function openJob(job: DesktopJob): void {
           </div>
           <div v-else class="flex min-w-0 flex-wrap items-center gap-2">
             <span
-              class="inline-flex flex-1 items-center justify-center gap-1.5 text-client-ink-placeholder text-client-body-sm"
+              class="inline-flex flex-1 items-center justify-center gap-1.5 text-ink-placeholder text-client-body-sm"
             >
               {{ trans('client.overview.waitingForService') }}
             </span>
@@ -436,7 +430,7 @@ function openJob(job: DesktopJob): void {
         </p>
         <template #footer>
           <div
-            class="flex min-h-11 w-full cursor-pointer items-center justify-center gap-1.5 text-client-ink-placeholder text-client-body-sm hover:bg-client-surface-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
+            class="flex min-h-11 w-full cursor-pointer items-center justify-center gap-1.5 text-ink-placeholder text-client-body-sm hover:bg-surface-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
             :aria-busy="refreshingDevices"
             :aria-disabled="refreshingDevices"
             role="button"
@@ -533,7 +527,7 @@ function openJob(job: DesktopJob): void {
             </overview-link>
             <span
               v-else-if="jobCounts.active"
-              class="inline-flex flex-1 items-center justify-center gap-1.5 text-client-ink-placeholder text-client-body-sm"
+              class="inline-flex flex-1 items-center justify-center gap-1.5 text-ink-placeholder text-client-body-sm"
             >
               <client-icon class="size-4" name="print" />
               {{
@@ -544,7 +538,7 @@ function openJob(job: DesktopJob): void {
             </span>
             <span
               v-else
-              class="inline-flex flex-1 items-center justify-center gap-1.5 text-client-ink-placeholder text-client-body-sm"
+              class="inline-flex flex-1 items-center justify-center gap-1.5 text-ink-placeholder text-client-body-sm"
             >
               <client-icon class="size-4" name="print" />
               {{ trans('client.overview.queueIdle') }}
@@ -586,7 +580,7 @@ function openJob(job: DesktopJob): void {
         :trusts="info?.trusts"
         :jobs="recentJobs"
         :status="jobsStatus"
-        @open="openJob"
+        @open="openRecentJob"
       />
     </section>
   </div>
@@ -615,7 +609,7 @@ function openJob(job: DesktopJob): void {
 
 /* 复制成功态作用在 TDesign 按钮内部状态上，无法用工具类表达。 */
 .overview-foot__action--copied:not(.t-is-disabled) {
-  color: var(--color-client-success);
+  color: var(--color-success);
 }
 
 @container client-overview (32rem <= width < 48rem) {

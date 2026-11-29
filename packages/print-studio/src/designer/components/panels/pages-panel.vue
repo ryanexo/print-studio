@@ -180,12 +180,12 @@ function onTemplateContextMenu(event: MouseEvent, templateId: string): void {
         :aria-selected="store.panel.pagesView === tab.id"
         :aria-controls="`${tabsId}-panel-${tab.id}`"
         :tabindex="store.panel.pagesView === tab.id ? 0 : -1"
-        class="flex h-7 min-w-0 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded border px-2 text-xs font-medium"
+        class="flex h-7 min-w-0 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded border border-transparent px-2 text-xs font-medium"
         :class="[
           bem('pages-panel__tab'),
           store.panel.pagesView === tab.id
-            ? 'border-accent/40 bg-selected font-semibold text-on-selected'
-            : 'border-transparent text-ink-dim hover:bg-panel-3 hover:text-ink active:bg-accent-subtle',
+            ? 'bg-tab-selected font-semibold text-on-tab-selected hover:bg-tab-selected-hover active:bg-tab-selected-pressed'
+            : 'text-ink-dim hover:bg-panel-3 hover:text-navigation-hover-ink active:bg-tab-selected-pressed active:text-on-tab-selected',
         ]"
         @click="store.panel.setPagesView(tab.id)"
       >
@@ -215,10 +215,13 @@ function onTemplateContextMenu(event: MouseEvent, templateId: string): void {
           v-for="row in pageRows"
           :key="row.id"
           :data-page-row="row.id"
+          :data-active="row.active"
           class="group flex h-9 items-center gap-1.5 border-b border-edge px-1.5 text-xs last:border-b-0"
           :class="[
             bem('pages-panel__row'),
-            row.active ? 'bg-accent-solid text-on-accent' : 'hover:bg-panel-3',
+            row.active
+              ? 'bg-page-selected text-on-page-selected'
+              : 'hover:bg-panel-3',
           ]"
           @click="execute('page.activate', row.id)"
           @dblclick="execute('file.pageSetup', row.id)"
@@ -240,7 +243,7 @@ function onTemplateContextMenu(event: MouseEvent, templateId: string): void {
           <span
             class="max-w-[32%] truncate rounded-sm px-1.5 py-0.5 text-caption"
             :class="{
-              'bg-white/15': row.active,
+              'bg-page-selected-overlay': row.active,
               'bg-accent-soft text-ink': !row.active && row.usesCustomTemplate,
               'bg-(--td-bg-color-specialcomponent) text-ink-dim':
                 !row.active && !row.usesCustomTemplate,
@@ -257,7 +260,7 @@ function onTemplateContextMenu(event: MouseEvent, templateId: string): void {
             icon="dots"
             class="opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100 [&>svg]:rotate-90"
             :class="{
-              'text-on-accent hover:bg-white/15 hover:text-on-accent':
+              'text-on-page-selected hover:bg-page-selected-overlay hover:text-on-page-selected':
                 row.active,
             }"
             :label="trans('designer.pagesPanel.moreActionsTitle')"
@@ -360,6 +363,10 @@ function onTemplateContextMenu(event: MouseEvent, templateId: string): void {
 </template>
 
 <style scoped>
+[data-component='pages-panel__tab'][aria-selected='true'] {
+  border-color: var(--color-tab-selected-border);
+}
+
 [data-component='pages-panel__tab']:focus-visible,
 [data-component='pages-panel__primary']:focus-visible {
   outline: 1px solid var(--color-focus-border);

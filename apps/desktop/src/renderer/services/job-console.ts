@@ -110,6 +110,21 @@ export function canActOnJob(job: DesktopJob, action: JobAction): boolean {
   }
 }
 
+/** 只有等待中的任务（含已暂停）可以编辑打印参数。 */
+export function canEditJob(job: DesktopJob): boolean {
+  return job.status === 'queued'
+}
+
+/** 只有等待中的任务（含已暂停）可以调整队列顺序。 */
+export function canReorderJob(job: DesktopJob): boolean {
+  return job.status === 'queued'
+}
+
+/** 渲染产物可用于预览；排队中尚未渲染的任务没有产物。 */
+export function canPreviewJob(job: DesktopJob): boolean {
+  return job.hasArtifact === true
+}
+
 /** 判断操作是否会以原任务参数创建新任务。 */
 export function isResubmitAction(
   action: JobAction,

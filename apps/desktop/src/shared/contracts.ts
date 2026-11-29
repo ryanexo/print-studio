@@ -19,20 +19,55 @@ export type {
   PrinterInfo,
   PrintJob,
   PrintRequest,
+  PrintSettings,
 } from '@printstack/print-client/contracts'
 
 /** 预览窗口读取的独立打印产物及参数，不包含原始输入。 */
 export interface PrintPreviewData {
   copies: number
-  pdf: string
+  html?: string
+  pages?: number
+  pdf?: string
   printerName: string
   settings?: PrintSettings
+  sheet?: { height: number; width: number }
 }
 
-/** 工作区内预览结果；确认标识绑定到主进程中的排版产物。 */
-export type PreparedPrintPreview =
-  | { error: 'busy' | 'pages' | 'render' }
-  | { id: string; preview: PrintPreviewData; warnings: string[] }
+/** 任务保存的 HTML 版面和纸张信息。 */
+export interface HtmlPrintArtifact {
+  format: 'html'
+  grayscale?: boolean
+  html: string
+  pages: number
+  sheet: { height: number; width: number }
+}
+
+/** 打印子窗口可调整的设备和打印参数。 */
+export interface PrintWindowSettings {
+  copies: number
+  options: PrintSettings
+  printerName: string
+}
+
+/** 打印子窗口的初始参数与已准备的版面。 */
+export interface PrintWindowData {
+  copies: number
+  preview?: PrintPreviewData
+  printerName: string
+  settings?: PrintSettings
+  warnings: string[]
+}
+
+/** 打印子窗口更新版面的结果。 */
+export type PrintWindowUpdate =
+  | { error: 'pages' | 'render' }
+  | { preview: PrintPreviewData; warnings: string[] }
+
+/** 可由桌面界面调用的模板打印输入。 */
+export interface TemplatePrintInput {
+  document: NonNullable<PrintRequest['document']>
+  input: Record<string, unknown>
+}
 
 /** 桌面界面正在处理的网页打印机选择。 */
 export interface PrinterSelection {
@@ -109,6 +144,7 @@ export interface PairingApproval {
 export interface QuickPrintTemplateRef {
   document: NonNullable<PrintRequest['document']>
   name: string
+  path?: string
 }
 
 /** 工作区模态弹层的内容与请求标识。 */
@@ -139,17 +175,12 @@ export type DesktopDialogRequest =
       id: string
       kind: 'quick-print'
       request: {
-        discardPreview(id: string): Promise<void>
-        prepare(request: PrintRequest): Promise<PreparedPrintPreview>
-        printerName: string
-        printers: PrinterInfo[]
-        printersStatus: 'loading' | 'ready' | 'unavailable'
-        refreshPrinters(): Promise<{
-          printers: PrinterInfo[]
-          printersStatus: 'loading' | 'ready' | 'unavailable'
-        }>
-        submit(request: PrintRequest, previewId?: string): Promise<PrintJob>
-        template: QuickPrintTemplateRef
+        pathForFile(file: File): string
+        print(
+          document: TemplatePrintInput['document'],
+          input: TemplatePrintInput['input'],
+        ): Promise<null | PrintJob>
+        template?: QuickPrintTemplateRef
       }
     }
 
@@ -185,9 +216,19 @@ export interface JobOverrides {
   printerName?: string
 }
 
+/** 编辑等待中任务时可调整的打印参数；模板与数据不可修改。 */
+export interface JobEditInput {
+  copies?: number
+  options?: PrintSettings
+  printerName?: string
+}
+
+/** 队列顺序调整的目标位置。 */
+export type JobReorderTarget = 'down' | 'top' | 'up'
+
 /** 任务事件类型：阶段变化及工作区操作。 */
 export type JobEventType =
-  'cancelPending' | 'paused' | 'resumed' | PrintJob['status']
+  'cancelPending' | 'paused' | 'resumed' | 'updated' | PrintJob['status']
 
 /** 不含原始打印内容的工作区任务快照。 */
 export interface DesktopJob extends PrintJob {
@@ -195,11 +236,15 @@ export interface DesktopJob extends PrintJob {
   canReprint?: boolean
   copies?: number
   format?: 'html' | 'pdf' | 'template'
+  /** 最新一次执行尝试的渲染产物仍保存在客户端。 */
+  hasArtifact?: boolean
   name?: string
   options?: PrintRequest['options']
   pages?: number
   paused?: boolean
   previousJobId?: string
+  /** 队列执行顺序；仅未结束的任务存在，从 1 开始。 */
+  queuePosition?: number
   /** 首次开始渲染的时间，用于计算客户端执行耗时。 */
   startedAt?: number
 }
@@ -292,8 +337,11 @@ export interface DesktopApi {
   configure(config: ConnectionConfig): Promise<null | ServerInfo>
   /** 生成一次性配对码并替换旧码；用于「连接与配对」展示。 */
   createPairing(): Promise<PairingCodeInfo>
-  discardPrintPreview(id: string): Promise<void>
+  /** 编辑等待中任务的打印参数；任务不存在或状态不允许时返回 false。 */
+  editJob(id: string, update: JobEditInput): Promise<boolean>
   getGeneralPreferences(): Promise<GeneralPreferences>
+  /** 读取任务某次执行尝试的编码产物；不存在时为 null。 */
+  getJobArtifact(id: string, attemptId: string): Promise<null | string>
   getJobDetail(id: string): Promise<DesktopJobDetail | null>
   getJobStatistics(
     query?: DesktopJobStatisticsQuery,
@@ -316,9 +364,15 @@ export interface DesktopApi {
   onServerChanged(listener: () => void): () => void
   onThemeChanged(listener: (mode: DesktopThemeMode) => void): () => void
   openLogDirectory(): Promise<void>
-  preparePrint(request: PrintRequest): Promise<PreparedPrintPreview>
+  pathForFile(file: File): string
+  print(
+    document: TemplatePrintInput['document'],
+    input: TemplatePrintInput['input'],
+  ): Promise<null | PrintJob>
   reconnect(): Promise<ServerInfo>
   removeJob(id: string): Promise<boolean>
+  /** 调整等待中任务在队列中的位置；任务不存在或状态不允许时返回 false。 */
+  reorderJob(id: string, target: JobReorderTarget): Promise<boolean>
   /** 以已保存的打印内容创建新任务；内容过期或状态不允许时返回 null。 */
   reprintJob(
     action: JobResubmitAction,
@@ -336,7 +390,6 @@ export interface DesktopApi {
   setPrintPreferences(value: PrintPreferences): Promise<PrintPreferences>
   setTheme(mode: DesktopThemeMode): Promise<void>
   submit(request: PrintRequest): Promise<PrintJob>
-  submitPrintPreview(id: string): Promise<PrintJob>
   /** 不传端点时测试当前监听；传入新端点时测试其绑定能力。 */
   testListener(address?: ListenerAddress): Promise<boolean>
 }

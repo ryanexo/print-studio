@@ -3,84 +3,72 @@ import type { Ref } from 'vue'
 
 import { computed, ref, watch } from 'vue'
 
-import type { JobOverviewState, JobTab } from '@/renderer/services/job-console'
-import type { DesktopJob } from '@/shared/contracts'
+import type { DesktopJob, JobAction, PrinterInfo } from '@/shared/contracts'
 
 import {
+  canActOnJob,
+  isListedPrinter,
+  isResubmitAction,
   jobCategory,
   jobOverviewState,
   jobOverviewStates,
 } from '@/renderer/services/job-console'
 
-/** 任务面板路由对应的初始分类。 */
-export type JobPanelMode = 'history' | 'jobs' | 'queue'
-
-/** 任务概览展示的指标。 */
-export const metrics = [
+/** 任务历史页的筛选状态；异常聚合失败与结果未知两类。 */
+export const historyStates = [
   'all',
-  'running',
-  'waiting',
   'submitted',
   'failed',
+  'canceled',
+  'unknown',
+  'issues',
 ] as const
-export type Metric = (typeof metrics)[number]
-const metricState: Record<Metric, JobOverviewState | undefined> = {
-  all: undefined,
-  failed: 'failed',
-  running: 'running',
-  submitted: 'submitted',
-  waiting: 'waiting',
+/** 任务历史页的状态。 */
+export type HistoryState = (typeof historyStates)[number]
+
+/** 判断任务是否匹配历史页的筛选状态。 */
+function isHistoryState(job: DesktopJob, state: HistoryState): boolean {
+  if (state === 'all') {
+    return true
+  }
+  if (state === 'issues') {
+    return jobCategory(job) === 'issues'
+  }
+  return jobOverviewState(job) === state
 }
 
-/** 管理同一任务列表的筛选、排序、分页及跨页选择。 */
-export function useJobList(
+/** 管理任务历史的筛选、排序、分页及跨页选择。 */
+export function useHistoryList(
   jobs: Readonly<Ref<DesktopJob[]>>,
-  mode: () => JobPanelMode,
   printerLabel: (job: DesktopJob) => string,
   sourceLabel: (job: DesktopJob) => string,
 ) {
   const search = ref('')
   const printerFilter = ref('')
+  const statusFilter = ref<HistoryState>('all')
   const defaultSort: SortInfo = { descending: true, sortBy: 'created' }
   const sort = ref<SortInfo | undefined>({ ...defaultSort })
-  const statusFilter = ref<'all' | JobOverviewState>('all')
-  const tab = ref<JobTab>('all')
-  const selected = ref<(number | string)[]>([])
+  const selected = ref<string[]>([])
   const page = ref(1)
   const pageSize = 10
-  const printerNames = computed(() =>
-    [...new Set(jobs.value.map((job) => job.printerName))].sort(),
+
+  const doneJobs = computed(() =>
+    jobs.value.filter((job) => jobCategory(job) !== 'active'),
   )
-  const counts = computed(() => {
-    const result: Record<JobOverviewState | JobTab, number> = {
-      active: 0,
-      all: jobs.value.length,
-      canceled: 0,
-      done: 0,
-      failed: 0,
-      issues: 0,
-      running: 0,
-      submitted: 0,
-      unknown: 0,
-      waiting: 0,
-    }
-    for (const job of jobs.value) {
-      result[jobCategory(job)]++
-      result[jobOverviewState(job)]++
-    }
-    return result
-  })
+  const printerNames = computed(() =>
+    [...new Set(doneJobs.value.map((job) => job.printerName))].sort(),
+  )
+  const hasFilters = computed(
+    () =>
+      Boolean(search.value.trim()) ||
+      statusFilter.value !== 'all' ||
+      Boolean(printerFilter.value),
+  )
   const filtered = computed(() => {
     const query = search.value.trim().toLocaleLowerCase()
-    return jobs.value
+    return doneJobs.value
       .filter((job) => {
-        if (
-          statusFilter.value !== 'all' &&
-          jobOverviewState(job) !== statusFilter.value
-        ) {
-          return false
-        }
-        if (tab.value !== 'all' && tab.value !== jobCategory(job)) {
+        if (!isHistoryState(job, statusFilter.value)) {
           return false
         }
         if (printerFilter.value && printerFilter.value !== job.printerName) {
@@ -113,6 +101,17 @@ export function useJobList(
     const currentIds = new Set(rows.value.map((job) => job.id))
     return selectedJobs.value.filter((job) => !currentIds.has(job.id)).length
   })
+
+  /** 历史记录全部为终态；只有整批所选任务共同支持的操作可批量执行。 */
+  const batchActions = computed<JobAction[]>(() => {
+    if (!selectedJobs.value.length) {
+      return []
+    }
+    return (['remove', 'reprint', 'retry'] as const).filter((action) =>
+      selectedJobs.value.every((job) => canActOnJob(job, action)),
+    )
+  })
+
   /** 先排序完整筛选结果，再分页；相同值以提交时间稳定排序。 */
   function compareJobs(left: DesktopJob, right: DesktopJob): number {
     const current = sort.value ?? defaultSort
@@ -132,45 +131,20 @@ export function useJobList(
       left.id.localeCompare(right.id)
     )
   }
+
   /** 同步 TDesign 表头的排序选择。 */
   function changeSort(value?: SortInfo | SortInfo[]): void {
     sort.value = (Array.isArray(value) ? value[0] : value) ?? { ...defaultSort }
   }
-  /** 只更新任务分类。 */
-  function changeTab(next: JobTab): void {
-    tab.value = next
-  }
-  /** 只更新精确状态。 */
-  function changeStateFilter(state: typeof statusFilter.value): void {
-    statusFilter.value = state
-  }
-  /** 概览是跨分类的状态快捷入口，保留搜索和打印机条件。 */
-  function selectMetric(metric: Metric): void {
-    changeTab('all')
-    changeStateFilter(metricState[metric] ?? 'all')
-  }
-  /** 清空列表筛选条件。 */
+
+  /** 清空列表筛选条件，保留结果范围。 */
   function resetFilters(): void {
-    changeTab('all')
-    changeStateFilter('all')
     search.value = ''
     printerFilter.value = ''
+    statusFilter.value = 'all'
   }
-  watch(
-    mode,
-    (mode) => {
-      changeStateFilter('all')
-      if (mode === 'history') {
-        changeTab('done')
-      } else if (mode === 'queue') {
-        changeTab('active')
-      } else {
-        changeTab('all')
-      }
-    },
-    { immediate: true },
-  )
-  watch([search, printerFilter, statusFilter, sort, tab], () => {
+
+  watch([search, printerFilter, statusFilter, sort], () => {
     page.value = 1
   })
   watch(pageCount, (count) => {
@@ -178,16 +152,18 @@ export function useJobList(
   })
   watch(filtered, (entries) => {
     const ids = new Set(entries.map((job) => job.id))
-    selected.value = selected.value.filter((id) => ids.has(String(id)))
+    selected.value = selected.value.filter((id) => ids.has(id))
   })
 
   return {
+    batchActions,
     changeSort,
-    changeStateFilter,
-    changeTab,
-    counts,
+    doneJobs,
+    filtered,
+    hasFilters,
     offPageSelectionCount,
     page,
+    pageCount,
     pageSize,
     printerFilter,
     printerNames,
@@ -196,10 +172,21 @@ export function useJobList(
     search,
     selected,
     selectedJobs,
-    selectMetric,
     sort,
     statusFilter,
-    tab,
     total: computed(() => filtered.value.length),
   }
+}
+
+/** 不带覆盖参数的重新提交仅允许使用当前已确认的原打印机。 */
+export function canUseOriginalPrinter(
+  job: DesktopJob,
+  action: JobAction,
+  printers: readonly PrinterInfo[],
+  verified: boolean,
+): boolean {
+  return (
+    !isResubmitAction(action) ||
+    isListedPrinter(job.printerName, printers, verified)
+  )
 }

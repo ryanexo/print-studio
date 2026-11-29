@@ -24,7 +24,7 @@ defineProps<{ hint?: string; label: string; value?: string }>()
         class="self-center text-client-body-lg!"
       />
     </Transition>
-    <p v-if="hint" class="m-0 text-client-ink-placeholder text-client-body-sm">
+    <p v-if="hint" class="m-0 text-ink-placeholder text-client-body-sm">
       {{ hint }}
     </p>
   </div>

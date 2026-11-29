@@ -707,6 +707,17 @@ function onConfirmClick(context: ButtonGroupClickContext): void {
   color: var(--color-accent);
   background: var(--color-accent-soft);
 }
+:global(
+  :root[theme-mode='light']
+    [data-component='binding-picker__source'][aria-pressed='true']
+),
+:global(
+  :root[theme-mode='light']
+    [data-component='binding-picker__variable'][data-selected='true']
+) {
+  color: var(--color-on-selected);
+  background: var(--color-selected);
+}
 [data-component='binding-picker__count'],
 [data-component='binding-picker__type'] {
   flex-shrink: 0;

@@ -1,5 +1,12 @@
+import type { PrintSettings } from '@printstack/print-client/contracts'
+
 import { deserializeDocument } from '@printstack/print-studio/core'
 import { createPrinter } from '@printstack/print-studio/printer'
+
+import {
+  composePrintHtml,
+  PrintHtmlPageSelectionError,
+} from './print-html-layout'
 
 /** 将图片转为内联资源，供后续的隔离打印窗口使用。 */
 async function inlineImage(image: HTMLImageElement): Promise<void> {
@@ -26,6 +33,8 @@ async function inlineImage(image: HTMLImageElement): Promise<void> {
 export async function renderPrintDocument(
   raw: unknown,
   input: Record<string, unknown>,
+  settings: PrintSettings = {},
+  maxPages = 1000,
 ) {
   const printer = createPrinter()
   try {
@@ -39,9 +48,16 @@ export async function renderPrintDocument(
     const result = await printer.toHTML(document, input)
     const parsed = new DOMParser().parseFromString(result.html, 'text/html')
     await Promise.all(Array.from(parsed.images, inlineImage))
-    return {
-      content: `<!doctype html>${parsed.documentElement.outerHTML}`,
-      warnings: result.warnings,
+    try {
+      return {
+        ...composePrintHtml(parsed, settings, maxPages),
+        warnings: result.warnings,
+      }
+    } catch (error) {
+      if (error instanceof PrintHtmlPageSelectionError) {
+        return { error: 'pages' as const }
+      }
+      throw error
     }
   } finally {
     printer.dispose()

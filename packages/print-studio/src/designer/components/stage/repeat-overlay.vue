@@ -123,7 +123,7 @@ function moveGroup(event: PointerEvent, group: RepeatGroup): void {
 
 :root:not([theme-mode='light'])
   [data-component='repeat-overlay__label']:is(:hover, :focus-visible) {
-  background-color: var(--dark-primary-solid-hover);
+  background-color: var(--color-accent-solid-hover);
 }
 
 :root:not([theme-mode='light'])
@@ -131,7 +131,7 @@ function moveGroup(event: PointerEvent, group: RepeatGroup): void {
     [data-component='repeat-overlay__label'][data-selected='true'],
     :active
   ) {
-  background-color: var(--dark-primary-solid-active);
+  background-color: var(--color-accent-solid-active);
 }
 
 :root:not([theme-mode='light']) [data-component='repeat-overlay__collection'] {

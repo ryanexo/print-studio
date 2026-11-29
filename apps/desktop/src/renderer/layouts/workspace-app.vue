@@ -22,7 +22,6 @@ const sectionLabels: Record<string, string> = {
   configuration: 'client.configuration.title',
   connection: 'client.connection.title',
   history: 'client.jobs.history',
-  jobs: 'client.jobs.jobs',
   logs: 'client.logs.title',
   overview: 'client.overview.navigation',
   printers: 'client.menu.printers',
@@ -31,8 +30,8 @@ const sectionLabels: Record<string, string> = {
 
 const serviceBadgeClasses = {
   loading: 'text-accent',
-  running: 'text-client-success',
-  unavailable: 'text-client-danger',
+  running: 'text-success',
+  unavailable: 'text-danger',
 }
 
 const pageVariants = {
@@ -243,7 +242,7 @@ useKeyboardShortcuts(
         </window-titlebar>
         <div
           v-if="error"
-          class="border-b border-client-danger-border bg-client-danger-bg px-7 py-[9px] text-danger"
+          class="border-b border-danger-border bg-danger-surface px-7 py-[9px] text-danger"
           role="alert"
         >
           {{ error }}

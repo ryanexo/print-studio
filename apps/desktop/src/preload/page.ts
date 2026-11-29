@@ -34,6 +34,9 @@ const api: InteractionPageApi = {
   onState(listener) {
     return ipc.subscribe('window:page-state', listener)
   },
+  print(document, input) {
+    return ipc.invoke('print:open-page', { document, input })
+  },
   send(id, data) {
     return ipc.invoke('window:page-send', { data, id })
   },

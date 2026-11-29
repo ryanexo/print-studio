@@ -145,11 +145,12 @@ useEventListener(window, 'click', onGlobalClick, { capture: true })
         <button
           :ref="(el) => setMenuBtnEl(index, el)"
           :data-menu-label="menu.label"
+          :data-active="openIndex === index"
           class="flex items-center gap-1.5 rounded-sm px-2 py-1 text-xs"
           :class="
             openIndex === index
-              ? 'bg-selected text-on-selected'
-              : 'text-ink-dim hover:bg-panel-3 hover:text-ink'
+              ? 'bg-menu-hover text-menu-foreground'
+              : 'text-ink-dim hover:bg-menu-hover hover:text-menu-foreground'
           "
           @click="toggleMenu(index)"
           @mouseenter="hoverMenu(index)"
@@ -177,3 +178,9 @@ useEventListener(window, 'click', onGlobalClick, { capture: true })
     <theme-selector class="ml-2" />
   </div>
 </template>
+
+<style scoped>
+:global(:root[theme-mode='light'] [data-menu-label]) {
+  border-radius: 0;
+}
+</style>

@@ -5,7 +5,7 @@ if (!container) {
   throw new Error('Application mount target #app was not found')
 }
 
-const app = createApp(container)
+const app = createApp(container, 'standalone')
 void app.ready.catch(() => {
   // The designer reports startup errors and provides the reload action.
 })

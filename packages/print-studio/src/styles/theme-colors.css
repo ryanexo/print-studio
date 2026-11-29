@@ -1,105 +1,4 @@
-/* 设计方案的原始色值；应用语义和亮色覆盖见下方。 */
-:root {
-  /* Background */
-  --dark-bg-canvas: #454e5a;
-  --dark-bg-base: #141b26;
-  --dark-bg-elevated: #1a2330;
-  --dark-bg-surface: #202b3a;
-  --dark-bg-surface-hover: #29374a;
-  --dark-bg-surface-active: #30435c;
-  --dark-bg-overlay: #080c13cc;
-  --dark-bg-input: #171f2b;
-  --dark-bg-disabled: #1b2431;
-
-  /* Primary */
-  --dark-primary: #1677ff;
-  --dark-primary-hover: #4096ff;
-  --dark-primary-active: #0958d9;
-  --dark-primary-focus: #69b1ff;
-  --dark-primary-disabled: #334155;
-  --dark-primary-light: #1e3a5f;
-  --dark-primary-subtle: #172d4d;
-  --dark-primary-border: #245aa5;
-
-  /* Success */
-  --dark-success: #22c55e;
-  --dark-success-hover: #4ade80;
-  --dark-success-active: #16a34a;
-  --dark-success-focus: #86efac;
-  --dark-success-disabled: #1f4535;
-  --dark-success-light: #153b2c;
-  --dark-success-subtle: #102d23;
-  --dark-success-border: #166534;
-
-  /* Warning */
-  --dark-warning: #f59e0b;
-  --dark-warning-hover: #fbbf24;
-  --dark-warning-active: #d97706;
-  --dark-warning-focus: #fcd34d;
-  --dark-warning-disabled: #49351c;
-  --dark-warning-light: #493318;
-  --dark-warning-subtle: #302416;
-  --dark-warning-border: #92400e;
-
-  /* Danger */
-  --dark-danger: #ef4444;
-  --dark-danger-hover: #f87171;
-  --dark-danger-active: #dc2626;
-  --dark-danger-focus: #fca5a5;
-  --dark-danger-disabled: #48262b;
-  --dark-danger-light: #482126;
-  --dark-danger-subtle: #301a20;
-  --dark-danger-border: #991b1b;
-
-  /* 实底与浅色文字成对使用，独立于描边和提示的语义色。 */
-  --dark-primary-solid: #155bd7;
-  --dark-primary-solid-hover: #1765e0;
-  --dark-primary-solid-active: #1248b5;
-  --dark-danger-solid: #c52535;
-  --dark-danger-solid-hover: #d32939;
-  --dark-danger-solid-active: #a91d2c;
-
-  /* Border */
-  --dark-border-strong: #3a4759;
-  --dark-border-base: #2a3545;
-  --dark-border-weak: #222d3c;
-  --dark-border-subtle: #1c2634;
-  --dark-border-disabled: #1e2937;
-  --dark-border-focus: #4096ff;
-  --dark-border-selected: #1677ff;
-
-  /* Text */
-  --dark-text-primary: #f1f5f9;
-  --dark-text-secondary: #cbd5e1;
-  --dark-text-muted: #94a3b8;
-  --dark-text-placeholder: #8290a6;
-  --dark-text-disabled: #475569;
-  --dark-text-inverse: #0f172a;
-  --dark-text-link: #60a5fa;
-  --dark-text-on-primary: #ffffff;
-  --dark-text-success: #4ade80;
-  --dark-text-warning: #fbbf24;
-  --dark-text-danger: #f87171;
-
-  /* Focus Ring */
-  --dark-focus-ring-color: #1677ff33;
-  --dark-focus-ring: 0 0 0 3px var(--dark-focus-ring-color);
-  --dark-focus-ring-success: 0 0 0 3px #22c55e33;
-  --dark-focus-ring-warning: 0 0 0 3px #f59e0b33;
-  --dark-focus-ring-danger: 0 0 0 3px #ef444433;
-
-  /* Shadow */
-  --dark-shadow-sm: 0 2px 6px #00000026;
-  --dark-shadow-md: 0 6px 16px #00000033;
-  --dark-shadow-lg: 0 12px 32px #0000004d;
-  --dark-shadow-primary: 0 0 16px #1677ff33;
-
-  /* Radius */
-  --dark-radius-sm: 4px;
-  --dark-radius-md: 6px;
-  --dark-radius-lg: 8px;
-  --dark-radius-xl: 12px;
-}
+@import './dark-theme.css';
 
 /* 始终输出运行时读取的色板变量；TDesign 映射见 tdesign-theme.css。 */
 @theme static {
@@ -112,51 +11,76 @@
   --color-ink: var(--dark-text-primary);
   --color-ink-dim: var(--dark-text-secondary);
   --color-ink-muted: var(--dark-text-muted);
+  --color-ink-placeholder: var(--dark-text-placeholder);
   --color-ink-disabled: var(--dark-text-disabled);
+  --color-brand-ink: var(--dark-text-link);
   --color-accent: var(--dark-primary);
   --color-accent-solid: var(--dark-primary-solid);
+  --color-accent-solid-hover: var(--dark-primary-solid-hover);
+  --color-accent-solid-active: var(--dark-primary-solid-active);
   --color-accent-dim: var(--dark-primary-active);
   --color-accent-soft: var(--dark-primary-light);
   --color-accent-subtle: var(--dark-primary-subtle);
   --color-accent-pulse: var(--dark-primary-light);
   --color-on-accent: var(--dark-text-on-primary);
-  --color-selected: var(--dark-primary-solid);
-  --color-on-selected: var(--dark-text-on-primary);
+  --color-navigation-hover: var(--dark-bg-surface-hover);
+  --color-navigation-hover-ink: var(--dark-navigation-hover-text);
+  --color-selected: var(--dark-selected-background);
+  --color-selected-hover: var(--dark-selected-hover);
+  --color-selected-active: var(--dark-selected-active);
+  --color-on-selected: var(--dark-selected-text);
+  --color-selected-indicator: var(--dark-selected-indicator);
+  --color-tab-selected: var(--dark-primary-solid);
+  --color-tab-selected-hover: var(--dark-primary-solid-hover);
+  --color-tab-selected-pressed: var(--dark-primary-solid-active);
+  --color-tab-selected-border: var(--dark-primary);
+  --color-on-tab-selected: var(--dark-text-on-primary);
+  --color-page-selected: var(--dark-selected-background);
+  --color-on-page-selected: var(--dark-selected-text);
+  --color-page-selected-overlay: var(--dark-selected-overlay);
   --color-canvas: var(--dark-bg-canvas);
   --color-danger: var(--dark-text-danger);
   --color-danger-pulse: var(--dark-danger-light);
+  --color-danger-surface: var(--dark-danger-light);
+  --color-danger-surface-hover: var(--dark-danger-light);
+  --color-danger-subtle: var(--dark-danger-subtle);
+  --color-danger-border: var(--dark-danger-border);
   --color-on-danger: var(--dark-text-inverse);
   --color-warning: var(--dark-text-warning);
+  --color-warning-surface: var(--dark-warning-light);
   --color-success: var(--dark-text-success);
+  --color-success-surface: var(--dark-success-light);
+  --color-success-subtle: var(--dark-success-subtle);
   --color-on-success: var(--dark-text-inverse);
   --color-on-warning: var(--dark-text-inverse);
-  --color-guide: #62cbe0;
-  --color-grid: rgb(105 155 220 / 22%);
-  --color-snap: #ed8fc4;
+  --color-guide: var(--dark-guide);
+  --color-grid: var(--dark-grid);
+  --color-snap: var(--dark-snap);
   --color-handle: var(--dark-text-primary);
   --color-pen-control: var(--dark-primary-focus);
-  --color-pen-anchor-selected: #f59e0b;
-  --color-pen-anchor-selected-border: #78350f;
+  --color-pen-anchor-selected: var(--dark-pen-anchor-selected);
+  --color-pen-anchor-selected-border: var(--dark-pen-anchor-selected-border);
   --color-follow: var(--dark-success-border);
   --color-on-follow: var(--dark-text-on-primary);
   --color-paper: #ffffff;
   --color-paper-ink: #000000;
-  --color-variable-chip-bg: #e2eeff;
-  --color-variable-chip-ink: #174a8b;
-  --color-variable-chip-invalid-ink: #a61b29;
+  --color-variable-chip-bg: var(--dark-variable-chip-bg);
+  --color-variable-chip-ink: var(--dark-variable-chip-ink);
+  --color-variable-chip-invalid-ink: var(--dark-variable-chip-invalid-ink);
   --color-preview-canvas: var(--preview-canvas-background);
   --color-preview-scrollbar: var(--dark-border-strong);
   --color-preview-scrollbar-hover: var(--color-ink-muted);
-  --color-floating-panel: var(--dark-bg-elevated);
-  --color-shadow-soft: #00000026;
-  --color-shadow: #00000033;
-  --color-shadow-strong: #0000004d;
+  --color-floating-panel: var(--dark-bg-floating);
+  --color-surface-hover: var(--dark-bg-surface);
+  --color-shadow-soft: var(--dark-shadow-soft-color);
+  --color-shadow: var(--dark-shadow-color);
+  --color-shadow-strong: var(--dark-shadow-strong-color);
   --color-mask: var(--dark-bg-overlay);
-  --color-menu-surface: var(--dark-bg-elevated);
-  --color-menu-hover: var(--dark-bg-surface-hover);
-  --color-menu-selected: var(--color-selected);
-  --color-menu-foreground: var(--dark-text-primary);
-  --color-menu-selected-ink: var(--color-on-selected);
+  --color-menu-surface: var(--dark-bg-floating);
+  --color-menu-hover: var(--dark-primary-solid);
+  --color-menu-selected: var(--dark-primary-solid);
+  --color-menu-foreground: var(--dark-text-on-primary);
+  --color-menu-selected-ink: var(--dark-text-on-primary);
   --color-menu-danger-hover: var(--dark-danger-light);
   --color-menu-danger-ink: var(--dark-text-danger);
   --color-selection-border: var(--dark-border-selected);
@@ -164,23 +88,39 @@
   --studio-focus-ring: var(--dark-focus-ring);
 }
 
+:root {
+  --studio-control-radius-sm: 2px;
+  --studio-control-radius-md: 3px;
+  --studio-control-radius-lg: 4px;
+  --studio-control-radius-xl: 6px;
+  --studio-dialog-radius: var(--studio-control-radius-xl);
+  --studio-menu-radius: var(--studio-control-radius-lg);
+}
+
 :root[theme-mode='light'] {
-  --light-bg-base: #f5f7fa;
+  --studio-menu-radius: 2px;
+  --light-bg-base: #fafafa;
   --light-bg-surface: #ffffff;
-  --light-bg-input-hover: #fafbfc;
-  --light-bg-control: #e8edf4;
-  --light-bg-control-hover: #dee7f3;
-  --light-bg-hover: #f2f6fc;
-  --light-bg-active: #e6f0ff;
-  --light-bg-subtle: #f8fafc;
-  --light-bg-disabled: #f2f3f5;
-  --light-primary: #0958d9;
-  --light-primary-hover: #084bbf;
-  --light-primary-active: #003eb3;
-  --light-primary-focus: #69b1ff;
-  --light-primary-disabled: #a6c8ff;
-  --light-primary-subtle: #f0f6ff;
-  --light-primary-border: #91c0ff;
+  --light-bg-input-hover: #fafafa;
+  --light-bg-control: #f2f2f2;
+  --light-bg-control-hover: #e6e6e6;
+  --light-bg-control-active: #d4d4d4;
+  --light-bg-control-strong: #e8e8e8;
+  --light-bg-control-strong-hover: #d9d9d9;
+  --light-bg-hover: #e9e9e9;
+  --light-bg-active: #dcdcdc;
+  --light-bg-subtle: #f7f7f7;
+  --light-bg-disabled: #eeeeee;
+  --light-primary: #0052d9;
+  --light-primary-hover: #356df2;
+  --light-primary-active: #003cab;
+  --light-primary-focus: #8eabff;
+  --light-primary-disabled: #b5c7ff;
+  --light-primary-subtle: #f2f3ff;
+  --light-primary-light: #e8f1ff;
+  --light-primary-light-hover: #d9e7ff;
+  --light-primary-light-active: #c5dbff;
+  --light-primary-border: #b5c7ff;
   --light-success: #15803d;
   --light-success-hover: #166534;
   --light-success-active: #14532d;
@@ -202,14 +142,14 @@
   --light-danger-disabled: #e8a8a8;
   --light-danger-light: #fee2e2;
   --light-danger-subtle: #fef2f2;
-  --light-border: #e5e7eb;
-  --light-border-strong: #c9d2df;
-  --light-text-primary: #1f2937;
-  --light-text-secondary: #4b5563;
-  --light-text-muted: #86909c;
-  --light-text-placeholder: #9ca3af;
-  --light-text-disabled: #c0c4cc;
-  --light-focus-ring: 0 0 0 3px #1677ff26;
+  --light-border: #e8e8e8;
+  --light-border-strong: #dddddd;
+  --light-text-primary: #1f1f1f;
+  --light-text-secondary: #595959;
+  --light-text-muted: #767676;
+  --light-text-placeholder: #8b8b8b;
+  --light-text-disabled: #b0b0b0;
+  --light-focus-ring: 0 0 0 3px #0052d926;
   --light-focus-ring-success: 0 0 0 3px #16a34a26;
   --light-focus-ring-warning: 0 0 0 3px #d9770626;
   --light-focus-ring-danger: 0 0 0 3px #dc262626;
@@ -217,8 +157,6 @@
   --light-shadow-md: 0 4px 12px #0f172a14;
   --light-shadow-lg: 0 12px 28px #0f172a1f;
   --studio-dialog-border: 1px solid var(--light-border);
-  --studio-dialog-radius: 12px;
-  --studio-menu-radius: 8px;
   --color-app: var(--light-bg-base);
   --color-panel: var(--light-bg-surface);
   --color-panel-2: var(--light-bg-subtle);
@@ -228,24 +166,48 @@
   --color-ink: var(--light-text-primary);
   --color-ink-dim: var(--light-text-secondary);
   --color-ink-muted: var(--light-text-muted);
+  --color-ink-placeholder: var(--light-text-placeholder);
   --color-ink-disabled: var(--light-text-disabled);
+  --color-brand-ink: var(--light-primary);
   --color-accent: var(--light-primary);
   --color-accent-solid: var(--color-accent);
+  --color-accent-solid-hover: var(--light-primary-hover);
+  --color-accent-solid-active: var(--light-primary-active);
   --color-variable-chip-bg: var(--color-accent-soft);
   --color-variable-chip-ink: var(--color-accent);
   --color-variable-chip-invalid-ink: var(--color-danger);
   --color-accent-dim: var(--light-primary-active);
   --color-canvas: var(--light-bg-deep);
   --color-danger: var(--light-danger-hover);
+  --color-danger-surface: var(--light-danger-light);
+  --color-danger-surface-hover: var(--light-danger-subtle);
+  --color-danger-subtle: var(--light-danger-subtle);
+  --color-danger-border: var(--light-danger-focus);
   --color-warning: var(--light-warning-hover);
+  --color-warning-surface: var(--light-warning-light);
   --color-success: var(--light-success-hover);
+  --color-success-surface: var(--light-success-light);
+  --color-success-subtle: var(--light-success-subtle);
   --color-on-accent: #ffffff;
   --color-on-danger: #ffffff;
   --color-on-success: #ffffff;
   --color-on-warning: #ffffff;
-  --color-accent-soft: var(--light-bg-active);
+  --color-accent-soft: var(--light-primary-light);
+  --color-navigation-hover: var(--light-bg-hover);
+  --color-navigation-hover-ink: var(--light-text-primary);
   --color-selected: var(--light-bg-active);
+  --color-selected-hover: var(--light-bg-control-active);
+  --color-selected-active: #c9c9c9;
   --color-on-selected: var(--light-text-primary);
+  --color-selected-indicator: transparent;
+  --color-tab-selected: var(--color-selected);
+  --color-tab-selected-hover: var(--color-selected-hover);
+  --color-tab-selected-pressed: var(--color-selected-active);
+  --color-tab-selected-border: transparent;
+  --color-on-tab-selected: var(--color-on-selected);
+  --color-page-selected: var(--color-accent-solid);
+  --color-on-page-selected: var(--color-on-accent);
+  --color-page-selected-overlay: #ffffff26;
   --color-handle: #ffffff;
   --color-guide: #22d3ee;
   --color-grid: rgb(120 120 255 / 16%);
@@ -259,15 +221,16 @@
   --color-shadow-strong: #0f172a1f;
   --color-mask: #0f172a66;
   --color-accent-subtle: var(--light-primary-subtle);
-  --color-accent-pulse: var(--light-bg-active);
+  --color-accent-pulse: var(--light-primary-light);
   --color-danger-pulse: var(--light-danger-light);
   --color-on-follow: #ffffff;
   --color-floating-panel: var(--light-bg-surface);
+  --color-surface-hover: var(--light-bg-hover);
   --color-menu-surface: var(--light-bg-surface);
   --color-menu-hover: var(--light-bg-hover);
-  --color-menu-selected: var(--light-bg-active);
+  --color-menu-selected: var(--light-bg-surface);
   --color-menu-foreground: var(--light-text-primary);
-  --color-menu-selected-ink: var(--light-primary);
+  --color-menu-selected-ink: var(--light-text-primary);
   --color-menu-danger-hover: var(--light-danger-light);
   --color-menu-danger-ink: var(--light-danger-hover);
   --color-selection-border: var(--color-accent);
@@ -277,10 +240,4 @@
 
 :root:not([theme-mode='light']) {
   --studio-dialog-border: 1px solid var(--dark-border-base);
-  --studio-control-radius-sm: 3px;
-  --studio-control-radius-md: 5px;
-  --studio-control-radius-lg: 7px;
-  --studio-control-radius-xl: 10px;
-  --studio-dialog-radius: var(--studio-control-radius-xl);
-  --studio-menu-radius: var(--dark-radius-lg);
 }

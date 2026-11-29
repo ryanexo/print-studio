@@ -12,12 +12,8 @@ const props = defineProps<{
 
 /** 仅向声明了附加参数的工作区页面传递对应属性。 */
 function pageProps(route: RouteLocationNormalizedLoaded): {
-  mode?: NonNullable<RouteLocationNormalizedLoaded['meta']['mode']>
   version?: string
 } {
-  if (route.meta.mode) {
-    return { mode: route.meta.mode }
-  }
   if (route.name === 'configuration') {
     return { version: props.version ?? '' }
   }

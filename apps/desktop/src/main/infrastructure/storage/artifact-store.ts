@@ -24,14 +24,14 @@ export interface ArtifactStore {
 
 /** 产物在根目录下的布局。 */
 export const artifactPaths = {
-  attempt: (jobId: string, attemptId: string) =>
-    `jobs/${segment(jobId)}/${segment(attemptId)}.pdf`,
+  attempt: (jobId: string, attemptId: string, format: 'html' | 'pdf' = 'pdf') =>
+    `jobs/${segment(jobId)}/${segment(attemptId)}.${format === 'html' ? 'json' : 'pdf'}`,
   job: (jobId: string) => `jobs/${segment(jobId)}`,
   snapshot: (kind: string, hash: string) =>
     `snapshots/${segment(kind)}-${segment(hash)}.json`,
 }
 
-/** 在受控根目录保存快照和 PDF，拒绝路径穿越及指向根目录外的符号链接。 */
+/** 在受控根目录保存打印产物，拒绝路径穿越及指向根目录外的符号链接。 */
 export function createArtifactStore(root: string): ArtifactStore {
   mkdirSync(root, { recursive: true })
   const artifactRoot = realpathSync(root)

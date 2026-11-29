@@ -8,22 +8,11 @@
   --spacing-desktop-rail: 56px;
   --spacing-desktop-header: 48px;
   --radius-desktop: 6px;
-  --color-client-success-bg: var(--dark-success-light);
-  --color-client-warning-bg: var(--dark-warning-light);
-  --color-client-danger-bg: var(--dark-danger-light);
-  --color-client-danger-border: var(--dark-danger-border);
 }
 
 @theme inline {
   --radius-client-control: var(--td-radius-medium);
   --radius-client-panel: var(--td-radius-large);
-}
-
-:root[theme-mode='light'] {
-  --color-client-success-bg: var(--light-success-light);
-  --color-client-warning-bg: var(--light-warning-light);
-  --color-client-danger-bg: var(--light-danger-light);
-  --color-client-danger-border: var(--light-danger-focus);
 }
 
 html,
@@ -88,7 +77,7 @@ body,
   position: relative;
   width: 100%;
   justify-content: flex-start;
-  color: var(--color-ink);
+  color: var(--color-ink-dim);
   text-align: start;
 }
 
@@ -105,13 +94,13 @@ body,
 }
 
 .client-sidebar .t-button.client-navigation-button:is(:hover, :active) {
-  background: var(--color-panel-2);
-  color: var(--color-client-ink-brand);
+  background: var(--color-navigation-hover);
+  color: var(--color-navigation-hover-ink);
 }
 
 .client-sidebar .t-button.client-navigation-button[data-active='true'] {
-  background: var(--color-accent-soft);
-  color: var(--color-client-ink-brand);
+  background: var(--color-selected);
+  color: var(--color-on-selected);
   font-weight: 600;
 }
 
@@ -122,8 +111,33 @@ body,
 }
 
 .client-sidebar .t-button.client-navigation-button:focus-visible {
-  outline: 2px solid var(--color-focus-border);
+  outline-width: 2px;
   outline-offset: -2px;
+}
+
+.client-sidebar .t-button.client-navigation-button[data-active='true']:hover {
+  background: var(--color-selected-hover);
+}
+
+.client-sidebar .t-button.client-navigation-button[data-active='true']:active {
+  background: var(--color-selected-active);
+}
+
+.client-sidebar:not(.w-desktop-rail)
+  .t-button.client-navigation-button[data-active='true']:not(
+    [aria-current='page']
+  ) {
+  background: var(--color-panel-2);
+  color: var(--color-ink);
+  box-shadow: none;
+}
+
+.client-sidebar:not(.w-desktop-rail)
+  .t-button.client-navigation-button[data-active='true']:not(
+    [aria-current='page']
+  ):is(:hover, :active) {
+  background: var(--color-navigation-hover);
+  color: var(--color-navigation-hover-ink);
 }
 
 .client-sidebar:not(.w-desktop-rail) .client-navigation-button--inset {

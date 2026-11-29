@@ -19,7 +19,8 @@ describe('workspace commands', () => {
     expect(
       searchWorkspaceCommands('重试', false).map((item) => item.id),
     ).toEqual(['job-issues'])
-    expect(searchWorkspaceCommands('打印历史', false)[0]?.id).toBe('history')
+    expect(searchWorkspaceCommands('任务历史', false)[0]?.id).toBe('history')
+    expect(searchWorkspaceCommands('进行中任务', false)[0]?.id).toBe('queue')
   })
 
   it('prioritizes recent commands only in unfiltered full search and excludes developer commands', () => {

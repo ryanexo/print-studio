@@ -47,7 +47,9 @@ export function registerWindowIpc(
   )
   options.ipc.handlePage(
     'window:page-action',
-    identifyPage,
+    (event) =>
+      identifyPage(event) ??
+      options.windows.getPrintPreviewSender(event.sender, event.senderFrame),
     options.windows.pageAction,
   )
   options.ipc.handlePage('window:page-send', identifyPage, (id, value) => {

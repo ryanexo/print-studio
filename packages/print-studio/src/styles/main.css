@@ -151,22 +151,3 @@ html[data-theme-transition='active']::view-transition-new(root) {
 html[data-theme-transition='active']::view-transition {
   pointer-events: none;
 }
-
-/* 原生控件和组合控件共用键盘焦点样式。 */
-:root
-  :where(
-    button,
-    a[href],
-    select,
-    summary,
-    [role='tab'],
-    [role='treeitem'],
-    [role^='menuitem'],
-    input[type='checkbox'],
-    input[type='radio'],
-    input[type='number']
-  ):focus-visible:not(:disabled, [aria-disabled='true']) {
-  outline: 1px solid var(--color-focus-border);
-  outline-offset: 1px;
-  box-shadow: var(--studio-focus-ring);
-}

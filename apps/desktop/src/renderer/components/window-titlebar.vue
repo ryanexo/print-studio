@@ -81,7 +81,7 @@ function maximize(): void {
       </template>
       <button
         :aria-label="trans('client.workspace.closeWindow')"
-        class="window-titlebar__control window-titlebar__control--close grid h-full flex-none place-items-center border-0 bg-transparent p-0 text-ink-dim hover:bg-client-danger-bg hover:text-client-danger active:bg-client-danger-bg-hover focus-visible:outline-offset-[-2px]"
+        class="window-titlebar__control window-titlebar__control--close grid h-full flex-none place-items-center border-0 bg-transparent p-0 text-ink-dim hover:bg-danger-surface hover:text-danger active:bg-danger-surface-hover focus-visible:outline-offset-[-2px]"
         :class="mac ? 'w-8' : 'w-11.5'"
         type="button"
         @click="emit('close')"

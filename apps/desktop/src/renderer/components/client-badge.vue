@@ -3,15 +3,15 @@ withDefaults(defineProps<{ tone?: string }>(), { tone: '' })
 
 const toneClasses: Record<string, string | undefined> = {
   canceled: 'bg-panel-2 text-ink-dim',
-  cancelPending: 'bg-client-warning-bg text-warning',
-  failed: 'bg-client-danger-bg text-danger',
-  paused: 'bg-client-warning-bg text-warning',
+  cancelPending: 'bg-warning-surface text-warning',
+  failed: 'bg-danger-surface text-danger',
+  paused: 'bg-warning-surface text-warning',
   previewing: 'bg-accent-soft text-accent',
   rendering: 'bg-accent-soft text-accent',
-  submitted: 'bg-client-success-bg text-success',
+  submitted: 'bg-success-surface text-success',
   submitting: 'bg-accent-soft text-accent',
-  success: 'bg-client-success-bg text-success',
-  unknown: 'bg-client-warning-bg text-warning',
+  success: 'bg-success-surface text-success',
+  unknown: 'bg-warning-surface text-warning',
 }
 </script>
 

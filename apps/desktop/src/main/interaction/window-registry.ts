@@ -49,7 +49,7 @@ const roleEvents: Partial<
     'window:message',
     'window:page-state',
   ],
-  'print-preview': ['preference:theme-changed'],
+  'print-preview': ['preference:theme-changed', 'window:page-state'],
   workspace: [
     'jobs:changed',
     'pairing:approval',
@@ -94,6 +94,7 @@ export const windowRoles: Record<
   },
   'print-preview': {
     file: 'windows/print-preview.html',
+    frame: false,
     preload: 'preview',
     type: 'tool',
   },

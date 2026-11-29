@@ -347,7 +347,7 @@ onScopeDispose(() => {
   <base-dialog
     :visible="store.ui.activeDialog.name === 'template-library'"
     :title="trans('designer.templateLibrary.dialogTitle')"
-    width="94vw"
+    width="94%"
     height="92%"
     :body-padding="false"
     @close="store.ui.closeDialog()"

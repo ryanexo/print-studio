@@ -1,6 +1,5 @@
 :root {
-  --dark-bg-deep: #0f141c;
-  --light-bg-deep: #f0f2f5;
+  --light-bg-deep: #e8e8e8;
   --preview-canvas-background: var(--dark-bg-deep);
 }
 

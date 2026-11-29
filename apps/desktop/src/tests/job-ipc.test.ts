@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
+import type { PrintExecutor } from '../main/core/queue'
 import type { ElectronPreparedPrint } from '../main/infrastructure/executor/electron-executor'
 import type { DesktopIpcScope } from '../main/interaction/ipc-manager'
 import type { PrintRequest } from '../shared/contracts'
@@ -32,11 +33,12 @@ function request(idempotencyKey = 'order-1'): PrintRequest {
 /** 以真实队列和存储注册打印 IPC，返回通道处理函数。 */
 function setup() {
   const store = createTestJobStore()
-  const executor = {
+  const executor: PrintExecutor<ElectronPreparedPrint> = {
     listPrinters: vi.fn(async () => [printer]),
     prepare: vi.fn(async (): Promise<ElectronPreparedPrint> => {
       return {
         content: '',
+        format: 'pdf',
         pages: 1,
         sheet: { height: 297, width: 210 },
         warnings: [],
@@ -55,6 +57,7 @@ function setup() {
   registerPrintingIpc(scope, {
     executor,
     printerSelection: { complete: vi.fn(), current: vi.fn(() => null) },
+    printPreview: { open: vi.fn(async () => null) },
     queue,
   })
   function invoke<Channel extends keyof DesktopIpcRequests>(
@@ -180,6 +183,72 @@ describe('job IPC', () => {
     expect(() => invoke('jobs:statistics', { startTime: -1 })).toThrow(
       'Invalid statistics time range',
     )
+    await queue.stop()
+  })
+
+  it('edits waiting jobs through jobs:edit', async () => {
+    const { invoke, queue } = setup()
+    // 预览模式且预览永不结束，让后续任务保持排队。
+    const waiting = request('blocker')
+    delete waiting.options
+    const blocker = queue.submit('desktop', waiting)
+    const target = queue.submit('desktop', request('target'))
+    expect(invoke('jobs:edit', { id: target.id, update: { copies: 3 } })).toBe(
+      true,
+    )
+    expect(
+      queue.listDesktop().find((entry) => entry.id === target.id),
+    ).toMatchObject({ copies: 3 })
+    expect(() =>
+      invoke('jobs:edit', { id: target.id, update: { copies: 0 } }),
+    ).toThrow('Invalid copies')
+    expect(() =>
+      invoke('jobs:edit', { id: target.id, update: { printerName: ' ' } }),
+    ).toThrow('Invalid printer name')
+    expect(() =>
+      invoke('jobs:edit', { id: target.id, update: { options: 'x' } }),
+    ).toThrow('Invalid print options')
+    expect(() => invoke('jobs:edit', { id: target.id, update: null })).toThrow(
+      'Invalid print overrides',
+    )
+    expect(invoke('jobs:edit', { id: blocker.id, update: {} })).toBe(false)
+    await queue.stop()
+  })
+
+  it('reorders waiting jobs through jobs:reorder', async () => {
+    const { invoke, queue } = setup()
+    const waiting = request('blocker')
+    delete waiting.options
+    queue.submit('desktop', waiting)
+    const target = queue.submit('desktop', request('target'))
+    expect(invoke('jobs:reorder', { id: target.id, target: 'top' })).toBe(true)
+    expect(
+      queue.listDesktop().find((entry) => entry.id === target.id),
+    ).toMatchObject({ queuePosition: 1 })
+    expect(() =>
+      invoke('jobs:reorder', { id: target.id, target: 'bottom' }),
+    ).toThrow('Invalid reorder target')
+    expect(invoke('jobs:reorder', { id: 'missing', target: 'top' })).toBe(false)
+    await queue.stop()
+  })
+
+  it('returns attempt artifacts as base64 through jobs:artifact', async () => {
+    const { executor, invoke, queue, store } = setup()
+    executor.toArtifact = () => Buffer.from('%PDF-test')
+    const job = queue.submit('desktop', request())
+    await vi.waitFor(() =>
+      expect(queue.get('desktop', job.id)?.status).toBe('submitted'),
+    )
+    const attempt = store.listAttempts(job.id)[0]
+    expect(
+      invoke('jobs:artifact', { attemptId: attempt?.id ?? '', id: job.id }),
+    ).toBe(Buffer.from('%PDF-test').toString('base64'))
+    expect(
+      invoke('jobs:artifact', { attemptId: 'missing', id: job.id }),
+    ).toBeNull()
+    expect(() =>
+      invoke('jobs:artifact', { attemptId: '', id: job.id }),
+    ).toThrow('Invalid job id')
     await queue.stop()
   })
 })

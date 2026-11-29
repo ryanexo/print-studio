@@ -6,7 +6,9 @@ import type {
   DesktopJobDetail,
   DesktopJobStatistics,
   JobAction,
+  JobEditInput,
   JobOverrides,
+  JobReorderTarget,
 } from '@/shared/contracts'
 import type { InteractionDialogApi } from '@/shared/interaction'
 
@@ -21,10 +23,13 @@ export function useWorkspaceJobs(
   desktop: Pick<
     DesktopApi,
     | 'actOnJob'
+    | 'editJob'
+    | 'getJobArtifact'
     | 'getJobDetail'
     | 'getJobStatistics'
     | 'listJobs'
     | 'onJobsChanged'
+    | 'reorderJob'
     | 'reprintJob'
   >,
   options: {
@@ -242,6 +247,97 @@ export function useWorkspaceJobs(
     }
   }
 
+  /**
+   * 编辑等待中任务的打印参数；先校验打印机列表，失败时保留调用方的输入。
+   *
+   * @returns 任务状态不允许或保存失败时返回 `false`。
+   */
+  async function editJob(
+    job: DesktopJob,
+    update: JobEditInput,
+  ): Promise<boolean> {
+    if (jobsBusy.value) {
+      return false
+    }
+    jobsBusy.value = true
+    try {
+      if (!(await verifyPrinters())) {
+        return false
+      }
+      try {
+        const done = await desktop.editJob(job.id, update)
+        if (!done) {
+          await message.warning(trans('client.jobs.editUnavailable'))
+          return false
+        }
+      } catch (cause) {
+        feedback.reportError(cause)
+        await message.warning(trans('client.jobs.editFailed'))
+        return false
+      }
+      await refreshJobs()
+      await message.success(trans('client.jobs.editSuccess'))
+      return true
+    } finally {
+      jobsBusy.value = false
+    }
+  }
+
+  /** 调整等待中任务在队列中的位置；结果由列表顺序变化直接体现。 */
+  async function reorderJob(
+    id: string,
+    target: JobReorderTarget,
+  ): Promise<void> {
+    if (jobsBusy.value) {
+      return
+    }
+    jobsBusy.value = true
+    try {
+      try {
+        if (!(await desktop.reorderJob(id, target))) {
+          await message.warning(trans('client.jobs.reorderUnavailable'))
+        }
+      } catch (cause) {
+        feedback.reportError(cause)
+        await message.warning(trans('client.jobs.reorderFailed'))
+        return
+      }
+      await refreshJobs()
+    } finally {
+      jobsBusy.value = false
+    }
+  }
+
+  /** 读取任务执行尝试的渲染产物；失败时返回 null 并记录原因。 */
+  async function loadJobArtifact(
+    id: string,
+    attemptId: string,
+  ): Promise<null | string> {
+    try {
+      return await desktop.getJobArtifact(id, attemptId)
+    } catch (cause) {
+      console.error(cause)
+      return null
+    }
+  }
+
+  /** 读取任务最新一次保存产物的执行尝试，供列表预览；失败时返回 null。 */
+  async function loadJobPreview(id: string): Promise<null | string> {
+    try {
+      const detail = await desktop.getJobDetail(id)
+      const attempt = detail?.attempts
+        .filter((entry) => entry.hasArtifact)
+        .at(-1)
+      if (!attempt) {
+        return null
+      }
+      return await desktop.getJobArtifact(id, attempt.id)
+    } catch (cause) {
+      console.error(cause)
+      return null
+    }
+  }
+
   const offJobsChanged = desktop.onJobsChanged(() => void refreshJobs())
   onBeforeUnmount(() => {
     disposed = true
@@ -251,6 +347,7 @@ export function useWorkspaceJobs(
   return {
     actOnJobs,
     clearJobDetail,
+    editJob,
     jobDetail,
     jobDetailStatus,
     jobs,
@@ -258,8 +355,11 @@ export function useWorkspaceJobs(
     jobsStatus,
     jobStatistics,
     jobsUpdatedAt,
+    loadJobArtifact,
+    loadJobPreview,
     refreshJobDetail,
     refreshJobs,
+    reorderJob,
     requestedJobId,
   }
 }

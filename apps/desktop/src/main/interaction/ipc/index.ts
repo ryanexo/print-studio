@@ -12,6 +12,7 @@ import type { createPrinterSelection } from '../../services/printer-selection'
 import type { createDesktopWindow } from '../desktop-window'
 import type { createIpcManager } from '../ipc-manager'
 import type { createNotificationManager } from '../notification-manager'
+import type { createPrintPreview } from '../print-preview'
 import type { createWindowManager } from '../window-manager'
 
 import { registerConnectionIpc } from './connection'
@@ -32,6 +33,7 @@ export function registerDesktopIpc(options: {
   pairingApproval: ReturnType<typeof createPairingApproval>
   preferences: ReturnType<typeof createPreferenceService>
   printerSelection: ReturnType<typeof createPrinterSelection>
+  printPreview: ReturnType<typeof createPrintPreview<ElectronPreparedPrint>>
   queue: ReturnType<typeof createJobQueue<ElectronPreparedPrint>>
   windows: ReturnType<typeof createWindowManager>
 }): void {
@@ -42,7 +44,12 @@ export function registerDesktopIpc(options: {
   })
   registerConnectionIpc(scope, options)
   registerPreferenceIpc(scope, options)
-  registerPrintingIpc(scope, options)
+  const openPrint = registerPrintingIpc(scope, options)
+  ipc.handlePage(
+    'print:open-page',
+    (event) => windows.getPageSender(event.sender, event.senderFrame),
+    (id, value) => openPrint(value, id),
+  )
   registerSystemIpc(scope, options)
   registerWindowIpc(scope, options)
 }

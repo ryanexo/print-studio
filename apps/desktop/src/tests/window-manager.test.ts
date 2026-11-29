@@ -92,6 +92,10 @@ describe('window manager', () => {
       false,
     )
     expect(canReceiveWindowEvent('managed-page', 'window:message')).toBe(true)
+    expect(canReceiveWindowEvent('print-preview', 'window:page-state')).toBe(
+      true,
+    )
+    expect(canReceiveWindowEvent('print-preview', 'window:message')).toBe(false)
     expect(canReceiveWindowEvent('workspace', 'jobs:changed')).toBe(true)
   })
 

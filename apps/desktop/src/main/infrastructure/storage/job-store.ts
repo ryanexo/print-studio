@@ -328,6 +328,40 @@ export function openJobStore(
       }
       return result
     },
+    latestArtifacts(jobIds) {
+      if (jobIds.length === 0) {
+        return new Set()
+      }
+      const rows = db
+        .select({
+          artifactPath: printAttempts.artifactPath,
+          attemptNumber: printAttempts.attemptNumber,
+          jobId: printAttempts.jobId,
+        })
+        .from(printAttempts)
+        .where(inArray(printAttempts.jobId, [...jobIds]))
+        .all()
+      const latest = new Map<
+        string,
+        { artifactPath: null | string; attemptNumber: number }
+      >()
+      for (const row of rows) {
+        const current = latest.get(row.jobId)
+        if (!current || row.attemptNumber > current.attemptNumber) {
+          latest.set(row.jobId, {
+            artifactPath: row.artifactPath,
+            attemptNumber: row.attemptNumber,
+          })
+        }
+      }
+      const result = new Set<string>()
+      for (const [jobId, attempt] of latest) {
+        if (attempt.artifactPath !== null) {
+          result.add(jobId)
+        }
+      }
+      return result
+    },
     listAttempts(jobId) {
       return db
         .select()
@@ -354,6 +388,19 @@ export function openJobStore(
         .orderBy(asc(printJobs.createdAt), asc(printJobs.id))
         .all()
         .map(decodeRecord)
+    },
+    loadArtifact(jobId, attemptId) {
+      const row = db
+        .select({ artifactPath: printAttempts.artifactPath })
+        .from(printAttempts)
+        .where(
+          and(eq(printAttempts.id, attemptId), eq(printAttempts.jobId, jobId)),
+        )
+        .get()
+      if (!row?.artifactPath) {
+        return null
+      }
+      return artifacts.read(row.artifactPath)
     },
     loadRequest(jobId) {
       const row = db
@@ -402,6 +449,7 @@ export function openJobStore(
             format: null,
             previousJobId: null,
             printOptions: null,
+            queuePosition: null,
             removedAt: Date.now(),
             startedAt: null,
             totalPages: null,
@@ -410,7 +458,20 @@ export function openJobStore(
           .run()
       })
     },
-    saveArtifact(attemptId, content) {
+    reorder(orderedIds) {
+      if (orderedIds.length === 0) {
+        return
+      }
+      db.transaction((tx) => {
+        orderedIds.forEach((id, index) => {
+          tx.update(printJobs)
+            .set({ queuePosition: index + 1 })
+            .where(and(eq(printJobs.id, id), isNull(printJobs.removedAt)))
+            .run()
+        })
+      })
+    },
+    saveArtifact(attemptId, content, format) {
       const attempt = db
         .select({ jobId: printAttempts.jobId })
         .from(printAttempts)
@@ -420,7 +481,7 @@ export function openJobStore(
         throw new Error('Print attempt does not exist')
       }
       const relativePath = artifacts.write(
-        artifactPaths.attempt(attempt.jobId, attemptId),
+        artifactPaths.attempt(attempt.jobId, attemptId, format),
         content,
       )
       try {
@@ -511,7 +572,9 @@ function writeAttempt(
   const updated = tx
     .update(printAttempts)
     .set({
+      copies: record.metadata.copies ?? 1,
       error: change.error ?? null,
+      printerName: record.job.printerName,
       status: change.status,
       warnings: JSON.stringify(change.warnings),
       ...(change.pages === undefined ? {} : { pages: change.pages }),
@@ -555,6 +618,7 @@ function jobValues(record: JobRecord): JobValues {
     previousJobId: metadata.previousJobId ?? null,
     printerName: job.printerName,
     printOptions: metadata.options ? JSON.stringify(metadata.options) : null,
+    queuePosition: record.queuePosition ?? null,
     requestDigest: record.requestDigest,
     sequence: job.sequence,
     source: job.source,
@@ -568,7 +632,7 @@ function jobValues(record: JobRecord): JobValues {
 
 function decodeRecord(row: JobRow): JobRecord {
   const options = parseJson(row.printOptions)
-  return {
+  const record: JobRecord = {
     hasContent: row.documentSnapshotId !== null && row.dataSnapshotId !== null,
     idempotencyKey: row.idempotencyKey,
     job: {
@@ -599,6 +663,10 @@ function decodeRecord(row: JobRow): JobRecord {
       ? {}
       : { attemptId: row.currentAttemptId }),
   }
+  if (row.queuePosition !== null) {
+    record.queuePosition = row.queuePosition
+  }
+  return record
 }
 
 function decodeAttempt(

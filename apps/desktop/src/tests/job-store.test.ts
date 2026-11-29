@@ -399,14 +399,137 @@ describe('structured job store', () => {
     expect(onError).toHaveBeenCalledOnce()
   })
 
-  it('rejects databases written by a newer schema version', () => {
+  it('reopens the current database without changing existing records', () => {
     const store = createTestJobStore()
+    const created = record('job-1', { queuePosition: 1 })
+    store.create(created, request(), {
+      actor: 'desktop',
+      eventType: 'queued',
+    })
     store.close()
-    const sqlite = new BetterSqlite3(store.path)
-    sqlite.pragma('user_version = 99')
-    sqlite.close()
-    expect(() => openJobStore(store.path)).toThrow(
-      'Unsupported print job schema version: 99',
+
+    const reopened = openJobStore(store.path)
+    try {
+      expect(reopened.load()).toEqual([created])
+      expect(reopened.listEvents('job-1')).toEqual([
+        expect.objectContaining({ eventType: 'queued', timestamp: 1000 }),
+      ])
+      reopened.reorder(['job-1'])
+      expect(reopened.load()[0]?.queuePosition).toBe(1)
+    } finally {
+      reopened.close()
+    }
+  })
+
+  it('adds queue positions to an existing task database without losing records', () => {
+    const store = createTestJobStore()
+    const created = record('existing-job')
+    store.create(created, request(), { actor: 'desktop', eventType: 'queued' })
+    store.close()
+
+    const database = new BetterSqlite3(store.path)
+    try {
+      database.exec('ALTER TABLE print_jobs DROP COLUMN queue_position')
+    } finally {
+      database.close()
+    }
+
+    const reopened = openJobStore(store.path)
+    try {
+      expect(reopened.load()).toEqual([created])
+      expect(reopened.listEvents(created.job.id)).toHaveLength(1)
+      reopened.reorder([created.job.id])
+      expect(reopened.load()[0]?.queuePosition).toBe(1)
+    } finally {
+      reopened.close()
+    }
+  })
+
+  it('persists queue positions and omits them when absent', () => {
+    const store = createTestJobStore()
+    const first = record('job-1', { queuePosition: 1 })
+    const second = record('job-2', { queuePosition: 2 })
+    store.create(first, request(), {
+      actor: 'desktop',
+      eventType: 'queued',
+    })
+    store.create(
+      second,
+      { ...request(), idempotencyKey: 'key-job-2' },
+      {
+        actor: 'desktop',
+        eventType: 'queued',
+      },
     )
+    expect(store.load().map((entry) => entry.queuePosition)).toEqual([1, 2])
+
+    store.update({
+      ...advance(second, 'submitted', 2000),
+      queuePosition: undefined,
+    })
+    expect(
+      store.load().find((entry) => entry.job.id === 'job-2')?.queuePosition,
+    ).toBeUndefined()
+  })
+
+  it('rewrites queue positions in the given order', () => {
+    const store = createTestJobStore()
+    for (const id of ['job-1', 'job-2', 'job-3']) {
+      store.create(record(id, { queuePosition: 1 }), request(), {
+        actor: 'desktop',
+        eventType: 'queued',
+      })
+    }
+    store.reorder(['job-3', 'job-1', 'job-2'])
+    expect(store.load().map((entry) => entry.queuePosition)).toEqual([2, 3, 1])
+  })
+
+  it('reads attempt artifacts and reports the latest one per job', () => {
+    const store = createTestJobStore()
+    store.create(record('job-1'), request(), {
+      actor: 'desktop',
+      eventType: 'queued',
+    })
+    store.create(
+      record('job-2'),
+      { ...request(), idempotencyKey: 'key-job-2' },
+      {
+        actor: 'desktop',
+        eventType: 'queued',
+      },
+    )
+    store.update(advance(record('job-1'), 'rendering', 2000), {
+      attempt: { copies: 1, id: 'attempt-1a', kind: 'start', printerName: 'p' },
+    })
+    store.update(advance(record('job-2'), 'rendering', 2000), {
+      attempt: { copies: 1, id: 'attempt-2a', kind: 'start', printerName: 'p' },
+    })
+    // 任务 1 回到排队后再次执行，产生第二次尝试。
+    store.update(
+      advance(advance(record('job-1'), 'queued', 2100), 'rendering', 2200),
+      {
+        attempt: {
+          copies: 1,
+          id: 'attempt-1b',
+          kind: 'start',
+          printerName: 'p',
+        },
+      },
+    )
+    store.saveArtifact('attempt-1a', Buffer.from('old'))
+    store.saveArtifact('attempt-2a', Buffer.from('current'))
+
+    expect(store.loadArtifact('job-1', 'attempt-1a')?.toString()).toBe('old')
+    expect(store.loadArtifact('job-2', 'attempt-2a')?.toString()).toBe(
+      'current',
+    )
+    expect(store.loadArtifact('job-1', 'attempt-2a')).toBeNull()
+    expect(store.loadArtifact('job-2', 'missing')).toBeNull()
+
+    // 最新一次尝试决定预览可用性；较早尝试的产物不影响结果。
+    expect(store.latestArtifacts(['job-1', 'job-2'])).toEqual(
+      new Set(['job-2']),
+    )
+    expect(store.latestArtifacts([])).toEqual(new Set())
   })
 })

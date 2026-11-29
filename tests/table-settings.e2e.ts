@@ -1,6 +1,27 @@
 import { expect, test } from '@playwright/test'
 import { loadBuiltinDocument } from '@printstack/print-studio'
 
+function contrastRatio(first: string, second: string) {
+  function luminance(color: string) {
+    const channels = color.match(/\d+/g)?.slice(0, 3).map(Number)
+    if (!channels || channels.length < 3) {
+      throw new Error(`Unable to measure color: ${color}`)
+    }
+    const linear = channels.map((channel) => {
+      const value = channel / 255
+      return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4
+    })
+    return linear[0] * 0.2126 + linear[1] * 0.7152 + linear[2] * 0.0722
+  }
+
+  const firstLuminance = luminance(first)
+  const secondLuminance = luminance(second)
+  return (
+    (Math.max(firstLuminance, secondLuminance) + 0.05) /
+    (Math.min(firstLuminance, secondLuminance) + 0.05)
+  )
+}
+
 test('guides cost sheet row source selection and applies an array source', async ({
   page,
 }) => {
@@ -78,7 +99,7 @@ test('opens and resizes table structure without resize observer errors', async (
   const structureTab = navigation.getByRole('button', { name: '结构与列' })
   for (const tab of [basicTab, structureTab]) {
     await expect(tab).toHaveCSS('align-items', 'center')
-    await expect(tab).toHaveCSS('border-radius', '6px')
+    await expect(tab).toHaveCSS('border-radius', '3px')
     await expect(tab).toHaveCSS('display', 'flex')
     await expect(tab).toHaveCSS('padding', '12px')
     await expect(tab).toHaveCSS('text-align', 'left')
@@ -109,6 +130,82 @@ test('opens and resizes table structure without resize observer errors', async (
   }
   await page.waitForTimeout(100)
   expect(errors).toEqual([])
+})
+
+test('distinguishes light theme settings navigation states', async ({
+  page,
+}) => {
+  await page.goto('/tests/standalone.html')
+  const target =
+    page.frames().find((frame) => frame.url().includes('designer')) ?? page
+  await target.waitForFunction(() =>
+    window.__designer?.commands.has('view.theme.light'),
+  )
+  await target.evaluate(async () => {
+    const ctx = window.__designer
+    await ctx.commands.execute('view.theme.light')
+    const store = ctx.store()
+    store.document.create()
+    const node = store.element.add('table')
+    if (!node) {
+      throw new Error('Missing table')
+    }
+    store.selection.set([node.id])
+    store.ui.openDialog('element')
+  })
+
+  const workspace = target.locator('[data-component="settings-workspace"]')
+  const navigation = workspace.locator(
+    '[data-component="settings-workspace__navigation"]',
+  )
+  const secondary = workspace.locator(
+    '[data-component="settings-workspace__secondary"]',
+  )
+  const selected = navigation.getByRole('button', { name: '结构与列' })
+  const unselected = navigation.getByRole('button', { name: '基本设置' })
+  await selected.click()
+  await page.mouse.move(0, 0)
+
+  for (const panel of [navigation, secondary]) {
+    const active = panel.locator('[data-active="true"]')
+    const state = await active.evaluate((element) => {
+      const style = getComputedStyle(element)
+      const parent = element.parentElement
+      if (!parent) {
+        throw new Error('Missing navigation panel')
+      }
+      return {
+        background: style.backgroundColor,
+        color: style.color,
+        indicator: style.boxShadow,
+        panelBackground: getComputedStyle(parent).backgroundColor,
+      }
+    })
+    expect(state.background).not.toBe(state.panelBackground)
+    await expect(active).toHaveAttribute('aria-current', 'page')
+    await expect(unselected).not.toHaveCSS('color', state.color)
+    if (panel === navigation) {
+      expect(state.indicator).toBe('none')
+    }
+    if (panel === secondary) {
+      expect(
+        contrastRatio(state.background, state.panelBackground),
+      ).toBeGreaterThan(3)
+      expect(contrastRatio(state.background, state.color)).toBeGreaterThan(4.5)
+    }
+  }
+
+  const selectedBackground = await selected.evaluate((element) => {
+    return getComputedStyle(element).backgroundColor
+  })
+  await selected.hover()
+  await expect
+    .poll(async () => {
+      return selected.evaluate((element) => {
+        return getComputedStyle(element).backgroundColor
+      })
+    })
+    .not.toBe(selectedBackground)
 })
 
 test('switches row data sources atomically and edits independent column header and body styles', async ({
@@ -870,6 +967,176 @@ test('edits table settings with navigation, search, live feedback and undo', asy
     events.some((message) => message.startsWith('action:history.undo')),
   ).toBe(true)
   expect(errors).toEqual([])
+})
+
+test('keeps neutral switch and radio controls visible in dark theme', async ({
+  page,
+}) => {
+  await page.goto('/tests/standalone.html')
+  const target =
+    page.frames().find((frame) => frame.url().includes('designer')) ?? page
+  await target.waitForFunction(() => Boolean(window.__designer))
+  await expect(
+    target.getByRole('progressbar', { exact: true, name: 'Print Studio' }),
+  ).toBeHidden()
+  await target.evaluate(async () => {
+    const ctx = window.__designer
+    await ctx.commands.execute('view.theme.dark')
+    const store = ctx.store()
+    const node = store.element.add('table')
+    if (!node) {
+      throw new Error('Missing table')
+    }
+    store.selection.set([node.id])
+    store.ui.openDialog('element')
+  })
+
+  const workspace = target.locator('[data-component="settings-workspace"]')
+  await workspace.getByRole('button', { exact: true, name: '汇总行' }).click()
+  const summarySwitch = workspace
+    .locator('[data-inspector-key="summary.enabled"]')
+    .getByRole('switch')
+  await page.mouse.move(0, 0)
+  await expect(summarySwitch).toHaveCSS(
+    'background-color',
+    'rgb(104, 115, 129)',
+  )
+  await summarySwitch.hover()
+  await expect(summarySwitch).toHaveCSS(
+    'background-color',
+    'rgb(121, 133, 149)',
+  )
+  await summarySwitch.click()
+  await page.mouse.move(0, 0)
+  await expect(summarySwitch).toHaveAttribute('aria-checked', 'true')
+  await expect(summarySwitch).toHaveCSS('background-color', 'rgb(57, 120, 255)')
+  await summarySwitch.click()
+  await page.mouse.move(0, 0)
+
+  const previewCheckbox = target
+    .locator('.t-checkbox')
+    .filter({ hasText: '数据预览' })
+    .locator('.t-checkbox__input')
+  await expect(previewCheckbox).toHaveCSS(
+    'border-top-color',
+    'rgb(104, 115, 129)',
+  )
+
+  await target.evaluate(() => {
+    const style = document.createElement('style')
+    style.textContent = `:root {
+      --dark-bg-control: #36485a;
+      --dark-bg-control-strong: #627388;
+      --dark-border-control: #91a2b3;
+      --dark-border-focus: #9baddf;
+    }`
+    document.head.append(style)
+  })
+  await expect(summarySwitch).toHaveCSS('background-color', 'rgb(98, 115, 136)')
+  await expect(previewCheckbox).toHaveCSS(
+    'border-top-color',
+    'rgb(145, 162, 179)',
+  )
+
+  await workspace.getByRole('button', { exact: true, name: '基本设置' }).click()
+  await workspace.getByRole('button', { exact: true, name: '数据源' }).click()
+  const dataSource = workspace.locator(
+    '[data-test-part="table-data-source"]:visible',
+  )
+  const radioGroup = dataSource.locator('.t-radio-group')
+  await expect(radioGroup).toHaveCSS('background-color', 'rgb(54, 72, 90)')
+  await expect(radioGroup).toHaveCSS('box-shadow', 'none')
+  await expect(
+    dataSource.getByRole('radio', { name: '静态数据' }),
+  ).toBeChecked()
+  await expect(dataSource.locator('.t-radio-group__bg-block')).toHaveCSS(
+    'background-color',
+    'rgb(16, 17, 20)',
+  )
+  await expect(radioGroup.locator('.t-radio-button.t-is-checked')).toHaveCSS(
+    'color',
+    'rgb(240, 241, 244)',
+  )
+  await target.evaluate(() => {
+    const style = document.createElement('style')
+    style.textContent = `:root {
+      --dark-selected-background: #3a2b46;
+      --dark-selected-text: #f4eaff;
+    }`
+    document.head.append(style)
+  })
+  await expect(dataSource.locator('.t-radio-group__bg-block')).toHaveCSS(
+    'background-color',
+    'rgb(58, 43, 70)',
+  )
+  await expect(radioGroup.locator('.t-radio-button.t-is-checked')).toHaveCSS(
+    'color',
+    'rgb(244, 234, 255)',
+  )
+  const selectedSource = radioGroup.locator('.t-radio-button.t-is-checked')
+  await selectedSource.evaluate((element) =>
+    element.classList.add('t-is-disabled'),
+  )
+  await expect(dataSource.locator('.t-radio-group__bg-block')).toHaveCSS(
+    'background-color',
+    'rgb(48, 70, 111)',
+  )
+  await selectedSource.evaluate((element) =>
+    element.classList.remove('t-is-disabled'),
+  )
+  await expect(dataSource.locator('.t-radio-group__bg-block')).toHaveCSS(
+    'background-color',
+    'rgb(58, 43, 70)',
+  )
+
+  await workspace.getByRole('button', { name: '表头样式' }).click()
+  await workspace.getByRole('button', { name: '表头边框' }).click()
+  const headerBorders = workspace.locator(
+    '[data-inspector-key="headerBorders"]',
+  )
+  const borderGroup = headerBorders.locator('.t-radio-group')
+  const inheritBorderLabel = borderGroup.locator('.t-radio-button').filter({
+    hasText: '跟随表格',
+  })
+  const customBorderLabel = borderGroup.locator('.t-radio-button').filter({
+    hasText: '独立设置',
+  })
+  const inheritBorder = headerBorders.getByRole('radio', { name: '跟随表格' })
+  const customBorder = headerBorders.getByRole('radio', { name: '独立设置' })
+
+  await expect(borderGroup).toHaveCSS('box-shadow', 'none')
+  await customBorderLabel.click()
+  await expect(customBorder).toBeChecked()
+  await expect(customBorderLabel).toHaveCSS('outline-style', 'none')
+  await page.keyboard.press('Tab')
+  await page.keyboard.press('Shift+Tab')
+  await expect(customBorderLabel).toBeFocused()
+  await expect(customBorderLabel).toHaveCSS('outline-style', 'solid')
+  await expect(customBorderLabel).toHaveCSS(
+    'outline-color',
+    'rgb(155, 173, 223)',
+  )
+  await page.keyboard.press('Shift+Tab')
+  await expect(inheritBorderLabel).toBeFocused()
+  await page.keyboard.press('Space')
+  await expect(inheritBorder).toBeChecked()
+
+  await target.evaluate(async () => {
+    await window.__designer.commands.execute('view.theme.light')
+  })
+  await expect(inheritBorderLabel).toHaveCSS('outline-color', 'rgb(0, 82, 217)')
+  await expect(borderGroup).toHaveCSS('box-shadow', 'none')
+  await customBorderLabel.click()
+  await expect(customBorder).toBeChecked()
+  await expect(customBorderLabel).toHaveCSS('outline-style', 'none')
+  await workspace.getByRole('button', { exact: true, name: '基本设置' }).click()
+  await workspace.getByRole('button', { exact: true, name: '数据源' }).click()
+  await expect(radioGroup).toHaveCSS('background-color', 'rgb(242, 242, 242)')
+  await expect(radioGroup).toHaveCSS('box-shadow', 'none')
+  await expect(dataSource.locator('.t-radio-group__bg-block')).toHaveCSS(
+    'background-color',
+    'rgb(0, 82, 217)',
+  )
 })
 
 test('shows summary precision and rounding hints without blocking option selection', async ({

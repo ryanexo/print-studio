@@ -185,7 +185,7 @@ test('keeps canvas background settings separate from page editing', async ({
   const canvas = page.locator('[data-tutorial-control="canvas-background"]')
   const background = canvas.locator('..')
   const surface = page.locator('[data-page-surface]').first()
-  await expect(background).toHaveCSS('background-color', 'rgb(69, 78, 90)')
+  await expect(background).toHaveCSS('background-color', 'rgb(34, 37, 43)')
   const paperColor = await surface.evaluate((element) => {
     return getComputedStyle(element).backgroundColor
   })
@@ -222,7 +222,7 @@ test('keeps canvas background settings separate from page editing', async ({
 
   await canvas.click({ button: 'right', position: { x: 50, y: 50 } })
   await menu.locator('[data-command="canvas.background.default"]').click()
-  await expect(background).toHaveCSS('background-color', 'rgb(69, 78, 90)')
+  await expect(background).toHaveCSS('background-color', 'rgb(34, 37, 43)')
   expect(
     await page.evaluate((id) => {
       const ctx = window.__designer
@@ -233,13 +233,14 @@ test('keeps canvas background settings separate from page editing', async ({
     const ctx = window.__designer
     await ctx.commands.execute('view.theme.light')
   })
-  await expect(background).toHaveCSS('background-color', 'rgb(240, 242, 245)')
+  await expect(background).toHaveCSS('background-color', 'rgb(232, 232, 232)')
   await expect(surface).toHaveCSS('background-color', paperColor)
 })
 
 test('uses themed surfaces and selection colors across the designer', async ({
   page,
 }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
   const nodeId = await page.evaluate(async () => {
     const ctx = window.__designer
     await ctx.commands.execute('view.theme.dark')
@@ -256,17 +257,31 @@ test('uses themed surfaces and selection colors across the designer', async ({
   const selectedTab = page.locator(
     '[data-component="pages-panel__tab"][aria-selected="true"]',
   )
+  const selectedPage = page.locator(
+    '[data-page-row]:has([aria-current="page"])',
+  )
   const heading = page
     .locator('[data-component="form-block__header"]:visible')
     .first()
   const menu = page.locator('[data-menu-label="排版"]')
-  for (const selection of [selectedLayer, selectedTab]) {
-    await expect(selection).toHaveCSS('background-color', 'rgb(21, 91, 215)')
-    await expect(selection).toHaveCSS('color', 'rgb(255, 255, 255)')
+  await page.mouse.move(0, 0)
+  for (const selection of [selectedLayer, selectedPage]) {
+    await expect(selection).toHaveCSS('background-color', 'rgb(16, 17, 20)')
+    await expect(selection).toHaveCSS('color', 'rgb(240, 241, 244)')
   }
-  await expect(heading).toHaveCSS('background-color', 'rgb(32, 43, 58)')
+  await expect(selectedTab).toHaveCSS('background-color', 'rgb(40, 100, 232)')
+  await expect(selectedTab).toHaveCSS('color', 'rgb(255, 255, 255)')
+  await expect(selectedTab).toHaveCSS('border-color', 'rgb(57, 120, 255)')
+  await expect(selectedTab).toHaveCSS('box-shadow', 'none')
+  await selectedTab.hover()
+  await expect(selectedTab).toHaveCSS('background-color', 'rgb(44, 104, 233)')
+  await page.mouse.down()
+  await expect(selectedTab).toHaveCSS('background-color', 'rgb(32, 84, 201)')
+  await page.mouse.up()
+  await expect(heading).toHaveCSS('background-color', 'rgb(34, 37, 43)')
   await menu.click()
-  await expect(menu).toHaveCSS('background-color', 'rgb(21, 91, 215)')
+  await expect(menu).toHaveCSS('background-color', 'rgb(40, 100, 232)')
+  await expect(menu).toHaveCSS('color', 'rgb(255, 255, 255)')
   await menu.click()
 
   await page.evaluate(() => {
@@ -282,20 +297,382 @@ test('uses themed surfaces and selection colors across the designer', async ({
   const selectedSetting = settings.locator(
     '[data-component="settings-workspace__navigation"] [aria-current="page"]',
   )
-  await expect(selectedSetting).toHaveCSS(
-    'background-color',
-    'rgb(21, 91, 215)',
+  const selectedSection = settings.locator(
+    '[data-component="settings-workspace__secondary"] [aria-current="page"]',
   )
-  await expect(selectedSetting).toHaveCSS('color', 'rgb(255, 255, 255)')
+  const inactiveSetting = settings
+    .locator(
+      '[data-component="settings-workspace__navigation"] [data-active="false"]',
+    )
+    .first()
+  await page.mouse.move(0, 0)
+  await expect(selectedSetting).toHaveCSS('background-color', 'rgb(34, 37, 43)')
+  await expect(selectedSetting).toHaveCSS('color', 'rgb(240, 241, 244)')
+  await expect(selectedSetting).toHaveCSS('box-shadow', 'none')
+  await expect(selectedSection).toHaveCSS('background-color', 'rgb(16, 17, 20)')
+  await expect(selectedSection).toHaveCSS('color', 'rgb(240, 241, 244)')
+  await selectedSection.hover()
+  await expect(selectedSection).toHaveCSS('background-color', 'rgb(26, 32, 41)')
+  await page.mouse.down()
+  await expect(selectedSection).toHaveCSS('background-color', 'rgb(11, 12, 15)')
+  await page.mouse.up()
+  await page.mouse.move(0, 0)
+  await expect(inactiveSetting).toHaveCSS('color', 'rgb(192, 197, 208)')
+  await inactiveSetting.hover()
+  await expect(inactiveSetting).toHaveCSS('background-color', 'rgb(41, 45, 54)')
+  await expect(inactiveSetting).toHaveCSS('color', 'rgb(255, 255, 255)')
 
   await page.evaluate(async () => {
     await window.__designer.commands.execute('view.theme.light')
   })
   await expect(selectedSetting).toHaveCSS(
     'background-color',
-    'rgb(230, 240, 255)',
+    'rgb(220, 220, 220)',
   )
-  await expect(selectedSetting).toHaveCSS('color', 'rgb(31, 41, 55)')
+  await expect(selectedSetting).toHaveCSS('color', 'rgb(31, 31, 31)')
+  await expect(selectedTab).toHaveCSS('box-shadow', 'none')
+})
+
+test('themes horizontal tabs in element and data-source dialogs', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.evaluate(async () => {
+    const context = window.__designer
+    await context.commands.execute('view.theme.dark')
+    const store = context.store()
+    const node = store.element.add('text')
+    if (!node) {
+      throw new Error('Missing text element')
+    }
+    store.selection.set([node.id])
+    store.ui.openDialog('element')
+  })
+
+  const element = page.getByRole('dialog', { exact: true, name: '文本' })
+  const tabs = element.locator('.t-tabs__nav-item')
+  const firstTab = tabs.nth(0)
+  const secondTab = tabs.nth(1)
+  const indicator = element.locator('.t-tabs__bar')
+  await page.mouse.move(0, 0)
+  await expect(firstTab).toHaveClass(/t-is-active/)
+  await expect(firstTab).toHaveCSS('background-color', 'rgb(40, 100, 232)')
+  await expect(firstTab).toHaveCSS('color', 'rgb(255, 255, 255)')
+  await expect(indicator).toBeHidden()
+  await expect(secondTab).toHaveCSS('color', 'rgb(192, 197, 208)')
+  await secondTab.hover()
+  await expect(secondTab).toHaveCSS('background-color', 'rgb(41, 45, 54)')
+  await expect(secondTab).toHaveCSS('color', 'rgb(255, 255, 255)')
+  await firstTab.hover()
+  await expect(firstTab).toHaveCSS('background-color', 'rgb(44, 104, 233)')
+  await page.mouse.down()
+  await expect(firstTab).toHaveCSS('background-color', 'rgb(32, 84, 201)')
+  await page.mouse.up()
+  await secondTab.click()
+  await page.mouse.move(0, 0)
+  await expect(secondTab).toHaveClass(/t-is-active/)
+  await expect(secondTab).toHaveCSS('background-color', 'rgb(40, 100, 232)')
+  await expect(firstTab).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+
+  const customPalette = await page.addStyleTag({
+    content: `:root {
+      --dark-primary-solid: #3a2b46;
+      --dark-primary-solid-hover: #54405a;
+      --dark-primary-solid-active: #2c2034;
+      --dark-text-on-primary: #f4eaff;
+    }`,
+  })
+  await expect(secondTab).toHaveCSS('background-color', 'rgb(58, 43, 70)')
+  await expect(secondTab).toHaveCSS('color', 'rgb(244, 234, 255)')
+  await secondTab.hover()
+  await expect(secondTab).toHaveCSS('background-color', 'rgb(84, 64, 90)')
+  await page.mouse.down()
+  await expect(secondTab).toHaveCSS('background-color', 'rgb(44, 32, 52)')
+  await page.mouse.up()
+  await page.mouse.move(0, 0)
+  await customPalette.evaluate((element) => {
+    element.parentNode?.removeChild(element)
+  })
+
+  await page.evaluate(async () => {
+    await window.__designer.commands.execute('view.theme.light')
+  })
+  await expect(secondTab).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+  await expect(secondTab).toHaveCSS('color', 'rgb(0, 82, 217)')
+  await expect(indicator).toHaveCSS('background-color', 'rgb(0, 82, 217)')
+
+  await element.locator('[data-dialog-close]').click()
+  await page.evaluate(async () => {
+    await window.__designer.commands.execute('view.theme.dark')
+    await window.__designer.commands.execute('data.manage')
+  })
+  const dataSource = page.getByRole('dialog', { name: '数据源管理' })
+  await dataSource.getByRole('button', { exact: true, name: '新建' }).click()
+  await page.mouse.move(0, 0)
+  await expect(dataSource.locator('.t-tabs__nav-item.t-is-active')).toHaveCSS(
+    'background-color',
+    'rgb(40, 100, 232)',
+  )
+  await expect(dataSource.locator('.t-tabs__bar')).toBeHidden()
+})
+
+test('themes docked and collapsed panel tabs', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  const location = await page.evaluate(async () => {
+    await window.__designer.commands.execute('view.theme.dark')
+    const panel = window.__designer.store().panel
+    const column = panel.dockedColumns[0]
+    const source = column.groups.find((group) =>
+      group.panelIds.includes('layers'),
+    )
+    const target = column.groups.find((group) =>
+      group.panelIds.includes('control'),
+    )
+    if (!source || !target) {
+      throw new Error('Missing panel groups')
+    }
+    panel.movePanels(
+      { columnId: column.id, groupId: source.id },
+      { columnId: column.id, groupId: target.id, placement: 'tab' },
+    )
+    return { columnId: column.id, groupId: target.id }
+  })
+  const group = page.locator(`[data-dock-group="${location.groupId}"]`)
+  const selectedTab = group.locator(
+    '[data-component="panel-group__tab"][aria-selected="true"]',
+  )
+  const inactiveTab = group.locator(
+    '[data-component="panel-group__tab"][aria-selected="false"]',
+  )
+  await page.mouse.move(0, 0)
+  await expect(selectedTab).toHaveCSS('background-color', 'rgb(40, 100, 232)')
+  await expect(selectedTab.locator('svg')).toHaveCSS(
+    'color',
+    'rgb(255, 255, 255)',
+  )
+  await expect(selectedTab).toHaveCSS('border-color', 'rgb(57, 120, 255)')
+  await expect(inactiveTab).toHaveCSS('color', 'rgb(192, 197, 208)')
+  await inactiveTab.hover()
+  await expect(inactiveTab).toHaveCSS('background-color', 'rgb(41, 45, 54)')
+  await expect(inactiveTab.locator('svg')).toHaveCSS(
+    'color',
+    'rgb(255, 255, 255)',
+  )
+  await selectedTab.hover()
+  await expect(selectedTab).toHaveCSS('background-color', 'rgb(44, 104, 233)')
+  await page.mouse.down()
+  await expect(selectedTab).toHaveCSS('background-color', 'rgb(32, 84, 201)')
+  await page.mouse.up()
+
+  await page.evaluate(({ columnId, groupId }) => {
+    const panel = window.__designer.store().panel
+    panel.toggleColumn(columnId)
+    panel.activate(groupId, 'layers', true)
+  }, location)
+  const selectedRailTab = group.locator(
+    '[data-component="panel-group__rail-tab"][aria-selected="true"]',
+  )
+  await page.mouse.move(0, 0)
+  await expect(selectedRailTab).toHaveCSS(
+    'background-color',
+    'rgb(40, 100, 232)',
+  )
+  await expect(selectedRailTab).toHaveCSS('color', 'rgb(255, 255, 255)')
+  await expect(selectedRailTab).toHaveCSS(
+    'border-left-color',
+    'rgb(57, 120, 255)',
+  )
+  await selectedRailTab.hover()
+  await expect(selectedRailTab).toHaveCSS(
+    'background-color',
+    'rgb(44, 104, 233)',
+  )
+  await page.mouse.down()
+  await expect(selectedRailTab).toHaveCSS(
+    'background-color',
+    'rgb(32, 84, 201)',
+  )
+  await page.mouse.up()
+})
+
+test('uses customized palette values in the designer and preview', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.evaluate(async () => {
+    await window.__designer.commands.execute('view.theme.dark')
+    const style = document.createElement('style')
+    style.textContent = `:root {
+      --dark-bg-base: #26384a;
+      --dark-bg-elevated: #24394b;
+      --dark-bg-surface: #2f465c;
+      --dark-bg-floating: #36485a;
+      --dark-bg-deep: #16283a;
+      --dark-bg-surface-hover: #425668;
+      --dark-text-secondary: #dce3ed;
+      --dark-navigation-hover-text: #fdf5ea;
+      --dark-selected-background: #3a2b46;
+      --dark-selected-hover: #54405a;
+      --dark-selected-active: #2c2034;
+      --dark-selected-text: #f4eaff;
+      --dark-primary-solid: #566990;
+      --dark-text-on-primary: #f2f5fc;
+    }`
+    document.head.append(style)
+  })
+
+  await expect(page.locator('body')).toHaveCSS(
+    'background-color',
+    'rgb(38, 56, 74)',
+  )
+  const selectedTab = page.locator(
+    '[data-component="pages-panel__tab"][aria-selected="true"]',
+  )
+  await expect(selectedTab).toHaveCSS('background-color', 'rgb(86, 105, 144)')
+  await expect(selectedTab).toHaveCSS('color', 'rgb(242, 245, 252)')
+  await expect(selectedTab).toHaveCSS('box-shadow', 'none')
+
+  await page.evaluate(async () => {
+    await window.__designer.commands.execute('data.manage')
+  })
+  const dataSource = page.getByRole('dialog', { name: '数据源管理' })
+  await expect(dataSource.locator('[data-dialog-panel]')).toHaveCSS(
+    'background-color',
+    'rgb(54, 72, 90)',
+  )
+  await expect(dataSource.locator('.t-dialog__body')).toHaveCSS(
+    'background-color',
+    'rgb(36, 57, 75)',
+  )
+  await expect(dataSource.locator('.bg-panel-2').first()).toHaveCSS(
+    'background-color',
+    'rgb(47, 70, 92)',
+  )
+  await dataSource.locator('[data-dialog-close]').click()
+  await expect(dataSource).toBeHidden()
+
+  await page.evaluate(() => {
+    const store = window.__designer.store()
+    const node = store.element.add('text')
+    if (!node) {
+      throw new Error('Missing text element')
+    }
+    store.selection.set([node.id])
+    store.ui.openDialog('element')
+  })
+  const element = page.getByRole('dialog', { exact: true, name: '文本' })
+  await expect(element.locator('.t-tabs')).toHaveCSS(
+    'background-color',
+    'rgb(36, 57, 75)',
+  )
+  const selectedDialogTab = element.locator('.t-tabs__nav-item.t-is-active')
+  await expect(selectedDialogTab).toHaveCSS(
+    'background-color',
+    'rgb(86, 105, 144)',
+  )
+  await expect(selectedDialogTab).toHaveCSS('color', 'rgb(242, 245, 252)')
+  await expect(element.locator('.t-tabs__bar')).toBeHidden()
+  await expect(
+    element.locator('[data-component="form-block__header"]').first(),
+  ).toHaveCSS('background-color', 'rgb(47, 70, 92)')
+  await element.locator('[data-dialog-close]').click()
+  await expect(element).toBeHidden()
+
+  await page.evaluate(() => {
+    const store = window.__designer.store()
+    const table = store.element.add('table')
+    if (!table) {
+      throw new Error('Missing table element')
+    }
+    store.selection.set([table.id])
+    store.ui.openDialog('element')
+  })
+  const workspace = page.locator('[data-component="settings-workspace"]')
+  const selectedSetting = workspace.locator(
+    '[data-component="settings-workspace__secondary"] [aria-current="page"]',
+  )
+  const inactiveSetting = workspace
+    .locator(
+      '[data-component="settings-workspace__navigation"] [data-active="false"]',
+    )
+    .first()
+  await page.mouse.move(0, 0)
+  await expect(selectedSetting).toHaveCSS('background-color', 'rgb(58, 43, 70)')
+  await expect(selectedSetting).toHaveCSS('color', 'rgb(244, 234, 255)')
+  await selectedSetting.hover()
+  await expect(selectedSetting).toHaveCSS('background-color', 'rgb(84, 64, 90)')
+  await page.mouse.down()
+  await expect(selectedSetting).toHaveCSS('background-color', 'rgb(44, 32, 52)')
+  await page.mouse.up()
+  await page.mouse.move(0, 0)
+  await expect(inactiveSetting).toHaveCSS('color', 'rgb(220, 227, 237)')
+  await inactiveSetting.hover()
+  await expect(inactiveSetting).toHaveCSS(
+    'background-color',
+    'rgb(66, 86, 104)',
+  )
+  await expect(inactiveSetting).toHaveCSS('color', 'rgb(253, 245, 234)')
+  await workspace
+    .locator('xpath=ancestor::*[@role="dialog"][1]')
+    .locator('[data-dialog-close]')
+    .click()
+  await expect(workspace).toBeHidden()
+
+  await page.evaluate(async () => {
+    await window.__designer.commands.execute('data.manageFollowBlocks')
+  })
+  const follow = page.getByRole('dialog', { name: '跟随管理' })
+  await expect(follow.locator('.t-dialog__body')).toHaveCSS(
+    'background-color',
+    'rgb(36, 57, 75)',
+  )
+  await expect(follow.locator('thead')).toHaveCSS(
+    'background-color',
+    'rgb(47, 70, 92)',
+  )
+  await follow.locator('.t-select').click()
+  await expect(
+    page.locator('.t-select__dropdown:visible .t-popup__content'),
+  ).toHaveCSS('background-color', 'rgb(54, 72, 90)')
+  await follow.locator('[data-dialog-close]').click()
+  await expect(follow).toBeHidden()
+
+  await page.evaluate(async () => {
+    await window.__designer.commands.execute('export.preview')
+  })
+  const preview = page.getByRole('dialog', { name: '打印预览' })
+  await expect(preview.locator('[data-dialog-panel]')).toHaveCSS(
+    'background-color',
+    'rgb(54, 72, 90)',
+  )
+  await expect(
+    page.locator('[data-component="preview-dialog__toolbar"]'),
+  ).toHaveCSS('background-color', 'rgb(36, 57, 75)')
+  await expect(
+    page.locator('[data-component="preview-dialog__navigation"]'),
+  ).toHaveCSS('background-color', 'rgb(36, 57, 75)')
+  const frame = page.locator('iframe[data-test-part="preview-dialog__frame"]')
+  await expect(frame).toBeVisible()
+  await expect
+    .poll(() =>
+      frame.evaluate((element: HTMLIFrameElement) => {
+        const root = element.contentDocument?.documentElement
+        return root ? getComputedStyle(root).backgroundColor : undefined
+      }),
+    )
+    .toBe('rgb(22, 40, 58)')
+
+  await page.evaluate(async () => {
+    await window.__designer.commands.execute('view.theme.light')
+  })
+  await expect(preview.locator('[data-dialog-panel]')).toHaveCSS(
+    'background-color',
+    'rgb(255, 255, 255)',
+  )
+  await expect(preview.locator('.t-dialog__body')).toHaveCSS(
+    'background-color',
+    'rgb(255, 255, 255)',
+  )
 })
 
 test('applies the dark palette and control states', async ({ page }) => {
@@ -309,39 +686,39 @@ test('applies the dark palette and control states', async ({ page }) => {
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
   await expect(page.locator('body')).toHaveCSS(
     'background-color',
-    'rgb(20, 27, 38)',
+    'rgb(20, 21, 25)',
   )
   await page.getByRole('button', { exact: true, name: '新建' }).click()
   const dialog = page.locator('[data-dialog-panel]:visible')
-  await expect(dialog).toHaveCSS('background-color', 'rgb(26, 35, 48)')
-  await expect(dialog).toHaveCSS('border-radius', '10px')
+  await expect(dialog).toHaveCSS('background-color', 'rgb(34, 37, 43)')
+  await expect(dialog).toHaveCSS('border-radius', '6px')
   const input = page.getByPlaceholder('例如：data 或 items')
   const field = input.locator(
     'xpath=ancestor::*[contains(concat(" ", normalize-space(@class), " "), " t-input ")][1]',
   )
-  await expect(field).toHaveCSS('background-color', 'rgb(23, 31, 43)')
-  await expect(field).toHaveCSS('border-radius', '5px')
+  await expect(field).toHaveCSS('background-color', 'rgb(20, 21, 25)')
+  await expect(field).toHaveCSS('border-radius', '3px')
   expect(
     await input.evaluate(
       (element) => getComputedStyle(element, '::placeholder').color,
     ),
-  ).toBe('rgb(130, 144, 166)')
+  ).toBe('rgb(138, 144, 156)')
   await field.hover()
-  await expect(field).toHaveCSS('background-color', 'rgb(32, 43, 58)')
+  await expect(field).toHaveCSS('background-color', 'rgb(34, 37, 43)')
   await input.focus()
-  await expect(field).toHaveCSS('border-top-color', 'rgb(64, 150, 255)')
+  await expect(field).toHaveCSS('border-top-color', 'rgb(128, 168, 255)')
   await expect(field).toHaveCSS(
     'box-shadow',
-    'rgba(22, 119, 255, 0.2) 0px 0px 0px 3px',
+    'rgba(57, 120, 255, 0.18) 0px 0px 0px 3px',
   )
   await input.fill('demo')
 
   const primary = page.getByRole('button', { exact: true, name: '创建' })
-  await expect(primary).toHaveCSS('border-radius', '5px')
+  await expect(primary).toHaveCSS('border-radius', '3px')
   await expectSolidButton(primary, [
-    '21, 91, 215',
-    '23, 101, 224',
-    '18, 72, 181',
+    '40, 100, 232',
+    '44, 104, 233',
+    '32, 84, 201',
   ])
 
   await page.getByRole('button', { name: /删除.*demo/ }).click()
@@ -527,14 +904,14 @@ test('updates the print preview workspace when switching themes', async ({
     return colors?.background
   }
 
-  await expect.poll(previewBackground).toBe('rgb(15, 20, 28)')
+  await expect.poll(previewBackground).toBe('rgb(16, 17, 20)')
   const dark = await previewColors()
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
   await page.evaluate(async () => {
     const ctx = window.__designer
     await ctx.commands.execute('view.theme.light')
   })
-  await expect.poll(previewBackground).toBe('rgb(240, 242, 245)')
+  await expect.poll(previewBackground).toBe('rgb(232, 232, 232)')
   const light = await previewColors()
   await expect(page.locator('html')).toHaveAttribute(
     'data-theme',
@@ -547,7 +924,7 @@ test('updates the print preview workspace when switching themes', async ({
     const ctx = window.__designer
     await ctx.commands.execute('view.theme.dark')
   })
-  await expect.poll(previewBackground).toBe('rgb(15, 20, 28)')
+  await expect.poll(previewBackground).toBe('rgb(16, 17, 20)')
 })
 
 test('switches themes by keyboard through the command registry', async ({
@@ -1011,8 +1388,6 @@ test('switches Inspector tabs by keyboard and persists section collapse', async 
   await expect(documentPanel.getByText('1 页', { exact: true })).toBeVisible()
   await expect(pages.locator('[aria-current="page"]')).toHaveCount(1)
 
-  await documentPanel.getByRole('button', { name: '关闭操作提示' }).click()
-  await expect(documentPanel.getByRole('note')).toHaveCount(0)
   const before = await layers.evaluate((element) => element.clientHeight)
   await documentHeader.click()
   await expect(documentHeader).toHaveAttribute('aria-expanded', 'false')

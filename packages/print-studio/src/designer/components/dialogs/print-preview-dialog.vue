@@ -178,7 +178,7 @@ watch(
     :key="props.source.revision"
     :visible="props.source.request !== undefined"
     :title="trans('designer.previewDialog.dialogTitle')"
-    width="94vw"
+    width="94%"
     height="92%"
     :body-padding="false"
     :footer="false"

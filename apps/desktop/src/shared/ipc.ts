@@ -5,19 +5,23 @@ import type {
   DesktopJobStatistics,
   DesktopJobStatisticsQuery,
   DesktopShellState,
+  JobEditInput,
   JobOverrides,
+  JobReorderTarget,
   JobResubmitAction,
   JobStateAction,
   ListenerAddress,
   PairingApproval,
   PairingCodeInfo,
-  PreparedPrintPreview,
   PrinterInfo,
   PrinterSelection,
   PrintJob,
-  PrintPreviewData,
   PrintRequest,
+  PrintWindowData,
+  PrintWindowSettings,
+  PrintWindowUpdate,
   ServerInfo,
+  TemplatePrintInput,
   WindowAction,
 } from './contracts'
 import type {
@@ -39,9 +43,12 @@ type Request<Input, Output> = { input: Input; output: Output }
 /** 渲染进程向主进程发起的请求契约。 */
 export interface DesktopIpcRequests {
   'jobs:action': Request<{ action: JobStateAction; id: string }, boolean>
+  'jobs:artifact': Request<{ attemptId: string; id: string }, null | string>
   'jobs:detail': Request<string, DesktopJobDetail | null>
+  'jobs:edit': Request<{ id: string; update: JobEditInput }, boolean>
   'jobs:list': Request<undefined, DesktopJob[]>
   'jobs:remove': Request<string, boolean>
+  'jobs:reorder': Request<{ id: string; target: JobReorderTarget }, boolean>
   'jobs:reprint': Request<
     { action: JobResubmitAction; id: string; overrides?: JobOverrides },
     null | PrintJob
@@ -74,11 +81,13 @@ export interface DesktopIpcRequests {
   'preference:set-print': Request<PrintPreferences, PrintPreferences>
   'preference:set-theme': Request<DesktopThemeMode, void>
   'preview:confirm': Request<undefined, void>
-  'preview:data': Request<undefined, PrintPreviewData>
+  'preview:data': Request<undefined, PrintWindowData>
   'preview:fail': Request<undefined, void>
-  'print:discard-preview': Request<string, void>
-  'print:prepare': Request<PrintRequest, PreparedPrintPreview>
-  'print:submit-preview': Request<string, PrintJob>
+  'preview:printer-preferences': Request<string, void>
+  'preview:printers': Request<boolean, PrinterInfo[]>
+  'preview:update': Request<PrintWindowSettings, PrintWindowUpdate>
+  'print:open': Request<TemplatePrintInput, null | PrintJob>
+  'print:open-page': Request<TemplatePrintInput, null | PrintJob>
   'printers:list': Request<boolean | undefined, PrinterInfo[]>
   'printers:selection': Request<undefined, null | PrinterSelection>
   'printers:selection:complete': Request<

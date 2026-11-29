@@ -102,7 +102,7 @@ const printerLabel = computed(
             </dt>
             <dd
               class="m-0 min-w-0 overflow-hidden text-end text-ellipsis whitespace-nowrap"
-              :class="{ 'text-client-warning': device !== 'available' }"
+              :class="{ 'text-warning': device !== 'available' }"
             >
               {{ trans(`client.jobs.device.${device}`) }}
             </dd>

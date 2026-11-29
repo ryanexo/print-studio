@@ -2,6 +2,13 @@
 html:root,
 html:root[theme-mode='light'],
 html:root[theme-mode='dark'] {
+  --td-font-family:
+    'Segoe UI', 'PingFang SC', 'Microsoft YaHei', -apple-system, system-ui,
+    sans-serif;
+  --td-radius-small: var(--studio-control-radius-sm);
+  --td-radius-default: var(--studio-control-radius-md);
+  --td-radius-medium: var(--studio-control-radius-lg);
+  --td-radius-large: var(--studio-control-radius-xl);
   /* ---------- 品牌色：从 --color-accent 动态派生 10 档色阶 ---------- */
   --td-brand-color-1: color-mix(
     in oklab,
@@ -276,25 +283,26 @@ html:root[theme-mode='light'] {
   --td-text-color-disabled: var(--light-text-disabled);
   --td-bg-color-container-hover: var(--light-bg-hover);
   --td-bg-color-container-active: var(--light-bg-active);
+  --td-bg-color-container-select: var(--light-bg-surface);
   --td-bg-color-secondarycontainer: var(--light-bg-subtle);
   --td-bg-color-secondarycontainer-hover: var(--light-bg-hover);
   --td-bg-color-secondarycontainer-active: var(--light-bg-active);
   --td-bg-color-component: var(--light-bg-control);
   --td-bg-color-component-hover: var(--light-bg-control-hover);
-  --td-bg-color-component-active: var(--light-bg-active);
-  --td-bg-color-secondarycomponent: var(--light-bg-control);
-  --td-bg-color-secondarycomponent-hover: var(--light-bg-control-hover);
-  --td-bg-color-secondarycomponent-active: var(--light-bg-active);
+  --td-bg-color-component-active: var(--light-bg-control-active);
+  --td-bg-color-secondarycomponent: var(--light-bg-control-strong);
+  --td-bg-color-secondarycomponent-hover: var(--light-bg-control-strong-hover);
+  --td-bg-color-secondarycomponent-active: var(--light-bg-control-active);
   --td-bg-color-component-disabled: var(--light-bg-disabled);
   --td-bg-color-specialcomponent: var(--light-bg-surface);
   --td-scrollbar-hover-color: var(--color-ink-dim);
   --td-brand-color: var(--light-primary);
   --td-brand-color-hover: var(--light-primary-hover);
   --td-brand-color-active: var(--light-primary-active);
-  --td-brand-color-focus: var(--light-primary-focus);
+  --td-brand-color-focus: var(--light-primary-light-hover);
   --td-brand-color-disabled: var(--light-primary-disabled);
-  --td-brand-color-light: var(--light-bg-active);
-  --td-brand-color-light-hover: var(--light-bg-hover);
+  --td-brand-color-light: var(--light-primary-light);
+  --td-brand-color-light-hover: var(--light-primary-light-hover);
   --td-success-color: var(--light-success);
   --td-success-color-hover: var(--light-success-hover);
   --td-success-color-active: var(--light-success-active);
@@ -381,12 +389,12 @@ html:root:not([theme-mode='light']) {
   --td-bg-color-secondarycontainer: var(--dark-bg-surface);
   --td-bg-color-secondarycontainer-hover: var(--dark-bg-surface-hover);
   --td-bg-color-secondarycontainer-active: var(--dark-bg-surface-active);
-  --td-bg-color-component: var(--dark-bg-surface);
-  --td-bg-color-component-hover: var(--dark-bg-surface-hover);
-  --td-bg-color-component-active: var(--dark-bg-surface-active);
-  --td-bg-color-secondarycomponent: var(--dark-bg-surface);
-  --td-bg-color-secondarycomponent-hover: var(--dark-bg-surface-hover);
-  --td-bg-color-secondarycomponent-active: var(--dark-bg-surface-active);
+  --td-bg-color-component: var(--dark-bg-control);
+  --td-bg-color-component-hover: var(--dark-bg-control-hover);
+  --td-bg-color-component-active: var(--dark-bg-control-active);
+  --td-bg-color-secondarycomponent: var(--dark-bg-control-strong);
+  --td-bg-color-secondarycomponent-hover: var(--dark-bg-control-strong-hover);
+  --td-bg-color-secondarycomponent-active: var(--dark-bg-control-strong-active);
   --td-bg-color-component-disabled: var(--dark-bg-disabled);
   --td-bg-color-specialcomponent: var(--dark-bg-input);
   --td-border-level-1-color: var(--dark-border-base);
@@ -489,6 +497,13 @@ html:root:not([theme-mode='light']) {
   --studio-field-danger-focus-ring: var(--dark-focus-ring-danger);
 }
 
+html:root:not([theme-mode='light']) :is(.t-dialog, .t-drawer__content-wrapper),
+html:root:not([theme-mode='light'])
+  .t-popup:not(.t-tooltip)
+  :is(.t-popup__content, .t-popup__arrow::before) {
+  background-color: var(--color-floating-panel);
+}
+
 /* TDesign 会在不同控件间共享变量，以下规则补齐设计方案中的差异。 */
 :root :is(.t-input, .t-textarea__inner):not(.t-is-disabled):hover {
   background-color: var(--studio-field-hover);
@@ -501,6 +516,44 @@ html:root:not([theme-mode='light']) {
 :root :is(.t-input:focus, .t-input--focused, .t-textarea__inner:focus) {
   border-color: var(--color-focus-border);
   box-shadow: var(--studio-focus-ring);
+}
+
+:root
+  :where(
+    button,
+    a[href],
+    select,
+    summary,
+    [role='tab'],
+    [role='treeitem'],
+    [role^='menuitem'],
+    input[type='checkbox'],
+    input[type='radio'],
+    input[type='number']
+  ):focus-visible:not(:disabled, [aria-disabled='true']) {
+  outline: 1px solid var(--color-focus-border);
+  outline-offset: 1px;
+  box-shadow: var(--studio-focus-ring);
+}
+
+:root
+  .t-radio-button:focus-visible:not(.t-is-disabled, [aria-disabled='true']) {
+  outline: 1px solid var(--color-focus-border);
+  outline-offset: -1px;
+  z-index: 2;
+}
+
+:root:not([theme-mode='light'])
+  .t-radio-group--filled
+  .t-radio-button.t-is-checked:not(.t-is-disabled) {
+  color: var(--color-on-selected);
+}
+
+:root:not([theme-mode='light'])
+  .t-radio-group--filled
+  .t-radio-button.t-is-checked:not(.t-is-disabled)
+  ~ .t-radio-group__bg-block {
+  background-color: var(--color-selected);
 }
 
 :root
@@ -563,8 +616,59 @@ html:root:not([theme-mode='light']) {
   border-color: var(--dark-border-disabled);
 }
 
-:root:not([theme-mode='light']) .t-tabs__nav-item.t-is-active {
-  color: var(--dark-text-link);
+:root:not([theme-mode='light'])
+  .t-checkbox:not(.t-is-checked, .t-is-indeterminate, .t-is-disabled):not(
+    :hover
+  )
+  .t-checkbox__input,
+:root:not([theme-mode='light'])
+  .t-radio:not(.t-is-checked, .t-is-disabled):not(:hover)
+  .t-radio__input {
+  border-color: var(--dark-border-control);
+}
+
+:root:not([theme-mode='light']) .t-tabs__nav-item:not(.t-is-disabled) {
+  border: 1px solid transparent;
+  border-radius: var(--studio-control-radius-sm);
+}
+
+:root:not([theme-mode='light'])
+  .t-tabs__nav-item:not(.t-is-active, .t-is-disabled):hover {
+  background-color: var(--color-navigation-hover);
+  color: var(--color-navigation-hover-ink);
+}
+
+:root:not([theme-mode='light'])
+  .t-tabs__nav-item:not(.t-is-active, .t-is-disabled):hover
+  .t-tabs__nav-item-wrapper {
+  background-color: transparent;
+}
+
+:root:not([theme-mode='light'])
+  .t-tabs__nav-item.t-is-active:not(.t-is-disabled) {
+  border-color: var(--color-tab-selected-border);
+  background-color: var(--color-tab-selected);
+  color: var(--color-on-tab-selected);
+}
+
+:root:not([theme-mode='light'])
+  .t-tabs__nav-item.t-is-active:not(.t-is-disabled):hover {
+  background-color: var(--color-tab-selected-hover);
+}
+
+:root:not([theme-mode='light'])
+  .t-tabs__nav-item.t-is-active:not(.t-is-disabled):active {
+  background-color: var(--color-tab-selected-pressed);
+}
+
+:root:not([theme-mode='light']) .t-tabs__bar {
+  display: none;
+}
+
+:root:not([theme-mode='light'])
+  .t-tabs__nav-item:not(.t-is-disabled):focus-visible {
+  outline: 1px solid var(--color-focus-border);
+  outline-offset: -1px;
 }
 
 :root:not([theme-mode='light']) .t-button--theme-default {
@@ -636,7 +740,6 @@ html:root:not([theme-mode='light']) {
       .t-tag--disabled
     ),
     .t-pagination__number.t-is-current:not(.t-is-disabled),
-    .t-radio-group--primary-filled .t-radio-group__bg-block,
     .t-date-picker__cell--active .t-date-picker__cell-inner,
     .t-steps-item--process .t-steps-item__icon--number
   ) {

@@ -128,7 +128,7 @@ const trustEmptyLabel = computed(() => {
       <span>{{ trans('client.connection.pairingInstructions') }}</span>
       <strong
         data-selectable-text
-        class="text-[25px] tracking-[3px] text-client-ink-brand"
+        class="text-[25px] tracking-[3px] text-brand-ink"
       >
         {{ info.pairing.code.replace(/(\d{3})(\d{3})/, '$1 $2') }}
       </strong>

@@ -2,7 +2,12 @@ import type { InjectionKey, Ref } from 'vue'
 
 import { inject, provide } from 'vue'
 
-import type { DesktopJob, JobAction, JobOverrides } from '@/shared/contracts'
+import type {
+  DesktopJob,
+  JobAction,
+  JobOverrides,
+  JobReorderTarget,
+} from '@/shared/contracts'
 
 /** 任务面板后代可用的只读操作状态和单任务入口。 */
 interface JobActionsContext {
@@ -15,6 +20,12 @@ interface JobActionsContext {
     overrides?: JobOverrides,
     trigger?: EventTarget | null,
   ) => void
+  /** 打开编辑弹层调整等待中任务的打印参数。 */
+  requestEdit: (job: DesktopJob, trigger?: EventTarget | null) => void
+  /** 打开渲染产物预览弹层。 */
+  requestPreview: (job: DesktopJob, trigger?: EventTarget | null) => void
+  /** 调整等待中任务在队列中的位置。 */
+  requestReorder: (job: DesktopJob, target: JobReorderTarget) => void
 }
 
 const jobActionsKey: InjectionKey<JobActionsContext> = Symbol('job-actions')
