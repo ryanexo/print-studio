@@ -6,6 +6,7 @@ import { useRouter } from 'vue-router'
 import type { DesktopJob, MenuAction } from '@/shared/contracts'
 
 import type { WorkspaceRoute } from '../../router'
+import type { DiagnosticFilters } from '../../utils/diagnostic-view'
 
 import { jobCategory } from '../../services/job-console'
 
@@ -47,8 +48,9 @@ export function useWorkspaceNavigation(options: {
     await navigate({ name: 'queue' }, options.refresh)
   }
 
-  async function viewLogs(search: string): Promise<void> {
-    await navigate({ name: 'logs', query: { search } }, options.refreshLogs)
+  /** 打开运行日志并使用本次指定的筛选条件。 */
+  async function viewLogs(filters: DiagnosticFilters = {}): Promise<void> {
+    await navigate({ name: 'logs', query: { ...filters } }, options.refreshLogs)
   }
 
   async function viewPrinterJobs(printer: string): Promise<void> {
@@ -65,11 +67,13 @@ export function useWorkspaceNavigation(options: {
   const actions = {
     configuration: () => navigate({ name: 'configuration' }),
     connection: () => navigate({ name: 'connection' }, options.refresh),
+    'connection-settings': () =>
+      navigate({ name: 'configuration', query: { tab: 'connection' } }),
     history: () => navigate({ name: 'history' }, options.refresh),
     'job-issues': () =>
       navigate({ name: 'history', query: { tab: 'issues' } }, options.refresh),
     jobs: () => navigate({ name: 'queue' }, options.refresh),
-    logs: () => navigate({ name: 'logs' }, options.refreshLogs),
+    logs: () => viewLogs(),
     overview: () => navigate({ name: 'overview' }, options.refresh),
     pairing: createPairing,
     'print-settings': () =>
@@ -85,7 +89,7 @@ export function useWorkspaceNavigation(options: {
       await printTestPage()
     },
   } satisfies Record<
-    'job-issues' | 'overview' | MenuAction,
+    'connection-settings' | 'job-issues' | 'overview' | MenuAction,
     () => Promise<void>
   >
 

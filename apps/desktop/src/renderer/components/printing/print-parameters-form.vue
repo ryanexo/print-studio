@@ -163,14 +163,19 @@ function changeSelect(field: 'paperName' | 'parity', value: SelectValue): void {
         </div>
       </div>
       <p
-        v-if="printersStatus !== 'ready' || !printers.length"
-        class="m-0 text-warning text-client-body-sm"
+        v-if="printersStatus === 'unavailable' || !printers.length"
+        class="m-0 text-client-body-sm"
+        :class="
+          printersStatus === 'unavailable' ? 'text-warning' : 'text-ink-muted'
+        "
         role="status"
       >
         {{
-          printersStatus === 'ready'
-            ? trans('client.devices.empty')
-            : trans('client.jobs.printersUnavailable')
+          printersStatus === 'unavailable'
+            ? trans('client.jobs.printersUnavailable')
+            : printersStatus === 'loading'
+              ? trans('client.devices.loading')
+              : trans('client.devices.empty')
         }}
       </p>
       <div
@@ -348,61 +353,52 @@ function changeSelect(field: 'paperName' | 'parity', value: SelectValue): void {
     <section
       class="grid min-w-0 gap-2 [&+section]:border-t [&+section]:border-edge [&+section]:border-dashed [&+section]:pt-4"
     >
-      <div
-        class="grid min-w-0 grid-cols-[4.5rem_minmax(0,1fr)] items-center gap-2"
+      <h3 class="m-0 text-ink text-client-body-lg font-semibold">
+        {{ settingLabel('sections.scaling') }}
+      </h3>
+      <t-radio-group
+        :aria-label="settingLabel('scaling')"
+        :value="values.scaling"
+        :disabled="disabled"
+        variant="default-filled"
+        @change="setValue('scaling', $event as PrintParameterDraft['scaling'])"
       >
-        <span class="text-ink-dim text-client-body-md">
-          {{ settingLabel('sections.scaling') }}
-        </span>
-        <t-radio-group
-          :aria-label="settingLabel('scaling')"
-          :value="values.scaling"
+        <t-radio-button value="fit">
+          {{ settingLabel('scalingModes.fit') }}
+        </t-radio-button>
+        <t-radio-button value="actual">
+          {{ settingLabel('scalingModes.actual') }}
+        </t-radio-button>
+        <t-radio-button value="shrink">
+          {{ settingLabel('scalingModes.shrink') }}
+        </t-radio-button>
+        <t-radio-button value="custom">
+          {{ settingLabel('scalingModes.custom') }}
+        </t-radio-button>
+      </t-radio-group>
+      <div v-if="values.scaling === 'custom'" class="w-[min(15rem,100%)]">
+        <t-input-number
+          v-input-attributes="{
+            'aria-label': settingLabel('percent'),
+            'aria-invalid': percentStatus === 'error' ? 'true' : undefined,
+            'aria-describedby':
+              percentStatus === 'error' ? `${id}-percent-error` : undefined,
+          }"
+          :status="percentStatus"
+          :value="values.percent"
           :disabled="disabled"
-          variant="default-filled"
-          @change="
-            setValue('scaling', $event as PrintParameterDraft['scaling'])
-          "
+          :max="200"
+          :min="10"
+          suffix="%"
+          @change="(value: number | string) => setValue('percent', value)"
+        />
+        <p
+          v-if="percentStatus === 'error'"
+          :id="`${id}-percent-error`"
+          class="m-0 text-danger text-client-body-sm"
         >
-          <t-radio-button value="fit">
-            {{ settingLabel('scalingModes.fit') }}
-          </t-radio-button>
-          <t-radio-button value="actual">
-            {{ settingLabel('scalingModes.actual') }}
-          </t-radio-button>
-          <t-radio-button value="shrink">
-            {{ settingLabel('scalingModes.shrink') }}
-          </t-radio-button>
-          <t-radio-button value="custom">
-            {{ settingLabel('scalingModes.custom') }}
-          </t-radio-button>
-        </t-radio-group>
-        <div
-          v-if="values.scaling === 'custom'"
-          class="col-start-2 w-[min(15rem,100%)]"
-        >
-          <t-input-number
-            v-input-attributes="{
-              'aria-label': settingLabel('percent'),
-              'aria-invalid': percentStatus === 'error' ? 'true' : undefined,
-              'aria-describedby':
-                percentStatus === 'error' ? `${id}-percent-error` : undefined,
-            }"
-            :status="percentStatus"
-            :value="values.percent"
-            :disabled="disabled"
-            :max="200"
-            :min="10"
-            suffix="%"
-            @change="(value: number | string) => setValue('percent', value)"
-          />
-          <p
-            v-if="percentStatus === 'error'"
-            :id="`${id}-percent-error`"
-            class="m-0 text-danger text-client-body-sm"
-          >
-            {{ settingLabel('invalidPercent') }}
-          </p>
-        </div>
+          {{ settingLabel('invalidPercent') }}
+        </p>
       </div>
     </section>
 

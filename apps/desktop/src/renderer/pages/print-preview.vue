@@ -6,6 +6,7 @@ import type { PrintPreviewData } from '@/shared/contracts'
 import type { PageWindowAction } from '@/shared/interaction'
 import type { PrintPreviewApi } from '@/shared/print-preview'
 
+import ClientIcon from '../components/client-icon.vue'
 import PrintHtmlPreview from '../components/printing/print-html-preview.vue'
 import {
   copiesValid,
@@ -240,6 +241,7 @@ onBeforeUnmount(() => {
     class="grid h-dvh min-h-0 grid-rows-[auto_minmax(0,1fr)_auto] bg-app text-ink"
   >
     <window-titlebar
+      :draggable="false"
       :mac="isMac"
       :maximized="maximized"
       @close="windowAction('close')"
@@ -285,11 +287,38 @@ onBeforeUnmount(() => {
           <h2 class="m-0 text-client-body-lg font-semibold">
             {{ trans('client.printPreview.preview') }}
           </h2>
-          <t-alert
+          <details
             v-if="warnings.length"
-            theme="warning"
-            :message="warnings.join('；')"
-          />
+            class="pp-warnings min-h-0 overflow-hidden rounded-client-control border border-edge bg-warning-surface text-warning"
+          >
+            <summary
+              class="flex cursor-pointer select-none items-center gap-1.5 px-3 py-1.5 text-client-body-sm"
+            >
+              <client-icon class="size-3.5 shrink-0" name="alert" />
+              <span class="min-w-0 flex-1 truncate">
+                {{
+                  trans('client.printPreview.warningCount', {
+                    count: String(warnings.length),
+                  })
+                }}
+              </span>
+              <client-icon
+                class="pp-warnings__chevron size-3.5 shrink-0"
+                name="chevron-down"
+              />
+            </summary>
+            <ol
+              class="m-0 grid max-h-32 list-decimal gap-1 overflow-auto px-3 pb-2 pl-8 text-client-body-sm"
+            >
+              <li
+                v-for="(warning, index) in warnings"
+                :key="index"
+                class="[overflow-wrap:anywhere]"
+              >
+                {{ warning }}
+              </li>
+            </ol>
+          </details>
         </div>
         <print-html-preview
           v-if="preview?.html && preview.pages && preview.sheet"
@@ -340,3 +369,19 @@ onBeforeUnmount(() => {
     </footer>
   </main>
 </template>
+
+<style scoped>
+/* details 的展开态和 summary 默认三角标记无法用 Tailwind 任意变体表达。 */
+.pp-warnings summary {
+  list-style: none;
+}
+.pp-warnings summary::-webkit-details-marker {
+  display: none;
+}
+.pp-warnings[open] .pp-warnings__chevron {
+  transform: rotate(180deg);
+}
+.pp-warnings__chevron {
+  transition: transform 0.15s;
+}
+</style>

@@ -56,6 +56,19 @@ function select(values: SFormValues): void {
     >
       {{ trans('client.selection.account', { account: request.account }) }}
     </p>
+    <p
+      v-if="request.unavailableTarget !== undefined"
+      role="alert"
+      class="text-danger [overflow-wrap:anywhere]"
+    >
+      {{
+        request.unavailableTarget === null
+          ? trans('client.selection.silentTargetMissing')
+          : trans('client.selection.silentTargetUnavailable', {
+              name: request.unavailableTarget,
+            })
+      }}
+    </p>
     <client-form
       :model-value="{ printer: selectedName }"
       :schema="schema"

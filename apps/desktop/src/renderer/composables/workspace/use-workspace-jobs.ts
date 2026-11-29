@@ -1,3 +1,4 @@
+import { v7 as uuidv7 } from 'uuid'
 import { onBeforeUnmount, ref } from 'vue'
 
 import type {
@@ -9,6 +10,7 @@ import type {
   JobEditInput,
   JobOverrides,
   JobReorderTarget,
+  JobResubmitAction,
 } from '@/shared/contracts'
 import type { InteractionDialogApi } from '@/shared/interaction'
 
@@ -16,7 +18,7 @@ import type { WorkspaceFeedback, WorkspaceMessages } from './interaction'
 import type { useWorkspacePrinters } from './use-workspace-printers'
 
 import { trans } from '../../locales/runtime'
-import { isResubmitAction } from '../../services/job-console'
+import { canActOnJob, isResubmitAction } from '../../services/job-console'
 
 /** 管理任务快照与批量操作。 */
 export function useWorkspaceJobs(
@@ -33,7 +35,7 @@ export function useWorkspaceJobs(
     | 'reprintJob'
   >,
   options: {
-    dialog: Pick<InteractionDialogApi, 'confirm'>
+    dialog: Pick<InteractionDialogApi, 'confirm' | 'dismiss' | 'open'>
     feedback: Pick<WorkspaceFeedback, 'reportError'>
     message: Pick<WorkspaceMessages, 'success' | 'warning'>
     printers: Pick<
@@ -57,7 +59,9 @@ export function useWorkspaceJobs(
   let detailVersion = 0
   let detailId = ''
   let disposed = false
+  let reprintDialogId: string | undefined
 
+  /** 刷新任务与统计快照，并忽略过期请求。 */
   async function refreshJobs(): Promise<boolean> {
     if (disposed) {
       return false
@@ -83,8 +87,9 @@ export function useWorkspaceJobs(
       if (!disposed && version === jobsVersion) {
         jobStatistics.value = summary
       }
-      return true
-    } catch {
+      return !disposed && version === jobsVersion
+    } catch (cause) {
+      console.error(cause)
       if (!disposed && version === jobsVersion) {
         jobsStatus.value = 'unavailable'
       }
@@ -94,6 +99,9 @@ export function useWorkspaceJobs(
 
   /** 读取任务详情及其尝试和事件；只采用最近一次请求的结果。 */
   async function refreshJobDetail(id: string): Promise<boolean> {
+    if (disposed) {
+      return false
+    }
     const version = ++detailVersion
     if (detailId !== id) {
       detailId = id
@@ -142,6 +150,7 @@ export function useWorkspaceJobs(
     }
     return dialog.confirm({
       confirmLabel: trans(`client.jobs.actions.${action}`),
+      ...(action === 'remove' && { confirmTheme: 'danger' }),
       message: trans(messageKey, { count: String(targets.length) }),
       title: trans('client.jobs.confirmTitle', {
         action: trans(`client.jobs.actions.${action}`),
@@ -172,6 +181,9 @@ export function useWorkspaceJobs(
     let completed = 0
     let missingPrinters = 0
     for (const job of targets) {
+      if (disposed) {
+        break
+      }
       if (
         isResubmitAction(action) &&
         !printers.hasPrinter(overrides?.printerName ?? job.printerName)
@@ -222,28 +234,76 @@ export function useWorkspaceJobs(
   async function actOnJobs(
     action: JobAction,
     targets: readonly DesktopJob[],
-    overrides?: JobOverrides,
+    overrides?: 'configure' | JobOverrides,
   ): Promise<void> {
-    if (!targets.length || jobsBusy.value) {
+    if (
+      disposed ||
+      jobsBusy.value ||
+      !targets.length ||
+      !targets.every((job) => canActOnJob(job, action))
+    ) {
       return
     }
     jobsBusy.value = true
     try {
-      if (!(await confirmAction(action, targets))) {
+      let settings: JobOverrides | undefined
+      if (overrides === 'configure') {
+        const job = targets[0]
+        if (targets.length !== 1 || !isResubmitAction(action)) {
+          return
+        }
+        settings = await configureReprint(action, job)
+        if (!settings) {
+          return
+        }
+      } else {
+        if (!(await confirmAction(action, targets))) {
+          return
+        }
+        settings = overrides
+      }
+      if (disposed) {
         return
       }
       if (isResubmitAction(action) && !(await verifyPrinters())) {
         return
       }
+      if (disposed) {
+        return
+      }
       const { completed, missingPrinters } = await executeBatch(
         action,
         targets,
-        overrides,
+        settings,
       )
-      await refreshJobs()
-      await reportBatch(targets.length, completed, missingPrinters)
+      if (!disposed) {
+        await refreshJobs()
+        await reportBatch(targets.length, completed, missingPrinters)
+      }
     } finally {
       jobsBusy.value = false
+    }
+  }
+
+  /** 用同一弹层收集参数并确认重新打印。 */
+  async function configureReprint(
+    action: JobResubmitAction,
+    job: DesktopJob,
+  ): Promise<JobOverrides | undefined> {
+    const id = uuidv7()
+    reprintDialogId = id
+    try {
+      const result = await dialog.open({
+        id,
+        kind: 'job-reprint',
+        request: { action, job },
+      })
+      if (result && typeof result === 'object' && 'printerName' in result) {
+        return result
+      }
+      return undefined
+    } finally {
+      reprintDialogId = undefined
     }
   }
 
@@ -341,6 +401,9 @@ export function useWorkspaceJobs(
   const offJobsChanged = desktop.onJobsChanged(() => void refreshJobs())
   onBeforeUnmount(() => {
     disposed = true
+    if (reprintDialogId) {
+      dialog.dismiss(reprintDialogId)
+    }
     offJobsChanged()
   })
 

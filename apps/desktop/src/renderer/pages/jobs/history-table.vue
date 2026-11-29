@@ -7,9 +7,10 @@ import { computed, h, ref } from 'vue'
 import type { DesktopJob } from '@/shared/contracts'
 
 import { ClientTooltip } from '@/renderer/components'
+import ClientIcon from '@/renderer/components/client-icon.vue'
 import { commonTableConfig } from '@/renderer/components/table-config'
 import { trans } from '@/renderer/locales/runtime'
-import { canActOnJob, canPreviewJob } from '@/renderer/services/job-console'
+import { canActOnJob } from '@/renderer/services/job-console'
 
 import type { JobRow } from './job-cells'
 
@@ -46,13 +47,7 @@ const emit = defineEmits<{
 const selected = defineModel<(number | string)[]>('selected', {
   required: true,
 })
-const {
-  actionDisabled,
-  actionLabel,
-  openDetails,
-  requestAction,
-  requestPreview,
-} = useJobActions()
+const { actionDisabled, openDetails, requestAction } = useJobActions()
 const menu = ref<InstanceType<typeof JobActionsMenu>>()
 const tableRows = computed(() =>
   props.rows.map((job) => {
@@ -60,55 +55,54 @@ const tableRows = computed(() =>
   }),
 )
 
-/** 渲染当前任务允许的重新提交或预览动作和共享菜单入口。 */
+/** 渲染当前任务允许的重新提交动作和共享菜单入口。 */
 function renderOperations(job: DesktopJob) {
   const action = (['reprint', 'retry'] as const).find((item) =>
     canActOnJob(job, item),
   )
   const menuName = label('jobOperations', { name: jobTitle(job) })
-  return h('div', { class: 'flex items-center whitespace-nowrap' }, [
-    action &&
-      h(
-        Button,
-        {
-          disabled: actionDisabled.value,
-          onClick: (event: MouseEvent) => {
-            closeMenu()
-            requestAction(action, job, undefined, event.currentTarget)
+  return h(
+    'div',
+    { class: 'flex items-center justify-end gap-1 whitespace-nowrap' },
+    [
+      action &&
+        h(
+          Button,
+          {
+            disabled: actionDisabled.value,
+            onClick: (event: MouseEvent) => {
+              closeMenu()
+              requestAction(action, job, undefined, event.currentTarget)
+            },
+            theme: 'primary',
+            variant: 'text',
           },
-          theme: 'primary',
-          variant: 'text',
-        },
-        () => actionLabel(job, action),
-      ),
-    canPreviewJob(job) &&
-      h(
-        Button,
-        {
-          onClick: (event: MouseEvent) => {
-            closeMenu()
-            requestPreview(job, event.currentTarget)
+          {
+            default: () => label(`historyActions.${action}`),
+            icon: () =>
+              h(ClientIcon, {
+                class: 'size-4',
+                name: action === 'reprint' ? 'print' : 'refresh',
+              }),
           },
-          variant: 'text',
-        },
-        () => label('actions.preview'),
+        ),
+      h(ClientTooltip, { content: label('historyActions.more') }, () =>
+        h(
+          Button,
+          {
+            'aria-controls': 'job-actions',
+            'aria-expanded': menu.value?.contextJobId === job.id,
+            'aria-label': menuName,
+            onClick: (event: MouseEvent) =>
+              menu.value?.openContextMenu(event, job),
+            shape: 'square',
+            variant: 'text',
+          },
+          { icon: () => h(ClientIcon, { class: 'size-4', name: 'more' }) },
+        ),
       ),
-    h(ClientTooltip, { content: label('operations') }, () =>
-      h(
-        Button,
-        {
-          'aria-controls': 'job-actions',
-          'aria-expanded': menu.value?.contextJobId === job.id,
-          'aria-label': menuName,
-          onClick: (event: MouseEvent) =>
-            menu.value?.openContextMenu(event, job),
-          shape: 'square',
-          variant: 'text',
-        },
-        () => '⋯',
-      ),
-    ),
-  ])
+    ],
+  )
 }
 
 const columns = computed<PrimaryTableCol<JobRow>[]>(() => [
@@ -118,82 +112,89 @@ const columns = computed<PrimaryTableCol<JobRow>[]>(() => [
     },
     className: 'job-table-selection',
     colKey: 'row-select',
+    minWidth: 40,
     type: 'multiple',
-    width: 38,
+    width: 40,
   },
   {
     cell: (_, { row }) => renderTask(row),
     colKey: 'task',
     minWidth: 200,
     title: label('task'),
-    width: 220,
   },
   {
     cell: (_, { row }) => renderState(row),
     colKey: 'state',
+    minWidth: 106,
     sorter: true,
     title: label('state'),
-    width: 118,
+    width: 106,
   },
   {
     cell: (_, { row }) => renderPrinter(row),
     colKey: 'printer',
+    minWidth: 148,
     title: label('printer'),
-    width: 138,
+    width: 148,
   },
   {
     align: 'center',
     cell: (_, { row }) => renderPages(row),
     className: 'whitespace-nowrap',
     colKey: 'pages',
+    minWidth: 56,
     thClassName: 'whitespace-nowrap',
     title: label('pages'),
-    width: 64,
+    width: 56,
   },
   {
     align: 'center',
     cell: (_, { row }) => renderCopies(row),
     className: 'whitespace-nowrap',
     colKey: 'copies',
+    minWidth: 56,
     thClassName: 'whitespace-nowrap',
     title: label('copies'),
-    width: 64,
+    width: 56,
   },
   {
     cell: (_, { row }) => renderCreated(row),
     colKey: 'created',
+    minWidth: 164,
     sorter: true,
     title: label('created'),
-    width: 144,
+    width: 164,
   },
   {
     cell: (_, { row }) => renderDuration(row),
     colKey: 'duration',
+    minWidth: 88,
     title: label('duration'),
-    width: 76,
+    width: 88,
   },
   {
     cell: (_, { row }) => renderOperations(row.job),
     colKey: 'operations',
     fixed: 'right',
+    minWidth: 136,
     title: label('operations'),
-    width: 190,
+    width: 136,
   },
 ])
 const contentWidth = computed(
   () =>
-    `${columns.value.reduce((sum, column) => sum + Number(column.width), 0)}px`,
+    `max(100%, ${columns.value.reduce((sum, column) => sum + Number(column.minWidth), 0)}px)`,
 )
 
 /** 将渲染函数绑定到行上下文。 */
 function renderTask({ job }: JobRow) {
-  return renderTaskCell(job, props.sourceLabel, openDetails)
+  return renderTaskCell(job, props.sourceLabel, openDetails, 'compact')
 }
 function renderState({ job }: JobRow) {
   return renderStateCell(job)
 }
 function renderPrinter({ job }: JobRow) {
-  return renderPrinterCell(job, props.printerLabel, props.device)
+  return renderPrinterCell(job, props.printerLabel, props.device, 'anomalies')
 }
 function renderPages({ job }: JobRow) {
   return renderCountCell(job.pages)
@@ -213,14 +214,15 @@ function renderDuration({ job }: JobRow) {
 
 /** 根据可用性和筛选结果渲染空表及其后续操作。 */
 function renderEmpty() {
+  const filtered = props.hasFilters && props.hasJobs
   return renderJobEmpty({
-    emptyHintKey: 'emptyHint',
-    emptyTitleKey: 'empty',
-    hasFilters: props.hasFilters,
-    hasJobs: props.hasJobs,
-    onRefresh: () => emit('refresh'),
-    onResetFilters: () => emit('resetFilters'),
-    refreshing: props.refreshing,
+    content: {
+      action: filtered
+        ? { labelKey: 'resetFilters', onClick: () => emit('resetFilters') }
+        : undefined,
+      titleKey: filtered ? 'noMatches' : 'empty',
+    },
+    retry: { onClick: () => emit('refresh'), refreshing: props.refreshing },
     status: props.status,
   })
 }
@@ -273,7 +275,7 @@ defineExpose({ closeMenu })
       @sort-change="emit('sortChange', $event)"
     />
   </div>
-  <job-actions-menu ref="menu" :rows="rows" />
+  <job-actions-menu ref="menu" :rows="rows" variant="history" />
 </template>
 
 <style scoped>

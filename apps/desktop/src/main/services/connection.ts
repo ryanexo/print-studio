@@ -7,8 +7,11 @@ import type {
 
 import { isListenAddress, isListenPort } from '@/shared/connection-validation'
 
+import type { SettingsRepository } from '../core/settings'
+
 import { parseConnectionConfig } from '../core/config'
 
+/** 连接服务切换和对外查询所需的监听器能力。 */
 interface Listener {
   close(): Promise<void>
   createPairing(): PairingCodeInfo
@@ -16,12 +19,16 @@ interface Listener {
   revoke(id: string): void
 }
 
+/** 判断监听失败是否由地址占用引起。 */
+function isAddressInUse(error: unknown): boolean {
+  return (
+    error instanceof Error && 'code' in error && error.code === 'EADDRINUSE'
+  )
+}
+
 /** 管理当前监听器，串行变更配置并在退出时等待正在执行的切换。 */
 export async function manageConnection(options: {
-  configStore: {
-    load(): ConnectionConfig
-    save(config: ConnectionConfig): void
-  }
+  configStore: SettingsRepository<ConnectionConfig>
   create(config: ConnectionConfig): Promise<Listener>
   log(message: string): void
   onChange?(): void
@@ -29,11 +36,22 @@ export async function manageConnection(options: {
   probeBinding?(address: ListenerAddress): Promise<void>
 }) {
   let config = options.configStore.load()
-  let server: Listener | undefined = await options.create(config)
-  options.log(`服务启动：${server.info().url}`)
+  let server: Listener | undefined
+  let addressInUse = false
+  try {
+    server = await options.create(config)
+    options.log(`服务启动：${server.info().url}`)
+  } catch (error) {
+    if (!isAddressInUse(error)) {
+      throw error
+    }
+    addressInUse = true
+    options.log(`连接服务启动失败：${String(error)}`)
+  }
   let transition: Promise<ServerInfo> | undefined
   let shutdown: Promise<void> | undefined
 
+  /** 通知订阅方重新读取监听器状态。 */
   function publishChange(): void {
     try {
       options.onChange?.()
@@ -42,6 +60,7 @@ export async function manageConnection(options: {
     }
   }
 
+  /** 获取当前可用的监听器。 */
   function requireServer(): Listener {
     if (!server || shutdown) {
       throw new Error('连接服务未运行')
@@ -49,14 +68,21 @@ export async function manageConnection(options: {
     return server
   }
 
+  /** 关闭当前监听器并应用新配置，失败时尝试恢复原监听器。 */
   async function replace(
     next: ConnectionConfig,
     save: boolean,
   ): Promise<ServerInfo> {
     const previous = server
+    try {
+      await previous?.close()
+    } catch (error) {
+      options.log(`关闭原监听器失败：${String(error)}`)
+      throw error
+    }
     server = undefined
     publishChange()
-    await previous?.close()
+
     let replacement: Listener | undefined
     try {
       replacement = await options.create(next)
@@ -64,13 +90,24 @@ export async function manageConnection(options: {
         options.configStore.save(next)
       }
     } catch (error) {
+      options.log(`连接服务更新失败：${String(error)}`)
       try {
         await replacement?.close()
-        if (!shutdown) {
+        if (previous && !shutdown) {
           server = await options.create(config)
+          addressInUse = false
+          publishChange()
+        } else if (
+          next.host === config.host &&
+          next.port === config.port &&
+          isAddressInUse(error)
+        ) {
+          addressInUse = true
           publishChange()
         }
       } catch (rollbackError) {
+        addressInUse = isAddressInUse(rollbackError)
+        publishChange()
         const failure = new AggregateError(
           [error, rollbackError],
           `更新连接失败，且无法恢复原配置：${String(rollbackError)}`,
@@ -82,12 +119,14 @@ export async function manageConnection(options: {
     }
     config = next
     server = replacement
+    addressInUse = false
     publishChange()
     const info = replacement.info()
     options.log(`服务监听：${info.url}`)
     return info
   }
 
+  /** 执行唯一的监听器切换，直到完成才接受下一次变更。 */
   function restart(next: ConnectionConfig, save: boolean): Promise<ServerInfo> {
     if (shutdown || transition) {
       throw new Error('连接服务正在切换或关闭')
@@ -116,6 +155,12 @@ export async function manageConnection(options: {
       return pairing
     },
     info() {
+      if (!server && addressInUse && !shutdown) {
+        return {
+          config: structuredClone(config),
+          error: 'address-in-use' as const,
+        }
+      }
       return requireServer().info()
     },
     reconnect() {

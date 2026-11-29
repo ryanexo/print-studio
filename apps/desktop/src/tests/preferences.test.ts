@@ -4,31 +4,40 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { createDiagnosticLog } from '../main/infrastructure/diagnostics/log'
-import { createPreferenceStore } from '../main/infrastructure/storage/preferences'
+import { openSettingsStore } from '../main/infrastructure/storage/settings'
 import { createGeneralPreferences } from '../main/services/general-preferences'
 import { createPreferenceService } from '../main/services/preferences'
 
 const directories: string[] = []
 
+const closeStores: (() => void)[] = []
+
 afterEach(() => {
+  closeStores.splice(0).forEach((close) => close())
   for (const directory of directories.splice(0)) {
     rmSync(directory, { force: true, recursive: true })
   }
 })
+
+function openPreferences(directory: string) {
+  const store = openSettingsStore(directory)
+  closeStores.push(store.close)
+  return store.preferences
+}
 
 function temporaryFile(content: string): string {
   const directory = mkdtempSync(join(tmpdir(), 'desktop-preferences-'))
   directories.push(directory)
   const path = join(directory, 'preferences.json')
   writeFileSync(path, content, 'utf8')
-  return path
+  return directory
 }
 
 describe('desktop preferences', () => {
   it('migrates the legacy theme once and persists subsequent changes', () => {
     const directory = mkdtempSync(join(tmpdir(), 'desktop-preferences-'))
     directories.push(directory)
-    const store = createPreferenceStore(join(directory, 'preferences.json'))
+    const store = openPreferences(directory)
     const publish = vi.fn()
     const preferences = createPreferenceService({
       onError: vi.fn(),
@@ -51,7 +60,7 @@ describe('desktop preferences', () => {
   })
 
   it('reads legacy files that only contain a theme', () => {
-    const store = createPreferenceStore(
+    const store = openPreferences(
       temporaryFile(JSON.stringify({ theme: 'dark' })),
     )
     expect(store.load()).toEqual({ theme: 'dark' })
@@ -71,7 +80,7 @@ describe('desktop preferences', () => {
   it('stores print preferences alongside the theme and restores them', () => {
     const directory = mkdtempSync(join(tmpdir(), 'desktop-preferences-'))
     directories.push(directory)
-    const store = createPreferenceStore(join(directory, 'preferences.json'))
+    const store = openPreferences(directory)
     const preferences = createPreferenceService({
       onError: vi.fn(),
       publish: vi.fn(),
@@ -170,10 +179,10 @@ describe('desktop preferences', () => {
 })
 
 describe('general preferences', () => {
-  it('applies system and disk settings and restores log and tray preferences', () => {
+  it('applies system and disk settings and restores log and tray preferences', async () => {
     const directory = mkdtempSync(join(tmpdir(), 'desktop-preferences-'))
     directories.push(directory)
-    const store = createPreferenceStore(join(directory, 'preferences.json'))
+    const store = openPreferences(directory)
     const options = { onError: vi.fn(), publish: vi.fn(), store }
     let atLogin = false
     let trayEnabled = false
@@ -211,6 +220,8 @@ describe('general preferences', () => {
     ).toThrow()
     const custom = join(directory, 'custom')
     general.set({ kind: 'logDirectory', value: custom })
+    expect(() => general.set({ kind: 'logRetentionDays', value: 0 })).toThrow()
+    general.set({ kind: 'logRetentionDays', value: 12 })
     logging.record('written')
     general.set({ kind: 'loggingEnabled', value: false })
     expect(() =>
@@ -219,12 +230,17 @@ describe('general preferences', () => {
     expect(general.current().logging).toEqual({
       directory: custom,
       enabled: false,
+      retentionDays: 12,
     })
     logging.record('not written')
-    const text = readFileSync(join(custom, 'client.log'), 'utf8')
+    const snapshot = await logging.list()
+    const text = readFileSync(
+      join(custom, `client-${snapshot.date}.log`),
+      'utf8',
+    )
     expect(text).toContain('written')
     expect(text).not.toContain('not written')
-    expect(logging.list()).toHaveLength(1)
+    expect(snapshot.entries).toHaveLength(1)
     tray.setEnabled(false)
     const restored = createGeneralPreferences({
       ...options,
@@ -235,7 +251,7 @@ describe('general preferences', () => {
     })
     expect(restored.current()).toEqual({
       launchAtLogin: true,
-      logging: { directory: custom, enabled: false },
+      logging: { directory: custom, enabled: false, retentionDays: 12 },
       trayEnabled: true,
     })
   })

@@ -70,7 +70,7 @@ let previousFocus: HTMLElement | null = null
 useKeyboardShortcuts(
   [
     { preventDefault: false, run: trapFocus, shortcut: ['Tab', 'Shift+Tab'] },
-    { run: closeFromKeyboard, shortcut: 'Escape' },
+    { preventDefault: false, run: closeFromKeyboard, shortcut: 'Escape' },
     { preventDefault: false, run: confirmFromKeyboard, shortcut: 'Enter' },
   ],
   {
@@ -156,8 +156,15 @@ function restoreFocus(): void {
   previousFocus = null
 }
 
+/** 按照弹窗的焦点层级和关闭设置处理 Esc，供 iframe 内容转交按键。 */
 function closeFromKeyboard(event: KeyboardEvent): void {
-  if (props.closable && props.closeOnEscKeydown) {
+  if (
+    dialogVisible.value &&
+    isTop.value &&
+    props.closable &&
+    props.closeOnEscKeydown
+  ) {
+    event.preventDefault()
     void onClose({ e: event, trigger: 'esc' })
   }
 }
@@ -221,6 +228,8 @@ function onOpened(): void {
   void focusDialog()
   emit('opened')
 }
+
+defineExpose({ closeFromKeyboard })
 
 watch(
   () => {

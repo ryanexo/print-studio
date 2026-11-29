@@ -20,10 +20,12 @@ import type {
   PrintWindowData,
   PrintWindowSettings,
   PrintWindowUpdate,
+  ServerAddressInUse,
   ServerInfo,
   TemplatePrintInput,
   WindowAction,
 } from './contracts'
+import type { DailyLogSnapshot } from './diagnostics'
 import type {
   PageWindowAction,
   WindowMessage,
@@ -34,6 +36,8 @@ import type {
   DesktopThemeMode,
   GeneralPreferenceChange,
   GeneralPreferences,
+  PrinterSettings,
+  PrinterSettingsChange,
   PrintPreferences,
 } from './preferences'
 
@@ -59,7 +63,7 @@ export interface DesktopIpcRequests {
   >
   'jobs:submit': Request<PrintRequest, PrintJob>
   'logs:clear': Request<undefined, void>
-  'logs:list': Request<undefined, string[]>
+  'logs:list': Request<string | undefined, DailyLogSnapshot>
   'logs:open-directory': Request<undefined, void>
   'logs:select-directory': Request<undefined, null | string>
   'notification:show': Request<{ body: string; title: string }, void>
@@ -94,8 +98,10 @@ export interface DesktopIpcRequests {
     { id: string; name: null | string },
     boolean
   >
+  'printers:set-settings': Request<PrinterSettingsChange, PrinterSettings>
+  'printers:settings': Request<undefined, PrinterSettings>
   'server:configure': Request<ConnectionConfig, null | ServerInfo>
-  'server:info': Request<undefined, ServerInfo>
+  'server:info': Request<undefined, ServerAddressInUse | ServerInfo>
   'server:reconnect': Request<undefined, ServerInfo>
   'server:select-tls-file': Request<undefined, null | string>
   'server:test-listener': Request<ListenerAddress | undefined, boolean>

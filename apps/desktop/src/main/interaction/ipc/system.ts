@@ -26,7 +26,12 @@ export function registerSystemIpc(
       throw new Error('无法清理全部诊断日志', { cause: error })
     }
   })
-  handle('logs:list', diagnostics.list)
+  handle('logs:list', (date) => {
+    if (date !== undefined && typeof date !== 'string') {
+      throw new Error('日志日期必须是字符串')
+    }
+    return diagnostics.list(date)
+  })
   /** 选择或打开日志目录前，确认日志记录已启用。 */
   function requireLogging(): string {
     const { directory, enabled } = diagnostics.settings()

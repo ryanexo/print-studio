@@ -3,19 +3,17 @@ import type { Ref } from 'vue'
 import { nextTick, onBeforeUnmount, ref } from 'vue'
 
 import type { FrameResourceProgress } from '@/core/render/frame'
-import type { RenderExecutionOptions } from '@/parser'
 
 import { loadFrameHtml } from '@/core/render/frame'
+
+import type { PrintPreviewSource } from './print-preview-source'
 
 export function usePreviewRenderer(options: {
   capture: (error: unknown) => unknown
   frame: Ref<HTMLIFrameElement | null>
   getImageLoadTimeoutMs?: () => number | undefined
   onReady?(frame: HTMLIFrameElement, warnings: string[]): void
-  render: (
-    input: Record<string, unknown>,
-    execution?: RenderExecutionOptions,
-  ) => Promise<{ html: string; warnings: string[] }>
+  render: PrintPreviewSource['render']
   timeoutMs?: number
 }) {
   const loading = ref(false)

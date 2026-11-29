@@ -2,10 +2,15 @@ import { flushPromises, mount, shallowMount } from '@vue/test-utils'
 import { afterEach, describe, expect, expectTypeOf, it, vi } from 'vitest'
 import { defineComponent, h } from 'vue'
 
-import type { Designer, PreviewOptions } from '@/designer-types'
+import type {
+  Designer,
+  PreviewDialogOptions,
+  PreviewOptions,
+} from '@/designer-types'
 import type { DesignerFrameProps } from '@/designer/frame/view'
 
 import { createDesigner } from '@/create-designer'
+import { attachPrintPreview } from '@/designer'
 import PrintPreviewDialog from '@/designer/components/dialogs/print-preview-dialog.vue'
 import { createDocumentPreviewSource } from '@/designer/components/dialogs/use-document-preview'
 import { usePrintPreview } from '@/designer/components/dialogs/use-print-preview'
@@ -80,17 +85,28 @@ function getPreview() {
   return preview
 }
 
-function mountPreviewDialog(source: ReturnType<typeof getPreview>['source']) {
+function mountPreviewDialog(
+  source: ReturnType<typeof getPreview>['source'],
+  dialog?: PreviewDialogOptions,
+) {
   return shallowMount(PrintPreviewDialog, {
     global: {
       renderStubDefaultSlot: true,
       stubs: {
         BaseDialog: {
+          name: 'BaseDialog',
+          props: [
+            'closeOnEscKeydown',
+            'closeOnOverlayClick',
+            'draggable',
+            'height',
+            'width',
+          ],
           template: '<div><slot name="header-actions" /><slot /></div>',
         },
       },
     },
-    props: { source },
+    props: { dialog, source },
   })
 }
 
@@ -132,6 +148,108 @@ describe('standalone print preview extension contracts', () => {
       DesignerSettings & { mode: 'iframe' }
     >().not.toExtend<PreviewOptions>()
     expectTypeOf<DesignerSettings>().not.toExtend<PreviewOptions>()
+  })
+
+  it('forwards dialog settings from both preview entry points', async () => {
+    const studio = createStudio()
+    const dialog = {
+      closeOnEscKeydown: false,
+      closeOnOverlayClick: true,
+      draggable: false,
+      height: '80%',
+      width: 700,
+    }
+    const customized = await studio.preview(
+      {},
+      { designer: { dialog }, mode: 'designer' },
+    )
+    expect(getPreview().dialog).toEqual(dialog)
+    customized.close()
+
+    const onError = vi.fn()
+    const dispose = attachPrintPreview({
+      container: document.body,
+      dialog,
+      async load() {
+        return '<main>Preview</main>'
+      },
+      name: 'Read-only preview',
+      onClose: vi.fn(),
+      onError,
+    })
+    const preview = getPreview()
+    const defaultWrapper = mountPreviewDialog(preview.source)
+    const wrapper = mountPreviewDialog(preview.source, preview.dialog)
+    try {
+      expect(
+        defaultWrapper.getComponent({ name: 'BaseDialog' }).props(),
+      ).toMatchObject({
+        closeOnEscKeydown: true,
+        closeOnOverlayClick: false,
+        draggable: true,
+        height: '92%',
+        width: '94%',
+      })
+      expect(
+        wrapper.getComponent({ name: 'BaseDialog' }).props(),
+      ).toMatchObject(dialog)
+      await flushPromises()
+      expect(
+        wrapper.getComponent({ name: 'ButtonGroup' }).props('actions'),
+      ).toEqual([])
+      expect(
+        wrapper.get('[data-designer-preview-frame]').attributes('sandbox'),
+      ).toBe('allow-same-origin')
+      expect(onError).not.toHaveBeenCalled()
+    } finally {
+      defaultWrapper.unmount()
+      wrapper.unmount()
+      dispose()
+    }
+  })
+
+  it('cancels unfinished HTML loads when the host disposes the preview', async () => {
+    const onError = vi.fn()
+    const load = vi.fn((signal: AbortSignal) => {
+      return new Promise<string>((_, reject) => {
+        signal.addEventListener('abort', () => reject(signal.reason), {
+          once: true,
+        })
+      })
+    })
+    const dispose = attachPrintPreview({
+      container: document.body,
+      load,
+      name: 'Read-only preview',
+      onClose: vi.fn(),
+      onError,
+    })
+    const signal = load.mock.calls[0]?.[0]
+    expect(signal?.aborted).toBe(false)
+    dispose()
+    await flushPromises()
+    expect(signal?.aborted).toBe(true)
+    expect(onError).not.toHaveBeenCalled()
+  })
+
+  it('notifies the host when the HTML loader fails', async () => {
+    const error = new Error('HTML unavailable')
+    const onError = vi.fn()
+    const dispose = attachPrintPreview({
+      container: document.body,
+      async load() {
+        throw error
+      },
+      name: 'Read-only preview',
+      onClose: vi.fn(),
+      onError,
+    })
+    try {
+      await flushPromises()
+      expect(onError).toHaveBeenCalledExactlyOnceWith(error)
+    } finally {
+      dispose()
+    }
   })
 
   it.each(['light', 'dark', 'system', undefined] as const)(
@@ -279,14 +397,14 @@ describe('standalone print preview extension contracts', () => {
     if (!target) {
       throw new Error('Missing print window')
     }
-    getPreview().source.print(target)
+    getPreview().source.print?.(target)
     expect(replacement).toHaveBeenCalledWith(ctx, target)
     expect(before).toHaveBeenCalledWith({ args: [target], id: 'preview.print' })
     expect(after).toHaveBeenCalledWith({ args: [target], id: 'preview.print' })
 
     const updated = vi.fn()
     ctx.commands.register({ id: 'preview.print', run: updated, title: 'Print' })
-    getPreview().source.print(target)
+    getPreview().source.print?.(target)
     expect(updated).toHaveBeenCalledWith(ctx, target)
     handle.close()
     expect(ctx.store().ui.activeDialog).toBe(dialog)
@@ -306,13 +424,17 @@ describe('standalone print preview extension contracts', () => {
     const handle = await studio.preview({}, { mode: 'designer' })
     expect(handle.element.srcdoc).toBe('<p>Custom parser</p>')
     ctx.parsers.unregister('html')
-    await expect(getPreview().source.render({})).rejects.toThrow()
+    await expect(
+      getPreview().source.render({}, { signal: new AbortController().signal }),
+    ).rejects.toThrow()
     ctx.parsers.register({
       id: 'html',
       label: 'Updated',
       parse: async () => '<p>Updated parser</p>',
     })
-    await expect(getPreview().source.render({})).resolves.toMatchObject({
+    await expect(
+      getPreview().source.render({}, { signal: new AbortController().signal }),
+    ).resolves.toMatchObject({
       html: '<p>Updated parser</p>',
     })
     handle.close()
@@ -339,7 +461,9 @@ describe('standalone print preview extension contracts', () => {
       ...definition,
       toHtml: () => '<p>Replaced element</p>',
     })
-    await expect(getPreview().source.render({})).resolves.toMatchObject({
+    await expect(
+      getPreview().source.render({}, { signal: new AbortController().signal }),
+    ).resolves.toMatchObject({
       html: expect.stringContaining('Replaced element'),
     })
     handle.close()

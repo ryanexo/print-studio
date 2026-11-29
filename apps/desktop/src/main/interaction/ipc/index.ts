@@ -1,14 +1,12 @@
 import type { createJobQueue } from '../../core/queue'
 import type { createDiagnosticLog } from '../../infrastructure/diagnostics/log'
-import type {
-  createElectronExecutor,
-  ElectronPreparedPrint,
-} from '../../infrastructure/executor/electron-executor'
+import type { ElectronPreparedPrint } from '../../infrastructure/executor/electron-executor'
 import type { manageConnection } from '../../services/connection'
 import type { createGeneralPreferences } from '../../services/general-preferences'
 import type { createPairingApproval } from '../../services/pairing-approval'
 import type { createPreferenceService } from '../../services/preferences'
 import type { createPrinterSelection } from '../../services/printer-selection'
+import type { createPrinterSettings } from '../../services/printer-settings'
 import type { createDesktopWindow } from '../desktop-window'
 import type { createIpcManager } from '../ipc-manager'
 import type { createNotificationManager } from '../notification-manager'
@@ -26,13 +24,13 @@ export function registerDesktopIpc(options: {
   connection: Awaited<ReturnType<typeof manageConnection>>
   desktop: ReturnType<typeof createDesktopWindow>
   diagnostics: ReturnType<typeof createDiagnosticLog>
-  executor: ReturnType<typeof createElectronExecutor>
   generalPreferences: ReturnType<typeof createGeneralPreferences>
   ipc: ReturnType<typeof createIpcManager>
   notifications: ReturnType<typeof createNotificationManager>
   pairingApproval: ReturnType<typeof createPairingApproval>
   preferences: ReturnType<typeof createPreferenceService>
   printerSelection: ReturnType<typeof createPrinterSelection>
+  printerSettings: ReturnType<typeof createPrinterSettings>
   printPreview: ReturnType<typeof createPrintPreview<ElectronPreparedPrint>>
   queue: ReturnType<typeof createJobQueue<ElectronPreparedPrint>>
   windows: ReturnType<typeof createWindowManager>

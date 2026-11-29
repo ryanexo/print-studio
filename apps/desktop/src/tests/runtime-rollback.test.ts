@@ -1,3 +1,4 @@
+import { EventEmitter } from 'node:events'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
@@ -14,6 +15,7 @@ const mocks = vi.hoisted(() => {
     desktopDispose: vi.fn(),
     desktopOpen: vi.fn<(signal?: AbortSignal) => Promise<void>>(),
     repositoryClose: vi.fn(),
+    settingsClose: vi.fn(),
     trustClose: vi.fn(),
   }
 })
@@ -21,7 +23,34 @@ const mocks = vi.hoisted(() => {
 vi.mock('electron', () => {
   return {
     app: { isPackaged: false },
-    BrowserWindow: class {},
+    BrowserWindow: class extends EventEmitter {
+      webContents = new EventEmitter()
+      private destroyed = false
+
+      constructor() {
+        super()
+        Object.assign(this.webContents, {
+          getPrintersAsync: async () => [
+            {
+              description: '',
+              displayName: 'Office',
+              isDefault: true,
+              name: 'office',
+            },
+          ],
+          setWindowOpenHandler() {},
+        })
+      }
+
+      destroy() {
+        this.destroyed = true
+        this.emit('closed')
+      }
+
+      isDestroyed() {
+        return this.destroyed
+      }
+    },
     ipcMain: {
       handle(channel: string) {
         if (channel === mocks.blockChannel) {
@@ -84,6 +113,25 @@ vi.mock(
 )
 
 vi.mock(
+  import('../main/infrastructure/storage/settings'),
+  async (importOriginal) => {
+    const module = await importOriginal()
+    return {
+      openSettingsStore(path) {
+        const store = module.openSettingsStore(path)
+        return {
+          ...store,
+          close() {
+            store.close()
+            mocks.settingsClose()
+          },
+        }
+      },
+    }
+  },
+)
+
+vi.mock(
   import('../main/infrastructure/storage/trust'),
   async (importOriginal) => {
     const module = await importOriginal()
@@ -123,9 +171,43 @@ async function bindPort(port = 0) {
 }
 
 describe('client runtime cleanup', () => {
+  it('opens the workspace when the configured listener is occupied', async () => {
+    vi.clearAllMocks()
+    mocks.blockChannel = ''
+    mocks.desktopOpen.mockResolvedValue(undefined)
+    const userData = await mkdtemp(join(tmpdir(), 'client-runtime-'))
+    const reservation = await bindPort()
+    try {
+      await writeFile(
+        join(userData, 'connection.json'),
+        JSON.stringify({
+          allowedOrigins: [],
+          certificatePath: '',
+          host: '127.0.0.1',
+          keyPath: '',
+          port: reservation.port,
+          tlsEnabled: false,
+        }),
+      )
+      const runtime = createClientRuntime({
+        requestQuit: vi.fn(),
+        root: userData,
+        userData,
+        version: '0.1.0',
+      })
+      await runtime.start()
+      expect(mocks.desktopOpen).toHaveBeenCalledOnce()
+      expect(mocks.channels).toContain('server:info')
+      await runtime.close()
+      expect(mocks.channels.size).toBe(0)
+    } finally {
+      await reservation.close()
+      await rm(userData, { force: true, recursive: true })
+    }
+  })
+
   it.each([
     'normal shutdown',
-    'listener',
     'ipc',
     'workspace',
     'cancellation',
@@ -160,9 +242,7 @@ describe('client runtime cleanup', () => {
     }
     const userData = await mkdtemp(join(tmpdir(), 'client-runtime-'))
     const reservation = await bindPort()
-    if (failure !== 'listener') {
-      await reservation.close()
-    }
+    await reservation.close()
     try {
       await writeFile(
         join(userData, 'connection.json'),
@@ -190,7 +270,6 @@ describe('client runtime cleanup', () => {
         const errors = {
           cancellation: 'Service startup was canceled',
           ipc: 'IPC registration failed',
-          listener: 'EADDRINUSE',
           workspace: 'Workspace load failed',
           'workspace failure during cancellation': 'Workspace load failed',
         }
@@ -213,16 +292,10 @@ describe('client runtime cleanup', () => {
       expect(mocks.desktopDispose).toHaveBeenCalledOnce()
       expect(mocks.repositoryClose).toHaveBeenCalledOnce()
       expect(mocks.trustClose).toHaveBeenCalledOnce()
-      if (failure === 'listener') {
-        expect(mocks.desktopOpen).not.toHaveBeenCalled()
-      } else {
-        const released = await bindPort(reservation.port)
-        await released.close()
-      }
+      expect(mocks.settingsClose).toHaveBeenCalledOnce()
+      const released = await bindPort(reservation.port)
+      await released.close()
     } finally {
-      if (failure === 'listener') {
-        await reservation.close()
-      }
       await rm(userData, { force: true, recursive: true })
     }
   })

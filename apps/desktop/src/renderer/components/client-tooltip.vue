@@ -2,7 +2,12 @@
 import { ref } from 'vue'
 
 /** 为桌面客户端提供支持鼠标和键盘的 TDesign 悬浮提示。 */
-defineProps<{ content: string; disabled?: boolean; placement?: 'right' }>()
+defineProps<{
+  content: string
+  disabled?: boolean
+  inline?: boolean
+  placement?: 'right'
+}>()
 const focused = ref(false)
 const hovered = ref(false)
 
@@ -28,7 +33,7 @@ function dismiss(): void {
     destroy-on-close
   >
     <span
-      class="block min-w-0"
+      :class="inline ? 'inline-block max-w-full align-middle' : 'block min-w-0'"
       @mouseenter="hovered = true"
       @mouseleave="hovered = false"
       @focusin="handleFocus"

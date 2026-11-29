@@ -180,6 +180,7 @@ export function createWindowManager(root: string, developmentOrigin?: string) {
       minimizable: settings.minimizable ?? true,
       minWidth: settings.minWidth,
       modal: settings.modal ?? false,
+      movable: settings.movable ?? true,
       parent,
       resizable: settings.resizable ?? true,
       show: settings.show ?? true,

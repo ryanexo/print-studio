@@ -3,12 +3,12 @@ import type { ServiceLimits } from '@printstack/protocol/server'
 import type { EventEmitter } from 'node:events'
 
 import type { createJobQueue, JobRetention } from '../core/queue'
+import type { SettingsStore } from '../core/settings'
 import type { createDiagnosticLog } from '../infrastructure/diagnostics/log'
 import type {
   createElectronExecutor,
   ElectronPreparedPrint,
 } from '../infrastructure/executor/electron-executor'
-import type { createConfigStore } from '../infrastructure/storage/config'
 import type { openJobStore } from '../infrastructure/storage/job-store'
 import type { openTrustStore } from '../infrastructure/storage/trust'
 import type { createDesktopWindow } from '../interaction/desktop-window'
@@ -23,6 +23,7 @@ import type { createPairingApproval } from '../services/pairing-approval'
 import type { createPairingCodeService } from '../services/pairing-code'
 import type { createPreferenceService } from '../services/preferences'
 import type { createPrinterSelection } from '../services/printer-selection'
+import type { createPrinterSettings } from '../services/printer-settings'
 
 /** 桌面应用启动时的队列和连接服务资源限制。 */
 export interface ClientRuntimeOptions {
@@ -36,7 +37,6 @@ export interface ClientRuntimeOptions {
 
 /** 桌面应用运行期间持有的服务。 */
 export interface ClientServices {
-  configStore: ReturnType<typeof createConfigStore>
   connection: Awaited<ReturnType<typeof manageConnection>>
   desktop: ReturnType<typeof createDesktopWindow>
   diagnostics: ReturnType<typeof createDiagnosticLog>
@@ -49,8 +49,10 @@ export interface ClientServices {
   pairingCode: ReturnType<typeof createPairingCodeService>
   preferences: ReturnType<typeof createPreferenceService>
   printerSelection: ReturnType<typeof createPrinterSelection>
+  printerSettings: ReturnType<typeof createPrinterSettings>
   printPreview: ReturnType<typeof createPrintPreview<ElectronPreparedPrint>>
   queue: ReturnType<typeof createJobQueue<ElectronPreparedPrint>>
+  settingsStore: SettingsStore
   tray: ReturnType<typeof createDesktopTray>
   trust: ReturnType<typeof openTrustStore>
   windows: ReturnType<typeof createWindowManager>

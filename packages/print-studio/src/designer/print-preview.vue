@@ -16,7 +16,10 @@ const props = defineProps<DesignerFrameProps>()
 const root = ref<HTMLElement>()
 const zIndex = new ZIndexManager(reactive(createZIndexState()))
 const classPrefix = resolveClassPrefix(props.classPrefix)
-const bem = (name: string) => prefixBem(name, classPrefix)
+
+function bem(name: string): string {
+  return prefixBem(name, classPrefix)
+}
 
 useTheme(
   () => props.preview?.themeMode ?? 'dark',
@@ -38,8 +41,9 @@ provide(PopupContainerKey, () => root.value)
     <print-preview-dialog
       v-if="props.preview"
       :source="props.preview.source"
-      :timeout-ms="props.preview?.timeoutMs"
-      @ready="props.preview?.onReady"
+      :dialog="props.preview.dialog"
+      :timeout-ms="props.preview.timeoutMs"
+      @ready="props.preview.onReady"
       @error="props.preview.onError"
     />
   </div>

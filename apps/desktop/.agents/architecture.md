@@ -9,14 +9,14 @@
 | `src/main/application/` | `main.ts` 调用 Bootstrap 获取单实例锁。Lifecycle 协调 Electron 就绪、窗口激活、关闭确认和退出。Runtime 通过 `desktop-runtime.ts` 与 `printing-runtime.ts` 分组装配服务。新增资源的注册、事件连接、启动与释放放在这里。业务规则与用例流程留在 Core 或 Services。 |
 | `src/main/core/` | `queue.ts` 管理任务状态、执行顺序、持久化协调、恢复与停止。`config.ts` 解析连接配置。新增领域规则、状态转换及其所需接口放在这里。`job-model.ts` 定义任务记录、尝试与事件变化及 `JobStore` 契约。队列通过 `JobStore`、`PrintExecutor` 使用存储与执行能力，内存中只保留任务元数据，执行或重印时从快照恢复请求，可在脱离 Electron 的环境中测试。 |
 | `src/main/services/` | 管理连接监听器切换、偏好、配对审批和打印机选择。新增应用用例与业务编排放在这里。Services 可依赖 Core 与共享契约，通过注入的接口或回调调用存储、监听器和交互能力，禁止自行创建具体适配器或查找全局服务。 |
-| `src/main/infrastructure/` | `storage/`、`executor/`、`diagnostics/` 和 `transport/` 分别实现存储、系统打印、诊断与协议传输。任务存储由 `job-database.ts`（Drizzle 表结构与建表）、`job-store.ts`（`JobStore` 实现）和 `artifact-store.ts`（快照与渲染产物）组成。新增技术实现放在这里，依赖调用方定义的接口及必要的宿主 API，禁止依赖 Runtime 或直接依赖 Services、Interaction 的实现，现有跨层依赖见下文。 |
+| `src/main/infrastructure/` | `storage/`、`executor/`、`diagnostics/` 和 `transport/` 分别实现存储、系统打印、诊断与协议传输。任务存储由 `job-database.ts`（Drizzle 表结构与建表）、`job-store.ts`（`JobStore` 实现）和 `artifact-store.ts`（快照与渲染产物）组成。`storage/settings.ts` 持有独立的设置数据库，通过 Core 的存储接口提供通用偏好、连接配置和打印机设置。新增技术实现放在这里，依赖调用方定义的接口及必要的宿主 API，禁止依赖 Runtime 或直接依赖 Services、Interaction 的实现，现有跨层依赖见下文。 |
 | `src/main/interaction/` | 管理窗口、对话框、通知、IPC 和渲染进程通信。`window-registry.ts` 声明角色、入口、Preload 和可接收事件。新增交互通过对应管理器和 IPC 领域模块接入，调用注入的用例或能力。禁止直接访问 Repository、数据库和协议监听器实现。 |
 | `src/shared/`、`src/preload/` | Shared 定义跨进程契约。Preload 使用 Electron 桥接 API、共享契约和必要的页面桥接代码，禁止依赖 Main 内部实现或导入 Renderer 界面代码。 |
 | `src/renderer/` | `entries/` 和 `styles/` 管理入口和公共样式，`router/` 管理路由，`layouts/` 管理应用外壳与页面布局，`pages/` 管理页面及其私有子组件，`components/` 提供通用界面组件，`dialogs/` 管理对话框，`composables/` 管理组合式状态编排，`services/` 管理领域与交互服务，`utils/` 仅放无状态纯辅助函数。Renderer 通过 Preload 访问宿主能力，禁止直接访问 Main、Electron、Node.js、基础设施或本机协议连接。 |
 
 **依赖约束** Application 是装配入口。Core 可使用领域接口和共享契约，禁止依赖 Electron、Vue、上层模块及文件、数据库、网络等 Node.js I/O 实现。Interaction 和基础设施适配器以注入接口或回调连接业务能力。定义新依赖时只能使用对方公开的最小能力，优先复用现有接口。共享契约禁止反向导入各进程的实现。
 
-**现有跨层边界** `queue.ts` 使用 `node:crypto` 计算请求摘要。打印执行器使用注入的窗口管理器能力及 `window-registry.ts` 的 PDF 分区常量。偏好存储引用 Services 导出的 `StoredPreferences` 类型。部分 IPC 模块以类型导入描述注入的诊断与打印能力。这些依赖限于现有用途，新增功能不得据此扩大跨层访问。
+**现有跨层边界** `queue.ts` 使用 `node:crypto` 计算请求摘要。打印执行器使用注入的窗口管理器能力及 `window-registry.ts` 的 PDF 分区常量。部分 IPC 模块以类型导入描述注入的诊断与打印能力。这些依赖限于现有用途，新增功能不得据此扩大跨层访问。
 
 ## 生命周期与资源管理
 
@@ -37,6 +37,7 @@
 - 新增 IPC 时同步更新 `src/shared/ipc.ts` 与相关 API 类型、Main 对应领域处理器和对应 Preload API。Renderer 发起宿主操作使用 Request，Main 主动推送状态或刷新信号使用 Event。
 - IPC handler 负责验证、授权、调用注入能力及映射通信结果。返回共享契约定义的可序列化数据，禁止返回仓储实体、内部类实例或 Electron、Node.js 对象。
 - 工作区的 `desktop` 提供连接、信任、任务、打印机、偏好和诊断能力，Preload 的 `interaction` 提供窗口和通知能力。工作区通过 `useInteraction()` 使用本地对话框队列和消息；配对和打印机选择仍通过 `desktop` 提交结果。受管页面的 `interactionPage` 读取或订阅页面数据，收发受限窗口消息，并提供本窗口的标题栏操作与状态；打印窗口通过独立 Preload 复用自身标题栏操作与状态。标题栏由 Renderer 挂载。
+- 工作区入口在挂载前注册 Pinia，供工作区内的 store 使用。
 - `useDesktopWorkspace` 只装配工作区能力。状态、宿主调用、订阅、刷新和清理由 `composables/workspace/` 中对应的领域 Composable 持有。组件声明自身需要的最小能力。任务和连接变更沿用事件触发刷新，已保存主题由 Main 持久化并通知对应窗口。
 - 组件负责表现和局部交互，局部草稿、展开项等状态留在最小作用域。组件不得复制工作区共享状态。Renderer 对任务、连接、配对、打印机与偏好等权威状态使用 Main 返回的快照和事件同步。
 

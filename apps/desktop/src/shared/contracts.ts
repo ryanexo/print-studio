@@ -5,11 +5,14 @@ import type {
   PrintSettings,
 } from '@printstack/print-client/contracts'
 
+import type { DailyLogSnapshot } from './diagnostics'
 import type { InteractionApi, InteractionPageApi } from './interaction'
 import type {
   DesktopThemeMode,
   GeneralPreferenceChange,
   GeneralPreferences,
+  PrinterSettings,
+  PrinterSettingsChange,
   PrintPreferences,
 } from './preferences'
 
@@ -75,6 +78,8 @@ export interface PrinterSelection {
   id: string
   origin: string
   printers: PrinterInfo[]
+  /** 缺少静默打印目标时为 null，配置的目标不可用时为系统队列名称。 */
+  unavailableTarget?: null | string
 }
 
 /** 监听地址和端口，不包含 TLS 文件或网页来源。 */
@@ -110,6 +115,12 @@ export interface ServerInfo {
   pairing: null | PairingCodeInfo
   trusts: { account: string; createdAt: number; id: string; origin: string }[]
   url: string
+}
+
+/** 监听端口被占用时仍可读取已保存的连接配置。 */
+export interface ServerAddressInUse {
+  config: ConnectionConfig
+  error: 'address-in-use'
 }
 
 /** 桌面菜单分发给工作区的操作。 */
@@ -173,6 +184,11 @@ export type DesktopDialogRequest =
   | { id: string; kind: 'printer'; request: PrinterSelection }
   | {
       id: string
+      kind: 'job-reprint'
+      request: { action: JobResubmitAction; job: DesktopJob }
+    }
+  | {
+      id: string
       kind: 'quick-print'
       request: {
         pathForFile(file: File): string
@@ -185,7 +201,12 @@ export type DesktopDialogRequest =
     }
 
 /** 模态窗口的确认结果；关闭或取消时为 null。 */
-export type DesktopDialogResult = ListenerAddress | null | string | true
+export type DesktopDialogResult =
+  | ListenerAddress
+  | null
+  | string
+  | true
+  | { copies: number; printerName: string }
 
 /** 窗口和文本编辑操作。 */
 export type WindowAction =
@@ -348,10 +369,11 @@ export interface DesktopApi {
   ): Promise<DesktopJobStatistics>
   getPairingApproval(): Promise<null | PairingApproval>
   getPrinterSelection(): Promise<null | PrinterSelection>
+  getPrinterSettings(): Promise<PrinterSettings>
   getPrintPreferences(): Promise<PrintPreferences>
   getTheme(): Promise<DesktopThemeMode>
   listJobs(): Promise<DesktopJob[]>
-  listLogs(): Promise<string[]>
+  listLogs(date?: string): Promise<DailyLogSnapshot>
   /** `refresh` 为 `true` 时穿透打印机列表缓存。 */
   listPrinters(refresh?: boolean): Promise<PrinterInfo[]>
   onJobsChanged(listener: () => void): () => void
@@ -383,10 +405,11 @@ export interface DesktopApi {
   selectLogDirectory(): Promise<null | string>
   /** 选择单个 TLS 文件；取消时返回 null。 */
   selectTlsFile(): Promise<null | string>
-  serverInfo(): Promise<ServerInfo>
+  serverInfo(): Promise<ServerAddressInUse | ServerInfo>
   setGeneralPreferences(
     value: GeneralPreferenceChange,
   ): Promise<GeneralPreferences>
+  setPrinterSettings(change: PrinterSettingsChange): Promise<PrinterSettings>
   setPrintPreferences(value: PrintPreferences): Promise<PrintPreferences>
   setTheme(mode: DesktopThemeMode): Promise<void>
   submit(request: PrintRequest): Promise<PrintJob>

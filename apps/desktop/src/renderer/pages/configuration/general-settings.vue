@@ -21,6 +21,7 @@ import { isDesktopThemeMode } from '@/shared/preferences'
 import type { useDesktopWorkspace } from '../../composables/use-desktop-workspace'
 
 import { useInteraction } from '../../services/interaction'
+import LogRetentionSetting from './log-retention-setting.vue'
 
 /** 编辑桌面行为、主题及诊断日志。 */
 const props = defineProps<{
@@ -304,6 +305,19 @@ async function changeTheme(value: unknown): Promise<void> {
           {{ trans('client.configuration.chooseDirectory') }}
         </t-button>
       </div>
+    </settings-item>
+    <settings-item
+      v-slot="{ labelId, descriptionIds }"
+      :label="trans('client.configuration.logRetention')"
+      :description="trans('client.configuration.logRetentionHint')"
+    >
+      <log-retention-setting
+        :days="settings.logging.retentionDays"
+        :description-ids="descriptionIds"
+        :disabled="saving.has('logRetentionDays')"
+        :label-id="labelId"
+        @save="apply({ kind: 'logRetentionDays', value: $event })"
+      />
     </settings-item>
     <settings-item :label="trans('client.configuration.logFiles')">
       <button-group

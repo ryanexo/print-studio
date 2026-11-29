@@ -9,6 +9,10 @@ import {
 } from 'vue'
 
 import { trans } from '@/renderer/locales/runtime'
+import {
+  readPrintPreviewHtml,
+  serializePrintPreview,
+} from '@/renderer/services/print-preview-html'
 
 /** 使用隔离的 HTML 页面预览实际打印版面。 */
 const props = defineProps<{
@@ -38,9 +42,9 @@ const pageLabel = computed(() =>
   }),
 )
 const source = computed(() => {
-  const protection = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; font-src data:; style-src 'unsafe-inline'">`
-  const selection = `<style>[data-print-sheet]:not([data-print-sheet="${page.value}"]) { display: none !important; }</style>`
-  return props.html.replace(/<head>/iu, `<head>${protection}${selection}`)
+  const preview = readPrintPreviewHtml(props.html)
+  const selection = `[data-print-sheet]:not([data-print-sheet="${page.value}"]) { display: none !important; }`
+  return serializePrintPreview(preview, selection)
 })
 let observer: ResizeObserver | undefined
 

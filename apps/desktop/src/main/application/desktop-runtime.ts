@@ -9,7 +9,7 @@ import type {
 import type { ServiceContainer } from './service-container'
 
 import { createDiagnosticLog } from '../infrastructure/diagnostics/log'
-import { createPreferenceStore } from '../infrastructure/storage/preferences'
+import { openSettingsStore } from '../infrastructure/storage/settings'
 import { createDesktopWindow } from '../interaction/desktop-window'
 import { registerDesktopIpc } from '../interaction/ipc'
 import { createNotificationManager } from '../interaction/notification-manager'
@@ -54,9 +54,15 @@ export function registerDesktopServices(
     (windows) => windows.dispose(),
   )
   services.register(
+    'settingsStore',
+    [],
+    () => openSettingsStore(userData),
+    (store) => store.close(),
+  )
+  services.register(
     'preferences',
-    ['diagnostics', 'windows'],
-    ({ diagnostics, windows }) =>
+    ['diagnostics', 'settingsStore', 'windows'],
+    ({ diagnostics, settingsStore, windows }) =>
       createPreferenceService({
         onError(error) {
           diagnostics.record(`主题通知失败：${String(error)}`)
@@ -65,7 +71,7 @@ export function registerDesktopServices(
         publish(theme) {
           windows.broadcast('preference:theme-changed', theme)
         },
-        store: createPreferenceStore(join(userData, 'preferences.json')),
+        store: settingsStore.preferences,
       }),
   )
   services.register(
@@ -150,13 +156,13 @@ export function registerWorkspace(
       'connection',
       'desktop',
       'diagnostics',
-      'executor',
       'generalPreferences',
       'ipc',
       'notifications',
       'pairingApproval',
       'preferences',
       'printerSelection',
+      'printerSettings',
       'printPreview',
       'queue',
       'windows',

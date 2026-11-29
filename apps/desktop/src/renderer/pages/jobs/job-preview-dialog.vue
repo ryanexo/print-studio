@@ -5,6 +5,7 @@ import type { HtmlPrintArtifact } from '@/shared/contracts'
 
 import ClientIcon from '@/renderer/components/client-icon.vue'
 import PrintHtmlPreview from '@/renderer/components/printing/print-html-preview.vue'
+import { decodeJobArtifact } from '@/renderer/services/job-artifact'
 
 import { label } from './job-labels'
 
@@ -25,56 +26,27 @@ const pdf = ref('')
 const html = ref<HtmlPrintArtifact>()
 const failed = ref(false)
 const loading = ref(false)
-let generation = 0
 
 watch(
-  () => props.title,
-  () => {
-    const current = ++generation
+  () => props.load,
+  (load, _, onCleanup) => {
+    let active = true
+    onCleanup(() => {
+      active = false
+    })
     loading.value = true
     failed.value = false
     pdf.value = ''
     html.value = undefined
-    void props
-      .load()
+    void load()
       .then((content) => {
-        if (current !== generation) {
+        if (!active) {
           return
         }
         if (content) {
-          const bytes = Uint8Array.from(atob(content), (character) =>
-            character.charCodeAt(0),
-          )
-          if (bytes[0] === 123) {
-            const artifact: unknown = JSON.parse(
-              new TextDecoder().decode(bytes),
-            )
-            if (
-              !artifact ||
-              typeof artifact !== 'object' ||
-              !('format' in artifact) ||
-              artifact.format !== 'html' ||
-              !('html' in artifact) ||
-              typeof artifact.html !== 'string' ||
-              !('pages' in artifact) ||
-              typeof artifact.pages !== 'number' ||
-              !Number.isSafeInteger(artifact.pages) ||
-              artifact.pages < 1 ||
-              !('sheet' in artifact) ||
-              typeof artifact.sheet !== 'object' ||
-              artifact.sheet === null ||
-              !('width' in artifact.sheet) ||
-              typeof artifact.sheet.width !== 'number' ||
-              !Number.isFinite(artifact.sheet.width) ||
-              artifact.sheet.width <= 0 ||
-              !('height' in artifact.sheet) ||
-              typeof artifact.sheet.height !== 'number' ||
-              !Number.isFinite(artifact.sheet.height) ||
-              artifact.sheet.height <= 0
-            ) {
-              throw new Error('Invalid HTML print artifact')
-            }
-            html.value = artifact as HtmlPrintArtifact
+          const decoded = decodeJobArtifact(content)
+          if (decoded.format === 'html') {
+            html.value = decoded.artifact
           } else {
             pdf.value = content
           }
@@ -83,13 +55,13 @@ watch(
         }
       })
       .catch((cause: unknown) => {
-        console.error('Job preview failed', cause)
-        if (current === generation) {
+        if (active) {
+          console.error('Job preview failed', cause)
           failed.value = true
         }
       })
       .finally(() => {
-        if (current === generation) {
+        if (active) {
           loading.value = false
         }
       })

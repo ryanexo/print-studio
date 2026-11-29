@@ -19,7 +19,7 @@ import { useWorkspacePrinting } from './workspace/use-workspace-printing'
 export function useDesktopWorkspace(
   desktop: DesktopApi,
   interaction: {
-    dialog: Pick<InteractionDialogApi, 'confirm'>
+    dialog: Pick<InteractionDialogApi, 'confirm' | 'dismiss' | 'open'>
     message: WorkspaceMessages
     window: Pick<InteractionWindowApi, 'action'>
   },
@@ -44,7 +44,7 @@ export function useDesktopWorkspace(
     desktop,
     feedback.reportError,
   )
-  const logs = useWorkspaceLogs(desktop, waitForGeneralSettings)
+  const logs = useWorkspaceLogs(desktop, waitForGeneralSettings, feedback)
   const { submitTestPage, ...printing } = useWorkspacePrinting(
     desktop,
     printerState,

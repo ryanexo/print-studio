@@ -70,6 +70,29 @@ describe('BaseDialog', () => {
     expect(wrapper.findComponent(Dialog).props('visible')).toBe(true)
   })
 
+  it('closes only the top dialog that permits a forwarded Escape', async () => {
+    const first = await mountDialog()
+    const top = await mountDialog({ closeOnEscKeydown: false })
+    const event = new KeyboardEvent('keydown', {
+      cancelable: true,
+      key: 'Escape',
+    })
+    first.vm.closeFromKeyboard(event)
+    top.vm.closeFromKeyboard(event)
+    await flushPromises()
+
+    expect(event.defaultPrevented).toBe(false)
+    expect(first.emitted('close')).toBeUndefined()
+    expect(top.emitted('close')).toBeUndefined()
+
+    await top.setProps({ closeOnEscKeydown: true })
+    top.vm.closeFromKeyboard(event)
+    await flushPromises()
+
+    expect(event.defaultPrevented).toBe(true)
+    expect(top.emitted('close')).toEqual([[{ e: event, trigger: 'esc' }]])
+  })
+
   it('adds icons to the default footer buttons', async () => {
     await mountDialog()
     expect(document.querySelector('[data-dialog-host]')).not.toBeNull()

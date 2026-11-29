@@ -186,6 +186,93 @@ function store(save = vi.fn()) {
 }
 
 describe('desktop connection lifecycle', () => {
+  test('keeps occupied configuration available and recovers on a new port', async () => {
+    const occupied = Object.assign(new Error('address in use'), {
+      code: 'EADDRINUSE',
+    })
+    const create = vi
+      .fn()
+      .mockRejectedValueOnce(occupied)
+      .mockRejectedValueOnce(occupied)
+      .mockResolvedValueOnce(createListener(updated))
+    const log = vi.fn()
+    const configStore = store()
+    const connection = await manageConnection({ configStore, create, log })
+
+    expect(connection.info()).toEqual({
+      config: initial,
+      error: 'address-in-use',
+    })
+    expect(log).toHaveBeenCalledWith(expect.stringContaining('address in use'))
+    await expect(connection.reconnect()).rejects.toBe(occupied)
+    expect(connection.info()).toEqual({
+      config: initial,
+      error: 'address-in-use',
+    })
+    await connection.configure(updated)
+    expect(connection.info()).toEqual(createListener(updated).info())
+    expect(configStore.save).toHaveBeenCalledWith(updated)
+    await connection.close()
+  })
+
+  test('still rejects unexpected startup failures', async () => {
+    await expect(
+      manageConnection({
+        configStore: store(),
+        create: async () => {
+          throw new Error('unexpected')
+        },
+        log: vi.fn(),
+      }),
+    ).rejects.toThrow('unexpected')
+  })
+
+  test('retains ownership of a listener after closing it during configuration fails', async () => {
+    const original = createListener(initial)
+    const failure = new Error('close failed')
+    original.close.mockRejectedValueOnce(failure)
+    const create = vi.fn(async () => original)
+    const log = vi.fn()
+    const connection = await manageConnection({
+      configStore: store(),
+      create,
+      log,
+    })
+
+    await expect(connection.configure(updated)).rejects.toBe(failure)
+    expect(connection.info()).toEqual(original.info())
+    expect(create).toHaveBeenCalledTimes(1)
+    expect(log).toHaveBeenCalledWith(expect.stringContaining('close failed'))
+    await connection.close()
+    expect(original.close).toHaveBeenCalledTimes(2)
+  })
+
+  test('does not attribute an attempted address conflict to the saved address', async () => {
+    const occupied = Object.assign(new Error('address in use'), {
+      code: 'EADDRINUSE',
+    })
+    const create = vi
+      .fn()
+      .mockResolvedValueOnce(createListener(initial))
+      .mockRejectedValueOnce(new Error('replacement failed'))
+      .mockRejectedValueOnce(new Error('rollback failed'))
+      .mockRejectedValueOnce(occupied)
+    const configStore = store()
+    const connection = await manageConnection({
+      configStore,
+      create,
+      log: vi.fn(),
+    })
+
+    await expect(connection.configure(updated)).rejects.toBeInstanceOf(
+      AggregateError,
+    )
+    await expect(connection.configure(updated)).rejects.toBe(occupied)
+    expect(connection.info).toThrow('连接服务未运行')
+    expect(configStore.save).not.toHaveBeenCalled()
+    await connection.close()
+  })
+
   test('closes an in-flight replacement before finishing shutdown', async () => {
     const original = createListener(initial)
     const replacement = createListener(updated)

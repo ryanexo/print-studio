@@ -4,6 +4,7 @@ import type {
   ConnectionConfig,
   DesktopApi,
   PairingApproval,
+  ServerAddressInUse,
   ServerInfo,
 } from '@/shared/contracts'
 import type { InteractionDialogApi } from '@/shared/interaction'
@@ -31,7 +32,7 @@ export function useWorkspaceConnection(
   options: {
     dialog: Pick<InteractionDialogApi, 'confirm'>
     feedback: WorkspaceFeedback
-    message: Pick<WorkspaceMessages, 'clearError' | 'success'>
+    message: Pick<WorkspaceMessages, 'clearError' | 'error' | 'success'>
     refreshJobs: () => Promise<boolean>
   },
 ) {
@@ -39,6 +40,7 @@ export function useWorkspaceConnection(
   const { error, reportError } = feedback
   const info = ref<ServerInfo>()
   const serviceStatus = ref<'loading' | 'running' | 'unavailable'>('loading')
+  const serviceIssue = ref<ServerAddressInUse['error']>()
   const savedConfig = ref<ConnectionConfig>()
   const originInput = ref('')
   const configuring = ref(false)
@@ -81,14 +83,22 @@ export function useWorkspaceConnection(
       return
     }
     if (nextInfo.status === 'fulfilled') {
-      info.value = nextInfo.value
-      serviceStatus.value = 'running'
       if (!savedConfig.value) {
         savedConfig.value = nextInfo.value.config
+      }
+      if ('error' in nextInfo.value) {
+        info.value = undefined
+        serviceStatus.value = 'unavailable'
+        serviceIssue.value = nextInfo.value.error
+      } else {
+        info.value = nextInfo.value
+        serviceStatus.value = 'running'
+        serviceIssue.value = undefined
       }
     } else {
       info.value = undefined
       serviceStatus.value = 'unavailable'
+      serviceIssue.value = undefined
       reportError(nextInfo.reason)
       refreshError = error.value
     }
@@ -135,6 +145,7 @@ export function useWorkspaceConnection(
     refreshVersion++
     info.value = undefined
     serviceStatus.value = 'loading'
+    serviceIssue.value = undefined
   }
 
   async function finishServiceTransition(): Promise<void> {
@@ -176,6 +187,8 @@ export function useWorkspaceConnection(
     markServiceLoading()
     try {
       await desktop.reconnect()
+    } catch {
+      await message.error(trans('client.connection.reconnectFailed'))
     } finally {
       await finishServiceTransition()
     }
@@ -201,6 +214,7 @@ export function useWorkspaceConnection(
     revokeTrust,
     savedConfig,
     selectTlsFile: desktop.selectTlsFile,
+    serviceIssue,
     serviceStatus,
     testListener: desktop.testListener,
   }
