@@ -17,6 +17,7 @@ import { createDesktopTray } from '../interaction/tray'
 import { createWindowManager } from '../interaction/window-manager'
 import { createGeneralPreferences } from '../services/general-preferences'
 import { createPreferenceService } from '../services/preferences'
+import { createLoginItem } from './login-item'
 
 /** 注册工作区及其窗口、偏好和通知资源。 */
 export function registerDesktopServices(
@@ -24,7 +25,7 @@ export function registerDesktopServices(
   environment: RuntimeEnvironment,
   events: RuntimeEvents,
 ): void {
-  const { requestQuit, root, userData } = environment
+  const { requestQuit, root, storageDirectory, userData } = environment
   services.register('diagnostics', [], () =>
     createDiagnosticLog(join(userData, 'logs')),
   )
@@ -56,7 +57,7 @@ export function registerDesktopServices(
   services.register(
     'settingsStore',
     [],
-    () => openSettingsStore(userData),
+    () => openSettingsStore(storageDirectory, userData),
     (store) => store.close(),
   )
   services.register(
@@ -95,21 +96,13 @@ export function registerDesktopServices(
     'generalPreferences',
     ['diagnostics', 'preferences', 'tray'],
     ({ diagnostics, preferences, tray }) => {
-      const loginSupported =
-        app.isPackaged &&
-        (process.platform === 'win32' || process.platform === 'darwin')
       return createGeneralPreferences({
         logging: diagnostics,
-        login: {
-          current: () =>
-            loginSupported ? app.getLoginItemSettings().openAtLogin : null,
-          set(value) {
-            if (!loginSupported) {
-              throw new Error('当前运行环境不支持开机自启')
-            }
-            app.setLoginItemSettings({ openAtLogin: value })
-          },
-        },
+        login: createLoginItem(
+          app,
+          process.platform,
+          environment.portableExecutable,
+        ),
         onError(message, error) {
           diagnostics.record(`${message}：${String(error)}`)
           console.error(error)

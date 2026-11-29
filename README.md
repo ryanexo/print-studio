@@ -28,7 +28,7 @@ pnpm dev
 
 启动后访问终端显示的地址，即可使用独立设计器。也可以直接打开[在线演练场](https://print-studio-docs.github.io/playground/index.html)体验。
 
-桌面客户端支持本地设计、系统打印队列及网页配对接入；网页通过 `@printstack/print-client` 获取连接状态、配对和打印能力。启动、配对与限制见 [`apps/desktop/README.md`](apps/desktop/README.md)，网页集成见[通信 API](apps/desktop/api.md)。
+桌面客户端支持本地设计、系统打印队列及网页配对接入；网页通过 `@printstack/print-client` 获取连接状态、配对和打印能力。启动、配对与限制见[桌面客户端 README](apps/desktop/README.md)，网页集成见[网页开发指南](apps/desktop/README.md#网页开发指南)。
 
 ### 前后端业务示例
 

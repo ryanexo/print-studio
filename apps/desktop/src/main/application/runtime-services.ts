@@ -62,8 +62,12 @@ export interface ClientServices {
 /** 由 Bootstrap 提供的应用路径、版本、开发来源与退出入口。 */
 export interface RuntimeEnvironment {
   developmentOrigin?: string
+  /** Windows 便携启动器的原始 exe 路径。 */
+  portableExecutable?: string
   requestQuit(): void
   root: string
+  /** 设置库、信任库和任务存储所在目录。 */
+  storageDirectory: string
   userData: string
   version: string
 }

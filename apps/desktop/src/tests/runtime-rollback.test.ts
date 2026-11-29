@@ -192,6 +192,7 @@ describe('client runtime cleanup', () => {
       const runtime = createClientRuntime({
         requestQuit: vi.fn(),
         root: userData,
+        storageDirectory: userData,
         userData,
         version: '0.1.0',
       })
@@ -258,6 +259,7 @@ describe('client runtime cleanup', () => {
       const runtime = createClientRuntime({
         requestQuit: vi.fn(),
         root: userData,
+        storageDirectory: userData,
         userData,
         version: '0.1.0',
       })
