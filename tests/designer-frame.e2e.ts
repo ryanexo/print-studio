@@ -118,9 +118,7 @@ for (const mode of ['iframe', 'standalone'] as const) {
           }
           window.addEventListener('DOMContentLoaded', async () => {
             const path =
-              entry === 'source'
-                ? '/@sdk/index.ts'
-                : '/dist/print-studio/index.js'
+              entry === 'source' ? '/@sdk/index.ts' : '/@sdk-release/index.js'
             const { attachDesigner } = await import(path)
             const container = document.querySelector<HTMLElement>('#preview')
             if (!container) {
@@ -173,7 +171,7 @@ test('keeps custom BEM prefixes and TDesign styles in concurrent views and previ
 }) => {
   await page.goto('/tests/standalone-print-preview.html')
   const result = await page.evaluate(async () => {
-    const { createDesigner } = await import('/dist/print-studio/index.js')
+    const { createDesigner } = await import('/@sdk-release/index.js')
     const configurations = [
       { prefix: 'ps', viewPrefix: undefined },
       { prefix: 'ps2', viewPrefix: undefined },
@@ -1345,10 +1343,13 @@ test('standalone preview cleans up on abort, timeout, render failure and disposa
   const results = await page.evaluate(async () => {
     const { createDesigner } = await import('/@sdk/create-designer.ts')
     const { createPage } = await import('/@sdk/core/document-model.ts')
-    await import('/@sdk/designer/mount-print-preview.ts')
     const results: { failed: boolean; mode: string; remaining: number }[] = []
     for (const mode of ['abort', 'timeout', 'failure', 'dispose']) {
       const controller = new AbortController()
+      let markRendering: () => void = () => {}
+      const rendering = new Promise<void>((resolve) => {
+        markRendering = resolve
+      })
       const studio = createDesigner({
         initialDocument: {
           name: 'Loading',
@@ -1360,6 +1361,7 @@ test('standalone preview cleans up on abort, timeout, render failure and disposa
             id: 'html',
             label: 'Test parser',
             parse: async () => {
+              markRendering()
               if (mode === 'failure') {
                 throw new Error('Expected preview failure')
               }
@@ -1371,18 +1373,23 @@ test('standalone preview cleans up on abort, timeout, render failure and disposa
       const result = studio
         .preview(
           {},
-          { mode: 'designer', signal: controller.signal, timeoutMs: 200 },
+          {
+            mode: 'designer',
+            signal: controller.signal,
+            timeoutMs: mode === 'timeout' ? 200 : 15_000,
+          },
         )
         .then(
           () => false,
           () => true,
         )
       if (mode === 'abort' || mode === 'dispose') {
-        while (!document.querySelector('[data-print-studio-preview]')) {
-          await new Promise<void>((resolve) =>
-            requestAnimationFrame(() => resolve()),
-          )
-        }
+        await Promise.race([
+          rendering,
+          result.then(() => {
+            throw new Error(`Preview ended before rendering in ${mode} case`)
+          }),
+        ])
         if (mode === 'abort') {
           controller.abort()
         } else {
@@ -1411,7 +1418,7 @@ test('standalone preview also works from the built library entry', async ({
 }) => {
   await page.goto('/tests/standalone-print-preview.html')
   const result = await page.evaluate(async () => {
-    const { createDesigner } = await import('/dist/print-studio/index.js')
+    const { createDesigner } = await import('/@sdk-release/index.js')
     const studio = createDesigner({ storage: false })
     studio.document.create()
     studio.page.active.elements.clear()
@@ -1459,7 +1466,7 @@ test('shares global locale across concurrent designer frames and survives dispos
       createDesigner,
       registerLocaleMessages,
       setLocale,
-    } = await import('/dist/print-studio/index.js')
+    } = await import('/@sdk-release/index.js')
     let finish: (messages: {
       elements: { penElement: { tool: string } }
     }) => void = () => {}
@@ -1523,9 +1530,9 @@ test('embeds and renders a saved pen template with only built library entries', 
   await page.goto('/tests/standalone-print-preview.html')
   const result = await page.evaluate(async () => {
     const { configureAppI18n, createDesigner, setLocale } =
-      await import('/dist/print-studio/index.js')
+      await import('/@sdk-release/index.js')
     const { createPrinter, deserializeDocument } =
-      await import('/dist/print-studio/printer.js')
+      await import('/@sdk-release/printer.js')
     document.documentElement.lang = 'fr'
     configureAppI18n({
       loaders: [

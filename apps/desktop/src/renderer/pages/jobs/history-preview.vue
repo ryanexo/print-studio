@@ -37,23 +37,23 @@ onMounted(() => {
   if (!container) {
     return
   }
-  try {
-    dispose = attachPrintPreview({
-      container,
-      dialog: { draggable: false },
-      load: loadPreview,
-      name: props.title,
-      onClose: () => emit('close'),
-      onError: (cause) => console.error('Job preview failed', cause),
-      themeMode:
-        document.documentElement.getAttribute('theme-mode') === 'light'
-          ? 'light'
-          : 'dark',
-    })
-  } catch (cause) {
-    console.error('Could not open Print Studio preview', cause)
-    failed.value = true
-  }
+  dispose = attachPrintPreview({
+    container,
+    dialog: { draggable: false },
+    load: loadPreview,
+    name: props.title,
+    onClose: () => emit('close'),
+    onError(cause, phase) {
+      console.error('Job preview failed', cause)
+      if (phase === 'mount') {
+        failed.value = true
+      }
+    },
+    themeMode:
+      document.documentElement.getAttribute('theme-mode') === 'light'
+        ? 'light'
+        : 'dark',
+  })
 })
 onBeforeUnmount(() => dispose?.())
 </script>

@@ -127,8 +127,8 @@ export async function exportOrderPdf(template, orderNo) {
 | `pnpm dev` | 启动独立设计器开发服务 |
 | `pnpm desktop` / `pnpm desktop:dev` / `pnpm desktop:start` | 构建并启动桌面客户端，或启动已构建的客户端 |
 | `pnpm docs:dev` / `pnpm docs:preview` | 构建发布库后启动文档站；或预览已构建文档 |
-| `pnpm build` | 构建上述项目，产物归集到仓库根目录 `dist/` |
-| `pnpm web:build` / `pnpm print-studio:build` | 单独构建独立设计器（`dist/web`）或 Print Studio 发布产物（`dist/print-studio`） |
+| `pnpm build` | 构建上述项目；各包使用包内 `dist/`，应用和文档产物输出到仓库根目录 `dist/` |
+| `pnpm web:build` / `pnpm print-studio:build` | 单独构建独立设计器（`dist/web`）或 Print Studio 包内 `packages/print-studio/dist/` |
 | `pnpm desktop:build` / `pnpm desktop:dist` / `pnpm desktop:smoke` | 生成当前平台发行包（`dist/desktop-release`）或执行冒烟检查 |
 | `pnpm docs:build` | 构建文档站（`dist/docs`） |
 | `pnpm docs:playground` / `pnpm docs:designer` | 单独构建 `dist/docs/playground` 或 `dist/docs/designer` |
@@ -138,10 +138,10 @@ export async function exportOrderPdf(template, orderNo) {
 | `pnpm typecheck` | 检查项目、文档示例及测试脚本的类型 |
 | `pnpm lint` | 执行 oxlint 与 ESLint |
 | `pnpm format` / `pnpm format:check` | Prettier 格式化或检查 |
-| `pnpm protocol:build` / `pnpm protocol:pack` | 构建独立的 `@printstack/protocol` 发布目录 `dist/protocol`，或打包 `.tgz` 到 `dist/` |
+| `pnpm protocol:build` / `pnpm protocol:pack` | 构建 `@printstack/protocol` 至包内 `dist/`，或打包 `.tgz` 到根目录 `dist/` |
 | `pnpm protocol:publish:dry-run` / `pnpm protocol:publish` | 预检或独立发布 `@printstack/protocol` |
 | `pnpm bridge:pack` / `pnpm bridge:publish:dry-run` / `pnpm bridge:publish` | 打包、预检或发布 `@printstack/bridge` |
-| `pnpm print-studio:pack` / `pnpm print-studio:publish` / `pnpm print-studio:publish:dry-run` | 将 `dist/print-studio` 打包为 `dist/` 下的 `.tgz`，或正式发布／预检 Print Studio 发布包 |
+| `pnpm print-studio:pack` / `pnpm print-studio:publish` / `pnpm print-studio:publish:dry-run` | 将包含 `src/` 和 `dist/` 的 Print Studio 包打包为 `dist/` 下的 `.tgz`，或正式发布／预检 |
 
 ## 项目结构
 

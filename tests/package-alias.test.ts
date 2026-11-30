@@ -3,8 +3,8 @@ import { fileURLToPath } from 'node:url'
 import { createServer } from 'vite'
 import { describe, expect, it } from 'vitest'
 
-import { packageAliasPlugin } from '../scripts/package-alias'
-import { resolvePackageAlias } from '../scripts/package-alias-resolver'
+import { packageAliasPlugin } from '../vite-plugins/package-alias'
+import { resolvePackageAlias } from '../vite-plugins/package-alias-resolver'
 
 const workspaceRoot = fileURLToPath(new URL('../', import.meta.url))
 

@@ -14,7 +14,6 @@ import type {
 } from './components/dialogs/print-preview-source'
 
 import { getEditorViewClassPrefix } from './context/editor-view'
-import { createDesignerFrame } from './frame/host'
 
 /**
  * 单独挂载打印预览：以传入的文档快照渲染预览视图，
@@ -106,6 +105,8 @@ export function mountPrintPreview(
     try {
       handle = source.output?.track(preview) ?? preview
       signal.addEventListener('abort', close, { once: true })
+      signal.throwIfAborted()
+      const { createDesignerFrame } = await import('./frame/host')
       signal.throwIfAborted()
       container.append(host)
       await new Promise<void>((resolve, reject) => {

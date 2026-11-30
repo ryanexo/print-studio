@@ -177,6 +177,7 @@ describe('standalone print preview extension contracts', () => {
       onClose: vi.fn(),
       onError,
     })
+    await vi.dynamicImportSettled()
     const preview = getPreview()
     const defaultWrapper = mountPreviewDialog(preview.source)
     const wrapper = mountPreviewDialog(preview.source, preview.dialog)
@@ -208,6 +209,23 @@ describe('standalone print preview extension contracts', () => {
     }
   })
 
+  it('cancels the preview before its iframe has mounted', async () => {
+    const load = vi.fn()
+    const onError = vi.fn()
+    const dispose = attachPrintPreview({
+      container: document.body,
+      load,
+      name: 'Read-only preview',
+      onClose: vi.fn(),
+      onError,
+    })
+    dispose()
+    await vi.dynamicImportSettled()
+    expect(frames).toHaveLength(0)
+    expect(load).not.toHaveBeenCalled()
+    expect(onError).not.toHaveBeenCalled()
+  })
+
   it('cancels unfinished HTML loads when the host disposes the preview', async () => {
     const onError = vi.fn()
     const load = vi.fn((signal: AbortSignal) => {
@@ -224,6 +242,7 @@ describe('standalone print preview extension contracts', () => {
       onClose: vi.fn(),
       onError,
     })
+    await vi.dynamicImportSettled()
     const signal = load.mock.calls[0]?.[0]
     expect(signal?.aborted).toBe(false)
     dispose()
@@ -245,8 +264,9 @@ describe('standalone print preview extension contracts', () => {
       onError,
     })
     try {
+      await vi.dynamicImportSettled()
       await flushPromises()
-      expect(onError).toHaveBeenCalledExactlyOnceWith(error)
+      expect(onError).toHaveBeenCalledExactlyOnceWith(error, 'preview')
     } finally {
       dispose()
     }

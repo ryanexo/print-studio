@@ -18,7 +18,7 @@ export function designerWebAliases(sourceMode: boolean) {
             find: /^@printstack\/print-studio\/core$/,
             replacement: fileURLToPath(
               new URL(
-                '../../packages/print-studio/src/core/index.ts',
+                '../packages/print-studio/src/core/index.ts',
                 import.meta.url,
               ),
             ),
@@ -26,10 +26,7 @@ export function designerWebAliases(sourceMode: boolean) {
           {
             find: /^@printstack\/print-studio$/,
             replacement: fileURLToPath(
-              new URL(
-                '../../packages/print-studio/src/index.ts',
-                import.meta.url,
-              ),
+              new URL('../packages/print-studio/src/index.ts', import.meta.url),
             ),
           },
         ]
@@ -37,13 +34,13 @@ export function designerWebAliases(sourceMode: boolean) {
     {
       find: '/@sdk',
       replacement: fileURLToPath(
-        new URL('../../packages/print-studio/src', import.meta.url),
+        new URL('../packages/print-studio/src', import.meta.url),
       ),
     },
     {
-      find: '/dist/print-studio',
+      find: '/@sdk-release',
       replacement: fileURLToPath(
-        new URL('../../dist/print-studio', import.meta.url),
+        new URL('../packages/print-studio/dist', import.meta.url),
       ),
     },
   ]
