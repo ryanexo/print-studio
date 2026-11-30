@@ -3,6 +3,7 @@ import type { Ref } from 'vue'
 import { v7 as uuidv7 } from 'uuid'
 import { nextTick, onBeforeUnmount, watch } from 'vue'
 
+import type { createDialogManager } from '@/renderer/dialogs/dialog-manager'
 import type {
   DesktopDialogRequest,
   DesktopDialogResult,
@@ -11,7 +12,6 @@ import type {
 } from '@/shared/contracts'
 import type { InteractionDialogApi } from '@/shared/interaction'
 
-import type { createDialogManager } from '../../dialogs/dialog-manager'
 import type { WorkspaceFeedback, WorkspaceMessages } from './interaction'
 
 /** 处理一个宿主请求的对话框生命周期；请求被替换时撤回旧弹层。 */

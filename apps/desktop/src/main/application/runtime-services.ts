@@ -1,5 +1,5 @@
 import type { PrintLimits } from '@printstack/bridge'
-import type { ServiceLimits } from '@printstack/protocol'
+import type { ServerLimits } from '@printstack/protocol'
 import type { EventEmitter } from 'node:events'
 
 import type { createJobQueue, JobRetention } from '../core/queue'
@@ -29,7 +29,7 @@ import type { createPrinterSettings } from '../services/printer-settings'
 export interface ClientRuntimeOptions {
   limits?: {
     print?: Partial<PrintLimits>
-    service?: Partial<ServiceLimits>
+    service?: Partial<ServerLimits>
   }
   /** 终态任务的内容与记录保留策略。 */
   retention?: Partial<JobRetention>

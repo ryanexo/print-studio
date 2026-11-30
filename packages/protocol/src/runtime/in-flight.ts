@@ -16,7 +16,10 @@ export class InFlightRegistry<T> {
    *
    * @param max - 同时在途的条目上限；必须为正整数。
    */
-  constructor(readonly max: number) {}
+  constructor(readonly max: number) {
+    if (!Number.isSafeInteger(max) || max < 1)
+      throw new RangeError('Invalid in-flight capacity')
+  }
 
   /**
    * 注册在途条目。

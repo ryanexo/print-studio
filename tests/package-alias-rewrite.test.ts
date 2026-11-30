@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { mkdtemp, readFile, rm, rmdir, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -22,6 +22,10 @@ describe('package alias output', () => {
           "const load = () => import('@/value.js')",
           "import '@/side.js'",
           "import '@/.hidden.js'",
+          "export { other } from './other'",
+          "import './folder'",
+          "import './both'",
+          "import './folder/../value.js'",
           'const text = "import(\'@/untouched.js\')"',
           "// export { value } from '@/comment.js'",
         ].join('\n'),
@@ -32,26 +36,37 @@ describe('package alias output', () => {
           "export type Value = import('@/types').Value",
           "export { value } from '@/value.js'",
           "declare module '@/augment' {}",
+          "export type OnlyType = import('./types-only').OnlyType",
         ].join('\n'),
       )
+      await mkdir(join(directory, 'folder'))
+      await writeFile(join(directory, 'folder', 'index.js'), '')
+      await mkdir(join(directory, 'both'))
+      await writeFile(join(directory, 'both', 'index.js'), '')
+      await writeFile(join(directory, 'both.js'), '')
+      await mkdir(join(directory, 'types-only'))
+      await writeFile(join(directory, 'types-only', 'index.d.ts'), '')
 
       execFileSync(process.execPath, [script, directory])
 
       const output = await readFile(path, 'utf8')
       const types = await readFile(declaration, 'utf8')
-      expect(output).toContain("from './value.js'")
+      expect(output).toContain("from './other.js'")
       expect(output).toContain("import('./value.js')")
       expect(output).toContain("import './side.js'")
       expect(output).toContain("import './.hidden.js'")
+      expect(output).toContain("from './value.js'")
+      expect(output).toContain("import './folder/index.js'")
+      expect(output).toContain("import './both.js'")
+      expect(output).toContain("import './folder/../value.js'")
       expect(output).toContain("import('@/untouched.js')")
       expect(output).toContain("// export { value } from '@/comment.js'")
-      expect(types).toContain("import('./types')")
+      expect(types).toContain("import('./types.js')")
       expect(types).toContain("from './value.js'")
       expect(types).toContain("declare module './augment' {}")
+      expect(types).toContain("import('./types-only/index.js')")
     } finally {
-      await rm(path, { force: true })
-      await rm(declaration, { force: true })
-      await rmdir(directory)
+      await rm(directory, { force: true, recursive: true })
     }
   })
 })

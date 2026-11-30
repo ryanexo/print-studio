@@ -34,7 +34,9 @@ export function isOriginAllowed(
  * @param request - HTTP 升级请求。
  * @returns `Origin` 头原值；缺失时返回 `undefined`。
  */
-export function originOf(request: IncomingMessage): string | undefined {
+export function readRequestOrigin(
+  request: IncomingMessage,
+): string | undefined {
   const origin = request.headers.origin
   return typeof origin === 'string' ? origin : undefined
 }

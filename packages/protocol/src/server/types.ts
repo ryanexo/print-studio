@@ -1,4 +1,5 @@
-import type { ExtensionContract } from '../protocol/contract.ts'
+import type { ExtensionContract } from '../protocol/contract'
+import type { TransportCloseReason } from '../transport/types'
 
 /** 经宿主认证的主体。 */
 export interface Principal {
@@ -16,6 +17,16 @@ export interface SessionInfo {
   origin?: string
   /** 已认证主体；未认证时缺失。 */
   principal?: Principal
+}
+
+/** 宿主可操作的会话句柄，不暴露内部配额或分派机制。 */
+export interface ConnectionHandle {
+  /** 关闭连接并中止未完成请求。 */
+  close(reason?: TransportCloseReason): void
+  /** 向会话发送已协商且通过授权的事件。 */
+  emit(event: string, params: unknown): void
+  /** 获取会话信息的只读快照。 */
+  readonly session: Readonly<SessionInfo>
 }
 
 /** 宿主处理器的执行上下文。 */
@@ -37,7 +48,7 @@ export interface HandlerContext {
 /**
  * 扩展处理器集合；键必须与契约方法一一对应。
  *
- * 参数为契约校验后的数据，返回值经契约 `result` 校验后发送；
+ * 参数为 `params.decode` 的结果，返回值经 `result.encode` 编码后发送；
  * 处理器异常由服务端归一化为线上错误响应，不得携带内部细节。
  *
  * @example
@@ -60,9 +71,9 @@ export type ExtensionHandlers = Readonly<
 /** 已注册扩展：契约与宿主处理器的冻结绑定结果。 */
 export interface RegisteredExtension {
   /** 注册时冻结的扩展契约。 */
-  contract: ExtensionContract
+  readonly contract: Readonly<ExtensionContract>
   /** 与契约方法一一对应的宿主处理器。 */
-  handlers: ExtensionHandlers
+  readonly handlers: ExtensionHandlers
 }
 
 /**

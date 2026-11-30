@@ -2,13 +2,13 @@
 import { createDesigner } from '@printstack/print-studio'
 import { createPage } from '@printstack/print-studio/core'
 import { createPrinter } from '@printstack/print-studio/printer'
-import { createLoopbackPair, ProtocolServer } from '@printstack/protocol'
+import { createLoopbackPair, Server } from '@printstack/protocol'
 import { expect, expectTypeOf, it, vi } from 'vitest'
 
-import type { PrintJob } from '../src/contracts.js'
+import type { PrintJob } from '../src/contracts'
 
-import { createPrintClient, registerPrintClient } from '../src/index.js'
-import { createPrintPlugin, createPrintTarget } from '../src/studio.js'
+import { createPrintClient, registerPrintClient } from '../src/index'
+import { createPrintPlugin, createPrintTarget } from '../src/studio'
 
 it('routes the Studio command and headless printer without rendering a desktop template in the browser', async () => {
   const submitted = {
@@ -22,7 +22,7 @@ it('routes the Studio command and headless printer without rendering a desktop t
     warnings: [],
   } as const
   const submit = vi.fn(() => ({ ...submitted, warnings: [] }))
-  const server = new ProtocolServer({
+  const server = new Server({
     async authenticate() {
       return { id: 'principal' }
     },
@@ -38,7 +38,7 @@ it('routes the Studio command and headless printer without rendering a desktop t
   const pair = createLoopbackPair()
   const client = createPrintClient({
     async open() {
-      server.handleConnection(pair.server)
+      server.acceptConnection(pair.server)
       return pair.client
     },
     storage: null,

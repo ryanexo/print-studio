@@ -1,5 +1,6 @@
+import { existsSync } from 'node:fs'
 import { readdir, readFile, writeFile } from 'node:fs/promises'
-import { dirname, isAbsolute, relative, resolve, sep } from 'node:path'
+import { dirname, extname, isAbsolute, relative, resolve, sep } from 'node:path'
 import ts from 'typescript'
 
 const outputRoot = resolve(process.argv[2] ?? 'dist')
@@ -14,22 +15,46 @@ function rewriteAliases(path, text) {
   )
   const replacements = []
 
-  function replaceSpecifier(node) {
-    if (!node || !ts.isStringLiteralLike(node) || !node.text.startsWith('@/')) {
+  function replaceSpecifier(node, addExtension = true) {
+    if (!node || !ts.isStringLiteralLike(node)) {
       return
     }
-    const target = resolve(outputRoot, node.text.slice(2))
+    const isAlias = node.text.startsWith('@/')
+    if (
+      !isAlias &&
+      !node.text.startsWith('./') &&
+      !node.text.startsWith('../')
+    ) {
+      return
+    }
+    const target = isAlias
+      ? resolve(outputRoot, node.text.slice(2))
+      : resolve(dirname(path), node.text)
     const rootRelative = relative(outputRoot, target)
     if (
-      rootRelative === '..' ||
-      rootRelative.startsWith(`..${sep}`) ||
-      isAbsolute(rootRelative)
+      isAlias &&
+      (rootRelative === '..' ||
+        rootRelative.startsWith(`..${sep}`) ||
+        isAbsolute(rootRelative))
     ) {
       throw new Error(`Package alias escapes output root: ${node.text}`)
     }
+    if (!isAlias && (!addExtension || extname(node.text))) return
     let specifier = relative(dirname(path), target).replaceAll('\\', '/')
     if (!specifier.startsWith('./') && !specifier.startsWith('../')) {
       specifier = `./${specifier}`
+    }
+    if (addExtension && !extname(specifier)) {
+      const fileExists = ['.js', '.d.ts'].some((suffix) =>
+        existsSync(`${target}${suffix}`),
+      )
+      specifier +=
+        !fileExists &&
+        ['index.js', 'index.d.ts'].some((entry) =>
+          existsSync(resolve(target, entry)),
+        )
+          ? '/index.js'
+          : '.js'
     }
     replacements.push({
       end: node.end - 1,
@@ -56,7 +81,7 @@ function rewriteAliases(path, text) {
     } else if (ts.isExternalModuleReference(node)) {
       replaceSpecifier(node.expression)
     } else if (ts.isModuleDeclaration(node)) {
-      replaceSpecifier(node.name)
+      replaceSpecifier(node.name, false)
     }
     ts.forEachChild(node, visit)
   }

@@ -1,9 +1,9 @@
-import type { OpenTransport } from '@printstack/protocol'
+import type { TransportOpener } from '@printstack/protocol'
 
 import {
-  createWebSocketOpen,
-  DesktopClientError,
-  ProtocolClient,
+  Client,
+  ClientError,
+  createWebSocketOpener,
   ProtocolError,
 } from '@printstack/protocol'
 
@@ -14,7 +14,7 @@ import type {
   PrintJob,
   Submission,
   SubmitOptions,
-} from '../contracts.js'
+} from '../contracts'
 
 import {
   decodeSubmission,
@@ -23,7 +23,7 @@ import {
   MAX_DIRECT_BYTES,
   PRINT_CLIENT_PATH,
   printClientContract,
-} from '../contracts.js'
+} from '../contracts'
 
 export type {
   JobStatus,
@@ -33,9 +33,9 @@ export type {
   PrintJob,
   PrintSettings,
   SubmitOptions,
-} from '../contracts.js'
+} from '../contracts'
 
-/** 本机桌面服务的默认 v2 地址。 */
+/** 本机桌面服务的默认 连接地址。 */
 export const DEFAULT_URL = `ws://${DEFAULT_HOST}:${DEFAULT_PORT}${PRINT_CLIENT_PATH}`
 /** SDK 当前连接及授权状态。 */
 export type PrintClientState =
@@ -48,7 +48,9 @@ export type PrintClientState =
 /** 网页 SDK 配置。凭据按页面来源、地址和账号保存。 */
 export interface PrintClientOptions {
   account?: string
-  open?: OpenTransport
+  /** 本地每连接发送缓冲字节上限，由协议运行时执行。 */
+  maxSendBufferBytes?: number
+  open?: TransportOpener
   /** 不提供时使用浏览器 localStorage，不可用时仅保留在实例内。 */
   storage?: null | Pick<Storage, 'getItem' | 'removeItem' | 'setItem'>
   url?: string
@@ -74,7 +76,7 @@ function failure(error: unknown, key?: string): PrintClientError {
   let code = 'INTERNAL_ERROR'
   if (
     error instanceof ProtocolError ||
-    error instanceof DesktopClientError ||
+    error instanceof ClientError ||
     error instanceof PrintClientError
   ) {
     code = error.code
@@ -178,7 +180,7 @@ function delay(ms: number, signal: AbortSignal): Promise<void> {
 export function createPrintClient(options: PrintClientOptions = {}) {
   const url = options.url ?? DEFAULT_URL
   const account = options.account ?? 'Web Print'
-  const storageKey = `@printstack/print-client:${JSON.stringify([url, account])}`
+  const storageKey = `@printstack/bridge:${JSON.stringify([url, account])}`
   function withStorage<T>(
     operation: (storage: NonNullable<PrintClientOptions['storage']>) => T,
   ): T | undefined {
@@ -219,19 +221,21 @@ export function createPrintClient(options: PrintClientOptions = {}) {
   let retry: ReturnType<typeof setTimeout> | undefined
   let retryMs = 1000
   let lifetime = new AbortController()
-  const open = options.open ?? createWebSocketOpen(url)
-  const protocol = new ProtocolClient({
+  const open = options.open ?? createWebSocketOpener(url)
+  const protocol = new Client({
     extensions: [printClientContract],
+    maxSendBufferBytes: options.maxSendBufferBytes,
     async open(signal) {
       const transport = await open(signal)
       function closed() {
         queueMicrotask(() => {
-          if (state === 'ready' && protocol.currentState !== 'ready') {
+          if (state === 'ready' && protocol.state !== 'ready') {
             scheduleReconnect()
           }
         })
       }
       return {
+        bufferedBytes: () => transport.bufferedBytes(),
         close(reason) {
           transport.close(reason)
           closed()
@@ -272,7 +276,7 @@ export function createPrintClient(options: PrintClientOptions = {}) {
         new PrintClientError('CLOSED', 'Print client is disposed'),
       )
     }
-    if (state === 'ready' && protocol.currentState === 'ready') {
+    if (state === 'ready' && protocol.state === 'ready') {
       return Promise.resolve()
     }
     if (connection) {
@@ -286,7 +290,7 @@ export function createPrintClient(options: PrintClientOptions = {}) {
           signal.throwIfAborted()
           await protocol.connect()
           signal.throwIfAborted()
-          if (!protocol.capabilities[printClientContract.id]) {
+          if (!protocol.extensionVersions[printClientContract.id]) {
             throw new ProtocolError(
               'PROTOCOL_MISMATCH',
               'Desktop print extension was not negotiated',

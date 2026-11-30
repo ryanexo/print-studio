@@ -8,7 +8,7 @@
  *   setTimeout: (callback, ms) => scheduleVirtual(callback, ms),
  *   clearTimeout: (handle) => cancelVirtual(handle),
  * }
- * const client = new ProtocolClient({ open, timers })
+ * const client = new Client({ open, timers })
  * ```
  */
 export interface Timers {
@@ -43,7 +43,7 @@ export const defaultTimers: Timers = {
 /**
  * 可取消的单次定时器；到期执行回调，取消后不再执行。
  */
-export class Cancellable {
+export class CancelableTimer {
   private handle: unknown
 
   /**

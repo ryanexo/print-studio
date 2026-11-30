@@ -22,7 +22,7 @@ function createListener(config: ConnectionConfig) {
         connections: 0,
         pairing: null,
         trusts: [],
-        url: `ws://${config.host}:${config.port}/v2`,
+        url: `ws://${config.host}:${config.port}/v3`,
       }
     },
     revoke: vi.fn(),

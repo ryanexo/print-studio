@@ -1,6 +1,7 @@
-import type { ExtensionContract } from '../protocol/contract.ts'
+import type { ExtensionContract } from '../protocol/contract'
 
-import { isRecord } from '../protocol/decode.ts'
+import { jsonPayload } from '../protocol/contract'
+import { isRecord } from '../protocol/decode'
 
 /**
  * 最小提交契约参数；内容格式与选项语义由双方业务约定。
@@ -16,40 +17,40 @@ export interface PrintSubmitParams {
   printerId?: string
 }
 
-function object(value: unknown): Record<string, unknown> {
+function requireRecord(value: unknown): Record<string, unknown> {
   if (!isRecord(value)) throw new RangeError('Expected object')
   return value
 }
-function requiredId(value: unknown): Record<string, unknown> {
-  const data = object(value)
+function decodeIdParams(value: unknown): Record<string, unknown> {
+  const data = requireRecord(value)
   if (typeof data.id !== 'string' || data.id.length < 1 || data.id.length > 128)
     throw new RangeError('Invalid id')
   return data
 }
-function printersResult(value: unknown): Record<string, unknown> {
-  const data = object(value)
+function decodePrinterList(value: unknown): Record<string, unknown> {
+  const data = requireRecord(value)
   if (!Array.isArray(data.printers)) throw new RangeError('Invalid printers')
-  for (const printer of data.printers) requiredId(printer)
+  for (const printer of data.printers) decodeIdParams(printer)
   return data
 }
-function printerResult(value: unknown): Record<string, unknown> {
-  const data = object(value)
-  requiredId(data.printer)
+function decodePrinter(value: unknown): Record<string, unknown> {
+  const data = requireRecord(value)
+  decodeIdParams(data.printer)
   return data
 }
-function jobResult(value: unknown): Record<string, unknown> {
-  const data = object(value)
-  requiredId(data.job)
+function decodeJob(value: unknown): Record<string, unknown> {
+  const data = requireRecord(value)
+  decodeIdParams(data.job)
   return data
 }
-function jobsResult(value: unknown): Record<string, unknown> {
-  const data = object(value)
+function decodeJobList(value: unknown): Record<string, unknown> {
+  const data = requireRecord(value)
   if (!Array.isArray(data.jobs)) throw new RangeError('Invalid jobs')
-  for (const job of data.jobs) requiredId(job)
+  for (const job of data.jobs) decodeIdParams(job)
   return data
 }
-function changed(value: unknown): Record<string, unknown> {
-  const data = object(value)
+function decodeJobChange(value: unknown): Record<string, unknown> {
+  const data = requireRecord(value)
   if (
     typeof data.jobId !== 'string' ||
     data.jobId.length < 1 ||
@@ -58,9 +59,9 @@ function changed(value: unknown): Record<string, unknown> {
     throw new RangeError('Invalid job id')
   return data
 }
-function submit(value: unknown): PrintSubmitParams {
-  const v = object(value)
-  const content = object(v.content)
+function decodeSubmission(value: unknown): PrintSubmitParams {
+  const v = requireRecord(value)
+  const content = requireRecord(v.content)
   if (
     typeof content.type !== 'string' ||
     !content.type ||
@@ -95,8 +96,8 @@ export const printSubmitContract: ExtensionContract = {
   methods: {
     'print.jobs.submit': {
       access: 'authenticated',
-      params: submit,
-      result: object,
+      params: jsonPayload(decodeSubmission),
+      result: jsonPayload(requireRecord),
     },
   },
   version: 1,
@@ -119,7 +120,12 @@ export function createPrintContract(
 ): ExtensionContract {
   return {
     events: options.events
-      ? { 'print.jobs.changed': { access: 'authenticated', params: changed } }
+      ? {
+          'print.jobs.changed': {
+            access: 'authenticated',
+            params: jsonPayload(decodeJobChange),
+          },
+        }
       : {},
     id: 'print',
     methods: {
@@ -128,13 +134,13 @@ export function createPrintContract(
         ? {
             'print.printers.get': {
               access: 'authenticated' as const,
-              params: requiredId,
-              result: printerResult,
+              params: jsonPayload(decodeIdParams),
+              result: jsonPayload(decodePrinter),
             },
             'print.printers.list': {
               access: 'authenticated' as const,
-              params: object,
-              result: printersResult,
+              params: jsonPayload(requireRecord),
+              result: jsonPayload(decodePrinterList),
             },
           }
         : {}),
@@ -142,18 +148,18 @@ export function createPrintContract(
         ? {
             'print.jobs.cancel': {
               access: 'authenticated' as const,
-              params: requiredId,
-              result: jobResult,
+              params: jsonPayload(decodeIdParams),
+              result: jsonPayload(decodeJob),
             },
             'print.jobs.get': {
               access: 'authenticated' as const,
-              params: requiredId,
-              result: jobResult,
+              params: jsonPayload(decodeIdParams),
+              result: jsonPayload(decodeJob),
             },
             'print.jobs.list': {
               access: 'authenticated' as const,
-              params: object,
-              result: jobsResult,
+              params: jsonPayload(requireRecord),
+              result: jsonPayload(decodeJobList),
             },
           }
         : {}),

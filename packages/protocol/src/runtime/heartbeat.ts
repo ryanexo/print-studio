@@ -1,4 +1,4 @@
-import type { Timers } from './timers.ts'
+import type { Timers } from './timers'
 
 /**
  * 心跳探测配置。
@@ -15,9 +15,9 @@ export interface HeartbeatOptions {
  * 收到的任何帧（pong、请求、事件）都会确认当前探测。
  */
 export class HeartbeatMonitor {
-  private alive = true
-  private intervalHandle?: unknown
-  private timeoutHandle?: unknown
+  private deadlineTimer?: unknown
+  private monitoring = true
+  private probeTimer?: unknown
 
   /**
    * 创建心跳监视器；创建后即开始计时。
@@ -36,7 +36,7 @@ export class HeartbeatMonitor {
       ping(): void
     },
   ) {
-    this.scheduleInterval(
+    this.scheduleProbe(
       Math.ceil(options.intervalMs * (0.5 + Math.random() / 2)),
     )
   }
@@ -45,12 +45,12 @@ export class HeartbeatMonitor {
    * 通知收到对端帧；确认当前心跳探测。
    */
   onFrame(): void {
-    if (!this.alive) {
+    if (!this.monitoring) {
       return
     }
-    if (this.timeoutHandle !== undefined) {
-      this.timers.clearTimeout(this.timeoutHandle)
-      this.timeoutHandle = undefined
+    if (this.deadlineTimer !== undefined) {
+      this.timers.clearTimeout(this.deadlineTimer)
+      this.deadlineTimer = undefined
     }
   }
 
@@ -58,42 +58,42 @@ export class HeartbeatMonitor {
    * 停止心跳；此后不再发送 ping 或触发超时。
    */
   stop(): void {
-    this.alive = false
-    if (this.intervalHandle !== undefined) {
-      this.timers.clearTimeout(this.intervalHandle)
-      this.intervalHandle = undefined
+    this.monitoring = false
+    if (this.probeTimer !== undefined) {
+      this.timers.clearTimeout(this.probeTimer)
+      this.probeTimer = undefined
     }
-    if (this.timeoutHandle !== undefined) {
-      this.timers.clearTimeout(this.timeoutHandle)
-      this.timeoutHandle = undefined
+    if (this.deadlineTimer !== undefined) {
+      this.timers.clearTimeout(this.deadlineTimer)
+      this.deadlineTimer = undefined
     }
   }
 
-  private scheduleInterval(delay = this.options.intervalMs): void {
-    this.intervalHandle = this.timers.setTimeout(() => {
-      if (!this.alive) {
-        return
-      }
-      if (this.timeoutHandle === undefined) {
-        this.scheduleTimeout()
-      }
-      this.hooks.ping()
-      if (this.alive) {
-        this.scheduleInterval()
-      }
-    }, delay)
-  }
-
-  private scheduleTimeout(): void {
-    if (this.timeoutHandle !== undefined) {
-      this.timers.clearTimeout(this.timeoutHandle)
+  private scheduleDeadline(): void {
+    if (this.deadlineTimer !== undefined) {
+      this.timers.clearTimeout(this.deadlineTimer)
     }
-    this.timeoutHandle = this.timers.setTimeout(() => {
-      if (!this.alive) {
+    this.deadlineTimer = this.timers.setTimeout(() => {
+      if (!this.monitoring) {
         return
       }
       this.stop()
       this.hooks.onTimeout()
     }, this.options.timeoutMs)
+  }
+
+  private scheduleProbe(delay = this.options.intervalMs): void {
+    this.probeTimer = this.timers.setTimeout(() => {
+      if (!this.monitoring) {
+        return
+      }
+      if (this.deadlineTimer === undefined) {
+        this.scheduleDeadline()
+      }
+      this.hooks.ping()
+      if (this.monitoring) {
+        this.scheduleProbe()
+      }
+    }, delay)
   }
 }

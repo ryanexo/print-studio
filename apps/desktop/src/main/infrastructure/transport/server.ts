@@ -1,4 +1,4 @@
-import type { HandlerContext, ServiceLimits } from '@printstack/protocol'
+import type { HandlerContext, ServerLimits } from '@printstack/protocol'
 
 import {
   decodeCredential,
@@ -6,14 +6,15 @@ import {
   PRINT_CLIENT_PATH,
   registerPrintClient,
 } from '@printstack/bridge'
-import { ProtocolError, ProtocolServer } from '@printstack/protocol'
-import { createConnectionServer as bindWebSocket } from '@printstack/protocol/node'
+import { ProtocolError, Server } from '@printstack/protocol'
+import { createWebSocketServer } from '@printstack/protocol/node'
 import stringify from 'fast-json-stable-stringify'
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { createServer as createHttpServer } from 'node:http'
 import { createServer as createHttpsServer } from 'node:https'
 
+import type { createJobQueue } from '@/main/core/queue'
 import type {
   ConnectionConfig,
   PairingCodeInfo,
@@ -21,23 +22,21 @@ import type {
   ServerInfo,
 } from '@/shared/contracts'
 
+import { parseConnectionConfig } from '@/main/core/config'
+import { previewPrinter } from '@/main/core/printers'
+import { PrintQueueError } from '@/main/core/queue'
 import { parseOrigin } from '@/shared/connection-validation'
 
-import type { createJobQueue } from '../../core/queue'
 import type { TrustRecord, TrustStore } from '../storage/trust'
 
-import { parseConnectionConfig } from '../../core/config'
-import { previewPrinter } from '../../core/printers'
-import { PrintQueueError } from '../../core/queue'
-
-/** 连接桌面审批、信任存储和打印队列与 v2 服务。 */
+/** 连接桌面审批、信任存储和打印队列与 协议服务。 */
 export async function createConnectionServer(options: {
   approve: (
     request: { account: string; origin: string },
     signal: AbortSignal,
   ) => Promise<boolean>
   config: ConnectionConfig
-  limits?: Partial<ServiceLimits>
+  limits?: Partial<ServerLimits>
   log?: (message: string) => void
   /** 一次性配对码服务；提供后网页可用 `client.pair` 的 `code` 完成预校验。 */
   pairingCode?: {
@@ -78,7 +77,7 @@ export async function createConnectionServer(options: {
     options.log?.('通信错误：' + String(error))
     console.error(error)
   }
-  const protocol = new ProtocolServer({
+  const protocol = new Server({
     async authenticate(value, { origin }) {
       const { token } = decodeCredential(value)
       const trust = origin && options.trust.authenticate(origin, token)
@@ -241,7 +240,7 @@ export async function createConnectionServer(options: {
     response.writeHead(404, { 'Cache-Control': 'no-store' })
     response.end()
   })
-  const listener = bindWebSocket(protocol, {
+  const listener = createWebSocketServer(protocol, {
     allowedOrigins(origin) {
       try {
         const normalized = parseOrigin(origin)
@@ -251,8 +250,8 @@ export async function createConnectionServer(options: {
       }
     },
     authority,
+    httpServer: http,
     path: PRINT_CLIENT_PATH,
-    server: http,
   })
   try {
     await new Promise<void>((resolve, reject) => {
@@ -292,7 +291,7 @@ export async function createConnectionServer(options: {
     info(): ServerInfo {
       return {
         config: structuredClone(config),
-        connections: protocol.authenticatedConnections,
+        connections: protocol.authenticatedConnectionCount,
         pairing: options.pairingCode?.current() ?? null,
         trusts: options.trust.list(),
         url,

@@ -1,4 +1,4 @@
-# AGENTS.md — Print Protocol v2 开发入口
+# AGENTS.md — Print Protocol v3 开发入口
 
 本文件适用于 `packages/protocol`；通用约束见根目录 AGENTS.md。
 

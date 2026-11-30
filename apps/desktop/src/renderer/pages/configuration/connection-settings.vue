@@ -3,6 +3,7 @@ import { Input as TInput } from 'tdesign-vue-next'
 import { v7 as uuidv7 } from 'uuid'
 import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue'
 
+import type { useDesktopWorkspace } from '@/renderer/composables/use-desktop-workspace'
 import type { ConnectionConfig } from '@/shared/contracts'
 
 import {
@@ -19,12 +20,9 @@ import {
   vInputAttributes,
 } from '@/renderer/components/control-accessibility'
 import { trans } from '@/renderer/locales/runtime'
+import { useInteraction } from '@/renderer/services/interaction'
+import { isAllowedOrigin } from '@/renderer/utils/connection-draft'
 import { requiresTls } from '@/shared/connection-validation'
-
-import type { useDesktopWorkspace } from '../../composables/use-desktop-workspace'
-
-import { useInteraction } from '../../services/interaction'
-import { isAllowedOrigin } from '../../utils/connection-draft'
 
 /** 编辑连接配置并展示当前生效的监听状态。 */
 const props = defineProps<{

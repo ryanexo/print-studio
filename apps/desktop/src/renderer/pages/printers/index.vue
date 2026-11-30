@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 
+import type { useDesktopWorkspace } from '@/renderer/composables/use-desktop-workspace'
+
 import {
   ButtonGroup,
   ClientBadge,
@@ -12,8 +14,6 @@ import ClientIcon from '@/renderer/components/client-icon.vue'
 import { printDeviceCapabilities } from '@/renderer/components/printing/print-parameters'
 import { trans } from '@/renderer/locales/runtime'
 import { printerState } from '@/renderer/services/job-console'
-
-import type { useDesktopWorkspace } from '../../composables/use-desktop-workspace'
 
 const props = defineProps<{
   workspace: Pick<

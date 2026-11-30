@@ -1,18 +1,18 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { isPrinterName, isSilentPrinterPolicy } from '@/shared/preferences'
-
 import type {
   SettingsRepository,
   SettingsStore,
   StoredPrinterSettings,
-} from '../../core/settings'
+} from '@/main/core/settings'
 
 import {
   DEFAULT_CONNECTION_CONFIG,
   parseConnectionConfig,
-} from '../../core/config'
+} from '@/main/core/config'
+import { isPrinterName, isSilentPrinterPolicy } from '@/shared/preferences'
+
 import { storageNames } from './data-layout'
 import { openDatabase } from './database'
 import { parseStoredPreferences } from './preferences'

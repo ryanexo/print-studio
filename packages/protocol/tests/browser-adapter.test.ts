@@ -1,7 +1,7 @@
 import { getEventListeners } from 'node:events'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { createWebSocketOpen } from '../src/adapters/browser/websocket.ts'
+import { createWebSocketOpener } from '../src/adapters/browser/websocket'
 
 function openSocket() {
   const close = vi.fn()
@@ -22,8 +22,7 @@ function openSocket() {
   }
   vi.stubGlobal('WebSocket', Socket)
   const controller = new AbortController()
-  const opening = createWebSocketOpen('ws://localhost', {
-    maxSendBufferBytes: 5,
+  const opening = createWebSocketOpener('ws://localhost', {
     timeoutMs: 10,
   })(controller.signal)
   return { close, controller, opening, socket }
@@ -65,7 +64,19 @@ describe('browser WebSocket lifecycle', () => {
     })
   })
 
-  it.each(['local', 'remote', 'abort', 'buffer'])(
+  it('reports the current socket buffer without applying an adapter budget', async () => {
+    const { opening, socket } = openSocket()
+    socket.onopen?.()
+    const transport = await opening
+    expect(transport.bufferedBytes()).toBe(0)
+    socket.bufferedAmount = 123
+    expect(transport.bufferedBytes()).toBe(123)
+    transport.send('中🙂')
+    expect(socket.send).toHaveBeenCalledExactlyOnceWith('中🙂')
+    transport.close()
+  })
+
+  it.each(['local', 'remote', 'abort'])(
     'releases an open connection on %s close',
     async (end) => {
       const { controller, opening, socket } = openSocket()
@@ -76,15 +87,6 @@ describe('browser WebSocket lifecycle', () => {
       if (end === 'local') transport.close()
       if (end === 'remote') socket.onclose?.({ code: 1000, reason: '' })
       if (end === 'abort') controller.abort()
-      if (end === 'buffer') {
-        socket.bufferedAmount = 2
-        transport.send('中')
-        expect(() => transport.send('🙂')).toThrow('send buffer limit')
-        expect(close).toHaveBeenCalledWith({
-          kind: 'policy',
-          message: 'send buffer limit',
-        })
-      }
       expect(getEventListeners(controller.signal, 'abort')).toHaveLength(0)
       controller.abort()
       transport.close()

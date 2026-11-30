@@ -10,7 +10,7 @@ npm install @printstack/bridge
 
 `@printstack/bridge` 和 `@printstack/protocol` 是分别发布的 npm 包。协议包是客户端的依赖，安装客户端时由包管理器自动安装；一般使用打印 SDK 无需直接引入协议包。使用 Studio 插件时还需安装 `@printstack/print-studio`。
 
-在运行网页的电脑上启动 Print Studio 桌面客户端。默认连接地址为 `ws://127.0.0.1:17890/v2`；首次连接时按照桌面提示授权。桌面启用配对码模式时，先在桌面「连接与配对」生成一次性配对码，参见[连接与配对](#连接与配对)。
+在运行网页的电脑上启动 Print Studio 桌面客户端。默认连接地址为 `ws://127.0.0.1:17890/v3`；首次连接时按照桌面提示授权。桌面启用配对码模式时，先在桌面「连接与配对」生成一次性配对码，参见[连接与配对](#连接与配对)。
 
 ## 快速开始
 
@@ -115,7 +115,7 @@ import { createPrintClient, PrintClientError } from '@printstack/bridge'
 
 const client = createPrintClient({
   account: '订单工作台',
-  // url: 'ws://127.0.0.1:17890/v2',
+  // url: 'ws://127.0.0.1:17890/v3',
   // storage: null, // 凭据只保存在实例内
 })
 
@@ -183,9 +183,10 @@ createPrintClient(options?: PrintClientOptions): PrintClient
 | 参数 | 类型 | 说明 |
 | --- | --- | --- |
 | `account` | `string` | 授权账号名称，默认 `Web Print`。 |
-| `url` | `string` | 桌面服务 WebSocket 地址，默认 `ws://127.0.0.1:17890/v2`。 |
+| `url` | `string` | 桌面服务 WebSocket 地址，默认 `ws://127.0.0.1:17890/v3`。 |
 | `storage` | `Pick<Storage, 'getItem' \| 'setItem' \| 'removeItem'> \| null` | 自定义凭据存储；省略使用 `localStorage`，`null` 仅在实例内保存。 |
-| `open` | `OpenTransport` | 自定义协议传输连接，类型由 `@printstack/protocol` 提供。 |
+| `open` | `TransportOpener` | 自定义协议传输连接，返回的 `TextTransport` 须实现 `bufferedBytes()`。 |
+| `maxSendBufferBytes` | `number` | 本地每连接发送缓冲上限，默认 10 MiB；超限时协议运行时关闭连接。 |
 
 ### 客户端方法
 
@@ -294,5 +295,7 @@ console.log(job.id)
 ## 契约与发布
 
 根入口提供网页 SDK、跨端打印类型与校验、`printClientContract` 和宿主注册函数 `registerPrintClient`。从 `@printstack/bridge/studio` 导入 `createPrintPlugin` 和 `createPrintTarget` 接入 Studio。
+
+直接使用 `printClientContract` 时，方法的 `params` 和 `result` 是协议负载编解码器：发送端使用 `encode`，接收端使用 `decode`。网页 SDK 和 `registerPrintClient` 已封装这一步。
 
 在仓库根目录运行 `pnpm bridge:build` 构建，`pnpm bridge:pack` 打包，`pnpm bridge:publish:dry-run` 预检，或 `pnpm bridge:publish` 发布到 npm。协议包单独构建和发布；发布客户端前应确保其依赖版本可从目标 npm registry 获取。

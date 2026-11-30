@@ -1,4 +1,4 @@
-import type { ResponseError } from './envelope.ts'
+import type { ResponseError } from './envelope'
 
 /**
  * 核心线上错误码。

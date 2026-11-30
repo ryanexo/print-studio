@@ -3,9 +3,9 @@ import { useRoute } from 'vue-router'
 
 import type { DesktopApi } from '@/shared/contracts'
 
-import type { WorkspaceFeedback } from './interaction'
+import { readDiagnosticFilters } from '@/renderer/utils/diagnostic-view'
 
-import { readDiagnosticFilters } from '../../utils/diagnostic-view'
+import type { WorkspaceFeedback } from './interaction'
 
 /** 管理诊断日志快照及依赖日志目录的宿主操作。 */
 export function useWorkspaceLogs(

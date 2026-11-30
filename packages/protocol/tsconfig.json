@@ -3,9 +3,6 @@
   "compilerOptions": {
     "allowImportingTsExtensions": false,
     "declaration": true,
-    "rewriteRelativeImportExtensions": true,
-    "module": "NodeNext",
-    "moduleResolution": "NodeNext",
     "noEmit": false,
     "outDir": "dist",
     "paths": { "@/*": ["./src/*"] },

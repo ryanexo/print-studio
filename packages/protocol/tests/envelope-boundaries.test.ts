@@ -2,16 +2,16 @@ import { describe, expect, it } from 'vitest'
 
 import {
   cancelRequestFrame,
-  classifyMessage,
+  classifyFrame,
   parseControl,
   parseEvent,
   parseRequest,
   parseResponse,
   pingFrame,
   pongFrame,
-  requestId,
-} from '../src/protocol/envelope.ts'
-import { ProtocolError } from '../src/protocol/errors.ts'
+  readCorrelationId,
+} from '../src/protocol/envelope'
+import { ProtocolError } from '../src/protocol/errors'
 
 describe('request envelope boundaries', () => {
   it('accepts boundary lengths and arbitrary params values', () => {
@@ -59,15 +59,15 @@ describe('request envelope boundaries', () => {
     ['id at 129 characters', 'x'.repeat(129), undefined],
     ['missing id', undefined, undefined],
     ['empty id', '', undefined],
-  ])('extracts requestId for %s', (_label, id, expected) => {
-    expect(requestId({ id })).toEqual(expected)
+  ])('extracts readCorrelationId for %s', (_label, id, expected) => {
+    expect(readCorrelationId({ id })).toEqual(expected)
   })
 
-  it('returns undefined requestId for invalid carriers', () => {
-    expect(requestId(null)).toBeUndefined()
-    expect(requestId([])).toBeUndefined()
-    expect(requestId({ id: 1 })).toBeUndefined()
-    expect(requestId({})).toBeUndefined()
+  it('returns undefined readCorrelationId for invalid carriers', () => {
+    expect(readCorrelationId(null)).toBeUndefined()
+    expect(readCorrelationId([])).toBeUndefined()
+    expect(readCorrelationId({ id: 1 })).toBeUndefined()
+    expect(readCorrelationId({})).toBeUndefined()
   })
 })
 
@@ -203,7 +203,7 @@ describe('control envelope boundaries', () => {
 describe('message classification precedence', () => {
   it('classifies control frames before responses', () => {
     expect(
-      classifyMessage({ ctl: 'ping', id: 'x', ok: true, result: 1 }),
+      classifyFrame({ ctl: 'ping', id: 'x', ok: true, result: 1 }),
     ).toEqual({
       frame: { ctl: 'ping' },
       kind: 'control',
@@ -212,7 +212,7 @@ describe('message classification precedence', () => {
 
   it('classifies responses before requests', () => {
     expect(
-      classifyMessage({
+      classifyFrame({
         error: { code: 'E', message: 'm' },
         id: 'x',
         method: 'm',
@@ -227,38 +227,38 @@ describe('message classification precedence', () => {
 
   it('classifies requests before events', () => {
     expect(
-      classifyMessage({ event: 'e', id: 'x', method: 'm', params: {} }),
+      classifyFrame({ event: 'e', id: 'x', method: 'm', params: {} }),
     ).toEqual({ frame: { id: 'x', method: 'm', params: {} }, kind: 'request' })
   })
 
   it('does not fall through when the higher-priority branch fails', () => {
     // 非法 ctl 遮蔽合法响应
     expect(
-      classifyMessage({ ctl: 'bogus', id: 'x', ok: true, result: 1 }),
+      classifyFrame({ ctl: 'bogus', id: 'x', ok: true, result: 1 }),
     ).toEqual({
       kind: 'unknown',
     })
     // 缺少 result 的响应遮蔽合法请求
     expect(
-      classifyMessage({ id: 'x', method: 'm', ok: true, params: {} }),
+      classifyFrame({ id: 'x', method: 'm', ok: true, params: {} }),
     ).toEqual({
       kind: 'unknown',
     })
     // 缺少 id 的取消帧遮蔽合法事件
     expect(
-      classifyMessage({ ctl: 'cancel-req', event: 'e', params: {} }),
+      classifyFrame({ ctl: 'cancel-req', event: 'e', params: {} }),
     ).toEqual({
       kind: 'unknown',
     })
     // 空 method 遮蔽合法事件
     expect(
-      classifyMessage({ event: 'e', id: 'x', method: '', params: {} }),
+      classifyFrame({ event: 'e', id: 'x', method: '', params: {} }),
     ).toEqual({
       kind: 'unknown',
     })
     // 缺少 error 体的失败响应遮蔽合法事件
     expect(
-      classifyMessage({
+      classifyFrame({
         error: {},
         event: 'e',
         id: 'x',
@@ -271,20 +271,20 @@ describe('message classification precedence', () => {
   })
 
   it('classifies well-formed frames of each kind', () => {
-    expect(classifyMessage({ id: 'x', method: 'm', params: 1 })).toEqual({
+    expect(classifyFrame({ id: 'x', method: 'm', params: 1 })).toEqual({
       frame: { id: 'x', method: 'm', params: 1 },
       kind: 'request',
     })
-    expect(classifyMessage({ event: 'e', params: 1 })).toEqual({
+    expect(classifyFrame({ event: 'e', params: 1 })).toEqual({
       frame: { event: 'e', params: 1 },
       kind: 'event',
     })
-    expect(classifyMessage({ ctl: 'cancel-req', id: 'x' })).toEqual({
+    expect(classifyFrame({ ctl: 'cancel-req', id: 'x' })).toEqual({
       frame: { ctl: 'cancel-req', id: 'x' },
       kind: 'control',
     })
     expect(
-      classifyMessage({ id: 'x'.repeat(128), method: 'm', params: null }).kind,
+      classifyFrame({ id: 'x'.repeat(128), method: 'm', params: null }).kind,
     ).toBe('request')
   })
 
@@ -302,6 +302,6 @@ describe('message classification precedence', () => {
     ['request id over limit', { id: 'x'.repeat(129), method: 'm', params: {} }],
     ['cancel-req without id', { ctl: 'cancel-req' }],
   ])('treats %s as unknown', (_label, frame) => {
-    expect(classifyMessage(frame)).toEqual({ kind: 'unknown' })
+    expect(classifyFrame(frame)).toEqual({ kind: 'unknown' })
   })
 })

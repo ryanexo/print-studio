@@ -1,12 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { ProtocolClient } from '../src/client/runtime.ts'
-import { SendWindow } from '../src/client/window.ts'
-import { classifyMessage } from '../src/protocol/envelope.ts'
-import { defaultTimers } from '../src/runtime/timers.ts'
-import { ProtocolServer } from '../src/server/service.ts'
-import { createLoopbackPair } from '../src/transport/loopback.ts'
-import { exceedsByteLimit } from '../src/transport/utf8.ts'
+import { Client } from '../src/client/client'
+import { SendWindow } from '../src/client/send-window'
+import { classifyFrame } from '../src/protocol/envelope'
+import { defaultTimers } from '../src/runtime/timers'
+import { Server } from '../src/server/server'
+import { createLoopbackPair } from '../src/transport/loopback'
+import { exceedsByteLimit } from '../src/transport/utf8'
 
 afterEach(() => {
   vi.useRealTimers()
@@ -15,7 +15,7 @@ afterEach(() => {
 describe('runtime boundaries', () => {
   it('closes a silent peer after its heartbeat probe expires', async () => {
     vi.useFakeTimers()
-    const server = new ProtocolServer({
+    const server = new Server({
       allowUnauthenticated: true,
       heartbeat: { intervalMs: 20, timeoutMs: 30 },
     })
@@ -23,7 +23,7 @@ describe('runtime boundaries', () => {
     const close = vi.fn()
     const message = vi.fn()
     pair.client.subscribe({ close, message })
-    server.handleConnection(pair.server)
+    server.acceptConnection(pair.server)
     await vi.advanceTimersToNextTimerAsync()
     expect(message).toHaveBeenCalledWith(JSON.stringify({ ctl: 'ping' }))
     await vi.advanceTimersByTimeAsync(29)
@@ -55,20 +55,20 @@ describe('runtime boundaries', () => {
                 extensions: {},
                 heartbeat: { intervalMs: 100, timeoutMs: 10 },
                 limits: { maxInFlightRequests: 1, maxMessageBytes: 1024 },
-                protocol: 2,
+                protocol: 3,
               },
             }),
           )
       },
     })
-    const client = new ProtocolClient({ open: async () => pair.client })
+    const client = new Client({ open: async () => pair.client })
     await client.connect()
     await vi.advanceTimersByTimeAsync(50)
     pair.server.send('{"ctl":"ping"}')
     await vi.advanceTimersByTimeAsync(5109)
-    expect(client.currentState).toBe('ready')
+    expect(client.state).toBe('ready')
     await vi.advanceTimersByTimeAsync(1)
-    expect(client.currentState).toBe('closed')
+    expect(client.state).toBe('closed')
     expect(close).toHaveBeenCalledWith({
       kind: 'policy',
       message: 'heartbeat timeout',
@@ -79,7 +79,7 @@ describe('runtime boundaries', () => {
     vi.useFakeTimers()
     vi.setSystemTime(0)
     const attempts: number[] = []
-    const client = new ProtocolClient({
+    const client = new Client({
       autoReconnect: true,
       maxReconnectDelayMs: 12,
       open: async () => {
@@ -120,17 +120,17 @@ describe('runtime boundaries', () => {
 
   it('enforces the negotiated inbound UTF-8 byte limit', async () => {
     const pair = createLoopbackPair()
-    const server = new ProtocolServer({
+    const server = new Server({
       allowUnauthenticated: true,
       limits: { maxMessageBytes: 512 },
     })
-    server.handleConnection(pair.server)
-    const client = new ProtocolClient({ open: async () => pair.client })
+    server.acceptConnection(pair.server)
+    const client = new Client({ open: async () => pair.client })
     await client.connect()
     pair.server.send(JSON.stringify('中'.repeat(170)))
-    expect(client.currentState).toBe('ready')
+    expect(client.state).toBe('ready')
     pair.server.send(JSON.stringify('中'.repeat(171)))
-    expect(client.currentState).toBe('closed')
+    expect(client.state).toBe('closed')
     expect(server.connectionCount).toBe(0)
   })
 
@@ -151,6 +151,6 @@ describe('runtime boundaries', () => {
     { method: 'x' },
     { event: '' },
   ])('ignores malformed envelopes: %j', (frame) => {
-    expect(classifyMessage(frame)).toEqual({ kind: 'unknown' })
+    expect(classifyFrame(frame)).toEqual({ kind: 'unknown' })
   })
 })

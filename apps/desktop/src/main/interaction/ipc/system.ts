@@ -1,7 +1,8 @@
 import { shell } from 'electron'
 
-import type { createDiagnosticLog } from '../../infrastructure/diagnostics/log'
-import type { createClientDataActions } from '../../services/client-data'
+import type { createDiagnosticLog } from '@/main/infrastructure/diagnostics/log'
+import type { createClientDataActions } from '@/main/services/client-data'
+
 import type { createDesktopWindow } from '../desktop-window'
 import type { DesktopIpcScope } from '../ipc-manager'
 import type { createNotificationManager } from '../notification-manager'

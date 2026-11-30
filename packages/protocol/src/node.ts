@@ -1,6 +1,6 @@
-export { isOriginAllowed } from './adapters/node/origin.ts'
-export { createConnectionServer } from './adapters/node/server.ts'
+export { isOriginAllowed } from './adapters/node/origin'
+export { createWebSocketServer } from './adapters/node/websocket-server'
 export type {
-  ConnectionServer,
-  ConnectionServerOptions,
-} from './adapters/node/server.ts'
+  WebSocketServerHandle,
+  WebSocketServerOptions,
+} from './adapters/node/websocket-server'

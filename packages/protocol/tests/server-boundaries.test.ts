@@ -1,18 +1,18 @@
 import { setImmediate as nextTurn } from 'node:timers/promises'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import type { ExtensionContract } from '../src/protocol/contract.ts'
-import type { Timers } from '../src/runtime/timers.ts'
-import type { ProtocolServerOptions } from '../src/server/service.ts'
-import type { ExtensionHandlers, Principal } from '../src/server/types.ts'
-import type { TransportClose } from '../src/transport/types.ts'
+import type { ExtensionContract } from '../src/protocol/contract'
+import type { Timers } from '../src/runtime/timers'
+import type { ServerOptions } from '../src/server/server'
+import type { ExtensionHandlers, Principal } from '../src/server/types'
+import type { TransportCloseReason } from '../src/transport/types'
 
-import { unknownValue } from '../src/protocol/contract.ts'
-import { isRecord } from '../src/protocol/decode.ts'
-import { ProtocolError } from '../src/protocol/errors.ts'
-import { ProtocolServer } from '../src/server/service.ts'
-import { createLoopbackPair } from '../src/transport/loopback.ts'
-import { deferred } from './deferred.ts'
+import { identityDecoder, jsonPayload } from '../src/protocol/contract'
+import { isRecord } from '../src/protocol/decode'
+import { ProtocolError } from '../src/protocol/errors'
+import { Server } from '../src/server/server'
+import { createLoopbackPair } from '../src/transport/loopback'
+import { deferred } from './deferred'
 
 afterEach(() => {
   vi.useRealTimers()
@@ -24,11 +24,21 @@ const record = (value: unknown): Record<string, unknown> => {
 }
 
 const ext: ExtensionContract = {
-  events: { 'demo.changed': { access: 'authenticated', params: record } },
+  events: {
+    'demo.changed': { access: 'authenticated', params: jsonPayload(record) },
+  },
   id: 'demo',
   methods: {
-    'demo.echo': { access: 'negotiated', params: record, result: record },
-    'demo.slow': { access: 'authenticated', params: record, result: record },
+    'demo.echo': {
+      access: 'negotiated',
+      params: jsonPayload(record),
+      result: jsonPayload(record),
+    },
+    'demo.slow': {
+      access: 'authenticated',
+      params: jsonPayload(record),
+      result: jsonPayload(record),
+    },
   },
   version: 1,
 }
@@ -44,7 +54,11 @@ const makeExt = (id: string, methodCount = 1): ExtensionContract => ({
   methods: Object.fromEntries(
     Array.from({ length: methodCount }, (_, i) => [
       `${id}.m${i}`,
-      { access: 'negotiated', params: unknownValue, result: unknownValue },
+      {
+        access: 'negotiated',
+        params: jsonPayload(identityDecoder),
+        result: jsonPayload(identityDecoder),
+      },
     ]),
   ),
   version: 1,
@@ -57,22 +71,22 @@ const makeHandlers = (contract: ExtensionContract): ExtensionHandlers =>
 
 interface Wire {
   closeCount: number
-  closed?: TransportClose
+  closed?: TransportCloseReason
   inbound: Record<string, unknown>[]
 }
 
-function attach(server: ProtocolServer, origin?: string) {
+function attach(server: Server, origin?: string) {
   const pair = createLoopbackPair()
   const wire: Wire = { closeCount: 0, inbound: [] }
   pair.client.subscribe({
-    close: (reason?: TransportClose) => {
+    close: (reason?: TransportCloseReason) => {
       wire.closeCount++
       wire.closed = reason
     },
     message: (text: string) =>
       wire.inbound.push(JSON.parse(text) as Record<string, unknown>),
   })
-  const conn = server.handleConnection(pair.server, origin ? { origin } : {})
+  const conn = server.acceptConnection(pair.server, origin ? { origin } : {})
   const send = async (frame: unknown): Promise<void> => {
     pair.client.send(JSON.stringify(frame))
     await nextTurn()
@@ -108,7 +122,7 @@ const handshake = async (
     params: {
       capabilities: { events, methods },
       extensions: { demo: 1 },
-      protocol: [2],
+      protocol: [3],
     },
   })
 }
@@ -126,9 +140,9 @@ interface AuthGate {
   signal: AbortSignal
 }
 
-function gatedAuthServer(extra: Partial<ProtocolServerOptions> = {}) {
+function gatedAuthServer(extra: Partial<ServerOptions> = {}) {
   const gates = new Map<string, AuthGate>()
-  const server = new ProtocolServer({
+  const server = new Server({
     authenticate: async (credentials, context) => {
       const gate = deferred<null | Principal>()
       gates.set(String(credentials), {
@@ -147,15 +161,13 @@ function gatedAuthServer(extra: Partial<ProtocolServerOptions> = {}) {
 
 describe('server construction and budgets', () => {
   it('requires an explicit authentication policy', () => {
-    expect(() => new ProtocolServer({})).toThrow(RangeError)
-    expect(() => new ProtocolServer({ allowUnauthenticated: false })).toThrow(
+    expect(() => new Server({})).toThrow(RangeError)
+    expect(() => new Server({ allowUnauthenticated: false })).toThrow(
       RangeError,
     )
+    expect(() => new Server({ allowUnauthenticated: true })).not.toThrow()
     expect(
-      () => new ProtocolServer({ allowUnauthenticated: true }),
-    ).not.toThrow()
-    expect(
-      () => new ProtocolServer({ authenticate: async () => ({ id: 'u' }) }),
+      () => new Server({ authenticate: async () => ({ id: 'u' }) }),
     ).not.toThrow()
   })
 
@@ -169,13 +181,13 @@ describe('server construction and budgets', () => {
     ['maxMessageBytes over cap', { maxMessageBytes: 2147483648 }],
     ['maxSendBufferBytes', { maxSendBufferBytes: 0 }],
   ])('rejects out-of-range limit %s', (_label, limits) => {
-    expect(
-      () => new ProtocolServer({ allowUnauthenticated: true, limits }),
-    ).toThrow(RangeError)
+    expect(() => new Server({ allowUnauthenticated: true, limits })).toThrow(
+      RangeError,
+    )
   })
 
   it('accepts boundary limits and freezes the snapshot', () => {
-    const server = new ProtocolServer({
+    const server = new Server({
       allowUnauthenticated: true,
       limits: {
         maxConnections: 65536,
@@ -195,7 +207,7 @@ describe('server construction and budgets', () => {
       maxSendBufferBytes: 2147483647,
     })
     expect(Object.isFrozen(server.limits)).toBe(true)
-    expect(server.limitsSnapshot).toEqual({
+    expect(server.advertisedLimits).toEqual({
       maxInFlightRequests: 65536,
       maxMessageBytes: 2147483647,
     })
@@ -213,9 +225,9 @@ describe('server construction and budgets', () => {
       { intervalMs: Number.NaN, timeoutMs: 1000 },
     ],
   ])('rejects %s', (_label, heartbeat) => {
-    expect(
-      () => new ProtocolServer({ allowUnauthenticated: true, heartbeat }),
-    ).toThrow(RangeError)
+    expect(() => new Server({ allowUnauthenticated: true, heartbeat })).toThrow(
+      RangeError,
+    )
   })
 
   it('exposes the injected timers', () => {
@@ -224,14 +236,14 @@ describe('server construction and budgets', () => {
       now: () => Date.now(),
       setTimeout: (callback, ms) => setTimeout(callback, ms) as unknown,
     }
-    const server = new ProtocolServer({ allowUnauthenticated: true, timers })
+    const server = new Server({ allowUnauthenticated: true, timers })
     expect(server.timers).toBe(timers)
   })
 })
 
 describe('extension registration', () => {
   it('requires handlers to mirror the contract methods exactly', () => {
-    const server = new ProtocolServer({ allowUnauthenticated: true })
+    const server = new Server({ allowUnauthenticated: true })
     expect(() =>
       server.registerExtension(ext, {
         'demo.echo': async (value: unknown) => value,
@@ -255,7 +267,7 @@ describe('extension registration', () => {
   })
 
   it('enforces extension and capability caps', () => {
-    const server = new ProtocolServer({ allowUnauthenticated: true })
+    const server = new Server({ allowUnauthenticated: true })
     for (let i = 0; i < 64; i++) {
       const contract = makeExt(`e${i}`)
       server.registerExtension(contract, makeHandlers(contract))
@@ -266,7 +278,7 @@ describe('extension registration', () => {
     ).toThrow('Too many extensions')
     server.close()
 
-    const bounded = new ProtocolServer({ allowUnauthenticated: true })
+    const bounded = new Server({ allowUnauthenticated: true })
     const big = makeExt('big', 200)
     bounded.registerExtension(big, makeHandlers(big))
     const fill = makeExt('fill', 56)
@@ -279,7 +291,7 @@ describe('extension registration', () => {
   })
 
   it('rejects duplicate and invalid contracts', () => {
-    const server = new ProtocolServer({ allowUnauthenticated: true })
+    const server = new Server({ allowUnauthenticated: true })
     server.registerExtension(ext, baseHandlers)
     expect(() => server.registerExtension(ext, baseHandlers)).toThrow(
       'Duplicate extension',
@@ -291,17 +303,21 @@ describe('extension registration', () => {
   })
 
   it('freezes registered contracts and ignores later edits to the source', async () => {
-    const server = new ProtocolServer({ allowUnauthenticated: true })
+    const server = new Server({ allowUnauthenticated: true })
     const source: ExtensionContract = {
       ...ext,
       events: { ...ext.events },
       methods: { ...ext.methods },
     }
     server.registerExtension(source, baseHandlers)
-    const registered = server.extension('demo')
+    const registered = server.findExtension('demo')
     expect(Object.isFrozen(registered?.contract.methods)).toBe(true)
     Object.assign(source.methods, {
-      'demo.late': { access: 'negotiated', params: record, result: record },
+      'demo.late': {
+        access: 'negotiated',
+        params: jsonPayload(record),
+        result: jsonPayload(record),
+      },
     })
     const { send, wire } = attach(server)
     await handshake(send, ['demo.late'])
@@ -313,32 +329,73 @@ describe('extension registration', () => {
   })
 
   it('refuses registration after acceptance or close', () => {
-    const server = new ProtocolServer({ allowUnauthenticated: true })
+    const server = new Server({ allowUnauthenticated: true })
     const { pair } = attach(server)
     expect(() => server.registerExtension(ext, baseHandlers)).toThrow()
     pair.disconnect()
     server.close()
-    const closed = new ProtocolServer({ allowUnauthenticated: true })
+    const closed = new Server({ allowUnauthenticated: true })
     closed.close()
     expect(() => closed.registerExtension(ext, baseHandlers)).toThrow()
   })
 })
 
 describe('connection admission', () => {
+  it('releases the subscription when the transport is already closed', () => {
+    const server = new Server({ allowUnauthenticated: true })
+    const unsubscribe = vi.fn()
+    server.acceptConnection({
+      bufferedBytes: () => 0,
+      close() {},
+      send() {},
+      subscribe(listener) {
+        listener.close()
+        return unsubscribe
+      },
+    })
+
+    expect(server.connectionCount).toBe(0)
+    expect(unsubscribe).toHaveBeenCalledTimes(1)
+    server.close()
+  })
+
+  it('releases the connection slot if transport subscription fails', () => {
+    const server = new Server({
+      allowUnauthenticated: true,
+      limits: { maxConnections: 1 },
+    })
+    const pair = createLoopbackPair()
+    const close = vi.spyOn(pair.server, 'close')
+    try {
+      expect(() =>
+        server.acceptConnection({
+          ...pair.server,
+          subscribe() {
+            throw new Error('subscribe failed')
+          },
+        }),
+      ).toThrow('subscribe failed')
+      expect(close).toHaveBeenCalledTimes(1)
+      expect(server.connectionCount).toBe(0)
+      expect(attach(server).conn).toBeDefined()
+    } finally {
+      server.close()
+    }
+  })
   it('refuses connections beyond the cap and re-admits after release', () => {
-    const server = new ProtocolServer({
+    const server = new Server({
       allowUnauthenticated: true,
       limits: { maxConnections: 1 },
     })
     const first = attach(server)
     expect(first.conn?.session.id).toBe('session-1')
     const refused = createLoopbackPair()
-    const refusedClosed: (TransportClose | undefined)[] = []
+    const refusedClosed: (TransportCloseReason | undefined)[] = []
     refused.client.subscribe({
-      close: (reason?: TransportClose) => refusedClosed.push(reason),
+      close: (reason?: TransportCloseReason) => refusedClosed.push(reason),
       message: () => {},
     })
-    expect(server.handleConnection(refused.server)).toBeUndefined()
+    expect(server.acceptConnection(refused.server)).toBeUndefined()
     expect(refusedClosed).toEqual([
       { kind: 'policy', message: 'connection limit reached' },
     ])
@@ -350,7 +407,7 @@ describe('connection admission', () => {
   })
 
   it('refuses connections after the service closes', () => {
-    const server = new ProtocolServer({ allowUnauthenticated: true })
+    const server = new Server({ allowUnauthenticated: true })
     server.close()
     const { wire } = attach(server)
     expect(wire.closed).toEqual({
@@ -360,7 +417,7 @@ describe('connection admission', () => {
   })
 
   it('closes every session on service close', () => {
-    const server = new ProtocolServer({ allowUnauthenticated: true })
+    const server = new Server({ allowUnauthenticated: true })
     const a = attach(server)
     const b = attach(server)
     server.close()
@@ -402,7 +459,7 @@ describe('connection admission', () => {
 
 describe('handshake negotiation', () => {
   it('requires the handshake before any other request', async () => {
-    const server = new ProtocolServer({ allowUnauthenticated: true })
+    const server = new Server({ allowUnauthenticated: true })
     server.registerExtension(ext, baseHandlers)
     const { send, wire } = attach(server)
     await send({ id: 'r1', method: 'demo.echo', params: {} })
@@ -420,12 +477,12 @@ describe('handshake negotiation', () => {
   })
 
   it.each([
-    ['a version list without 2', [1] as unknown],
-    ['a non-array protocol', '2' as unknown],
+    ['a version list with only the previous version', [2] as unknown],
+    ['a non-array protocol', '3' as unknown],
   ])(
     'rejects %s with PROTOCOL_MISMATCH without closing',
     async (_label, protocol) => {
-      const server = new ProtocolServer({ allowUnauthenticated: true })
+      const server = new Server({ allowUnauthenticated: true })
       server.registerExtension(ext, baseHandlers)
       const { send, wire } = attach(server)
       await send({
@@ -440,7 +497,7 @@ describe('handshake negotiation', () => {
   )
 
   it('rejects non-object handshake params and non-record extensions', async () => {
-    const server = new ProtocolServer({ allowUnauthenticated: true })
+    const server = new Server({ allowUnauthenticated: true })
     server.registerExtension(ext, baseHandlers)
     const a = attach(server)
     await a.send({ id: 'hs', method: 'handshake', params: [] })
@@ -449,20 +506,20 @@ describe('handshake negotiation', () => {
     await b.send({
       id: 'hs',
       method: 'handshake',
-      params: { capabilities: {}, extensions: [], protocol: [2] },
+      params: { capabilities: {}, extensions: [], protocol: [3] },
     })
     expect(errorOf(b.wire)).toBe('PROTOCOL_MISMATCH')
     server.close()
   })
 
   it('accepts a corrected handshake after mismatches', async () => {
-    const server = new ProtocolServer({ allowUnauthenticated: true })
+    const server = new Server({ allowUnauthenticated: true })
     server.registerExtension(ext, baseHandlers)
     const { send, wire } = attach(server)
     await send({
       id: 'hs1',
       method: 'handshake',
-      params: { capabilities: {}, extensions: {}, protocol: [1] },
+      params: { capabilities: {}, extensions: {}, protocol: [2] },
     })
     expect(errorOf(wire)).toBe('PROTOCOL_MISMATCH')
     await handshake(send)
@@ -472,7 +529,7 @@ describe('handshake negotiation', () => {
   })
 
   it('enforces handshake cardinality caps', async () => {
-    const server = new ProtocolServer({ allowUnauthenticated: true })
+    const server = new Server({ allowUnauthenticated: true })
     server.registerExtension(ext, baseHandlers)
     const capped = attach(server)
     await capped.send({
@@ -483,7 +540,7 @@ describe('handshake negotiation', () => {
         extensions: Object.fromEntries(
           Array.from({ length: 65 }, (_, i) => [`e${i}`, 1]),
         ),
-        protocol: [2],
+        protocol: [3],
       },
     })
     expect(errorOf(capped.wire)).toBe('INVALID_PARAMS')
@@ -496,7 +553,7 @@ describe('handshake negotiation', () => {
       params: {
         capabilities: { events: [], methods: junk(16385) },
         extensions: {},
-        protocol: [2],
+        protocol: [3],
       },
     })
     expect(errorOf(manyMethods.wire)).toBe('INVALID_PARAMS')
@@ -507,7 +564,7 @@ describe('handshake negotiation', () => {
       params: {
         capabilities: { events: [], methods: junk(16384) },
         extensions: {},
-        protocol: [2],
+        protocol: [3],
       },
     })
     expect(last(boundary.wire)?.ok).toBe(true)
@@ -515,7 +572,7 @@ describe('handshake negotiation', () => {
   })
 
   it('filters offered capabilities by registration and version', async () => {
-    const server = new ProtocolServer({ allowUnauthenticated: true })
+    const server = new Server({ allowUnauthenticated: true })
     server.registerExtension(ext, baseHandlers)
     const junk = attach(server)
     await junk.send({
@@ -527,7 +584,7 @@ describe('handshake negotiation', () => {
           methods: ['demo.echo', 'ghost.x'],
         },
         extensions: { demo: 9, ghost: 1 },
-        protocol: [2],
+        protocol: [3],
       },
     })
     expect(junk.wire.inbound[0]).toMatchObject({
@@ -544,7 +601,7 @@ describe('handshake negotiation', () => {
           methods: ['demo.echo', 'demo.slow', 'demo.unknown'],
         },
         extensions: { demo: 1 },
-        protocol: [2],
+        protocol: [3],
       },
     })
     expect(narrowed.wire.inbound[0]).toMatchObject({
@@ -561,7 +618,7 @@ describe('handshake negotiation', () => {
   })
 
   it('returns the documented handshake result shape', async () => {
-    const server = new ProtocolServer({
+    const server = new Server({
       allowUnauthenticated: true,
       heartbeat: { intervalMs: 250, timeoutMs: 750 },
       limits: { maxInFlightRequests: 4, maxMessageBytes: 4096 },
@@ -574,7 +631,7 @@ describe('handshake negotiation', () => {
       params: {
         capabilities: { events: ['demo.changed'], methods: ['demo.echo'] },
         extensions: { demo: 1 },
-        protocol: [2],
+        protocol: [3],
       },
     })
     expect(wire.inbound[0]).toEqual({
@@ -585,7 +642,7 @@ describe('handshake negotiation', () => {
         extensions: { demo: 1 },
         heartbeat: { intervalMs: 250, timeoutMs: 750 },
         limits: { maxInFlightRequests: 4, maxMessageBytes: 4096 },
-        protocol: 2,
+        protocol: 3,
       },
     })
     expect(conn?.session.principal).toEqual({ id: 'local' })
@@ -594,7 +651,7 @@ describe('handshake negotiation', () => {
   })
 
   it('rejects a repeated handshake without closing', async () => {
-    const server = new ProtocolServer({ allowUnauthenticated: true })
+    const server = new Server({ allowUnauthenticated: true })
     server.registerExtension(ext, baseHandlers)
     const { send, wire } = attach(server)
     await handshake(send)
@@ -608,7 +665,7 @@ describe('handshake negotiation', () => {
 
 describe('dispatch and budgets', () => {
   it('reports METHOD_NOT_FOUND for unregistered and unnegotiated methods', async () => {
-    const server = new ProtocolServer({ allowUnauthenticated: true })
+    const server = new Server({ allowUnauthenticated: true })
     server.registerExtension(ext, baseHandlers)
     const { send, wire } = attach(server)
     await handshake(send, [])
@@ -627,15 +684,15 @@ describe('dispatch and budgets', () => {
       methods: {
         'strict.run': {
           access: 'negotiated',
-          params: () => {
+          params: jsonPayload(() => {
             throw new ProtocolError('STRICT_REJECTED', 'rejected by decoder')
-          },
-          result: record,
+          }),
+          result: jsonPayload(record),
         },
       },
       version: 1,
     }
-    const server = new ProtocolServer({ allowUnauthenticated: true })
+    const server = new Server({ allowUnauthenticated: true })
     server.registerExtension(strict, { 'strict.run': async () => ({}) })
     const { send, wire } = attach(server)
     await send({
@@ -644,7 +701,7 @@ describe('dispatch and budgets', () => {
       params: {
         capabilities: { events: [], methods: ['strict.run'] },
         extensions: { strict: 1 },
-        protocol: [2],
+        protocol: [3],
       },
     })
     await send({ id: 's1', method: 'strict.run', params: {} })
@@ -657,7 +714,7 @@ describe('dispatch and budgets', () => {
 
   it('normalizes handler failures into INTERNAL_ERROR and reports diagnostics', async () => {
     const diagnostics = vi.fn()
-    const server = new ProtocolServer({
+    const server = new Server({
       allowUnauthenticated: true,
       diagnostics,
     })
@@ -682,7 +739,7 @@ describe('dispatch and budgets', () => {
 
   it('reports invalid handler results as INTERNAL_ERROR', async () => {
     const diagnostics = vi.fn()
-    const server = new ProtocolServer({
+    const server = new Server({
       allowUnauthenticated: true,
       diagnostics,
     })
@@ -702,7 +759,7 @@ describe('dispatch and budgets', () => {
   })
 
   it('survives diagnostics callback failures', async () => {
-    const server = new ProtocolServer({
+    const server = new Server({
       allowUnauthenticated: true,
       diagnostics: () => {
         throw new Error('diagnostics dead')
@@ -723,7 +780,7 @@ describe('dispatch and budgets', () => {
   })
 
   it('answers unclassifiable frames carrying an id and stays silent otherwise', async () => {
-    const server = new ProtocolServer({ allowUnauthenticated: true })
+    const server = new Server({ allowUnauthenticated: true })
     server.registerExtension(ext, baseHandlers)
     const { send, wire } = attach(server)
     await send({ id: 'u1', junk: true })
@@ -745,7 +802,7 @@ describe('dispatch and budgets', () => {
   })
 
   it('closes on invalid JSON', () => {
-    const server = new ProtocolServer({ allowUnauthenticated: true })
+    const server = new Server({ allowUnauthenticated: true })
     const { pair, wire } = attach(server)
     pair.client.send('not-json')
     expect(wire.closed).toEqual({ kind: 'protocol', message: 'invalid JSON' })
@@ -754,7 +811,7 @@ describe('dispatch and budgets', () => {
   })
 
   it('closes on oversized inbound messages and accepts the byte boundary', async () => {
-    const server = new ProtocolServer({
+    const server = new Server({
       allowUnauthenticated: true,
       limits: { maxMessageBytes: 512 },
     })
@@ -774,7 +831,7 @@ describe('dispatch and budgets', () => {
         capabilities: { events: [], methods: [] },
         extensions: {},
         pad: '',
-        protocol: [2],
+        protocol: [3],
       },
     }
     const base = JSON.stringify(frame)
@@ -797,7 +854,7 @@ describe('dispatch and budgets', () => {
   })
 
   it('aborts pending requests on cancel-req and restores budgets', async () => {
-    const server = new ProtocolServer({ allowUnauthenticated: true })
+    const server = new Server({ allowUnauthenticated: true })
     const handlers = new Map<
       string,
       { resolve: (value: object) => void; signal?: AbortSignal }
@@ -829,7 +886,7 @@ describe('dispatch and budgets', () => {
   })
 
   it('frees the per-connection in-flight budget as requests settle', async () => {
-    const server = new ProtocolServer({
+    const server = new Server({
       allowUnauthenticated: true,
       limits: { maxInFlightRequests: 3 },
     })
@@ -838,9 +895,21 @@ describe('dispatch and budgets', () => {
       id: 'demo',
       methods: {
         'demo.echo': ext.methods['demo.echo'],
-        'demo.pause': { access: 'negotiated', params: record, result: record },
-        'demo.slow': { access: 'negotiated', params: record, result: record },
-        'demo.wait': { access: 'negotiated', params: record, result: record },
+        'demo.pause': {
+          access: 'negotiated',
+          params: jsonPayload(record),
+          result: jsonPayload(record),
+        },
+        'demo.slow': {
+          access: 'negotiated',
+          params: jsonPayload(record),
+          result: jsonPayload(record),
+        },
+        'demo.wait': {
+          access: 'negotiated',
+          params: jsonPayload(record),
+          result: jsonPayload(record),
+        },
       },
       version: 1,
     }
@@ -918,8 +987,26 @@ describe('dispatch and budgets', () => {
 })
 
 describe('authentication boundaries', () => {
+  it('does not switch to anonymous sessions when the caller changes options', async () => {
+    const options: ServerOptions = { authenticate: () => ({ id: 'trusted' }) }
+    const server = new Server(options)
+    options.authenticate = undefined
+    try {
+      server.registerExtension(ext, baseHandlers)
+      const { conn, send, wire } = attach(server)
+      await handshake(send, ['demo.slow'])
+      expect(conn?.session.principal).toBeUndefined()
+      await send({ id: 'before-auth', method: 'demo.slow', params: {} })
+      expect(errorOf(wire)).toBe('AUTHENTICATION_REQUIRED')
+      await authenticate(send, 'auth', null)
+      expect(conn?.session.principal).toEqual({ id: 'trusted' })
+    } finally {
+      server.close()
+    }
+  })
+
   it('rejects session.authenticate once the shared local principal is bound', async () => {
-    const server = new ProtocolServer({ allowUnauthenticated: true })
+    const server = new Server({ allowUnauthenticated: true })
     const { send, wire } = attach(server)
     await handshake(send)
     await authenticate(send, 'a1', 'token')
@@ -962,7 +1049,7 @@ describe('authentication boundaries', () => {
       { id: 5 },
       { id: 'ok', name: 5 },
     ]
-    const server = new ProtocolServer({
+    const server = new Server({
       authenticate: async (credentials) => {
         if (credentials === 'valid') return { id: 'ok', name: 'User' }
         return invalidPrincipals[Number(credentials)] as Principal
@@ -1025,7 +1112,7 @@ describe('authentication boundaries', () => {
 
   it('hands session metadata and raw credentials to the hook', async () => {
     const seen: { credentials?: unknown; origin?: string } = {}
-    const server = new ProtocolServer({
+    const server = new Server({
       authenticate: async (credentials, context) => {
         seen.credentials = credentials
         seen.origin = context.origin
@@ -1068,7 +1155,7 @@ describe('authentication boundaries', () => {
 
 describe('event publication', () => {
   it('refuses events outside the negotiated grant', async () => {
-    const server = new ProtocolServer({ allowUnauthenticated: true })
+    const server = new Server({ allowUnauthenticated: true })
     server.registerExtension(ext, baseHandlers)
     const { conn, send, wire } = attach(server)
     expect(() => conn?.emit('demo.changed', {})).toThrow(ProtocolError)
@@ -1101,7 +1188,7 @@ describe('event publication', () => {
 
   it('validates event payloads before sending', async () => {
     const diagnostics = vi.fn()
-    const server = new ProtocolServer({
+    const server = new Server({
       allowUnauthenticated: true,
       diagnostics,
     })
@@ -1125,7 +1212,7 @@ describe('event publication', () => {
   })
 
   it('closes the connection when an event exceeds the message budget', async () => {
-    const server = new ProtocolServer({
+    const server = new Server({
       allowUnauthenticated: true,
       limits: { maxMessageBytes: 1024 },
     })
@@ -1146,7 +1233,7 @@ describe('event publication', () => {
   })
 
   it('delivers events before settling the request', async () => {
-    const server = new ProtocolServer({ allowUnauthenticated: true })
+    const server = new Server({ allowUnauthenticated: true })
     server.registerExtension(ext, {
       'demo.echo': async (_value: unknown, context) => {
         context.emit('demo.changed', { at: 'before' })
@@ -1175,21 +1262,21 @@ describe('event publication', () => {
 describe('heartbeat and transport budgets', () => {
   it('closes with an internal failure when ping delivery fails', async () => {
     vi.useFakeTimers()
-    const server = new ProtocolServer({
+    const server = new Server({
       allowUnauthenticated: true,
       heartbeat: { intervalMs: 10, timeoutMs: 20 },
     })
     const pair = createLoopbackPair()
     const wire: Wire = { closeCount: 0, inbound: [] }
     pair.client.subscribe({
-      close: (reason?: TransportClose) => {
+      close: (reason?: TransportCloseReason) => {
         wire.closeCount++
         wire.closed = reason
       },
       message: (text: string) =>
         wire.inbound.push(JSON.parse(text) as Record<string, unknown>),
     })
-    server.handleConnection({
+    server.acceptConnection({
       ...pair.server,
       send(text: string) {
         if (text.includes('"ctl":"ping"')) throw new Error('ping pipe broken')
@@ -1203,7 +1290,7 @@ describe('heartbeat and transport budgets', () => {
 
   it('answers INTERNAL_ERROR when a handler result exceeds the outbound budget', async () => {
     const diagnostics = vi.fn()
-    const server = new ProtocolServer({
+    const server = new Server({
       allowUnauthenticated: true,
       diagnostics,
       limits: { maxMessageBytes: 1024 },

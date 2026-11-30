@@ -5,15 +5,15 @@ import { createServer as createHttpServer } from 'node:http'
 import { describe, expect, it, onTestFinished } from 'vitest'
 import WebSocket from 'ws'
 
-import type { ConnectionServerOptions } from '../src/adapters/node/server.ts'
+import type { WebSocketServerOptions } from '../src/adapters/node/websocket-server'
 
-import { fromCloseCode, toCloseCode } from '../src/adapters/close-codes.ts'
-import { createConnectionServer } from '../src/adapters/node/server.ts'
-import { ProtocolServer } from '../src/server/service.ts'
+import { fromCloseCode, toCloseCode } from '../src/adapters/close-codes'
+import { createWebSocketServer } from '../src/adapters/node/websocket-server'
+import { Server } from '../src/server/server'
 
-async function start(options: ConnectionServerOptions = {}) {
-  const service = new ProtocolServer({ allowUnauthenticated: true })
-  const server = createConnectionServer(service, {
+async function start(options: WebSocketServerOptions = {}) {
+  const service = new Server({ allowUnauthenticated: true })
+  const server = createWebSocketServer(service, {
     allowedOrigins: ['https://trusted.example'],
     ...options,
   })
@@ -21,8 +21,8 @@ async function start(options: ConnectionServerOptions = {}) {
   const close = () =>
     (closing ??= server.close().finally(() => service.close()))
   onTestFinished(close)
-  if (!server.http.listening) await once(server.http, 'listening')
-  const address = server.http.address() as AddressInfo
+  if (!server.httpServer.listening) await once(server.httpServer, 'listening')
+  const address = server.httpServer.address() as AddressInfo
   return {
     address,
     close,
@@ -131,7 +131,7 @@ describe('Node upgrade guards', () => {
     })
     onTestFinished(() => socket.terminate())
     await expect(once(socket, 'open')).rejects.toThrow()
-    expect(env.server.connections).toBe(0)
+    expect(env.server.connectionCount).toBe(0)
   })
 
   it('closes binary senders with close code 1003', async () => {
@@ -155,7 +155,7 @@ describe('Node upgrade guards', () => {
         }),
     )
     await once(http, 'listening')
-    const env = await start({ server: http })
+    const env = await start({ httpServer: http })
     const socket = new WebSocket(env.url, { origin: 'https://trusted.example' })
     onTestFinished(() => socket.terminate())
     await once(socket, 'open')

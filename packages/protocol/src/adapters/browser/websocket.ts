@@ -1,45 +1,37 @@
 import type {
-  OpenTransport,
   TextTransport,
-  TransportClose,
+  TransportCloseReason,
   TransportListener,
-} from '../../transport/types.ts'
+  TransportOpener,
+} from '@/transport/types'
 
-import { exceedsByteLimit } from '../../transport/utf8.ts'
-import { fromCloseCode } from '../close-codes.ts'
+import { fromCloseCode } from '../close-codes'
 
 /**
  * 创建基于浏览器 `WebSocket` 的传输打开器。
  *
  * @param url - WebSocket 服务地址（`ws://` 或 `wss://`）。
- * @param options - 打开选项；`timeoutMs` 为打开超时毫秒数（默认 10000），
- *   `maxSendBufferBytes` 为发送缓冲上限。
+ * @param options - 打开选项；`timeoutMs` 为打开超时毫秒数（默认 10000）。
  * @returns 传输打开器。
  * @example
  * ```ts
- * const client = new ProtocolClient({
- *   open: createWebSocketOpen('wss://host.example/print', { timeoutMs: 5000 }),
+ * const client = new Client({
+ *   open: createWebSocketOpener('wss://host.example/print', { timeoutMs: 5000 }),
  * })
  * ```
  */
-export function createWebSocketOpen(
+export function createWebSocketOpener(
   url: string,
-  options: { maxSendBufferBytes?: number; timeoutMs?: number } = {},
-): OpenTransport {
+  options: { timeoutMs?: number } = {},
+): TransportOpener {
   return (signal: AbortSignal) =>
-    openWebSocket(
-      url,
-      options.timeoutMs ?? 10000,
-      signal,
-      options.maxSendBufferBytes ?? 10 * 1024 * 1024,
-    )
+    openWebSocket(url, options.timeoutMs ?? 10000, signal)
 }
 
 function openWebSocket(
   url: string,
   timeoutMs: number,
   signal: AbortSignal,
-  maxSendBufferBytes: number,
 ): Promise<TextTransport> {
   return new Promise((resolve, reject) => {
     if (signal.aborted) {
@@ -55,7 +47,7 @@ function openWebSocket(
       timeoutMs,
     )
 
-    function finish(error?: Error, reason?: TransportClose): void {
+    function finish(error?: Error, reason?: TransportCloseReason): void {
       if (finished) return
       finished = true
       clearTimeout(timeout)
@@ -94,18 +86,13 @@ function openWebSocket(
           })
       }
       resolve({
+        bufferedBytes: () => socket.bufferedAmount,
         close(reason) {
           finish(undefined, reason)
         },
         send(text) {
           if (finished || socket.readyState !== WebSocket.OPEN)
             throw new Error('WebSocket is not open')
-          if (
-            exceedsByteLimit(text, maxSendBufferBytes - socket.bufferedAmount)
-          ) {
-            finish(undefined, { kind: 'policy', message: 'send buffer limit' })
-            throw new Error('WebSocket send buffer limit reached')
-          }
           socket.send(text)
         },
         subscribe(subscribed) {

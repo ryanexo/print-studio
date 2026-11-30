@@ -1,18 +1,15 @@
-import {
-  createLoopbackPair,
-  ProtocolError,
-  ProtocolServer,
-} from '@printstack/protocol'
+import { createLoopbackPair, ProtocolError, Server } from '@printstack/protocol'
 import { describe, expect, it, vi } from 'vitest'
 
-import type { PrintClientHandlers } from '../src/index.js'
+import type { PrintClientHandlers } from '../src/index'
 
 import {
   createPrintClient,
+  DEFAULT_URL,
   MAX_DIRECT_BYTES,
   printClientContract,
   registerPrintClient,
-} from '../src/index.js'
+} from '../src/index'
 
 const job = {
   createdAt: 1,
@@ -26,7 +23,7 @@ const job = {
 } as const
 
 function setup(overrides: Partial<PrintClientHandlers> = {}) {
-  const server = new ProtocolServer({
+  const server = new Server({
     async authenticate(credentials) {
       expect(credentials).toEqual({ token: 'secret' })
       return { id: 'principal' }
@@ -55,7 +52,7 @@ function setup(overrides: Partial<PrintClientHandlers> = {}) {
     async open() {
       // 回环传输一次性使用，断开后由下一次建连创建新 pair。
       pair = createLoopbackPair()
-      server.handleConnection(pair.server)
+      server.acceptConnection(pair.server)
       return pair.client
     },
     storage: null,
@@ -76,7 +73,31 @@ function setup(overrides: Partial<PrintClientHandlers> = {}) {
 }
 
 describe('print client SDK', () => {
+  it('enforces the SDK send buffer budget through a custom opener', async () => {
+    const pair = createLoopbackPair()
+    const send = vi.fn(pair.client.send)
+    const close = vi.fn(pair.client.close)
+    const bufferedBytes = vi.fn(() => 512)
+    const client = createPrintClient({
+      maxSendBufferBytes: 512,
+      open: async () => ({ ...pair.client, bufferedBytes, close, send }),
+      storage: null,
+    })
+    try {
+      await expect(client.connect()).rejects.toMatchObject({ code: 'CLOSED' })
+      expect(bufferedBytes).toHaveBeenCalledOnce()
+      expect(send).not.toHaveBeenCalled()
+      expect(close).toHaveBeenCalledExactlyOnceWith({
+        kind: 'policy',
+        message: 'send buffer limit',
+      })
+    } finally {
+      client.dispose()
+    }
+  })
+
   it('declares the client extension and its wire methods', () => {
+    expect(DEFAULT_URL).toBe('ws://127.0.0.1:17890/v3')
     expect(printClientContract.id).toBe('client')
     expect(printClientContract.version).toBe(3)
     expect(Object.keys(printClientContract.methods)).toEqual([

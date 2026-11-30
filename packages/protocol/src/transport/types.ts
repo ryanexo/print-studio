@@ -1,7 +1,7 @@
 /**
  * 连接关闭的原因。关闭连接时由适配器映射到具体传输，连接终止时由适配器从传输还原。
  */
-export interface TransportClose {
+export interface TransportCloseReason {
   /** `protocol` 表示消息不符合协议，`policy` 表示策略拒绝，`internal` 表示内部故障。 */
   kind: 'internal' | 'policy' | 'protocol'
   /** 传给对端或从对端收到的原因说明；不要包含内部堆栈或凭据。 */
@@ -15,7 +15,7 @@ export interface TransportListener {
    *
    * @param reason - 对端或传输给出的关闭原因；没有可报告的原因时省略。
    */
-  close(reason?: TransportClose): void
+  close(reason?: TransportCloseReason): void
   /**
    * 交付一条完整的文本消息。
    *
@@ -27,8 +27,8 @@ export interface TransportListener {
 /**
  * 一条已建立的双向文本连接。
  *
- * 每条连接允许一位订阅者，通知在订阅返回后开始；`send` 在传输关闭或
- * 发送缓冲超限时必须抛出异常，发送缓冲须有界。平台传输经适配器桥接到本接口。
+ * 每条连接允许一位订阅者。消息在订阅返回后交付；若连接已终止，订阅可同步通知关闭。
+ * 运行时通过 `bufferedBytes()` 检查发送预算；传输必须在 `send()` 返回前登记新增的待发送数据。
  *
  * @example
  * ```ts
@@ -39,14 +39,16 @@ export interface TransportListener {
  * ```
  */
 export interface TextTransport {
+  /** 同步报告当前待发送字节数，须为非负安全整数；无队列的同步传输返回 `0`。 */
+  bufferedBytes(): number
   /**
    * 关闭此连接。
    *
    * @param reason - 可选的关闭类别和原因，由适配器映射到具体传输。
    */
-  close(reason?: TransportClose): void
+  close(reason?: TransportCloseReason): void
   /**
-   * 向对端发送一条完整的文本消息。传输关闭或发送缓冲超限时必须抛出异常，发送缓冲须有界。
+   * 向对端发送一条完整的文本消息。传输关闭或拒绝接收时必须抛出异常。
    *
    * @param text - 已序列化的消息。
    */
@@ -67,10 +69,10 @@ export interface TextTransport {
  * @returns 在连接可收发消息时兑现，失败或中止时拒绝。
  * @example
  * ```ts
- * const open: OpenTransport = async () => {
+ * const open: TransportOpener = async () => {
  *   const pair = createLoopbackPair()
  *   return pair.client
  * }
  * ```
  */
-export type OpenTransport = (signal: AbortSignal) => Promise<TextTransport>
+export type TransportOpener = (signal: AbortSignal) => Promise<TextTransport>

@@ -1,17 +1,17 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { DesktopClientError } from '../src/client/errors.ts'
-import { SendWindow } from '../src/client/window.ts'
-import { ProtocolError } from '../src/protocol/errors.ts'
-import { HeartbeatMonitor } from '../src/runtime/heartbeat.ts'
-import { InFlightRegistry } from '../src/runtime/inflight.ts'
+import { ClientError } from '../src/client/errors'
+import { SendWindow } from '../src/client/send-window'
+import { ProtocolError } from '../src/protocol/errors'
+import { HeartbeatMonitor } from '../src/runtime/heartbeat'
+import { InFlightRegistry } from '../src/runtime/in-flight'
 import {
   BackoffSequence,
-  Cancellable,
+  CancelableTimer,
   defaultTimers,
-} from '../src/runtime/timers.ts'
-import { createLoopbackPair } from '../src/transport/loopback.ts'
-import { exceedsByteLimit } from '../src/transport/utf8.ts'
+} from '../src/runtime/timers'
+import { createLoopbackPair } from '../src/transport/loopback'
+import { exceedsByteLimit } from '../src/transport/utf8'
 
 afterEach(() => {
   vi.useRealTimers()
@@ -72,7 +72,7 @@ describe('send window', () => {
     const held = window.acquire()
     const queued = window.acquire()
     const overflow = await window.acquire().catch((error: unknown) => error)
-    expect(overflow).toBeInstanceOf(DesktopClientError)
+    expect(overflow).toBeInstanceOf(ClientError)
     expect(overflow).toMatchObject({ code: 'CLIENT_OVERLOADED' })
     expect(window.waiting).toBe(1)
     window.release()
@@ -221,7 +221,7 @@ describe('cancellable timer', () => {
   it('fires once at the deadline', async () => {
     vi.useFakeTimers()
     const fired = vi.fn()
-    const timer = new Cancellable(defaultTimers, 10, fired)
+    const timer = new CancelableTimer(defaultTimers, 10, fired)
     await vi.advanceTimersByTimeAsync(9)
     expect(fired).not.toHaveBeenCalled()
     await vi.advanceTimersByTimeAsync(1)
@@ -236,7 +236,7 @@ describe('cancellable timer', () => {
   it('never fires after cancellation', async () => {
     vi.useFakeTimers()
     const fired = vi.fn()
-    const timer = new Cancellable(defaultTimers, 10, fired)
+    const timer = new CancelableTimer(defaultTimers, 10, fired)
     timer.cancel()
     await vi.advanceTimersByTimeAsync(50)
     expect(fired).not.toHaveBeenCalled()

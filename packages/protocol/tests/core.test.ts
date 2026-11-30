@@ -1,24 +1,35 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import type { ExtensionContract } from '../src/protocol/contract.ts'
+import type { ExtensionContract } from '../src/protocol/contract'
 
-import { ProtocolClient } from '../src/client/runtime.ts'
-import { printSubmitContract } from '../src/print/contract.ts'
-import { isRecord } from '../src/protocol/decode.ts'
-import { ProtocolError } from '../src/protocol/errors.ts'
-import { ProtocolServer } from '../src/server/service.ts'
-import { createLoopbackPair } from '../src/transport/loopback.ts'
+import { Client } from '../src/client/client'
+import { printSubmitContract } from '../src/print/contract'
+import { jsonPayload } from '../src/protocol/contract'
+import { isRecord } from '../src/protocol/decode'
+import { ProtocolError } from '../src/protocol/errors'
+import { Server } from '../src/server/server'
+import { createLoopbackPair } from '../src/transport/loopback'
 
 const record = (value: unknown) => {
   if (!isRecord(value)) throw new Error('invalid')
   return value
 }
 const ext: ExtensionContract = {
-  events: { 'demo.changed': { access: 'authenticated', params: record } },
+  events: {
+    'demo.changed': { access: 'authenticated', params: jsonPayload(record) },
+  },
   id: 'demo',
   methods: {
-    'demo.echo': { access: 'authenticated', params: record, result: record },
-    'demo.slow': { access: 'authenticated', params: record, result: record },
+    'demo.echo': {
+      access: 'authenticated',
+      params: jsonPayload(record),
+      result: jsonPayload(record),
+    },
+    'demo.slow': {
+      access: 'authenticated',
+      params: jsonPayload(record),
+      result: jsonPayload(record),
+    },
   },
   version: 1,
 }
@@ -28,18 +39,18 @@ afterEach(() => {
 })
 
 function setup() {
-  const server = new ProtocolServer({
+  const server = new Server({
     authenticate: async (value) => {
       if (value !== 'secret') throw new Error('denied')
       return { id: 'user-1' }
     },
   })
-  const client = new ProtocolClient({
+  const client = new Client({
     credentials: () => 'secret',
     extensions: [ext],
     open: async () => {
       const pair = createLoopbackPair()
-      server.handleConnection(pair.server)
+      server.acceptConnection(pair.server)
       return pair.client
     },
   })
@@ -50,7 +61,7 @@ describe('registered protocol extensions', () => {
   it('removes a cancelled request from the local send queue', async () => {
     const held = Promise.withResolvers<Record<string, never>>()
     const started = Promise.withResolvers<void>()
-    const server = new ProtocolServer({
+    const server = new Server({
       allowUnauthenticated: true,
       limits: { maxInFlightRequests: 1 },
     })
@@ -61,11 +72,11 @@ describe('registered protocol extensions', () => {
         return held.promise
       },
     })
-    const client = new ProtocolClient({
+    const client = new Client({
       extensions: [ext],
       open: async () => {
         const pair = createLoopbackPair()
-        server.handleConnection(pair.server)
+        server.acceptConnection(pair.server)
         return pair.client
       },
       queueCapacity: 1,
@@ -133,8 +144,8 @@ describe('registered protocol extensions', () => {
     const events: unknown[] = []
     client.onEvent('demo.changed', (event) => events.push(event))
     await client.connect()
-    expect(client.capabilities).toEqual({ demo: 1 })
-    expect(client.supported.methods).toContain('demo.echo')
+    expect(client.extensionVersions).toEqual({ demo: 1 })
+    expect(client.supportedMembers.methods).toContain('demo.echo')
     expect(await client.request('demo.echo', { value: 1 })).toEqual({
       value: 1,
     })
@@ -148,18 +159,18 @@ describe('registered protocol extensions', () => {
 
   it('leaves printing and business state with the host', async () => {
     const jobs: unknown[] = []
-    const server = new ProtocolServer({ allowUnauthenticated: true })
+    const server = new Server({ allowUnauthenticated: true })
     server.registerExtension(printSubmitContract, {
       'print.jobs.submit': async (params) => {
         jobs.push(params)
         return { jobId: 'host-1' }
       },
     })
-    const client = new ProtocolClient({
+    const client = new Client({
       extensions: [printSubmitContract],
       open: async () => {
         const pair = createLoopbackPair()
-        server.handleConnection(pair.server)
+        server.acceptConnection(pair.server)
         return pair.client
       },
     })
@@ -175,7 +186,7 @@ describe('registered protocol extensions', () => {
   })
 
   it('allows explicit authentication after a negotiated host pairing step', async () => {
-    const server = new ProtocolServer({
+    const server = new Server({
       authenticate: async (credential) => {
         if (credential !== 'approved') throw new Error('denied')
         return { id: 'paired' }
@@ -187,8 +198,8 @@ describe('registered protocol extensions', () => {
       methods: {
         'pairing.request': {
           access: 'negotiated',
-          params: record,
-          result: record,
+          params: jsonPayload(record),
+          result: jsonPayload(record),
         },
       },
       version: 1,
@@ -200,11 +211,11 @@ describe('registered protocol extensions', () => {
       'demo.echo': async (value) => value,
       'demo.slow': async () => ({}),
     })
-    const client = new ProtocolClient({
+    const client = new Client({
       extensions: [pairing, ext],
       open: async () => {
         const pair = createLoopbackPair()
-        server.handleConnection(pair.server)
+        server.acceptConnection(pair.server)
         return pair.client
       },
     })
@@ -227,7 +238,7 @@ describe('registered protocol extensions', () => {
   })
 
   it('does not expose unnegotiated or unauthorized methods', async () => {
-    const server = new ProtocolServer({
+    const server = new Server({
       authenticate: async () => ({ id: 'user' }),
     })
     server.registerExtension(ext, {
@@ -236,15 +247,15 @@ describe('registered protocol extensions', () => {
     })
     const open = async () => {
       const pair = createLoopbackPair()
-      server.handleConnection(pair.server)
+      server.acceptConnection(pair.server)
       return pair.client
     }
-    const unauthenticated = new ProtocolClient({ extensions: [ext], open })
+    const unauthenticated = new Client({ extensions: [ext], open })
     await unauthenticated.connect()
     await expect(
       unauthenticated.request('demo.echo', {}),
     ).rejects.toMatchObject({ code: 'AUTHENTICATION_REQUIRED' })
-    const incompatible = new ProtocolClient({
+    const incompatible = new Client({
       extensions: [{ ...ext, version: 2 }],
       open,
     })
@@ -261,7 +272,7 @@ describe('registered protocol extensions', () => {
     const started = Promise.withResolvers<AbortSignal>()
     const released = Promise.withResolvers<void>()
     const held = Promise.withResolvers<object>()
-    const server = new ProtocolServer({
+    const server = new Server({
       allowUnauthenticated: true,
       limits: { maxGlobalInFlightRequests: 1 },
     })
@@ -274,7 +285,7 @@ describe('registered protocol extensions', () => {
     })
     const open = async () => {
       const pair = createLoopbackPair()
-      server.handleConnection({
+      server.acceptConnection({
         ...pair.server,
         send(text) {
           pair.server.send(text)
@@ -284,8 +295,8 @@ describe('registered protocol extensions', () => {
       })
       return pair.client
     }
-    const one = new ProtocolClient({ extensions: [ext], open })
-    const two = new ProtocolClient({ extensions: [ext], open })
+    const one = new Client({ extensions: [ext], open })
+    const two = new Client({ extensions: [ext], open })
     await one.connect()
     await two.connect()
     const controller = new AbortController()
@@ -307,7 +318,7 @@ describe('registered protocol extensions', () => {
 
   it('isolates a saturated method while other methods and new handshakes work', async () => {
     const started = Promise.withResolvers<void>()
-    const server = new ProtocolServer({
+    const server = new Server({
       allowUnauthenticated: true,
       limits: { maxGlobalInFlightRequests: 4, maxMethodInFlightRequests: 1 },
     })
@@ -320,11 +331,11 @@ describe('registered protocol extensions', () => {
     })
     const open = async () => {
       const pair = createLoopbackPair()
-      server.handleConnection(pair.server)
+      server.acceptConnection(pair.server)
       return pair.client
     }
-    const a = new ProtocolClient({ extensions: [ext], open })
-    const b = new ProtocolClient({ extensions: [ext], open })
+    const a = new Client({ extensions: [ext], open })
+    const b = new Client({ extensions: [ext], open })
     await a.connect()
     const pending = a.request('demo.slow', {})
     await started.promise
@@ -340,20 +351,20 @@ describe('registered protocol extensions', () => {
   })
 
   it('delivers a host-published event after the request has completed', async () => {
-    const server = new ProtocolServer({ allowUnauthenticated: true })
+    const server = new Server({ allowUnauthenticated: true })
     server.registerExtension(ext, {
       'demo.echo': async (value) => value,
       'demo.slow': async () => ({}),
     })
-    let connection: ReturnType<ProtocolServer['handleConnection']>
-    const client = new ProtocolClient({
+    let connection: ReturnType<Server['acceptConnection']>
+    const client = new Client({
       diagnostics: () => {
         throw new Error('diagnostics failed')
       },
       extensions: [ext],
       open: async () => {
         const pair = createLoopbackPair()
-        connection = server.handleConnection(pair.server)
+        connection = server.acceptConnection(pair.server)
         return pair.client
       },
     })
@@ -366,25 +377,25 @@ describe('registered protocol extensions', () => {
     connection?.emit('demo.changed', { value: 7 })
     expect(received).toEqual([{ value: 7 }])
     server.disconnectPrincipal('local')
-    expect(client.currentState).toBe('closed')
+    expect(client.state).toBe('closed')
     expect(() => connection?.emit('demo.changed', {})).toThrow()
     client.close()
     server.close()
   })
 
   it('negotiates the supported method subset', async () => {
-    const server = new ProtocolServer({ allowUnauthenticated: true })
+    const server = new Server({ allowUnauthenticated: true })
     const subset: ExtensionContract = {
       ...ext,
       events: {},
       methods: { 'demo.echo': ext.methods['demo.echo'] },
     }
     server.registerExtension(subset, { 'demo.echo': async (value) => value })
-    const client = new ProtocolClient({
+    const client = new Client({
       extensions: [ext],
       open: async () => {
         const pair = createLoopbackPair()
-        server.handleConnection(pair.server)
+        server.acceptConnection(pair.server)
         return pair.client
       },
     })
@@ -403,7 +414,7 @@ describe('registered protocol extensions', () => {
     vi.useFakeTimers()
     const started = Promise.withResolvers<void>()
     let executions = 0
-    const server = new ProtocolServer({ allowUnauthenticated: true })
+    const server = new Server({ allowUnauthenticated: true })
     server.registerExtension(ext, {
       'demo.echo': async (value) => value,
       'demo.slow': async () => {
@@ -413,13 +424,13 @@ describe('registered protocol extensions', () => {
       },
     })
     let current: ReturnType<typeof createLoopbackPair> | undefined
-    const client = new ProtocolClient({
+    const client = new Client({
       autoReconnect: true,
       extensions: [ext],
       maxReconnectDelayMs: 10,
       open: async () => {
         current = createLoopbackPair()
-        server.handleConnection(current.server)
+        server.acceptConnection(current.server)
         return current.client
       },
       reconnectDelayMs: 5,
@@ -430,7 +441,7 @@ describe('registered protocol extensions', () => {
     current?.disconnect()
     await expect(pending).rejects.toMatchObject({ code: 'CLOSED' })
     await vi.advanceTimersByTimeAsync(5)
-    expect(client.currentState).toBe('ready')
+    expect(client.state).toBe('ready')
     expect(executions).toBe(1)
     expect(await client.request('demo.echo', { reconnected: true })).toEqual({
       reconnected: true,
@@ -440,13 +451,13 @@ describe('registered protocol extensions', () => {
   })
 
   it('closes a connection that reports repeated request identifiers', async () => {
-    const server = new ProtocolServer({ allowUnauthenticated: true })
+    const server = new Server({ allowUnauthenticated: true })
     server.registerExtension(ext, {
       'demo.echo': async (v) => v,
       'demo.slow': async () => new Promise(() => {}),
     })
     const pair = createLoopbackPair()
-    server.handleConnection(pair.server)
+    server.acceptConnection(pair.server)
     let closed = false
     pair.client.subscribe({
       close: () => {
@@ -461,7 +472,7 @@ describe('registered protocol extensions', () => {
         params: {
           capabilities: { events: [], methods: ['demo.slow'] },
           extensions: { demo: 1 },
-          protocol: [2],
+          protocol: [3],
         },
       }),
     )
@@ -476,21 +487,21 @@ describe('registered protocol extensions', () => {
   })
 
   it('times out an opener that ignores abort', async () => {
-    const client = new ProtocolClient({
+    const client = new Client({
       connectTimeoutMs: 10,
       open: async () => new Promise(() => {}),
     })
     await expect(client.connect()).rejects.toMatchObject({ code: 'CLOSED' })
-    expect(client.currentState).toBe('closed')
+    expect(client.state).toBe('closed')
     client.close()
   })
 
   it('does not become ready if credentials complete after connect timeout', async () => {
-    const server = new ProtocolServer({
+    const server = new Server({
       authenticate: async () => ({ id: 'user' }),
     })
     let credentials: ((value: unknown) => void) | undefined
-    const client = new ProtocolClient({
+    const client = new Client({
       connectTimeoutMs: 10,
       credentials: () =>
         new Promise((resolve) => {
@@ -498,22 +509,22 @@ describe('registered protocol extensions', () => {
         }),
       open: async () => {
         const pair = createLoopbackPair()
-        server.handleConnection(pair.server)
+        server.acceptConnection(pair.server)
         return pair.client
       },
     })
     const connecting = client.connect()
     await expect(connecting).rejects.toBeDefined()
     credentials?.('late')
-    expect(client.currentState).toBe('closed')
+    expect(client.state).toBe('closed')
     client.close()
     server.close()
   })
 
   it('does not allow extension registration after the first connection', () => {
-    const server = new ProtocolServer({ allowUnauthenticated: true })
+    const server = new Server({ allowUnauthenticated: true })
     const pair = createLoopbackPair()
-    server.handleConnection(pair.server)
+    server.acceptConnection(pair.server)
     pair.disconnect()
     expect(() =>
       server.registerExtension(ext, {
@@ -525,8 +536,8 @@ describe('registered protocol extensions', () => {
   })
 
   it('rejects duplicate contracts and requires explicit authentication policy', () => {
-    expect(() => new ProtocolServer({})).toThrow()
-    const server = new ProtocolServer({ allowUnauthenticated: true })
+    expect(() => new Server({})).toThrow()
+    const server = new Server({ allowUnauthenticated: true })
     server.registerExtension(ext, {
       'demo.echo': async (v) => v,
       'demo.slow': async () => ({}),

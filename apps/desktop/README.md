@@ -36,7 +36,7 @@ pnpm desktop
 
 ### 连接业务网页
 
-1. 保持客户端运行，默认连接地址为 `ws://127.0.0.1:17890/v2`。
+1. 保持客户端运行，默认连接地址为 `ws://127.0.0.1:17890/v3`。
 2. 网页使用 `@printstack/bridge` 连接客户端并发起打印。首次连接时，在客户端确认网页来源并授权。
 3. 如在「连接设置」中选择「配对码」，先在客户端生成一次性配对码，由网页提交配对码后再确认授权。
 4. 在「网页配对」中查看或撤销授权；清除网页凭据或撤销授权后需要重新配对。
@@ -139,10 +139,11 @@ createPrintClient(options?: PrintClientOptions): PrintClient
 
 | 配置 | 类型和默认值 | 说明 |
 | --- | --- | --- |
-| `url` | `string`，默认 `ws://127.0.0.1:17890/v2` | 桌面服务地址；启用 TLS 时使用 `wss:`。 |
+| `url` | `string`，默认 `ws://127.0.0.1:17890/v3` | 桌面服务地址；启用 TLS 时使用 `wss:`。 |
 | `account` | `string`，默认 `Web Print` | 桌面授权界面的账号提示，非空、最多 128 字符，不能含控制字符或双向控制符。 |
 | `storage` | `Storage` 的 `getItem`、`setItem`、`removeItem`，默认浏览器 `localStorage` | 传入自定义存储；传 `null` 或存储不可用时凭据仅保存在实例内。 |
-| `open` | `OpenTransport`，默认浏览器 WebSocket | 自定义传输打开器，通常无需设置。 |
+| `open` | `TransportOpener`，默认浏览器 WebSocket | 自定义传输打开器，返回的传输须提供 `bufferedBytes()`。 |
+| `maxSendBufferBytes` | `number`，默认 10 MiB | 网页 SDK 的本地每连接发送缓冲上限，超限关闭连接。 |
 
 凭据按网页来源、服务地址和账号区分。调用 `connect()` 或业务方法时按需连接；已有有效凭据时自动认证，否则发起配对。已就绪后连接意外中断会自动尝试重连，只恢复会话，不重发业务请求。
 
@@ -338,7 +339,7 @@ console.log(job.id)
 
 ### WebSocket 协议
 
-自行实现客户端时，连接 `/v2` 并协商 `client` 版本 3。WebSocket 升级校验 `Host` 和 `Origin`；握手、认证、心跳、取消和消息信封见 [Print Protocol v2](../../packages/protocol/docs/protocol.md)。首次调用 `client.pair`，参数为 `{ account, code? }`，结果为 `{ token }`；随后调用 `session.authenticate`，参数为 `{ credentials: { token } }`。除配对外，下列方法均需认证，返回结果直接放在成功响应的 `result` 中。
+自行实现客户端时，连接 `/v3` 并协商 `client` 版本 3。WebSocket 升级校验 `Host` 和 `Origin`；握手、认证、心跳、取消和消息信封见 [Print Protocol v3](../../packages/protocol/docs/protocol.md)。首次调用 `client.pair`，参数为 `{ account, code? }`，结果为 `{ token }`；随后调用 `session.authenticate`，参数为 `{ credentials: { token } }`。除配对外，下列方法均需认证，返回结果直接放在成功响应的 `result` 中。
 
 | 方法 | `params` | `result` |
 | --- | --- | --- |
@@ -357,8 +358,8 @@ console.log(job.id)
   "id": "1",
   "method": "handshake",
   "params": {
-    "protocol": [2],
-    "extensions": { "client": 3 },
+    "protocol": [1],
+    "extensions": { "client": 1 },
     "capabilities": {
       "methods": [
         "client.pair",
