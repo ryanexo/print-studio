@@ -6,7 +6,7 @@ import AutoImport from 'unplugin-auto-import/vite'
 import Components from 'unplugin-vue-components/vite'
 import { defineConfig } from 'vite'
 
-import { packageAliasPlugin } from '../package-alias.ts'
+import { packageAliasPlugin } from './package-alias.ts'
 
 /**
  * 创建 Print Studio 及其宿主应用共用的 Vite 配置。
@@ -32,10 +32,7 @@ export function createSharedConfig(declarationFiles = false) {
       Components({
         dirs: [
           fileURLToPath(
-            new URL(
-              '../../packages/print-studio/src/components',
-              import.meta.url,
-            ),
+            new URL('../packages/print-studio/src/components', import.meta.url),
           ),
         ],
         dts: declarationFiles,

@@ -1,26 +1,10 @@
 {
   "$schema": "https://turborepo.com/schema.json",
-  "globalDependencies": [
-    "tsconfig.json",
-    "scripts/package-alias-resolver.ts",
-    "scripts/package-alias.ts",
-    "scripts/print-studio-build/**",
-    "scripts/register-package-alias.mjs",
-    "scripts/rewrite-package-aliases.mjs",
-    "scripts/stage-build.mjs"
-  ],
+  "globalDependencies": ["tsconfig.json", "vite-plugins/**"],
   "tasks": {
-    "build": { "dependsOn": ["^build"] },
-    "@printstack/protocol#build": {
-      "outputs": ["dist/**", "$TURBO_ROOT$/dist/protocol/**"]
-    },
-    "@printstack/bridge#build": {
+    "build": {
       "dependsOn": ["^build"],
-      "outputs": ["dist/**", "$TURBO_ROOT$/dist/bridge/**"]
-    },
-    "@printstack/print-studio#build": {
-      "dependsOn": ["^build"],
-      "outputs": ["dist/**", "$TURBO_ROOT$/dist/print-studio/**"]
+      "outputs": ["dist/**"]
     },
     "@printstack/desktop#build": {
       "dependsOn": ["^build"],
@@ -36,7 +20,12 @@
       "env": ["DOCS_BASE"],
       "outputs": ["$TURBO_ROOT$/dist/docs/**"]
     },
-    "typecheck": { "dependsOn": ["^build"] },
-    "dev": { "cache": false, "persistent": true }
+    "typecheck": {
+      "dependsOn": ["^build"]
+    },
+    "dev": {
+      "cache": false,
+      "persistent": true
+    }
   }
 }

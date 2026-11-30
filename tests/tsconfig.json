@@ -9,7 +9,7 @@
         "../packages/print-studio/src/designer/template-library/builtin/*.json"
       ],
       "/tests/*": ["../apps/designer-web/tests/*"],
-      "/dist/print-studio/*": ["../dist/print-studio/*"]
+      "/@sdk-release/*": ["../packages/print-studio/dist/*"]
     }
   },
   "include": [

@@ -25,13 +25,13 @@
     "lint": "oxlint && eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "print-studio:pack": "pnpm print-studio:build && npm pack ./dist/print-studio --pack-destination ./dist",
-    "print-studio:publish": "pnpm print-studio:build && npm publish ./dist/print-studio --access public --registry=https://registry.npmjs.com/",
-    "print-studio:publish:dry-run": "pnpm print-studio:build && npm publish ./dist/print-studio --dry-run --access public --registry=https://registry.npmjs.com/",
+    "print-studio:pack": "pnpm print-studio:build && pnpm --dir packages/print-studio pack --pack-destination ../../dist",
+    "print-studio:publish": "pnpm print-studio:build && pnpm --dir packages/print-studio publish --access public --registry=https://registry.npmjs.com/",
+    "print-studio:publish:dry-run": "pnpm print-studio:build && pnpm --dir packages/print-studio publish --dry-run --no-git-checks --access public --registry=https://registry.npmjs.com/",
     "protocol:build": "turbo run build --filter=@printstack/protocol",
-    "protocol:pack": "pnpm protocol:build && npm pack ./dist/protocol --pack-destination ./dist",
-    "protocol:publish": "pnpm protocol:build && npm publish ./dist/protocol --access public --registry=https://registry.npmjs.org/",
-    "protocol:publish:dry-run": "pnpm protocol:build && npm publish ./dist/protocol --dry-run --access public --registry=https://registry.npmjs.org/",
+    "protocol:pack": "pnpm protocol:build && pnpm --dir packages/protocol pack --pack-destination ../../dist",
+    "protocol:publish": "pnpm protocol:build && pnpm --dir packages/protocol publish --access public --registry=https://registry.npmjs.org/",
+    "protocol:publish:dry-run": "pnpm protocol:build && pnpm --dir packages/protocol publish --dry-run --no-git-checks --access public --registry=https://registry.npmjs.org/",
     "bridge:build": "turbo run build --filter=@printstack/bridge",
     "bridge:pack": "pnpm bridge:build && pnpm --dir packages/bridge pack --pack-destination ../../dist",
     "bridge:publish": "pnpm bridge:build && pnpm --dir packages/bridge publish --access public --registry=https://registry.npmjs.org/",
@@ -67,7 +67,8 @@
     "vite": "^8.4.0",
     "vitest": "^5.1.2",
     "vue": "^3.5.46",
-    "vue-tsc": "^3.3.14"
+    "vue-tsc": "^3.3.14",
+    "vite-plugin-dts": "^5.1.2"
   },
   "packageManager": "pnpm@12.6.0"
 }

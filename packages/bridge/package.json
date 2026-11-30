@@ -6,11 +6,17 @@
     "dist"
   ],
   "exports": {
-    ".": "./dist/index.js",
-    "./studio": "./dist/studio.js"
+    ".": {
+      "types": "./dist/index.d.mts",
+      "import": "./dist/index.js"
+    },
+    "./studio": {
+      "types": "./dist/studio.d.mts",
+      "import": "./dist/studio.js"
+    }
   },
   "scripts": {
-    "build": "tsc -p tsconfig.json && node ../../scripts/rewrite-package-aliases.mjs dist && node ../../scripts/stage-build.mjs bridge",
+    "build": "vite build",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
@@ -26,6 +32,7 @@
   },
   "devDependencies": {
     "@printstack/print-studio": "workspace:*",
-    "typescript": "~5.9.3"
+    "typescript": "~5.9.3",
+    "vite": "^8.4.0"
   }
 }

@@ -1,9 +1,9 @@
 import { defineConfig, mergeConfig, searchForWorkspaceRoot } from 'vite'
 import vueDevTools from 'vite-plugin-vue-devtools'
 
-import { designerFramePlugin } from '../../scripts/print-studio-build/designer-frame-plugin.ts'
-import { designerWebAliases } from '../../scripts/print-studio-build/designer-web-aliases.ts'
-import { createSharedConfig } from '../../scripts/print-studio-build/shared-config.ts'
+import { designerFramePlugin } from '../../vite-plugins/designer-frame-plugin.ts'
+import { designerWebAliases } from '../../vite-plugins/designer-web-aliases.ts'
+import { createSharedConfig } from '../../vite-plugins/shared-config.ts'
 
 export default defineConfig(({ command, isPreview }) =>
   mergeConfig(

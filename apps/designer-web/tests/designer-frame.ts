@@ -18,7 +18,7 @@ const options = {
 }
 const parameters = new URLSearchParams(location.search)
 const mode = parameters.get('mode')
-const entry = parameters.has('release') ? '/dist/print-studio/' : '/@sdk/'
+const entry = parameters.has('release') ? '/@sdk-release/' : '/@sdk/'
 let designer: { ready: Promise<void>; unmount(): void }
 
 if (mode === 'vue') {

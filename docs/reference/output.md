@@ -98,7 +98,7 @@ console.log(embedded.element, embedded.warnings)
 
 分页和缩放根据 `data-print-sheet` 标记的纸张或 `data-print-page` 标记的页面计算。两者同时存在时优先使用纸张。各页元素都须有正数毫米值的内联 `width` 和 `height`，否则只展示 HTML。
 
-`onClose` 通知宿主关闭，宿主调用返回的卸载函数释放视图并取消加载。`onError` 接收加载、渲染和预览窗口的运行时错误。`themeMode` 缺省为 `dark`。
+`onClose` 通知宿主关闭，宿主调用返回的卸载函数可取消挂载或释放已挂载的视图并取消加载。`onError(error, phase)` 接收挂载失败（`mount`）及加载、渲染和预览窗口的运行时错误（`preview`）。`themeMode` 缺省为 `dark`。
 
 ## print()
 

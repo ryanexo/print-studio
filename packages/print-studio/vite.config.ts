@@ -1,18 +1,37 @@
 import { defineConfig, mergeConfig } from 'vite'
-import dts from 'vite-plugin-dts'
 
-import { designerFramePlugin } from '../../scripts/print-studio-build/designer-frame-plugin.ts'
-import { scopedCssPlugin } from '../../scripts/print-studio-build/scoped-css-plugin.ts'
-import { createSharedConfig } from '../../scripts/print-studio-build/shared-config.ts'
-import { isLibExternal } from './build/lib-manifest.ts'
-import { packagePlugin } from './build/package-plugin.ts'
+import { designerFramePlugin } from '../../vite-plugins/designer-frame-plugin.ts'
+import { createLibraryConfig } from '../../vite-plugins/library-config.ts'
+import { scopedCssPlugin } from '../../vite-plugins/scoped-css-plugin.ts'
+import { createSharedConfig } from '../../vite-plugins/shared-config.ts'
+
+const externalPackages = [
+  'pinia',
+  'tdesign-icons-vue-next',
+  'vue',
+  'vue-i18n',
+] as const
+
+/** 判断依赖及其子路径是否应由宿主解析。 */
+function isLibExternal(id: string): boolean {
+  return externalPackages.some((name) => {
+    return id === name || id.startsWith(`${name}/`)
+  })
+}
 
 export default mergeConfig(
   createSharedConfig(),
-  defineConfig({
-    base: './',
-    build: {
-      lib: {
+  mergeConfig(
+    createLibraryConfig({
+      declarations: {
+        copyDtsFiles: true,
+        exclude: ['src/**/__tests__/**', 'src/**/*.test.ts'],
+        include: ['src/**/*'],
+        outDirs: 'dist',
+        processor: 'vue',
+      },
+      external: isLibExternal,
+      library: {
         cssFileName: 'style',
         entry: {
           core: 'src/core/index.ts',
@@ -21,31 +40,12 @@ export default mergeConfig(
           ui: 'src/ui.ts',
           vue: 'src/vue.ts',
         },
-        formats: ['es'],
       },
-      outDir: 'dist',
-      rolldownOptions: {
-        external: isLibExternal,
-      },
-    },
-    define: { 'process.env.NODE_ENV': JSON.stringify('production') },
-    plugins: [
-      designerFramePlugin(),
-      packagePlugin(),
-      dts({
-        afterDiagnostic(diagnostics) {
-          if (diagnostics.some((diagnostic) => diagnostic.category === 1)) {
-            throw new Error('Library declaration generation failed')
-          }
-        },
-        copyDtsFiles: true,
-        entryRoot: 'src',
-        exclude: ['src/**/__tests__/**', 'src/**/*.test.ts'],
-        include: ['src/**/*'],
-        processor: 'vue',
-        tsconfigPath: './tsconfig.json',
-      }),
-      scopedCssPlugin(),
-    ],
-  }),
+    }),
+    defineConfig({
+      base: './',
+      define: { 'process.env.NODE_ENV': JSON.stringify('production') },
+      plugins: [designerFramePlugin(), scopedCssPlugin()],
+    }),
+  ),
 )
