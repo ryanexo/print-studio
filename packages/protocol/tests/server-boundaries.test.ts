@@ -122,7 +122,7 @@ const handshake = async (
     params: {
       capabilities: { events, methods },
       extensions: { demo: 1 },
-      protocol: [3],
+      protocol: [1],
     },
   })
 }
@@ -477,8 +477,8 @@ describe('handshake negotiation', () => {
   })
 
   it.each([
-    ['a version list with only the previous version', [2] as unknown],
-    ['a non-array protocol', '3' as unknown],
+    ['a version list without v1', [2, 3] as unknown],
+    ['a non-array protocol', '1' as unknown],
   ])(
     'rejects %s with PROTOCOL_MISMATCH without closing',
     async (_label, protocol) => {
@@ -506,7 +506,7 @@ describe('handshake negotiation', () => {
     await b.send({
       id: 'hs',
       method: 'handshake',
-      params: { capabilities: {}, extensions: [], protocol: [3] },
+      params: { capabilities: {}, extensions: [], protocol: [1] },
     })
     expect(errorOf(b.wire)).toBe('PROTOCOL_MISMATCH')
     server.close()
@@ -540,7 +540,7 @@ describe('handshake negotiation', () => {
         extensions: Object.fromEntries(
           Array.from({ length: 65 }, (_, i) => [`e${i}`, 1]),
         ),
-        protocol: [3],
+        protocol: [1],
       },
     })
     expect(errorOf(capped.wire)).toBe('INVALID_PARAMS')
@@ -553,7 +553,7 @@ describe('handshake negotiation', () => {
       params: {
         capabilities: { events: [], methods: junk(16385) },
         extensions: {},
-        protocol: [3],
+        protocol: [1],
       },
     })
     expect(errorOf(manyMethods.wire)).toBe('INVALID_PARAMS')
@@ -564,7 +564,7 @@ describe('handshake negotiation', () => {
       params: {
         capabilities: { events: [], methods: junk(16384) },
         extensions: {},
-        protocol: [3],
+        protocol: [1],
       },
     })
     expect(last(boundary.wire)?.ok).toBe(true)
@@ -584,7 +584,7 @@ describe('handshake negotiation', () => {
           methods: ['demo.echo', 'ghost.x'],
         },
         extensions: { demo: 9, ghost: 1 },
-        protocol: [3],
+        protocol: [1],
       },
     })
     expect(junk.wire.inbound[0]).toMatchObject({
@@ -601,7 +601,7 @@ describe('handshake negotiation', () => {
           methods: ['demo.echo', 'demo.slow', 'demo.unknown'],
         },
         extensions: { demo: 1 },
-        protocol: [3],
+        protocol: [1],
       },
     })
     expect(narrowed.wire.inbound[0]).toMatchObject({
@@ -631,7 +631,7 @@ describe('handshake negotiation', () => {
       params: {
         capabilities: { events: ['demo.changed'], methods: ['demo.echo'] },
         extensions: { demo: 1 },
-        protocol: [3],
+        protocol: [1],
       },
     })
     expect(wire.inbound[0]).toEqual({
@@ -642,7 +642,7 @@ describe('handshake negotiation', () => {
         extensions: { demo: 1 },
         heartbeat: { intervalMs: 250, timeoutMs: 750 },
         limits: { maxInFlightRequests: 4, maxMessageBytes: 4096 },
-        protocol: 3,
+        protocol: 1,
       },
     })
     expect(conn?.session.principal).toEqual({ id: 'local' })
@@ -701,7 +701,7 @@ describe('dispatch and budgets', () => {
       params: {
         capabilities: { events: [], methods: ['strict.run'] },
         extensions: { strict: 1 },
-        protocol: [3],
+        protocol: [1],
       },
     })
     await send({ id: 's1', method: 'strict.run', params: {} })
@@ -831,7 +831,7 @@ describe('dispatch and budgets', () => {
         capabilities: { events: [], methods: [] },
         extensions: {},
         pad: '',
-        protocol: [3],
+        protocol: [1],
       },
     }
     const base = JSON.stringify(frame)
@@ -988,7 +988,9 @@ describe('dispatch and budgets', () => {
 
 describe('authentication boundaries', () => {
   it('does not switch to anonymous sessions when the caller changes options', async () => {
-    const options: ServerOptions = { authenticate: () => ({ id: 'trusted' }) }
+    const options: ServerOptions = {
+      authenticate: async () => ({ id: 'trusted' }),
+    }
     const server = new Server(options)
     options.authenticate = undefined
     try {

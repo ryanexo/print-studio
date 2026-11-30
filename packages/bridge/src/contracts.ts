@@ -1,28 +1,30 @@
-import type {
-  Decoder,
-  MemberAccess,
-  MethodContract,
-} from '@printstack/protocol'
-
 import {
   DEFAULT_SERVER_LIMITS,
-  jsonPayload,
   PROTOCOL_VERSION,
   ProtocolError,
 } from '@printstack/protocol'
 
 import type { PrintDocument, PrintSettings } from './contracts/print'
 
-import { array, empty, integer, isRecord, record } from './contracts/decode'
+import {
+  array,
+  empty,
+  integer,
+  invalid,
+  record,
+  text,
+} from './contracts/decode'
+import { method } from './contracts/method'
 import {
   decodeJob,
   decodePrinter,
   jobStatuses,
-  parsePrintRequest,
+  parsePrintPayload,
 } from './contracts/print'
 
 export { isRecord } from './contracts/decode'
 export * from './contracts/limits'
+export { decodeCredential, pairingContract } from './contracts/pairing'
 export * from './contracts/print'
 
 /** 桌面监听器上的 WebSocket 路径。 */
@@ -60,17 +62,6 @@ export type PrintInput = SubmitOptions &
       }
   )
 
-function invalid(): never {
-  throw new ProtocolError('INVALID_PARAMS')
-}
-
-function text(value: unknown, max: number): string {
-  if (typeof value !== 'string' || !value.trim() || value.length > max) {
-    invalid()
-  }
-  return value
-}
-
 /** 将请求转为可稳定传输的 JSON 快照并检查字节预算。 */
 export function snapshotSubmission(value: unknown): unknown {
   let json: string
@@ -94,101 +85,66 @@ export function snapshotSubmission(value: unknown): unknown {
   return JSON.parse(json)
 }
 
-/** 复用宿主打印校验，仅将设备改为可选标识。 */
+/** 解码尚未解析目标设备的网页提交。 */
 export function decodeSubmission(value: unknown) {
-  const data = snapshotSubmission(value)
-  if (!isRecord(data)) {
-    return invalid()
-  }
-  const { printerName, ...request } = parsePrintRequest({
-    ...data,
-    printerName:
-      data.printerId === undefined ? 'unresolved' : text(data.printerId, 512),
-  })
+  const data = record(snapshotSubmission(value))
   return {
-    ...request,
-    ...(data.printerId === undefined ? {} : { printerId: printerName }),
+    ...parsePrintPayload(data),
+    ...(data.printerId === undefined
+      ? {}
+      : { printerId: nonBlank(data.printerId, 512) }),
   }
 }
 
 /** 打印提交参数。 */
 export type Submission = ReturnType<typeof decodeSubmission>
 
-function method<P, R>(
-  params: Decoder<P>,
-  result: Decoder<R>,
-  access: MemberAccess = 'authenticated',
-): MethodContract<P, R> {
-  return { access, params: jsonPayload(params), result: jsonPayload(result) }
+function nonBlank(value: unknown, max: number): string {
+  const result = text(value, 1, max)
+  return result.trim() ? result : invalid()
 }
-
-/** 校验 6 位数字配对码。 */
-function pairingCode(value: unknown): string {
-  const code = text(value, 6)
-  return /^[0-9]{6}$/u.test(code) ? code : invalid()
-}
-
-function pairParams(value: unknown) {
-  const data = isRecord(value) ? value : undefined
-  const account = text(data?.account, 128)
-  if (/[\p{Cc}\p{Bidi_Control}]/u.test(account)) {
-    invalid()
-  }
-  const code = data?.code === undefined ? undefined : pairingCode(data.code)
-  return { account, ...(code === undefined ? {} : { code }) }
-}
-
-function tokenValue(value: unknown) {
-  return { token: text(isRecord(value) ? value.token : undefined, 256) }
-}
-
-/** 配对结果与认证凭据使用相同的结构。 */
-export const decodeCredential = tokenValue
 
 function jobId(value: unknown) {
-  return { id: text(record(value).id, 128) }
+  return { id: nonBlank(record(value).id, 128) }
 }
 
 function listOptions(value: unknown) {
   const data = record(value)
   return {
-    limit: data.limit === undefined ? undefined : integer(data.limit, 1, 1000),
-    status:
-      data.status === undefined
-        ? undefined
-        : (jobStatuses.find((item) => item === data.status) ?? invalid()),
+    ...(data.limit === undefined
+      ? {}
+      : { limit: integer(data.limit, 1, 1000) }),
+    ...(data.status === undefined
+      ? {}
+      : {
+          status: jobStatuses.find((item) => item === data.status) ?? invalid(),
+        }),
   }
 }
 
 /** 网页 SDK 与宿主共同注册的打印扩展。 */
-export const printClientContract = {
-  events: {},
-  id: 'client',
-  methods: {
-    'client.cancel': method(jobId, decodeJob),
-    'client.get': method(jobId, decodeJob),
-    'client.list': method(listOptions, (value) => array(value, decodeJob)),
-    'client.pair': method(pairParams, tokenValue, 'negotiated'),
-    'client.printers': method(empty, (value) => {
-      if (!Array.isArray(value)) {
-        return invalid()
-      }
-      return value.map((item) => {
-        if (!isRecord(item)) {
-          return invalid()
-        }
-        const { name, ...printer } = decodePrinter({ ...item, name: item.id })
+export const printClientContract = Object.freeze({
+  events: Object.freeze({}),
+  id: 'print',
+  methods: Object.freeze({
+    'print.jobs.cancel': method(jobId, decodeJob),
+    'print.jobs.get': method(jobId, decodeJob),
+    'print.jobs.list': method(listOptions, (value) => array(value, decodeJob)),
+    'print.jobs.submit': method(decodeSubmission, decodeJob),
+    'print.printers.list': method(empty, (value) =>
+      array(value, (item) => {
+        const entry = record(item)
+        const { name, ...printer } = decodePrinter({ ...entry, name: entry.id })
         return { ...printer, id: name }
-      })
-    }),
-    'client.submit': method(decodeSubmission, decodeJob),
-  },
-  version: 3,
-}
+      }),
+    ),
+  }),
+  version: 1,
+})
 
 /** 网页可枚举和选择的打印机。 */
 export type Printer = ReturnType<
-  (typeof printClientContract.methods)['client.printers']['result']['decode']
+  (typeof printClientContract.methods)['print.printers.list']['result']['decode']
 >[number]
 /** 任务列表筛选条件。 */
-export type ListJobsOptions = Partial<ReturnType<typeof listOptions>>
+export type ListJobsOptions = ReturnType<typeof listOptions>

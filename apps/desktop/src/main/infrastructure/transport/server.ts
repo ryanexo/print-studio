@@ -2,14 +2,12 @@ import type { HandlerContext, ServerLimits } from '@printstack/protocol'
 
 import {
   decodeCredential,
-  parsePrintRequest,
+  parsePrintPayload,
   PRINT_CLIENT_PATH,
   registerPrintClient,
 } from '@printstack/bridge'
 import { ProtocolError, Server } from '@printstack/protocol'
 import { createWebSocketServer } from '@printstack/protocol/node'
-import stringify from 'fast-json-stable-stringify'
-import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { createServer as createHttpServer } from 'node:http'
 import { createServer as createHttpsServer } from 'node:https'
@@ -24,12 +22,12 @@ import type {
 
 import { parseConnectionConfig } from '@/main/core/config'
 import { previewPrinter } from '@/main/core/printers'
-import { PrintQueueError } from '@/main/core/queue'
+import { digestRequest, PrintQueueError } from '@/main/core/queue'
 import { parseOrigin } from '@/shared/connection-validation'
 
 import type { TrustRecord, TrustStore } from '../storage/trust'
 
-/** 连接桌面审批、信任存储和打印队列与 协议服务。 */
+/** 将桌面审批、信任存储和打印队列接入协议服务。 */
 export async function createConnectionServer(options: {
   approve: (
     request: { account: string; origin: string },
@@ -38,7 +36,7 @@ export async function createConnectionServer(options: {
   config: ConnectionConfig
   limits?: Partial<ServerLimits>
   log?: (message: string) => void
-  /** 一次性配对码服务；提供后网页可用 `client.pair` 的 `code` 完成预校验。 */
+  /** 一次性配对码服务；提供后网页可用 `pairing.pair` 的 `code` 完成预校验。 */
   pairingCode?: {
     create(): PairingCodeInfo
     current(): null | PairingCodeInfo
@@ -103,32 +101,38 @@ export async function createConnectionServer(options: {
     return 'web:' + requireTrust(context).id
   }
 
+  /** 按显式选择、静默目标或预览默认值解析打印机。 */
+  async function resolveSubmissionPrinter(
+    context: HandlerContext,
+    printerId: string | undefined,
+    silent: boolean,
+  ): Promise<PrinterInfo | undefined> {
+    const printers = await options.printerSettings.listPrinters(silent)
+    const trust = requireTrust(context)
+
+    if (printerId !== undefined) {
+      return printers.find((item) => item.name === printerId)
+    }
+    if (!silent) {
+      const { defaultPrinter } = options.printerSettings.current()
+      return previewPrinter(printers, defaultPrinter)
+    }
+
+    const target = options.printerSettings.silentTarget()
+    const printer = printers.find((item) => item.name === target)
+    if (printer || printers.length === 0 || !options.selectPrinter) {
+      return printer
+    }
+
+    const selected = await options.selectPrinter(trust, context.signal, target)
+    if (!selected) {
+      throw new ProtocolError('PRINTER_SELECTION_CANCELLED')
+    }
+    return selected
+  }
+
   registerPrintClient(protocol, {
-    'client.cancel'({ id }, context) {
-      try {
-        const job = options.queue.cancel(owner(context), id)
-        if (!job) {
-          throw new ProtocolError('JOB_NOT_FOUND')
-        }
-        return job
-      } catch (error) {
-        if (error instanceof PrintQueueError && error.reason === 'conflict') {
-          throw new ProtocolError('JOB_NOT_CANCELLABLE', error.message)
-        }
-        throw error
-      }
-    },
-    'client.get'({ id }, context) {
-      const job = options.queue.get(owner(context), id)
-      if (!job) {
-        throw new ProtocolError('JOB_NOT_FOUND')
-      }
-      return job
-    },
-    'client.list'(params, context) {
-      return options.queue.listJobs(owner(context), params)
-    },
-    async 'client.pair'({ account, code }, { session, signal }) {
+    async 'pairing.pair'({ account, code }, { session, signal }) {
       if (session.principal) {
         throw new ProtocolError('ALREADY_AUTHENTICATED')
       }
@@ -160,20 +164,34 @@ export async function createConnectionServer(options: {
       const { token } = options.trust.add(origin, account)
       return { token }
     },
-    async 'client.printers'(_params, context) {
-      requireTrust(context)
-      const printers = await options.printerSettings.listPrinters()
-      requireTrust(context)
-      return printers.map(({ name, ...printer }) => {
-        return { ...printer, id: name }
-      })
+    'print.jobs.cancel'({ id }, context) {
+      try {
+        const job = options.queue.cancel(owner(context), id)
+        if (!job) {
+          throw new ProtocolError('JOB_NOT_FOUND')
+        }
+        return job
+      } catch (error) {
+        if (error instanceof PrintQueueError && error.reason === 'conflict') {
+          throw new ProtocolError('JOB_NOT_CANCELLABLE', error.message)
+        }
+        throw error
+      }
     },
-    async 'client.submit'(submission, context) {
+    'print.jobs.get'({ id }, context) {
+      const job = options.queue.get(owner(context), id)
+      if (!job) {
+        throw new ProtocolError('JOB_NOT_FOUND')
+      }
+      return job
+    },
+    'print.jobs.list'(params, context) {
+      return options.queue.listJobs(owner(context), params)
+    },
+    async 'print.jobs.submit'(submission, context) {
       const jobOwner = owner(context)
       const { printerId, ...request } = submission
-      const digest =
-        'web:' +
-        createHash('sha256').update(stringify(submission)).digest('hex')
+      const digest = 'web:' + digestRequest(submission)
       try {
         const existing = options.queue.getSubmission(
           jobOwner,
@@ -183,29 +201,12 @@ export async function createConnectionServer(options: {
         if (existing) {
           return existing
         }
-        parsePrintRequest(
-          { ...request, printerName: printerId ?? 'unresolved' },
-          options.queue.limits,
+        parsePrintPayload(request, options.queue.limits)
+        const printer = await resolveSubmissionPrinter(
+          context,
+          printerId,
+          request.options?.mode === 'silent',
         )
-        const silent = request.options?.mode === 'silent'
-        const printers = await options.printerSettings.listPrinters(silent)
-        const trust = requireTrust(context)
-        let printer: null | PrinterInfo | undefined
-        if (printerId !== undefined) {
-          printer = printers.find((item) => item.name === printerId)
-        } else if (silent) {
-          const target = options.printerSettings.silentTarget()
-          printer = printers.find((item) => item.name === target)
-          if (!printer && printers.length > 0 && options.selectPrinter) {
-            printer = await options.selectPrinter(trust, context.signal, target)
-            if (!printer) {
-              throw new ProtocolError('PRINTER_SELECTION_CANCELLED')
-            }
-          }
-        } else {
-          const { defaultPrinter } = options.printerSettings.current()
-          printer = previewPrinter(printers, defaultPrinter)
-        }
         requireTrust(context)
         if (!printer) {
           throw new ProtocolError('PRINTER_UNAVAILABLE')
@@ -227,6 +228,14 @@ export async function createConnectionServer(options: {
         }
         throw error
       }
+    },
+    async 'print.printers.list'(_params, context) {
+      requireTrust(context)
+      const printers = await options.printerSettings.listPrinters()
+      requireTrust(context)
+      return printers.map(({ name, ...printer }) => {
+        return { ...printer, id: name }
+      })
     },
   })
 

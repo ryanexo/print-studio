@@ -13,14 +13,6 @@ import type {
 /** 持久化任务的状态集合。 */
 export type JobStatus = PrintJob['status']
 
-/** 终态任务状态。 */
-export const terminalJobStatuses: readonly JobStatus[] = [
-  'canceled',
-  'failed',
-  'submitted',
-  'unknown',
-]
-
 /** 终态任务保留策略。 */
 export interface JobRetention {
   maxTerminalJobs: number
@@ -136,11 +128,6 @@ export interface JobStore {
   ): void
   /** 写入任务的最新状态及伴随的尝试和事件变化。 */
   update(record: JobRecord, transition?: JobTransition): void
-}
-
-/** 判断任务是否已进入终态。 */
-export function isTerminalJobStatus(status: JobStatus): boolean {
-  return terminalJobStatuses.includes(status)
 }
 
 /** 校验并合并保留策略。 */

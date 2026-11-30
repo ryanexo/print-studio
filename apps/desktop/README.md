@@ -36,7 +36,7 @@ pnpm desktop
 
 ### 连接业务网页
 
-1. 保持客户端运行，默认连接地址为 `ws://127.0.0.1:17890/v3`。
+1. 保持客户端运行，默认连接地址为 `ws://127.0.0.1:17890/v1`。
 2. 网页使用 `@printstack/bridge` 连接客户端并发起打印。首次连接时，在客户端确认网页来源并授权。
 3. 如在「连接设置」中选择「配对码」，先在客户端生成一次性配对码，由网页提交配对码后再确认授权。
 4. 在「网页配对」中查看或撤销授权；清除网页凭据或撤销授权后需要重新配对。
@@ -139,7 +139,7 @@ createPrintClient(options?: PrintClientOptions): PrintClient
 
 | 配置 | 类型和默认值 | 说明 |
 | --- | --- | --- |
-| `url` | `string`，默认 `ws://127.0.0.1:17890/v3` | 桌面服务地址；启用 TLS 时使用 `wss:`。 |
+| `url` | `string`，默认 `ws://127.0.0.1:17890/v1` | 桌面服务地址；启用 TLS 时使用 `wss:`。 |
 | `account` | `string`，默认 `Web Print` | 桌面授权界面的账号提示，非空、最多 128 字符，不能含控制字符或双向控制符。 |
 | `storage` | `Storage` 的 `getItem`、`setItem`、`removeItem`，默认浏览器 `localStorage` | 传入自定义存储；传 `null` 或存储不可用时凭据仅保存在实例内。 |
 | `open` | `TransportOpener`，默认浏览器 WebSocket | 自定义传输打开器，返回的传输须提供 `bufferedBytes()`。 |
@@ -339,15 +339,15 @@ console.log(job.id)
 
 ### WebSocket 协议
 
-自行实现客户端时，连接 `/v3` 并协商 `client` 版本 3。WebSocket 升级校验 `Host` 和 `Origin`；握手、认证、心跳、取消和消息信封见 [Print Protocol v3](../../packages/protocol/docs/protocol.md)。首次调用 `client.pair`，参数为 `{ account, code? }`，结果为 `{ token }`；随后调用 `session.authenticate`，参数为 `{ credentials: { token } }`。除配对外，下列方法均需认证，返回结果直接放在成功响应的 `result` 中。
+自行实现客户端时，连接 `/v1` 并协商 `print` 和 `pairing`（均为版本 1）。WebSocket 升级校验 `Host` 和 `Origin`；握手、认证、心跳、取消和消息信封见 [Print Protocol v1](../../packages/protocol/docs/protocol.md)。没有凭据时调用 `pairing.pair`，参数为 `{ account, code? }`，结果为 `{ token }`；随后调用 `session.authenticate`，参数为 `{ credentials: { token } }`。下列打印方法均需认证，结果直接放在成功响应的 `result` 中。
 
 | 方法 | `params` | `result` |
 | --- | --- | --- |
-| `client.printers` | `{}` | `Printer[]` |
-| `client.submit` | `{ copies, idempotencyKey, input?, printerId?, options?, document?, content? }` | `PrintJob` |
-| `client.get` | `{ id }` | `PrintJob` |
-| `client.list` | `{ limit?, status? }` | `PrintJob[]` |
-| `client.cancel` | `{ id }` | `PrintJob` |
+| `print.printers.list` | `{}` | `Printer[]` |
+| `print.jobs.submit` | `{ copies, idempotencyKey, input?, printerId?, options?, document?, content? }` | `PrintJob` |
+| `print.jobs.get` | `{ id }` | `PrintJob` |
+| `print.jobs.list` | `{ limit?, status? }` | `PrintJob[]` |
+| `print.jobs.cancel` | `{ id }` | `PrintJob` |
 
 提交时 `document` 与 `content` 二选一；模板须提供 `input`，直接内容为 `{ type: 'html' | 'pdf', data: string }`，其中 `data` 是 UTF-8 HTML 或原始 PDF 字节的 Base64。底层协议请求为 `{ id, method, params }`，成功响应为 `{ id, ok: true, result }`，失败响应为 `{ id, ok: false, error: { code, message, ... } }`。
 
@@ -359,13 +359,13 @@ console.log(job.id)
   "method": "handshake",
   "params": {
     "protocol": [1],
-    "extensions": { "client": 1 },
+    "extensions": { "print": 1, "pairing": 1 },
     "capabilities": {
       "methods": [
-        "client.pair",
-        "client.printers",
-        "client.submit",
-        "client.get"
+        "pairing.pair",
+        "print.printers.list",
+        "print.jobs.submit",
+        "print.jobs.get"
       ],
       "events": []
     }
@@ -373,12 +373,12 @@ console.log(job.id)
 }
 ```
 
-确认响应的 `result` 中已协商 `client` 和所需方法后，没有凭据时发送配对请求：
+确认响应的 `result` 中已协商所需扩展和方法后，没有凭据时发送配对请求：
 
 ```json
 {
   "id": "2",
-  "method": "client.pair",
+  "method": "pairing.pair",
   "params": { "account": "订单工作台" }
 }
 ```
@@ -396,7 +396,7 @@ console.log(job.id)
 认证成功后可查询打印机：
 
 ```json
-{ "id": "request-1", "method": "client.printers", "params": {} }
+{ "id": "request-1", "method": "print.printers.list", "params": {} }
 ```
 
 成功响应示例：

@@ -1,5 +1,5 @@
 /** 当前线上协议版本；握手中双方必须包含同一版本。 */
-export const PROTOCOL_VERSION = 3
+export const PROTOCOL_VERSION = 1
 /**
  * 本实现支持的线上协议版本列表；用于构造握手请求与校验对端版本。
  *

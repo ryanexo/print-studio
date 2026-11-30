@@ -1,6 +1,10 @@
-import type { PrintLimits } from '@printstack/bridge'
+import type { PrintLimits, Submission } from '@printstack/bridge'
 
-import { parsePrintRequest, resolvePrintLimits } from '@printstack/bridge'
+import {
+  isTerminalStatus,
+  parsePrintRequest,
+  resolvePrintLimits,
+} from '@printstack/bridge'
 import { ProtocolError } from '@printstack/protocol'
 import stringify from 'fast-json-stable-stringify'
 import { createHash } from 'node:crypto'
@@ -31,13 +35,10 @@ import type {
   JobStore,
 } from './job-model'
 
-import {
-  isTerminalJobStatus as isTerminalStatus,
-  resolveJobRetention,
-} from './job-model'
+import { resolveJobRetention } from './job-model'
 
 export type { JobReceipt, JobRecord, JobRetention, JobStore } from './job-model'
-export { DEFAULT_JOB_RETENTION, isTerminalJobStatus } from './job-model'
+export { DEFAULT_JOB_RETENTION } from './job-model'
 
 /** 渲染结果及供预览、提交共用的产物。 */
 export interface PreparedPrint {
@@ -89,7 +90,7 @@ const MAX_TIMER_MS = 2_147_483_647
 const SYSTEM_ACTOR = 'system'
 
 /** 计算规范化请求摘要；字段顺序不同的 JSON 对象共享同一摘要。 */
-function digestRequest(request: PrintRequest): string {
+export function digestRequest(request: PrintRequest | Submission): string {
   return createHash('sha256').update(stringify(request)).digest('hex')
 }
 

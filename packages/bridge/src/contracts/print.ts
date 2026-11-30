@@ -16,16 +16,21 @@ export interface PrinterInfo {
   options?: Record<string, string>
 }
 
-export const jobStatuses = [
+const terminalJobStatuses = Object.freeze([
   'canceled',
   'failed',
+  'submitted',
+  'unknown',
+] as const)
+
+/** 协议认可的全部任务状态。 */
+export const jobStatuses = Object.freeze([
+  ...terminalJobStatuses,
   'previewing',
   'queued',
   'rendering',
-  'submitted',
   'submitting',
-  'unknown',
-] as const
+] as const)
 
 /**
  * 打印队列可观察的任务阶段。`queued` 等待处理，`rendering` 正在渲染，`previewing` 等待确认，`submitting` 正在提交给系统。
@@ -33,6 +38,11 @@ export const jobStatuses = [
  * `failed` 表示处理失败，`unknown` 表示提交结果无法确认。
  */
 export type JobStatus = (typeof jobStatuses)[number]
+
+/** 判断任务是否已经结束等待。 */
+export function isTerminalStatus(status: JobStatus): boolean {
+  return terminalJobStatuses.some((terminal) => terminal === status)
+}
 
 /** 协议要求的最小模板结构；页面内容和其他模板字段由宿主渲染器解释。 */
 export interface PrintDocument {
@@ -102,7 +112,7 @@ export interface PrintSettings {
 }
 
 /** 打印内容、数据和目标设备。 */
-export interface PrintRequest {
+export interface PrintPayload {
   /** 不经模板渲染的直接打印内容；与 `document` 二选一。 */
   content?: PrintContent
   /** 份数，必须是正整数。 */
@@ -115,6 +125,10 @@ export interface PrintRequest {
   input: Record<string, unknown>
   /** 可选的执行参数。 */
   options?: PrintSettings
+}
+
+/** 已解析目标设备的队列请求。 */
+export interface PrintRequest extends PrintPayload {
   /** 从打印机信息的 `name` 字段取得的队列名称，长度为 1–512。 */
   printerName: string
 }
@@ -285,10 +299,11 @@ function parsePrintContent(value: unknown): PrintContent {
 }
 
 /** 校验打印请求共有的内容、输入和目标。 */
-function parsePrintDetails(
-  request: Record<string, unknown>,
+export function parsePrintPayload(
+  value: unknown,
   limits?: Pick<PrintLimits, 'maxCopies' | 'maxPages'>,
-): Omit<PrintRequest, 'idempotencyKey'> {
+): PrintPayload {
+  const request = record(value)
   const hasDocument = Object.hasOwn(request, 'document')
   const hasContent = Object.hasOwn(request, 'content')
   if (hasDocument === hasContent) {
@@ -314,6 +329,7 @@ function parsePrintDetails(
     copies: integer(request.copies, 1, limits?.maxCopies),
     ...(document === undefined ? {} : { document }),
     ...(content === undefined ? {} : { content }),
+    idempotencyKey: text(request.idempotencyKey, 1, 128),
     input:
       content !== undefined && request.input === undefined
         ? {}
@@ -321,7 +337,6 @@ function parsePrintDetails(
     ...(request.options === undefined
       ? {}
       : { options: parsePrintSettings(request.options) }),
-    printerName: decodePrinterName(request.printerName),
   }
 }
 
@@ -344,8 +359,8 @@ export function parsePrintRequest(
 ): PrintRequest {
   const request = record(value)
   return {
-    ...parsePrintDetails(request, limits),
-    idempotencyKey: text(request.idempotencyKey, 1, 128),
+    ...parsePrintPayload(request, limits),
+    printerName: decodePrinterName(request.printerName),
   }
 }
 

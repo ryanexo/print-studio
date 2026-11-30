@@ -55,7 +55,7 @@ describe('runtime boundaries', () => {
                 extensions: {},
                 heartbeat: { intervalMs: 100, timeoutMs: 10 },
                 limits: { maxInFlightRequests: 1, maxMessageBytes: 1024 },
-                protocol: 3,
+                protocol: 1,
               },
             }),
           )

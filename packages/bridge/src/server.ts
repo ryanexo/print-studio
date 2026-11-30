@@ -1,22 +1,25 @@
 import type { HandlerContext, Server } from '@printstack/protocol'
 
-import { printClientContract } from './contracts'
+import type { MethodParams, MethodResult } from './contracts/method'
 
-type Methods = typeof printClientContract.methods
-/** 宿主提供的类型化业务处理器，协议层负责应用参数与结果校验。 */
+import { pairingContract, printClientContract } from './contracts'
+
+type Methods = typeof pairingContract.methods &
+  typeof printClientContract.methods
+
+/** 桌面宿主的类型化打印及授权处理器。 */
 export type PrintClientHandlers = {
   [K in keyof Methods]: (
-    params: ReturnType<Methods[K]['params']['decode']>,
+    params: MethodParams<Methods[K]>,
     context: HandlerContext,
-  ) =>
-    | Promise<ReturnType<Methods[K]['result']['decode']>>
-    | ReturnType<Methods[K]['result']['decode']>
+  ) => MethodResult<Methods[K]> | Promise<MethodResult<Methods[K]>>
 }
 
-/** 将打印业务契约和处理器注册到 协议服务。 */
+/** 将打印及授权扩展注册到桌面宿主服务。 */
 export function registerPrintClient(
   server: Server,
-  handlers: PrintClientHandlers,
+  { 'pairing.pair': pair, ...print }: PrintClientHandlers,
 ): void {
-  server.registerExtension(printClientContract, handlers)
+  server.registerExtension(printClientContract, print)
+  server.registerExtension(pairingContract, { 'pairing.pair': pair })
 }

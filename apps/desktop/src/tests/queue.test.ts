@@ -47,6 +47,34 @@ function executor(): PrintExecutor {
 }
 
 describe('print job queue', () => {
+  it('accepts 500 live jobs, rejects job 501, and returns existing receipts while full', async () => {
+    const execute = executor()
+    let confirm = () => {}
+    const preview = new Promise<void>((resolve) => {
+      confirm = resolve
+    })
+    execute.preview = () => preview
+    const queue = createJobQueue(repository(), execute)
+    try {
+      const first = queue.submit('desktop', request())
+      for (let index = 1; index < 500; index++) {
+        queue.submit('desktop', {
+          ...request(),
+          idempotencyKey: `job-${index}`,
+        })
+      }
+      expect(queue.list()).toHaveLength(500)
+      expect(() =>
+        queue.submit('desktop', { ...request(), idempotencyKey: 'overflow' }),
+      ).toThrow(expect.objectContaining({ reason: 'full' }))
+      expect(queue.submit('desktop', request()).id).toBe(first.id)
+    } finally {
+      const stopped = queue.stop()
+      confirm()
+      await stopped
+    }
+  })
+
   it('continues processing after an unreadable snapshot', async () => {
     const store = repository()
     vi.spyOn(store, 'loadRequest').mockImplementationOnce(() => {

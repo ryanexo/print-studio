@@ -3,7 +3,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ExtensionContract } from '../src/protocol/contract'
 
 import { Client } from '../src/client/client'
-import { printSubmitContract } from '../src/print/contract'
 import { jsonPayload } from '../src/protocol/contract'
 import { isRecord } from '../src/protocol/decode'
 import { ProtocolError } from '../src/protocol/errors'
@@ -153,34 +152,6 @@ describe('registered protocol extensions', () => {
     await expect(client.request('demo.echo', null)).rejects.toMatchObject({
       code: 'INVALID_PARAMS',
     })
-    client.close()
-    server.close()
-  })
-
-  it('leaves printing and business state with the host', async () => {
-    const jobs: unknown[] = []
-    const server = new Server({ allowUnauthenticated: true })
-    server.registerExtension(printSubmitContract, {
-      'print.jobs.submit': async (params) => {
-        jobs.push(params)
-        return { jobId: 'host-1' }
-      },
-    })
-    const client = new Client({
-      extensions: [printSubmitContract],
-      open: async () => {
-        const pair = createLoopbackPair()
-        server.acceptConnection(pair.server)
-        return pair.client
-      },
-    })
-    await client.connect()
-    expect(
-      await client.request('print.jobs.submit', {
-        content: { data: 'AQID', type: 'pdf' },
-      }),
-    ).toEqual({ jobId: 'host-1' })
-    expect(jobs).toHaveLength(1)
     client.close()
     server.close()
   })
@@ -472,7 +443,7 @@ describe('registered protocol extensions', () => {
         params: {
           capabilities: { events: [], methods: ['demo.slow'] },
           extensions: { demo: 1 },
-          protocol: [3],
+          protocol: [1],
         },
       }),
     )

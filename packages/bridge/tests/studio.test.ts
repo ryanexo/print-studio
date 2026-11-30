@@ -28,12 +28,12 @@ it('routes the Studio command and headless printer without rendering a desktop t
     },
   })
   registerPrintClient(server, {
-    'client.cancel': submit,
-    'client.get': submit,
-    'client.list': () => [],
-    'client.pair': () => ({ token: 'test' }),
-    'client.printers': () => [],
-    'client.submit': submit,
+    'pairing.pair': () => ({ token: 'test' }),
+    'print.jobs.cancel': submit,
+    'print.jobs.get': submit,
+    'print.jobs.list': () => [],
+    'print.jobs.submit': submit,
+    'print.printers.list': () => [],
   })
   const pair = createLoopbackPair()
   const client = createPrintClient({

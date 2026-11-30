@@ -10,7 +10,7 @@ npm install @printstack/bridge
 
 `@printstack/bridge` 和 `@printstack/protocol` 是分别发布的 npm 包。协议包是客户端的依赖，安装客户端时由包管理器自动安装；一般使用打印 SDK 无需直接引入协议包。使用 Studio 插件时还需安装 `@printstack/print-studio`。
 
-在运行网页的电脑上启动 Print Studio 桌面客户端。默认连接地址为 `ws://127.0.0.1:17890/v3`；首次连接时按照桌面提示授权。桌面启用配对码模式时，先在桌面「连接与配对」生成一次性配对码，参见[连接与配对](#连接与配对)。
+在运行网页的电脑上启动 Print Studio 桌面客户端。默认连接地址为 `ws://127.0.0.1:17890/v1`；首次连接时按照桌面提示授权。桌面启用配对码模式时，先在桌面「连接与配对」生成一次性配对码，参见[连接与配对](#连接与配对)。
 
 ## 快速开始
 
@@ -115,7 +115,7 @@ import { createPrintClient, PrintClientError } from '@printstack/bridge'
 
 const client = createPrintClient({
   account: '订单工作台',
-  // url: 'ws://127.0.0.1:17890/v3',
+  // url: 'ws://127.0.0.1:17890/v1',
   // storage: null, // 凭据只保存在实例内
 })
 
@@ -141,7 +141,7 @@ console.log(client.state) // ready
 // 不再需要时调用 unsubscribe() 和 client.dispose()。
 ```
 
-`connect()` 可提前请求连接，业务方法也会按需连接。连接成功后，凭据默认按网页来源、服务地址和账号保存在浏览器 `localStorage`；存储不可用时只保存在实例内。配对码格式错误、过期、已使用或尝试次数超限时返回 `PAIRING_INVALID`，可在桌面重新生成。连接中断后 SDK 会尝试恢复会话。
+`connect()` 可提前请求连接，业务方法也会按需连接。凭据默认按网页来源、服务地址和账号保存在浏览器 `localStorage`；存储不可用时只保存在实例内。配对码格式错误、过期、已使用或尝试次数超限时返回 `PAIRING_INVALID`，可在桌面重新生成。同一实例的配对请求串行；普通授权未成功时会继续提交等待中的显式配对码，两个不同的显式码同时提交时，后一个返回 `PAIRING_IN_PROGRESS`。自动重连只用已有凭据，不触发审批、不重发业务请求；没有有效凭据时进入 `authorization-required`，由显式连接或业务请求发起授权。
 
 ### 恢复提交结果
 
@@ -183,7 +183,7 @@ createPrintClient(options?: PrintClientOptions): PrintClient
 | 参数 | 类型 | 说明 |
 | --- | --- | --- |
 | `account` | `string` | 授权账号名称，默认 `Web Print`。 |
-| `url` | `string` | 桌面服务 WebSocket 地址，默认 `ws://127.0.0.1:17890/v3`。 |
+| `url` | `string` | 桌面服务 WebSocket 地址，默认 `ws://127.0.0.1:17890/v1`。 |
 | `storage` | `Pick<Storage, 'getItem' \| 'setItem' \| 'removeItem'> \| null` | 自定义凭据存储；省略使用 `localStorage`，`null` 仅在实例内保存。 |
 | `open` | `TransportOpener` | 自定义协议传输连接，返回的 `TextTransport` 须实现 `bufferedBytes()`。 |
 | `maxSendBufferBytes` | `number` | 本地每连接发送缓冲上限，默认 10 MiB；超限时协议运行时关闭连接。 |
@@ -196,7 +196,7 @@ createPrintClient(options?: PrintClientOptions): PrintClient
 | `pair` | `(code: string): Promise<void>` | 使用六位配对码授权；已就绪时直接返回。 |
 | `state` | `PrintClientState` | 当前状态：`disconnected`、`connecting`、`authorization-required`、`ready`、`reconnecting`。 |
 | `subscribe` | `(listener: (state: PrintClientState) => void): () => void` | 订阅之后的状态变化，返回取消订阅函数。 |
-| `disconnect` | `(): void` | 断开连接；之后可重新连接。 |
+| `disconnect` | `(): void` | 断开连接；尚在编码的提交不会重新发起连接，后续新调用仍可重新连接。 |
 | `dispose` | `(): void` | 断开并释放实例；释放后不可再使用。 |
 | `print` | `(input: PrintInput): Promise<PrintJob>` | 提交模板、HTML 或 PDF。 |
 | `printHTML` | `(html: string, options?: SubmitOptions): Promise<PrintJob>` | 提交 HTML。 |
@@ -294,8 +294,10 @@ console.log(job.id)
 
 ## 契约与发布
 
-根入口提供网页 SDK、跨端打印类型与校验、`printClientContract` 和宿主注册函数 `registerPrintClient`。从 `@printstack/bridge/studio` 导入 `createPrintPlugin` 和 `createPrintTarget` 接入 Studio。
+根入口提供网页 SDK、跨端打印类型与校验、`printClientContract`（`print` v1）、`pairingContract`（`pairing` v1）及宿主注册函数 `registerPrintClient`。两端须同步更新；旧 `client.*` 和此前 Protocol 包提供的打印扩展不兼容。网页 SDK 的调用方式不变。从 `@printstack/bridge/studio` 导入 `createPrintPlugin` 和 `createPrintTarget` 接入 Studio。
 
-直接使用 `printClientContract` 时，方法的 `params` 和 `result` 是协议负载编解码器：发送端使用 `encode`，接收端使用 `decode`。网页 SDK 和 `registerPrintClient` 已封装这一步。
+直接使用扩展时，`pairing.pair` 不要求已有会话授权；`print.printers.list` 和 `print.jobs.submit/get/list/cancel` 要求授权。方法的 `params` 和 `result` 是协议负载编解码器：发送端使用 `encode`，接收端使用 `decode`。传输和编解码由 Protocol 运行时执行。
+
+容量边界、持续压测结果与复现命令见 [Bridge 容量验证](tests/CAPACITY.md)。
 
 在仓库根目录运行 `pnpm bridge:build` 构建，`pnpm bridge:pack` 打包，`pnpm bridge:publish:dry-run` 预检，或 `pnpm bridge:publish` 发布到 npm。协议包单独构建和发布；发布客户端前应确保其依赖版本可从目标 npm registry 获取。

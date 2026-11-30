@@ -1,6 +1,6 @@
 import type { SQL } from 'drizzle-orm'
 
-import { parsePrintRequest } from '@printstack/bridge'
+import { isTerminalStatus, parsePrintRequest } from '@printstack/bridge'
 import {
   and,
   asc,
@@ -32,8 +32,6 @@ import type {
   JobStatisticsCounts,
   JobStatisticsGroup,
 } from '@/shared/contracts'
-
-import { isTerminalJobStatus } from '@/main/core/job-model'
 
 import type { JobDatabase, SnapshotKind } from './job-database'
 
@@ -606,7 +604,7 @@ function jobValues(record: JobRecord): JobValues {
   const { job, metadata } = record
   return {
     cancelRequested: Boolean(record.cancelRequested),
-    completedAt: isTerminalJobStatus(job.status) ? job.updatedAt : null,
+    completedAt: isTerminalStatus(job.status) ? job.updatedAt : null,
     copies: metadata.copies ?? null,
     createdAt: job.createdAt,
     currentAttemptId: record.attemptId ?? null,
