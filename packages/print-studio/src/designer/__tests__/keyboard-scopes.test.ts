@@ -5,10 +5,9 @@ import { createPinia, disposePinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, nextTick } from 'vue'
 
-import { ZIndexKey } from '@/composables/use-z-index'
+import { ZIndexKey } from '../../composables/use-z-index'
 // @vitest-environment jsdom
-import { registerBuiltinElements } from '@/elements'
-
+import { registerBuiltinElements } from '../../elements'
 import { installBuiltinCommands } from '../commands/builtins'
 import { installDomainCommands } from '../commands/domain-commands'
 import { useCommandShortcuts } from '../commands/use-command-shortcuts'

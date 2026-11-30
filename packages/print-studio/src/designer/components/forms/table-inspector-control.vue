@@ -1,12 +1,11 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
-import type { ElementNode } from '@/core/types'
+import type { ElementNode } from '../../../core/types'
 
-import { useClassPrefix } from '@/composables/use-class-prefix'
-import { resolvePageExtensionNode } from '@/core/page-extensions'
-import { useEditorContext } from '@/designer/context/editor-context'
-
+import { useClassPrefix } from '../../../composables/use-class-prefix'
+import { resolvePageExtensionNode } from '../../../core/page-extensions'
+import { useEditorContext } from '../../context/editor-context'
 import FieldTableDataSource from '../fields/field-table-data-source.vue'
 import FieldTableStructure from '../fields/field-table-structure.vue'
 import FieldTable from '../fields/field-table.vue'

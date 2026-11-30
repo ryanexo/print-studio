@@ -2,17 +2,16 @@
 import { createPinia, disposePinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { Point } from '@/core/geometry'
+import type { Point } from '../../core/geometry'
 
-import { createElement } from '@/core/document-model'
+import { createElement } from '../../core/document-model'
 import {
   cloneElementDefinition,
   elementRegistry,
-} from '@/core/element-registry'
-import { getElementMinSize } from '@/core/element-transform'
-import { PX_PER_MM, round } from '@/core/units'
-import { registerBuiltinElements } from '@/elements'
-
+} from '../../core/element-registry'
+import { getElementMinSize } from '../../core/element-transform'
+import { PX_PER_MM, round } from '../../core/units'
+import { registerBuiltinElements } from '../../elements'
 import { getEditorContext } from '../context/editor-context'
 import { bindElementRegistryEvents } from '../events/store-event-bindings'
 import { beginCreateDrag } from '../interactions/create'

@@ -1,10 +1,9 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 
-import { resolveTemplateBackground } from '@/core/document-model'
-import { useEditorContext } from '@/designer/context/editor-context'
-import { trans } from '@/locales/runtime'
-
+import { resolveTemplateBackground } from '../../../core/document-model'
+import { trans } from '../../../locales/runtime'
+import { useEditorContext } from '../../context/editor-context'
 import FieldColor from '../fields/field-color.vue'
 import Icon from '../ui/icon.vue'
 

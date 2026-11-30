@@ -1,14 +1,14 @@
-import type { Point } from '@/core/geometry'
-import type { ElementNode } from '@/core/types'
-import type { ElementPatch } from '@/designer-types'
-import type { PenAnchor } from '@/elements/pen/geometry'
+import type { Point } from '../../core/geometry'
+import type { ElementNode } from '../../core/types'
+import type { ElementPatch } from '../../designer-types'
+import type { PenAnchor } from '../../elements/pen/geometry'
 
 import {
   createAnchor,
   createPenPageTransform,
   createPenPatch,
   readPenPath,
-} from '@/elements/pen/geometry'
+} from '../../elements/pen/geometry'
 
 export type PenControl = keyof PenAnchor
 

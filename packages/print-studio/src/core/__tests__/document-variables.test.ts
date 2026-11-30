@@ -1,8 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 
-import { registerBuiltinElements } from '@/elements'
-import { renderPrintTemplate } from '@/parser'
-
+import { registerBuiltinElements } from '../../elements'
+import { renderPrintTemplate } from '../../parser'
 import {
   createChildContext,
   resolveTemplateString,

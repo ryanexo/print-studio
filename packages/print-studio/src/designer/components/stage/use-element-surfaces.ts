@@ -2,13 +2,13 @@ import type { Component } from 'vue'
 
 import { computed } from 'vue'
 
-import type { PageNode } from '@/core/types'
+import type { PageNode } from '../../../core/types'
 
-import { useEditorContext } from '@/designer/context/editor-context'
-import { useElementRegistryQuery } from '@/designer/context/use-element-definition'
-import PenEditSurface from '@/designer/pen/pen-edit-surface.vue'
-import PenSurface from '@/designer/pen/pen-surface.vue'
-import { PEN_ELEMENT_TYPE } from '@/elements/definitions/pen-element'
+import { PEN_ELEMENT_TYPE } from '../../../elements/definitions/pen-element'
+import { useEditorContext } from '../../context/editor-context'
+import { useElementRegistryQuery } from '../../context/use-element-definition'
+import PenEditSurface from '../../pen/pen-edit-surface.vue'
+import PenSurface from '../../pen/pen-surface.vue'
 
 const surfaces = new Map<string, { create?: Component; edit?: Component }>([
   [PEN_ELEMENT_TYPE, { create: PenSurface, edit: PenEditSurface }],

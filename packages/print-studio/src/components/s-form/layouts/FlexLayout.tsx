@@ -10,8 +10,6 @@ import {
   ref,
 } from 'vue'
 
-import { useClassPrefix } from '@/composables/use-class-prefix'
-
 import type {
   SFormFlexItemLayout,
   SFormFlexLayoutProps,
@@ -19,6 +17,7 @@ import type {
   SFormResponsiveColumns,
 } from '../types'
 
+import { useClassPrefix } from '../../../composables/use-class-prefix'
 import {
   gapToPx,
   normalizeGap,

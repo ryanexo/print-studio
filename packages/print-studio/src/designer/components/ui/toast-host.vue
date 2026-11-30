@@ -2,10 +2,10 @@
 import { CloseIcon } from 'tdesign-icons-vue-next'
 import { computed, inject } from 'vue'
 
-import { PopupContainerKey } from '@/components/popup-layer/container'
-import { useClassPrefix } from '@/composables/use-class-prefix'
-import { useEditorContext } from '@/designer/context/editor-context'
-import { trans } from '@/locales/runtime'
+import { PopupContainerKey } from '../../../components/popup-layer/container'
+import { useClassPrefix } from '../../../composables/use-class-prefix'
+import { trans } from '../../../locales/runtime'
+import { useEditorContext } from '../../context/editor-context'
 
 const bem = useClassPrefix()
 const popupContainer = inject(PopupContainerKey, undefined)

@@ -1,17 +1,16 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import type { PdfElementContext } from '@/core/element-registry'
-import type { TableProps } from '@/elements/table/table-style'
+import type { PdfElementContext } from '../../core/element-registry'
+import type { TableProps } from '../../elements/table/table-style'
 
-import { buildSampleInput } from '@/core/data-source'
-import { expandDocument } from '@/core/document-expand'
-import { deserializeDocument } from '@/core/document-model'
-import { registerBuiltinElements } from '@/elements'
-import { tableElement } from '@/elements/definitions/table-element'
-import { buildTableLayout } from '@/elements/table/table-layout'
-import { renderTableHtml } from '@/elements/table/table-render'
-import { normalizeTableProps } from '@/elements/table/table-style'
-
+import { buildSampleInput } from '../../core/data-source'
+import { expandDocument } from '../../core/document-expand'
+import { deserializeDocument } from '../../core/document-model'
+import { registerBuiltinElements } from '../../elements'
+import { tableElement } from '../../elements/definitions/table-element'
+import { buildTableLayout } from '../../elements/table/table-layout'
+import { renderTableHtml } from '../../elements/table/table-render'
+import { normalizeTableProps } from '../../elements/table/table-style'
 import invoiceDocument from '../template-library/builtin/invoice.json'
 
 registerBuiltinElements()

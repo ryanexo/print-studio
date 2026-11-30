@@ -1,15 +1,15 @@
-import type { BindingVariable } from '@/core/binding-expression'
+import type { BindingVariable } from '../../../core/binding-expression'
 
 import {
   resolveBindingVariableField,
   serializeBindingVariable,
-} from '@/core/binding-expression'
+} from '../../../core/binding-expression'
 import {
   bindingFormatterRegistry,
   isFormatterCompatible,
-} from '@/core/binding-formatters'
-import { useEditorContext } from '@/designer/context/editor-context'
-import { i18n } from '@/locales/runtime'
+} from '../../../core/binding-formatters'
+import { i18n } from '../../../locales/runtime'
+import { useEditorContext } from '../../context/editor-context'
 
 export function useVariableTextBindings(
   getRelativeTo: () => string | undefined,

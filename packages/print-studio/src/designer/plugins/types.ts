@@ -8,11 +8,10 @@
  * 清理函数在插件停用或卸载时按注册逆序执行，保证插件可插拔、可热替换。
  */
 
-import type { EditorContext } from '@/designer/context/editor-context'
-
+import type { EditorContext } from '../context/editor-context'
 import type { PluginContext } from './plugin-context'
 
-export type { PluginResources } from '@/runtime/registries'
+export type { PluginResources } from '../../runtime/registries'
 
 /** 清理函数：解绑监听、注销命令等；插件 dispose 时按注册逆序调用 */
 export type PluginDisposer = () => void

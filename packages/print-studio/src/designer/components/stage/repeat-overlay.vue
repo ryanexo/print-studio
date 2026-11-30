@@ -1,14 +1,13 @@
 <script setup lang="ts">
-import type { Rect } from '@/core/geometry'
-import type { PageNode, RepeatGroup } from '@/core/types'
+import type { Rect } from '../../../core/geometry'
+import type { PageNode, RepeatGroup } from '../../../core/types'
 
-import { useClassPrefix } from '@/composables/use-class-prefix'
-import { getLayoutBounds } from '@/core/layout-bounds'
-import { useEditorContext } from '@/designer/context/editor-context'
-import { useElementRegistryQuery } from '@/designer/context/use-element-definition'
-import { beginMoveDrag } from '@/designer/interactions/move'
-import { trans } from '@/locales/runtime'
-
+import { useClassPrefix } from '../../../composables/use-class-prefix'
+import { getLayoutBounds } from '../../../core/layout-bounds'
+import { trans } from '../../../locales/runtime'
+import { useEditorContext } from '../../context/editor-context'
+import { useElementRegistryQuery } from '../../context/use-element-definition'
+import { beginMoveDrag } from '../../interactions/move'
 import Icon from '../ui/icon.vue'
 import { blockBadgeStyle } from './block-badge-style'
 

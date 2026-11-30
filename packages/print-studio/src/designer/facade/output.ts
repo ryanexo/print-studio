@@ -1,16 +1,15 @@
-import type { HtmlResult, PdfResult, PreviewOptions } from '@/designer-types'
+import type { HtmlResult, PdfResult, PreviewOptions } from '../../designer-types'
 import type {
   HtmlParseOptions,
   PdfParseOptions,
   RenderExecutionOptions,
-} from '@/parser'
-import type { BrowserOutputOptions } from '@/runtime/browser-output'
-import type { createDocumentOutput } from '@/runtime/document-output'
+} from '../../parser'
+import type { BrowserOutputOptions } from '../../runtime/browser-output'
+import type { createDocumentOutput } from '../../runtime/document-output'
 import type {
   PrintTargetOptions,
   PrintTargetResult,
-} from '@/runtime/print-target'
-
+} from '../../runtime/print-target'
 import type { FacadeAccess } from './entities'
 
 /**

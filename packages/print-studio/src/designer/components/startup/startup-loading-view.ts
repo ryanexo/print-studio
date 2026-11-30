@@ -1,7 +1,6 @@
-import logoUrl from '@/assets/logo.png?url'
-import { createBem, resolveClassPrefix } from '@/core/bem'
-import darkTheme from '@/styles/dark-theme.css?raw'
-
+import logoUrl from '../../../assets/logo.png?url'
+import { createBem, resolveClassPrefix } from '../../../core/bem'
+import darkTheme from '../../../styles/dark-theme.css?raw'
 import css from './startup-loading.css?inline'
 
 interface LoadingText {

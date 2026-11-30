@@ -1,10 +1,15 @@
 import { defineStore } from 'pinia'
 import { computed, ref, toRefs } from 'vue'
 
-import type { GroupDisplayRow, GroupTreeNode } from '@/core/element-group'
-import type { ElementGroup, ElementNode, PageNode } from '@/core/types'
+import type { GroupDisplayRow, GroupTreeNode } from '../../core/element-group'
+import type { ElementGroup, ElementNode, PageNode } from '../../core/types'
+import type { createDocumentStore } from './document-store'
+import type { createElementStore } from './element-store'
+import type { createHistoryStore } from './history-store'
+import type { createScopeStore } from './scope-store'
+import type { createSelectionStore } from './selection-store'
 
-import { createId, findElementContainer } from '@/core/document-model'
+import { createId, findElementContainer } from '../../core/document-model'
 import {
   applyGroupTree,
   buildGroupDisplayRows,
@@ -13,13 +18,7 @@ import {
   findCommonGroup,
   groupTreeElements,
   ungroupTreeNode,
-} from '@/core/element-group'
-
-import type { createDocumentStore } from './document-store'
-import type { createElementStore } from './element-store'
-import type { createHistoryStore } from './history-store'
-import type { createScopeStore } from './scope-store'
-import type { createSelectionStore } from './selection-store'
+} from '../../core/element-group'
 
 /** 图层组可批量切换的成员标志。 */
 export type ElementGroupFlag = 'locked' | 'visible'

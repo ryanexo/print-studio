@@ -5,13 +5,12 @@ import { shallowRef } from 'vue'
  * 同 id 重复注册 = 整条替换，内置命令可被覆盖重写。
  */
 
-import type { DesignerEventMap, TypedEventBus } from '@/core/events'
-import type { EditorContext } from '@/designer/context/editor-context'
-
-import { getEventBus } from '@/core/events'
-import { trans } from '@/locales/runtime'
-
+import type { DesignerEventMap, TypedEventBus } from '../../core/events'
+import type { EditorContext } from '../context/editor-context'
 import type { CommandDefinition, CommandGroup } from './types'
+
+import { getEventBus } from '../../core/events'
+import { trans } from '../../locales/runtime'
 
 interface CommandRegistration {
   definition: CommandDefinition

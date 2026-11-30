@@ -1,21 +1,20 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import type { PrintDocument } from '@/core/types'
+import type { PrintDocument } from '../../core/types'
 
-import { createElement, createPage } from '@/core/document-model'
-import { elementRegistry } from '@/core/element-registry'
-import { PdfDraw } from '@/core/render/pdf-draw'
-import { createEditorRuntime } from '@/designer/context/editor-runtime'
-import { useDocumentActions } from '@/designer/services/document-actions'
+import { createElement, createPage } from '../../core/document-model'
+import { elementRegistry } from '../../core/element-registry'
+import { PdfDraw } from '../../core/render/pdf-draw'
+import { createEditorRuntime } from '../../designer/context/editor-runtime'
+import { useDocumentActions } from '../../designer/services/document-actions'
 // @vitest-environment jsdom
-import { registerBuiltinElements } from '@/elements'
+import { registerBuiltinElements } from '../../elements'
 import {
   parseToHtml,
   parseToPdfBlob,
   renderPrintTemplate,
   renderPrintTemplatePdf,
-} from '@/parser'
-
+} from '../../parser'
 import { createPrinter } from '../print-renderer'
 
 registerBuiltinElements()

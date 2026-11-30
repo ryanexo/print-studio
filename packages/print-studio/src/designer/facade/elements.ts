@@ -1,17 +1,16 @@
 import { cloneDeep } from 'es-toolkit'
 
-import type { ElementNode } from '@/core/types'
+import type { ElementNode } from '../../core/types'
 import type {
   ElementOptions,
   ElementPatch,
   MutationOptions,
-} from '@/designer-types'
-
+} from '../../designer-types'
 import type { EntityReference, FacadeAccess } from './entities'
 
 import { createEntityCollection, entityId, requireResult } from './entities'
 
-export type { ElementOptions, ElementPatch } from '@/designer-types'
+export type { ElementOptions, ElementPatch } from '../../designer-types'
 
 /**
  * 创建指定页面的元素集合门面：在页面范围内创建、查询与编辑元素，

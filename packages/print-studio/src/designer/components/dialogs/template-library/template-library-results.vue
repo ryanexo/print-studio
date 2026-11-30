@@ -3,11 +3,11 @@ import type {
   TemplateLibraryEntry,
   TemplateLibraryFailure,
   TemplateLibrarySection,
-} from '@/designer/template-library/types'
+} from '../../../template-library/types'
 
-import { useClassPrefix } from '@/composables/use-class-prefix'
-import Icon from '@/designer/components/ui/icon.vue'
-import { trans } from '@/locales/runtime'
+import { useClassPrefix } from '../../../../composables/use-class-prefix'
+import { trans } from '../../../../locales/runtime'
+import Icon from '../../ui/icon.vue'
 
 defineProps<{
   failures: TemplateLibraryFailure[]

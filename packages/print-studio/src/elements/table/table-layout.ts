@@ -6,16 +6,6 @@
 
 import type { Decimal } from 'decimal.js'
 
-import { formatValue } from '@/core/data-context'
-import {
-  DEFAULT_DECIMAL_ROUNDING,
-  sumDecimalValues,
-} from '@/core/decimal-value'
-import { DesignerException } from '@/core/errors'
-import { renderUnit } from '@/core/render/render-unit'
-import { ptToMm, PX_PER_MM, round } from '@/core/units'
-import { trans } from '@/locales/runtime'
-
 import type {
   TableBorderStyle,
   TableCellFormat,
@@ -26,6 +16,15 @@ import type {
   TableSummaryPrecision,
 } from './table-style'
 
+import { formatValue } from '../../core/data-context'
+import {
+  DEFAULT_DECIMAL_ROUNDING,
+  sumDecimalValues,
+} from '../../core/decimal-value'
+import { DesignerException } from '../../core/errors'
+import { renderUnit } from '../../core/render/render-unit'
+import { ptToMm, PX_PER_MM, round } from '../../core/units'
+import { trans } from '../../locales/runtime'
 import { resolveTableCellStyle } from './table-cell-style'
 import { renderTableLayoutHtml } from './table-html'
 import { resolveTableMerges, sliceTableMerges } from './table-merges'

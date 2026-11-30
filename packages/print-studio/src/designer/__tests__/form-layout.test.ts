@@ -7,8 +7,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { h } from 'vue'
 
 // @vitest-environment jsdom
-import { registerBuiltinElements } from '@/elements'
-
+import { registerBuiltinElements } from '../../elements'
 import DesignerField from '../components/forms/designer-field.vue'
 
 registerBuiltinElements()

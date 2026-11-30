@@ -2,12 +2,12 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h } from 'vue'
 
-import { createErrorRuntime } from '@/components/error-fallback/core'
-import { ErrorBoundary } from '@/components/error-fallback/ErrorBoundary'
-import { DesignerException } from '@/core/errors'
-import { createEditorContext } from '@/designer/context/editor-context'
+import { createErrorRuntime } from '../../components/error-fallback/core'
+import { ErrorBoundary } from '../../components/error-fallback/ErrorBoundary'
+import { DesignerException } from '../../core/errors'
 // @vitest-environment jsdom
-import { registerBuiltinElements } from '@/elements'
+import { registerBuiltinElements } from '../../elements'
+import { createEditorContext } from '../context/editor-context'
 
 registerBuiltinElements()
 

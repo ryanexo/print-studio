@@ -1,14 +1,14 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
-import type { ElementNode } from '@/core/types'
+import type { ElementNode } from '../../../core/types'
 
-import { useClassPrefix } from '@/composables/use-class-prefix'
+import { useClassPrefix } from '../../../composables/use-class-prefix'
 import {
   penPathData,
   penStrokeWidth,
   readPenPath,
-} from '@/elements/pen/geometry'
+} from '../../../elements/pen/geometry'
 
 const bem = useClassPrefix()
 const props = defineProps<{ node: ElementNode; pxPerMm: number }>()

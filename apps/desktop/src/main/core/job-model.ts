@@ -8,7 +8,7 @@ import type {
   JobEventType,
   PrintJob,
   PrintRequest,
-} from '@/shared/contracts'
+} from '../../shared/contracts'
 
 /** 持久化任务的状态集合。 */
 export type JobStatus = PrintJob['status']

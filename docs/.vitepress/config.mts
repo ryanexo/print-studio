@@ -17,7 +17,7 @@ export default defineConfig({
   ignoreDeadLinks: [
     /(?:^|\/)(?:playground|designer)\/index(?:\.html)?(?:[?#].*)?$/,
   ],
-  outDir: fileURLToPath(new URL('../../dist/docs', import.meta.url)),
+  outDir: fileURLToPath(new URL('../dist', import.meta.url)),
   srcExclude: [
     '**/AGENTS.md',
     'api/**',

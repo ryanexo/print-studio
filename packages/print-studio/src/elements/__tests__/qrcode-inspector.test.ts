@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import { createElement } from '@/core/document-model'
-import { registerBuiltinElements } from '@/elements'
-
+import { registerBuiltinElements } from '..'
+import { createElement } from '../../core/document-model'
 import { getQrCodeFeedback, setQrCodeContent } from '../shared/qrcode-inspector'
 
 registerBuiltinElements()

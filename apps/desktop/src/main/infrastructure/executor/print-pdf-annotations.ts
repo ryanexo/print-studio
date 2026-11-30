@@ -12,7 +12,7 @@ import {
   pushGraphicsState,
 } from 'pdf-lib'
 
-import { PrintPreparationError } from '@/main/core/queue'
+import { PrintPreparationError } from '../../core/queue'
 
 const ANNOTATION_HIDDEN_FLAG = 1 << 1
 const ANNOTATION_PRINT_FLAG = 1 << 2

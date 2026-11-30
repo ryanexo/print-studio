@@ -1,10 +1,9 @@
 import { computed, ref, watch } from 'vue'
 
-import type { DataSource, DataSourceField } from '@/core/types'
+import type { DataSource, DataSourceField } from '../../../core/types'
 
-import { findBindingField } from '@/core/data-source-path'
-import { documentVariableRegistry } from '@/core/document-variables'
-
+import { findBindingField } from '../../../core/data-source-path'
+import { documentVariableRegistry } from '../../../core/document-variables'
 import { bindingPresets, listPresetsForType } from './binding-presets'
 
 export function useBindingExpression(

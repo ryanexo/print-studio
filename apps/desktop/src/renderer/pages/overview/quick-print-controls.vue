@@ -2,17 +2,16 @@
 import { v7 as uuidv7 } from 'uuid'
 import { computed, nextTick, onBeforeUnmount, ref } from 'vue'
 
-import type { useDesktopWorkspace } from '@/renderer/composables/use-desktop-workspace'
-import type { QuickPrintTemplate } from '@/renderer/services/quick-print'
+import type { useDesktopWorkspace } from '../../composables/use-desktop-workspace'
+import type { QuickPrintTemplate } from '../../services/quick-print'
 
-import { trans } from '@/renderer/locales/runtime'
-import { useInteraction } from '@/renderer/services/interaction'
-import { jobState } from '@/renderer/services/job-console'
+import { trans } from '../../locales/runtime'
+import { useInteraction } from '../../services/interaction'
+import { jobState } from '../../services/job-console'
 import {
   QuickPrintTemplateError,
   readQuickPrintTemplate,
-} from '@/renderer/services/quick-print'
-
+} from '../../services/quick-print'
 import OverviewLink from './overview-link.vue'
 
 /** 打开快速打印表单，或使用拖入的模板预填表单。 */

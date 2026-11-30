@@ -2,7 +2,7 @@
 import { DEFAULT_PRINT_LIMITS } from '@printstack/bridge'
 import { computed, ref, watch } from 'vue'
 
-import type { DesktopDialogRequest, PrinterInfo } from '@/shared/contracts'
+import type { DesktopDialogRequest, PrinterInfo } from '../../shared/contracts'
 
 import { copiesValid } from '../components/printing/print-parameters'
 import { label } from '../pages/jobs/job-labels'

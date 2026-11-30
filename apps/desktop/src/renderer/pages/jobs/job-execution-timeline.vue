@@ -5,11 +5,10 @@ import type {
   DesktopJob,
   DesktopJobAttempt,
   DesktopJobEvent,
-} from '@/shared/contracts'
+} from '../../../shared/contracts'
 
-import ClientIcon from '@/renderer/components/client-icon.vue'
-import { jobState, jobStatusTheme } from '@/renderer/services/job-console'
-
+import ClientIcon from '../../components/client-icon.vue'
+import { jobState, jobStatusTheme } from '../../services/job-console'
 import { jobSourceLabel, label } from './job-labels'
 
 /** 将尝试挂在最近的关联事件下，保留没有关联事件的历史尝试。 */

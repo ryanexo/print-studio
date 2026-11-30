@@ -1,13 +1,12 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 
-import type { SFormSchema, SFormValues } from '@/components/s-form'
-import type { Guide } from '@/core/types'
+import type { SFormSchema, SFormValues } from '../../../components/s-form'
+import type { Guide } from '../../../core/types'
 
-import { BaseDialog } from '@/components/base-dialog'
-import { useEditorContext } from '@/designer/context/editor-context'
-import { trans } from '@/locales/runtime'
-
+import { BaseDialog } from '../../../components/base-dialog'
+import { trans } from '../../../locales/runtime'
+import { useEditorContext } from '../../context/editor-context'
 import DesignerForm from '../forms/designer-form.vue'
 
 const ctx = useEditorContext()

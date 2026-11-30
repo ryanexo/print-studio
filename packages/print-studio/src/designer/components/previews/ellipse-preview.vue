@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
-import type { ElementNode } from '@/core/types'
-import type { ShapeProps } from '@/elements/shared/shape-props'
+import type { ElementNode } from '../../../core/types'
+import type { ShapeProps } from '../../../elements/shared/shape-props'
 
-import { rectStyle } from '@/elements/shared/rect-style'
+import { rectStyle } from '../../../elements/shared/rect-style'
 
 const props = defineProps<{
   node: ElementNode

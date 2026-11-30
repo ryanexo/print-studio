@@ -2,18 +2,17 @@
  * 缩放与旋转交互：策略负责几何计算，会话负责坐标换算、状态更新和历史提交。
  */
 
-import type { HandleId, Point } from '@/core/geometry'
-import type { DragSession } from '@/core/pointer-drag'
-import type { ElementNode, PageNode } from '@/core/types'
-import type { EditorStore } from '@/designer/stores/editor-store'
+import type { HandleId, Point } from '../../core/geometry'
+import type { DragSession } from '../../core/pointer-drag'
+import type { ElementNode, PageNode } from '../../core/types'
+import type { EditorStore } from '../stores/editor-store'
 
-import { globalToLocal } from '@/core/coordinate-space'
-import { normalizeDegrees, rectCenter, rotateVector } from '@/core/geometry'
-import { getElementSelectionBox } from '@/core/layout-bounds'
-import { round } from '@/core/units'
-import { getEditorElements } from '@/designer/services/editor-resources'
-import { getStageService } from '@/designer/services/stage-service'
-
+import { globalToLocal } from '../../core/coordinate-space'
+import { normalizeDegrees, rectCenter, rotateVector } from '../../core/geometry'
+import { getElementSelectionBox } from '../../core/layout-bounds'
+import { round } from '../../core/units'
+import { getEditorElements } from '../services/editor-resources'
+import { getStageService } from '../services/stage-service'
 import { createGeometryUpdater } from './geometry-update'
 import { startStagePointerDrag } from './pointer-drag'
 import { createResizeStrategy } from './resize-strategies'

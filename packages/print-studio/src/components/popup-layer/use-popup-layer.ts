@@ -3,8 +3,7 @@ import type { MaybeRefOrGetter } from 'vue'
 
 import { computed, inject, ref, toValue } from 'vue'
 
-import { useZIndex, ZIndexKey } from '@/composables/use-z-index'
-
+import { useZIndex, ZIndexKey } from '../../composables/use-z-index'
 import { PopupContainerKey } from './container'
 
 export function usePopupLayer(

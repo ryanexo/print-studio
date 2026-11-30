@@ -1,6 +1,6 @@
-import type { Point } from '@/core/geometry'
-import type { PageNode } from '@/core/types'
-import type { EditorContext } from '@/designer/context/editor-context'
+import type { Point } from '../../core/geometry'
+import type { PageNode } from '../../core/types'
+import type { EditorContext } from '../context/editor-context'
 
 export async function importElementFile(
   ctx: EditorContext,

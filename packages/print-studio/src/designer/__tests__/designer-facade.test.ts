@@ -2,11 +2,10 @@ import { mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, effectScope, h, nextTick, provide } from 'vue'
 
-import type { PrintTargetRequest } from '@/runtime/print-target'
+import type { PrintTargetRequest } from '../../runtime/print-target'
 
 // @vitest-environment jsdom
-import { registerBuiltinElements } from '@/elements'
-
+import { registerBuiltinElements } from '../../elements'
 import { createEditorContext } from '../context/editor-context'
 import { EditorContextKey } from '../context/editor-runtime'
 import { getDesignerContext } from '../facade/bindings'

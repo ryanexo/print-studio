@@ -2,8 +2,7 @@
 import { attachPrintPreview } from '@printstack/print-studio'
 import { onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue'
 
-import { decodeJobArtifact } from '@/renderer/services/job-artifact'
-
+import { decodeJobArtifact } from '../../services/job-artifact'
 import { label } from './job-labels'
 
 /** 使用 Studio 预览保存的任务版面，并在关闭时释放加载资源。 */
@@ -25,7 +24,7 @@ async function loadPreview(signal: AbortSignal): Promise<string> {
   }
   const artifact = decodeJobArtifact(content)
   const { prepareHtmlArtifact, preparePdfArtifact } =
-    await import('@/renderer/services/job-artifact-preview')
+    await import('../../services/job-artifact-preview')
   signal.throwIfAborted()
   return artifact.format === 'html'
     ? prepareHtmlArtifact(artifact.artifact)

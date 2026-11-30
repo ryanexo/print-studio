@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest'
 
+import type { Translations } from '../types'
+
 import {
   configureAppI18n,
   createDesigner,
@@ -10,10 +12,7 @@ import {
   registerPluginLocale,
   setLocale,
   trans,
-} from '@/index'
-
-import type { Translations } from '../types'
-
+} from '../..'
 import { i18n } from '../runtime'
 
 afterEach(async () => {

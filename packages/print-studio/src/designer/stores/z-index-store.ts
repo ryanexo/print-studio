@@ -1,9 +1,9 @@
 import { defineStore } from 'pinia'
 import { computed, reactive } from 'vue'
 
-import type { ZIndexOptions } from '@/core/z-index'
+import type { ZIndexOptions } from '../../core/z-index'
 
-import { createZIndexState, ZIndexManager } from '@/core/z-index'
+import { createZIndexState, ZIndexManager } from '../../core/z-index'
 
 /**
  * 弹层层级领域 store：对话框、浮层等弹层的 z-index 分配与置顶判定。

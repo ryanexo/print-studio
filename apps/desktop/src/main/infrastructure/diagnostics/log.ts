@@ -11,11 +11,11 @@ import {
 import { open } from 'node:fs/promises'
 import { isAbsolute, join, normalize } from 'node:path'
 
-import type { DailyLogSnapshot } from '@/shared/diagnostics'
-import type { LoggingPreferences } from '@/shared/preferences'
+import type { DailyLogSnapshot } from '../../../shared/diagnostics'
+import type { LoggingPreferences } from '../../../shared/preferences'
 
-import { isLogDate, localLogDate } from '@/shared/diagnostics'
-import { DEFAULT_LOG_RETENTION_DAYS } from '@/shared/preferences'
+import { isLogDate, localLogDate } from '../../../shared/diagnostics'
+import { DEFAULT_LOG_RETENTION_DAYS } from '../../../shared/preferences'
 
 const MAX_LOG_VIEW_BYTES = 5 * 1024 * 1024
 

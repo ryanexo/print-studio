@@ -1,10 +1,10 @@
-import type { InspectorField, InspectorSection } from '@/core/types'
+import type { InspectorField, InspectorSection } from '../../core/types'
 /**
  * 形状类元素（矩形 / 椭圆 / 线条）共享的属性Schema片段与工具。
  */
 
-import { isNoColor } from '@/core/render/color'
-import { trans } from '@/locales/runtime'
+import { isNoColor } from '../../core/render/color'
+import { trans } from '../../locales/runtime'
 
 /** 形状类元素（矩形 / 椭圆 / 线条）的公共外观属性。 */
 export interface ShapeProps {

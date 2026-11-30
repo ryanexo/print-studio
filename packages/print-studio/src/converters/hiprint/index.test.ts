@@ -1,12 +1,11 @@
 import { describe, expect, it } from 'vitest'
 
-import { buildSampleInput } from '@/core/data-source'
-import { findBindingField, findSourceCollection } from '@/core/data-source-path'
-import { deserializeDocument } from '@/core/document-model'
-import { createBuiltinElementRegistry } from '@/elements'
-import { trans } from '@/locales/runtime'
-import { renderPrintTemplate } from '@/parser'
-
+import { buildSampleInput } from '../../core/data-source'
+import { findBindingField, findSourceCollection } from '../../core/data-source-path'
+import { deserializeDocument } from '../../core/document-model'
+import { createBuiltinElementRegistry } from '../../elements'
+import { trans } from '../../locales/runtime'
+import { renderPrintTemplate } from '../../parser'
 import upstreamTemplate from './fixtures/upstream-template1.json'
 import { convertHiprintTemplate } from './index'
 

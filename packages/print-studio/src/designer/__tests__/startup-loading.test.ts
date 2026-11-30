@@ -2,21 +2,21 @@
 import { mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { createStartupLoading } from '@/designer/components/startup/startup-loading'
-import { getDesignerContext } from '@/designer/facade/bindings'
-import PrintDesigner from '@/designer/print-designer.vue'
-import { registerBuiltinElements } from '@/elements'
 import {
   configureAppI18n,
   createDesigner,
   registerLocaleMessages,
   setLocale,
   trans,
-} from '@/index'
+} from '../..'
+import { registerBuiltinElements } from '../../elements'
+import { createStartupLoading } from '../components/startup/startup-loading'
+import { getDesignerContext } from '../facade/bindings'
+import PrintDesigner from '../print-designer.vue'
 
 registerBuiltinElements()
 
-vi.mock('@/designer/components/designer-shell.vue', () => {
+vi.mock('../components/designer-shell.vue', () => {
   return { default: { template: '<div data-workspace />' } }
 })
 

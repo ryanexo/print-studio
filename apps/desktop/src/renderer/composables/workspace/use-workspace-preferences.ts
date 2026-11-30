@@ -1,12 +1,12 @@
 import { onBeforeUnmount, ref } from 'vue'
 
-import type { DesktopApi } from '@/shared/contracts'
+import type { DesktopApi } from '../../../shared/contracts'
 import type {
   DesktopThemeMode,
   GeneralPreferenceChange,
   GeneralPreferences,
   PrintPreferences,
-} from '@/shared/preferences'
+} from '../../../shared/preferences'
 
 import { useHostSnapshot } from './use-host-snapshot'
 

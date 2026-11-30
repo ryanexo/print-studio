@@ -1,5 +1,4 @@
-import type { Designer } from '@/designer-types'
-
+import type { Designer } from '../designer-types'
 import type { StartupWorkspace } from './startup/bootstrap'
 import type { DesignerHostViewOptions, MountedDesigner } from './types'
 

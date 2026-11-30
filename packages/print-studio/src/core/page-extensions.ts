@@ -1,10 +1,9 @@
 import { cloneDeep } from 'es-toolkit'
 
-import { trans } from '@/locales/runtime'
-
 import type { ElementRegistry } from './element-registry'
 import type { ElementNode, PageTemplate, PrintDocument } from './types'
 
+import { trans } from '../locales/runtime'
 import {
   cloneElement,
   createId,

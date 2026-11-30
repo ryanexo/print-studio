@@ -4,24 +4,22 @@ import { cloneDeep } from 'es-toolkit'
  * （如 `element.add`、`history.commit`、`output.pdf`），供插件与编程调用统一执行。
  */
 
-import type { PreviewOptions } from '@/designer-types'
-import type { EditorContext } from '@/designer/context/editor-context'
-import type { EditorStore } from '@/designer/stores/editor-store'
+import type { PreviewOptions } from '../../designer-types'
 import type {
   HtmlParseOptions,
   PdfParseOptions,
   RenderExecutionOptions,
-} from '@/parser'
-import type { BrowserOutputOptions } from '@/runtime/browser-output'
-import type { PrintTarget } from '@/runtime/print-target'
-
-import { buildSampleInput } from '@/core/data-source'
-import { trans } from '@/locales/runtime'
-import { createDocumentOutput } from '@/runtime/document-output'
-import { PRINT_TARGET_POINT, routePrint } from '@/runtime/print-target'
-
+} from '../../parser'
+import type { BrowserOutputOptions } from '../../runtime/browser-output'
+import type { PrintTarget } from '../../runtime/print-target'
+import type { EditorContext } from '../context/editor-context'
+import type { EditorStore } from '../stores/editor-store'
 import type { CommandDefinition } from './types'
 
+import { buildSampleInput } from '../../core/data-source'
+import { trans } from '../../locales/runtime'
+import { createDocumentOutput } from '../../runtime/document-output'
+import { PRINT_TARGET_POINT, routePrint } from '../../runtime/print-target'
 import { runPaste } from './paste-commands'
 
 /** 构造直接转发 store action 的命令定义：执行时解析 store 并透传实参。 */

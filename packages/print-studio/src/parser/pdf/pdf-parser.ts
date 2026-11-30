@@ -12,24 +12,23 @@
 import type {
   ElementDefinition,
   ElementRegistry,
-} from '@/core/element-registry'
-import type { RenderProgress } from '@/core/render/render-task'
-import type { ElementNode, PageNode, PrintDocument } from '@/core/types'
-
-import { elementRegistry } from '@/core/element-registry'
-import { DesignerException } from '@/core/errors'
-import { rotatedAabb, unionRects } from '@/core/geometry'
-import { resolvePageBackground } from '@/core/render/color'
-import { reportElementFailure } from '@/core/render/element-warning'
-import { escapeHtml, styleToString } from '@/core/render/html'
-import { imageToDataUrl, loadImageElement } from '@/core/render/image'
-import { PdfDraw, RASTER_PX_PER_MM } from '@/core/render/pdf-draw'
-import { loadPdfLib } from '@/core/render/pdf-lib-loader'
-import { waitIfRenderPaused, yieldRenderTask } from '@/core/render/render-task'
-import { mmToPt, mmToPx, round } from '@/core/units'
-import { trans } from '@/locales/runtime'
-
+} from '../../core/element-registry'
+import type { RenderProgress } from '../../core/render/render-task'
+import type { ElementNode, PageNode, PrintDocument } from '../../core/types'
 import type { DocumentParser } from '../types'
+
+import { elementRegistry } from '../../core/element-registry'
+import { DesignerException } from '../../core/errors'
+import { rotatedAabb, unionRects } from '../../core/geometry'
+import { resolvePageBackground } from '../../core/render/color'
+import { reportElementFailure } from '../../core/render/element-warning'
+import { escapeHtml, styleToString } from '../../core/render/html'
+import { imageToDataUrl, loadImageElement } from '../../core/render/image'
+import { PdfDraw, RASTER_PX_PER_MM } from '../../core/render/pdf-draw'
+import { loadPdfLib } from '../../core/render/pdf-lib-loader'
+import { waitIfRenderPaused, yieldRenderTask } from '../../core/render/render-task'
+import { mmToPt, mmToPx, round } from '../../core/units'
+import { trans } from '../../locales/runtime'
 
 /** PDF 解析选项。 */
 export interface PdfParseOptions {

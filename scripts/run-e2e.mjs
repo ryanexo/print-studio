@@ -1,12 +1,21 @@
 import { spawnSync } from 'node:child_process'
-import { readdirSync } from 'node:fs'
+import { existsSync, readdirSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const require = createRequire(import.meta.url)
 const rootDir = fileURLToPath(new URL('..', import.meta.url))
-const testsDir = path.join(rootDir, 'tests')
+const testsDirs = [
+  path.join(rootDir, 'tests'),
+  ...['apps', 'packages'].flatMap((group) => {
+    const groupDir = path.join(rootDir, group)
+    return readdirSync(groupDir, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => path.join(groupDir, entry.name, 'tests'))
+      .filter((directory) => existsSync(directory))
+  }),
+]
 
 function findPlaywrightConfigs(dir) {
   const configs = []
@@ -21,11 +30,11 @@ function findPlaywrightConfigs(dir) {
   return configs.sort()
 }
 
-const configs = findPlaywrightConfigs(testsDir)
+const configs = testsDirs.flatMap((directory) =>
+  findPlaywrightConfigs(directory),
+)
 if (configs.length === 0) {
-  console.error(
-    `No playwright.config.ts found under ${path.relative(rootDir, testsDir)}`,
-  )
+  console.error('No playwright.config.ts found in the test directories')
   process.exit(1)
 }
 

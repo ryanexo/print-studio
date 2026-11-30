@@ -3,22 +3,21 @@
  * 按住 Shift 为追加选择；选择框实时渲染、命中元素实时高亮。
  */
 
-import type { Point } from '@/core/geometry'
-import type { DragSession } from '@/core/pointer-drag'
-import type { PageNode } from '@/core/types'
-import type { EditorStore } from '@/designer/stores/editor-store'
+import type { Point } from '../../core/geometry'
+import type { DragSession } from '../../core/pointer-drag'
+import type { PageNode } from '../../core/types'
+import type { EditorStore } from '../stores/editor-store'
 
-import { globalToLocal } from '@/core/coordinate-space'
+import { globalToLocal } from '../../core/coordinate-space'
 import {
   isPointNode,
   pathIntersectsRect,
   rectContainsPoint,
   rectsIntersect,
   rotatedAabb,
-} from '@/core/geometry'
-import { clamp } from '@/core/units'
-import { getStageService } from '@/designer/services/stage-service'
-
+} from '../../core/geometry'
+import { clamp } from '../../core/units'
+import { getStageService } from '../services/stage-service'
 import { startStagePointerDrag } from './pointer-drag'
 
 function findPageAtPoint(

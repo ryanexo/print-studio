@@ -1,17 +1,16 @@
-import type { PrintDocument } from '@/core/types'
-import type { HtmlResult, PdfResult } from '@/designer-types'
+import type { PrintDocument } from '../core/types'
+import type { HtmlResult, PdfResult } from '../designer-types'
 import type {
   HtmlParseOptions,
   PdfParseOptions,
   RenderExecutionOptions,
-} from '@/parser'
-
-import { runResourceTask } from '@/core/render/resource-task'
-
+} from '../parser'
 import type {
   BrowserOutputOptions,
   createBrowserOutput,
 } from './browser-output'
+
+import { runResourceTask } from '../core/render/resource-task'
 
 /** 文档渲染能力的最小契约：按渲染配置输出 HTML / PDF，通常由渲染运行时实现。 */
 interface DocumentRendering {

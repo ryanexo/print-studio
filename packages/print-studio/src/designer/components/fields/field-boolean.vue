@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 
-import { useClassPrefix } from '@/composables/use-class-prefix'
-import { useKeyboardShortcuts } from '@/composables/use-keyboard-shortcuts'
-import { trans } from '@/locales/runtime'
+import { useClassPrefix } from '../../../composables/use-class-prefix'
+import { useKeyboardShortcuts } from '../../../composables/use-keyboard-shortcuts'
+import { trans } from '../../../locales/runtime'
 
 const bem = useClassPrefix()
 const props = defineProps<{

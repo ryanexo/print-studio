@@ -1,8 +1,8 @@
-import type { Point, Rect } from '@/core/geometry'
-import type { ElementNode } from '@/core/types'
+import type { Point, Rect } from '../../core/geometry'
+import type { ElementNode } from '../../core/types'
 
-import { pointsAabb } from '@/core/geometry'
-import { isNoColor } from '@/core/render/color'
+import { pointsAabb } from '../../core/geometry'
+import { isNoColor } from '../../core/render/color'
 
 /**
  * 钢笔路径锚点：锚点位置与两侧控制手柄，

@@ -1,14 +1,13 @@
 import { cloneDeep } from 'es-toolkit'
 
-import type { PageNode } from '@/core/types'
-import type { PageOptions, PagePatch } from '@/designer-types'
-
+import type { PageNode } from '../../core/types'
+import type { PageOptions, PagePatch } from '../../designer-types'
 import type { EntityReference, FacadeAccess } from './entities'
 
 import { createElementsFacade } from './elements'
 import { createEntityCollection, entityId, requireResult } from './entities'
 
-export type { PageOptions, PagePatch } from '@/designer-types'
+export type { PageOptions, PagePatch } from '../../designer-types'
 
 /**
  * 创建页面集合门面：对应 `Designer` 的 `page` 域，句柄附带页面内的

@@ -1,12 +1,11 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
-import type { ElementNode, PageNode } from '@/core/types'
+import type { ElementNode, PageNode } from '../../../core/types'
 
-import { isPointNode } from '@/core/geometry'
-import { getElementSelectionBox } from '@/core/layout-bounds'
-import { useElementRegistryQuery } from '@/designer/context/use-element-definition'
-
+import { isPointNode } from '../../../core/geometry'
+import { getElementSelectionBox } from '../../../core/layout-bounds'
+import { useElementRegistryQuery } from '../../context/use-element-definition'
 import { nodeBoxStyle } from './node-style'
 
 /**

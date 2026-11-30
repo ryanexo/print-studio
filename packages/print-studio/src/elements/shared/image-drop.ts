@@ -1,8 +1,8 @@
-import type { FileDropCapability } from '@/core/element-registry'
+import type { FileDropCapability } from '../../core/element-registry'
 
-import { DesignerException } from '@/core/errors'
-import { loadImageElement } from '@/core/render/image'
-import { trans } from '@/locales/runtime'
+import { DesignerException } from '../../core/errors'
+import { loadImageElement } from '../../core/render/image'
+import { trans } from '../../locales/runtime'
 
 export const imageFileDrop: FileDropCapability = {
   accepts(file) {

@@ -4,19 +4,18 @@ import { computed } from 'vue'
 import type {
   BindingVariable,
   BindingVariableField,
-} from '@/core/binding-expression'
-import type { FormatterParam } from '@/core/binding-formatters'
+} from '../../../core/binding-expression'
+import type { FormatterParam } from '../../../core/binding-formatters'
 
-import { usePopupLayer } from '@/components/popup-layer/use-popup-layer'
-import { useClassPrefix } from '@/composables/use-class-prefix'
+import { usePopupLayer } from '../../../components/popup-layer/use-popup-layer'
+import { useClassPrefix } from '../../../composables/use-class-prefix'
 import {
   bindingFormatterRegistry,
   createDefaultFormatterArgs,
   isFormatterCompatible,
   normalizeFormatterArgs,
-} from '@/core/binding-formatters'
-import { trans } from '@/locales/runtime'
-
+} from '../../../core/binding-formatters'
+import { trans } from '../../../locales/runtime'
 import DesignerField from '../forms/designer-field.vue'
 import HintText from '../ui/hint-text.vue'
 import Icon from '../ui/icon.vue'

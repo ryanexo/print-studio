@@ -3,7 +3,7 @@ import type { SFormValues } from '@printstack/print-studio/ui'
 
 import { computed } from 'vue'
 
-import type { PrinterSelection } from '@/shared/contracts'
+import type { PrinterSelection } from '../../shared/contracts'
 
 import { ClientForm, ClientHint } from '../components'
 import { trans } from '../locales/runtime'

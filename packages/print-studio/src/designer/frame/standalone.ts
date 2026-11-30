@@ -1,11 +1,10 @@
 import css from 'virtual:print-studio-standalone-styles'
 import { watchEffect } from 'vue'
 
-import { installBrowserErrors } from '@/components/error-fallback/browser'
-import { i18n, trans } from '@/locales/runtime'
-
 import type { DesignerFrameProps } from './view'
 
+import { installBrowserErrors } from '../../components/error-fallback/browser'
+import { i18n, trans } from '../../locales/runtime'
 import { mountDesignerView } from './view'
 
 const activeDocuments = new WeakSet<Document>()

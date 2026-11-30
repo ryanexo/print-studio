@@ -1,12 +1,11 @@
 import { nextTick } from 'vue'
 
-import { DesignerException } from '@/core/errors'
-import { trans } from '@/locales/runtime'
-
 import type { EditorContext } from '../context/editor-context'
 import type { GuideTargetContext } from './guide-registry'
 import type { TutorialOperation, TutorialTarget } from './types'
 
+import { DesignerException } from '../../core/errors'
+import { trans } from '../../locales/runtime'
 import { resolveTextInput } from '../services/text-input'
 import { finishElementCreation } from '../tools'
 

@@ -1,6 +1,6 @@
 import { contextBridge } from 'electron'
 
-import type { PrintPreviewApi } from '@/shared/print-preview'
+import type { PrintPreviewApi } from '../shared/print-preview'
 
 import { createPreloadIpc } from './ipc'
 import { installPreloadTheme } from './theme'

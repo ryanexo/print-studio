@@ -1,5 +1,5 @@
-import type { ManagedPageId, WindowType } from '@/shared/interaction'
-import type { DesktopIpcEvents } from '@/shared/ipc'
+import type { ManagedPageId, WindowType } from '../../shared/interaction'
+import type { DesktopIpcEvents } from '../../shared/ipc'
 
 /** 窗口角色与原生窗口样式、预加载和隔离策略的对应关系。 */
 interface WindowRoleDefinition {

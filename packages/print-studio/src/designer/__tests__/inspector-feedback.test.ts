@@ -4,10 +4,9 @@ import { createPinia, disposePinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { nextTick, reactive } from 'vue'
 
-import { createElement } from '@/core/document-model'
-import { registerBuiltinElements } from '@/elements'
-import { qrcodeElement } from '@/elements/definitions/qrcode-element'
-
+import { createElement } from '../../core/document-model'
+import { registerBuiltinElements } from '../../elements'
+import { qrcodeElement } from '../../elements/definitions/qrcode-element'
 import DesignerForm from '../components/forms/designer-form.vue'
 import InspectorField from '../components/panels/inspector-field.vue'
 import { useEditorStore } from '../stores/editor-store'

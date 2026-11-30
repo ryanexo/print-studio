@@ -6,13 +6,11 @@ import type {
   PairingApproval,
   ServerAddressInUse,
   ServerInfo,
-} from '@/shared/contracts'
-import type { InteractionDialogApi } from '@/shared/interaction'
-
-import { trans } from '@/renderer/locales/runtime'
-
+} from '../../../shared/contracts'
+import type { InteractionDialogApi } from '../../../shared/interaction'
 import type { WorkspaceFeedback, WorkspaceMessages } from './interaction'
 
+import { trans } from '../../locales/runtime'
 import { useHostSnapshot } from './use-host-snapshot'
 
 /** 管理监听服务、连接配置与配对状态。 */

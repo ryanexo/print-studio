@@ -1,5 +1,5 @@
-import type { ElementRegistry } from '@/core/element-registry'
-import type { RenderProgress } from '@/core/render/render-task'
+import type { ElementRegistry } from '../../core/element-registry'
+import type { RenderProgress } from '../../core/render/render-task'
 /**
  * HTML 解析器：把打印文档转换为可直接用于 window.print() 的完整 HTML。
  *
@@ -7,17 +7,16 @@ import type { RenderProgress } from '@/core/render/render-task'
  * 内部内容由元素定义的 toHtml 提供；尺寸全部使用 mm / pt 物理单位，
  * 浏览器打印引擎会按真实尺寸输出。
  */
-import type { ElementNode, PageNode, PrintDocument } from '@/core/types'
-
-import { elementRegistry } from '@/core/element-registry'
-import { DesignerException } from '@/core/errors'
-import { resolvePageBackground } from '@/core/render/color'
-import { reportElementFailure } from '@/core/render/element-warning'
-import { styleToString } from '@/core/render/html'
-import { waitIfRenderPaused, yieldRenderTask } from '@/core/render/render-task'
-import { trans } from '@/locales/runtime'
-
+import type { ElementNode, PageNode, PrintDocument } from '../../core/types'
 import type { DocumentParser } from '../types'
+
+import { elementRegistry } from '../../core/element-registry'
+import { DesignerException } from '../../core/errors'
+import { resolvePageBackground } from '../../core/render/color'
+import { reportElementFailure } from '../../core/render/element-warning'
+import { styleToString } from '../../core/render/html'
+import { waitIfRenderPaused, yieldRenderTask } from '../../core/render/render-task'
+import { trans } from '../../locales/runtime'
 
 /** HTML 解析选项。 */
 export interface HtmlParseOptions {

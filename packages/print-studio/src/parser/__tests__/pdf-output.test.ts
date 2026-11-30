@@ -2,9 +2,8 @@
 import * as pdfLib from 'pdf-lib'
 import { describe, expect, it, vi } from 'vitest'
 
-import { createElement, createPage } from '@/core/document-model'
-import { registerBuiltinElements } from '@/elements'
-
+import { createElement, createPage } from '../../core/document-model'
+import { registerBuiltinElements } from '../../elements'
 import { PdfParser } from '../pdf/pdf-parser'
 
 registerBuiltinElements()

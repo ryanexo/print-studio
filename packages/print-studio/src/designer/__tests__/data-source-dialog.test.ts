@@ -5,11 +5,10 @@ import { createPinia, disposePinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { defineComponent, h, nextTick } from 'vue'
 
-import type { DataSourceField } from '@/core/types'
+import type { DataSourceField } from '../../core/types'
 
 // @vitest-environment jsdom
-import { registerBuiltinElements } from '@/elements'
-
+import { registerBuiltinElements } from '../../elements'
 import { installDomainCommands } from '../commands/domain-commands'
 import SchemaTreeEditor from '../components/binding/schema-tree-editor.vue'
 import DataSourceDialog from '../components/dialogs/data-source-dialog.vue'

@@ -3,9 +3,9 @@ import type { Ref } from 'vue'
 import { useResizeObserver } from '@vueuse/core'
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 
-import { useKeyboardShortcuts } from '@/composables/use-keyboard-shortcuts'
-import { clamp, mmToPx } from '@/core/units'
-import scrollbarStyles from '@/styles/scrollbar.css?raw'
+import { useKeyboardShortcuts } from '../../../composables/use-keyboard-shortcuts'
+import { clamp, mmToPx } from '../../../core/units'
+import scrollbarStyles from '../../../styles/scrollbar.css?raw'
 
 const PREVIEW_THEME_PROPERTIES = [
   '--color-preview-canvas',

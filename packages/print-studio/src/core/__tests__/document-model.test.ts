@@ -1,8 +1,7 @@
 import { validate, version } from 'uuid'
 import { beforeEach, describe, expect, it } from 'vitest'
 
-import { registerBuiltinElements } from '@/elements'
-
+import { registerBuiltinElements } from '../../elements'
 import { buildSampleInput } from '../data-source'
 import { createId, deserializeDocument } from '../document-model'
 import { DesignerException } from '../errors'

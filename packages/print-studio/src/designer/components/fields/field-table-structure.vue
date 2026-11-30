@@ -2,31 +2,30 @@
 import { useResizeObserver } from '@vueuse/core'
 import { computed, onBeforeUnmount, ref } from 'vue'
 
-import type { ElementNode } from '@/core/types'
-import type { TableProps } from '@/elements/table/table-style'
+import type { ElementNode } from '../../../core/types'
+import type { TableProps } from '../../../elements/table/table-style'
 
-import { usePopupLayer } from '@/components/popup-layer/use-popup-layer'
-import { useClassPrefix } from '@/composables/use-class-prefix'
+import { usePopupLayer } from '../../../components/popup-layer/use-popup-layer'
+import { useClassPrefix } from '../../../composables/use-class-prefix'
 import {
   createDataContext,
   resolveElementNode,
   WarningCollector,
-} from '@/core/data-context'
-import { buildSampleInput } from '@/core/data-source'
-import FormBlock from '@/designer/components/ui/form-block.vue'
-import Icon from '@/designer/components/ui/icon.vue'
-import { useRestoredUiState } from '@/designer/composables/use-restored-ui-state'
-import { useEditorContext } from '@/designer/context/editor-context'
+} from '../../../core/data-context'
+import { buildSampleInput } from '../../../core/data-source'
 import {
   buildTableLayout,
   computeMergeMap,
   resolveColumnWidthsMm,
-} from '@/elements/table/table-layout'
-import { tableHeaderRows } from '@/elements/table/table-structure'
-import { normalizeTableProps } from '@/elements/table/table-style'
-import { trans } from '@/locales/runtime'
-
+} from '../../../elements/table/table-layout'
+import { tableHeaderRows } from '../../../elements/table/table-structure'
+import { normalizeTableProps } from '../../../elements/table/table-style'
+import { trans } from '../../../locales/runtime'
+import { useRestoredUiState } from '../../composables/use-restored-ui-state'
+import { useEditorContext } from '../../context/editor-context'
 import DesignerField from '../forms/designer-field.vue'
+import FormBlock from '../ui/form-block.vue'
+import Icon from '../ui/icon.vue'
 import VariableTextField from '../variable-text/variable-text-field.vue'
 import FieldBoolean from './field-boolean.vue'
 import FieldTable from './field-table.vue'

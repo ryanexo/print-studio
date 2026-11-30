@@ -1,11 +1,9 @@
+import { designerFramePlugin } from '@printstack/vite-plugins/designer-frame'
+import { createSharedConfig } from '@printstack/vite-plugins/shared-config'
 import { defineConfig, mergeConfig, searchForWorkspaceRoot } from 'vite'
 import vueDevTools from 'vite-plugin-vue-devtools'
 
-import { designerFramePlugin } from '../../vite-plugins/designer-frame-plugin.ts'
-import { designerWebAliases } from '../../vite-plugins/designer-web-aliases.ts'
-import { createSharedConfig } from '../../vite-plugins/shared-config.ts'
-
-export default defineConfig(({ command, isPreview }) =>
+export default defineConfig(() =>
   mergeConfig(
     createSharedConfig(),
     defineConfig({
@@ -13,7 +11,7 @@ export default defineConfig(({ command, isPreview }) =>
       build: {
         chunkSizeWarningLimit: 800,
         emptyOutDir: true,
-        outDir: '../../dist/web',
+        outDir: 'dist',
         rolldownOptions: {
           output: {
             codeSplitting: {
@@ -37,7 +35,6 @@ export default defineConfig(({ command, isPreview }) =>
         vueDevTools({ launchEditor: 'webstorm' }),
       ],
       resolve: {
-        alias: designerWebAliases(command === 'serve' && !isPreview),
         dedupe: ['vue', 'pinia', 'vue-i18n'],
       },
       server: {

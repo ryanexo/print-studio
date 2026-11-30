@@ -1,7 +1,6 @@
-import { createDataContext, resolvePath } from '@/core/data-context'
-
 import type { TableCellMerge, TableMergeRule, TableProps } from './table-style'
 
+import { createDataContext, resolvePath } from '../../core/data-context'
 import { normalizeTableMergeRules } from './table-style'
 
 /**

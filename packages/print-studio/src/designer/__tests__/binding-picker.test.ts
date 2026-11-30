@@ -4,16 +4,15 @@ import { mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it } from 'vitest'
 import { nextTick } from 'vue'
 
-import type { DataSource } from '@/core/types'
+import type { DataSource } from '../../core/types'
 
 import {
   createDataContext,
   resolveTemplateString,
   WarningCollector,
-} from '@/core/data-context'
+} from '../../core/data-context'
 // @vitest-environment jsdom
-import { registerBuiltinElements } from '@/elements'
-
+import { registerBuiltinElements } from '../../elements'
 import BindingPicker from '../components/binding/binding-picker.vue'
 import { bindingPresets } from '../components/binding/binding-presets'
 import FieldTree from '../components/binding/field-tree.vue'

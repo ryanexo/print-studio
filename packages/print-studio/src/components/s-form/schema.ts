@@ -1,5 +1,3 @@
-import { trans } from '@/locales/runtime'
-
 import type {
   SFormSchema,
   SFormSchemaItem,
@@ -7,6 +5,7 @@ import type {
   SFormValues,
 } from './types'
 
+import { trans } from '../../locales/runtime'
 import { isGroupSchemaNode } from './utils'
 
 export function resolveNodeId(node: SFormSchemaNode): string {

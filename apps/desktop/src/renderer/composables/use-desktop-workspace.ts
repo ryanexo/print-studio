@@ -1,6 +1,5 @@
-import type { DesktopApi } from '@/shared/contracts'
-import type { InteractionDialogApi } from '@/shared/interaction'
-
+import type { DesktopApi } from '../../shared/contracts'
+import type { InteractionDialogApi } from '../../shared/interaction'
 import type { WorkspaceMessages } from './workspace/interaction'
 
 import { createWorkspaceFeedback } from './workspace/interaction'

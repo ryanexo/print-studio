@@ -11,14 +11,13 @@ import type {
   JobOverrides,
   JobReorderTarget,
   JobResubmitAction,
-} from '@/shared/contracts'
-import type { InteractionDialogApi } from '@/shared/interaction'
-
-import { trans } from '@/renderer/locales/runtime'
-import { canActOnJob, isResubmitAction } from '@/renderer/services/job-console'
-
+} from '../../../shared/contracts'
+import type { InteractionDialogApi } from '../../../shared/interaction'
 import type { WorkspaceFeedback, WorkspaceMessages } from './interaction'
 import type { useWorkspacePrinters } from './use-workspace-printers'
+
+import { trans } from '../../locales/runtime'
+import { canActOnJob, isResubmitAction } from '../../services/job-console'
 
 /** 管理任务快照与批量操作。 */
 export function useWorkspaceJobs(

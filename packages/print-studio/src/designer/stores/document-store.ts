@@ -2,28 +2,27 @@ import { cloneDeep } from 'es-toolkit'
 import { defineStore } from 'pinia'
 import { computed, onScopeDispose, ref, watch } from 'vue'
 
-import type { ErrorRuntime } from '@/components/error-fallback/core'
-import type { ElementRegistry } from '@/core/element-registry'
-import type { PrintDocument } from '@/core/types'
-import type { DocumentStorage, PreferenceStorage } from '@/designer-types'
-import type { ParserRegistry } from '@/parser/types'
+import type { ErrorRuntime } from '../../components/error-fallback/core'
+import type { ElementRegistry } from '../../core/element-registry'
+import type { PrintDocument } from '../../core/types'
+import type { DocumentStorage, PreferenceStorage } from '../../designer-types'
+import type { ParserRegistry } from '../../parser/types'
+import type { createUiStore } from './ui-store'
 
 import {
   assertDocumentHasPages,
   createSeedDocument,
   deserializeDocument,
-} from '@/core/document-model'
-import { DesignerException } from '@/core/errors'
-import { getErrorRuntime } from '@/designer/plugins/error-handling'
-import { createWelcomeDocument } from '@/designer/template-library/builtin-templates'
-import { trans } from '@/locales/runtime'
-
-import type { createUiStore } from './ui-store'
+} from '../../core/document-model'
+import { DesignerException } from '../../core/errors'
+import { trans } from '../../locales/runtime'
+import { getErrorRuntime } from '../plugins/error-handling'
+import { createWelcomeDocument } from '../template-library/builtin-templates'
 
 const STORAGE_KEY = 'print-studio:document'
 
 /** 文档持久化存储契约的重导出，供文档域配置使用。 */
-export type { DocumentStorage } from '@/designer-types'
+export type { DocumentStorage } from '../../designer-types'
 
 /** 文档域 store 的装配选项。 */
 export interface DocumentStoreOptions {

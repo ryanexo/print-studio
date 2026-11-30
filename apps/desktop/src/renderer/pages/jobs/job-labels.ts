@@ -1,6 +1,6 @@
-import type { DesktopJob, ServerInfo } from '@/shared/contracts'
+import type { DesktopJob, ServerInfo } from '../../../shared/contracts'
 
-import { trans } from '@/renderer/locales/runtime'
+import { trans } from '../../locales/runtime'
 
 /** 读取任务页文案。 */
 export function label(key: string, values?: Record<string, string>): string {

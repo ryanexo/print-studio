@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import { trans } from '@/locales/runtime'
-
+import { trans } from '../../../locales/runtime'
 import Icon from './icon.vue'
 
 defineProps({

@@ -6,9 +6,8 @@ import type {
   WindowOpenRequest,
   WindowState,
   WindowType,
-} from '@/shared/interaction'
-import type { DesktopIpcEvents } from '@/shared/ipc'
-
+} from '../../shared/interaction'
+import type { DesktopIpcEvents } from '../../shared/ipc'
 import type { WindowRole } from './window-registry'
 
 import {

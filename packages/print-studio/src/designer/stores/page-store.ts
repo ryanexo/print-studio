@@ -1,8 +1,11 @@
 import { defineStore } from 'pinia'
 import { computed, ref, toRefs } from 'vue'
 
-import type { ElementRegistry } from '@/core/element-registry'
-import type { PageNode } from '@/core/types'
+import type { ElementRegistry } from '../../core/element-registry'
+import type { PageNode } from '../../core/types'
+import type { createDocumentStore } from './document-store'
+import type { createHistoryStore } from './history-store'
+import type { createUiStore } from './ui-store'
 
 import {
   cloneElement,
@@ -11,22 +14,18 @@ import {
   findElementContainer,
   resolveDocumentPageLayout,
   resolveDocumentTemplate,
-} from '@/core/document-model'
-import { elementRegistry } from '@/core/element-registry'
-import { DesignerException } from '@/core/errors'
-import { pruneFollowBlocks } from '@/core/follow-block'
+} from '../../core/document-model'
+import { elementRegistry } from '../../core/element-registry'
+import { DesignerException } from '../../core/errors'
+import { pruneFollowBlocks } from '../../core/follow-block'
 import {
   captureLayoutReferences,
   copyLayoutReferences,
-} from '@/core/layout-references'
-import { copyPageExtensions, prunePageExtensions } from '@/core/page-extensions'
-import { resolvePageLayout } from '@/core/page-layout'
-import { round } from '@/core/units'
-import { trans } from '@/locales/runtime'
-
-import type { createDocumentStore } from './document-store'
-import type { createHistoryStore } from './history-store'
-import type { createUiStore } from './ui-store'
+} from '../../core/layout-references'
+import { copyPageExtensions, prunePageExtensions } from '../../core/page-extensions'
+import { resolvePageLayout } from '../../core/page-layout'
+import { round } from '../../core/units'
+import { trans } from '../../locales/runtime'
 
 /**
  * 页面领域 store：页面（PageNode）的增删改查与活动页管理。

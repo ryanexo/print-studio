@@ -2,10 +2,10 @@ import type { Ref } from 'vue'
 
 import { onBeforeUnmount, ref } from 'vue'
 
-import type { TableProps } from '@/elements/table/table-style'
+import type { TableProps } from '../../../elements/table/table-style'
 
-import { startPointerDrag } from '@/core/pointer-drag'
-import { resizeTableColumnPair } from '@/elements/table/table-structure'
+import { startPointerDrag } from '../../../core/pointer-drag'
+import { resizeTableColumnPair } from '../../../elements/table/table-structure'
 
 export function useTableColumnResize(options: {
   commit: () => void

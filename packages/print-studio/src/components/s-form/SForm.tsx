@@ -11,9 +11,6 @@ import {
   ref,
 } from 'vue'
 
-import { trans } from '@/locales/runtime'
-
-import './builtin'
 import type {
   SFormLayoutConfig,
   SFormLayoutHandle,
@@ -24,6 +21,8 @@ import type {
   SFormValues,
 } from './types'
 
+import './builtin'
+import { trans } from '../../locales/runtime'
 import { getSFormAdapter } from './adapter'
 import { SFormContextKey } from './context'
 import { buildSchemaIndex } from './schema'

@@ -10,18 +10,17 @@ import {
 } from 'vue'
 import { useRoute } from 'vue-router'
 
-import type { useDesktopWorkspace } from '@/renderer/composables/use-desktop-workspace'
-import type { DesktopJob, JobAction, JobOverrides } from '@/shared/contracts'
+import type { DesktopJob, JobAction, JobOverrides } from '../../../shared/contracts'
+import type { useDesktopWorkspace } from '../../composables/use-desktop-workspace'
 
-import { ButtonGroup } from '@/renderer/components'
-import ClientIcon from '@/renderer/components/client-icon.vue'
+import { ButtonGroup } from '../../components'
+import ClientIcon from '../../components/client-icon.vue'
 import {
   canActOnJob,
   executionSeconds,
   isResubmitAction,
   printerState,
-} from '@/renderer/services/job-console'
-
+} from '../../services/job-console'
 import HistoryTable from './history-table.vue'
 import { provideJobActions } from './job-actions-context'
 import JobDetailsDrawer from './job-details-drawer.vue'

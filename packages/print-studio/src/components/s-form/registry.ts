@@ -2,8 +2,7 @@ import type { Component } from 'vue'
 
 import { shallowReactive } from 'vue'
 
-import { trans } from '@/locales/runtime'
-
+import { trans } from '../../locales/runtime'
 import { reportWarning } from './diagnostics'
 
 /**

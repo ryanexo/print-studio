@@ -2,22 +2,21 @@
 /** 元素设置工作区：提供分组导航、字段搜索与实时预览。 */
 import { computed, ref } from 'vue'
 
-import type { ElementNode, InspectorSection } from '@/core/types'
+import type { ElementNode, InspectorSection } from '../../../core/types'
 
-import { useClassPrefix } from '@/composables/use-class-prefix'
+import { useClassPrefix } from '../../../composables/use-class-prefix'
 import {
   createDataContext,
   resolveElementNode,
   WarningCollector,
-} from '@/core/data-context'
-import { buildSampleInput } from '@/core/data-source'
-import { iterateElementContainers } from '@/core/document-model'
-import { PX_PER_MM } from '@/core/units'
-import { useRestoredUiState } from '@/designer/composables/use-restored-ui-state'
-import { useEditorContext } from '@/designer/context/editor-context'
-import { useElementDefinition } from '@/designer/context/use-element-definition'
-import { trans } from '@/locales/runtime'
-
+} from '../../../core/data-context'
+import { buildSampleInput } from '../../../core/data-source'
+import { iterateElementContainers } from '../../../core/document-model'
+import { PX_PER_MM } from '../../../core/units'
+import { trans } from '../../../locales/runtime'
+import { useRestoredUiState } from '../../composables/use-restored-ui-state'
+import { useEditorContext } from '../../context/editor-context'
+import { useElementDefinition } from '../../context/use-element-definition'
 import InspectorFieldPanel from '../panels/inspector-field.vue'
 import FormBlock from '../ui/form-block.vue'
 import {

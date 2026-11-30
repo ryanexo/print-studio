@@ -1,13 +1,13 @@
-import type { ElementDefinition } from '@/core/element-registry'
-import type { DocumentParser } from '@/parser/types'
+import type { ElementDefinition } from '../core/element-registry'
+import type { DocumentParser } from '../parser/types'
 
 import {
   cloneElementDefinition,
   ElementRegistry,
-} from '@/core/element-registry'
-import { HtmlParser } from '@/parser/html/html-parser'
-import { PdfParser } from '@/parser/pdf/pdf-parser'
-import { ParserRegistry } from '@/parser/types'
+} from '../core/element-registry'
+import { HtmlParser } from '../parser/html/html-parser'
+import { PdfParser } from '../parser/pdf/pdf-parser'
+import { ParserRegistry } from '../parser/types'
 
 /** 构造工作区或打印器时预先注册的输出资源。 */
 export interface PluginResources {

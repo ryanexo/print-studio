@@ -5,14 +5,13 @@ import type { CheckboxProps, SelectValue } from 'tdesign-vue-next'
 import { DEFAULT_PRINT_LIMITS, paperNames } from '@printstack/bridge'
 import { computed, useId } from 'vue'
 
-import ClientIcon from '@/renderer/components/client-icon.vue'
-import { vInputAttributes } from '@/renderer/components/control-accessibility'
-import { trans } from '@/renderer/locales/runtime'
-import { printerState } from '@/renderer/services/job-console'
-import { settingLabel } from '@/renderer/utils/print-settings-labels'
-
 import type { PrintParameterDraft } from './print-parameters'
 
+import { trans } from '../../locales/runtime'
+import { printerState } from '../../services/job-console'
+import { settingLabel } from '../../utils/print-settings-labels'
+import ClientIcon from '../client-icon.vue'
+import { vInputAttributes } from '../control-accessibility'
 import {
   copiesValid,
   percentValid,

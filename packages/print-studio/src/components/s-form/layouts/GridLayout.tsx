@@ -10,8 +10,6 @@ import {
   ref,
 } from 'vue'
 
-import { useClassPrefix } from '@/composables/use-class-prefix'
-
 import type {
   SFormGridItemLayout,
   SFormGridLayoutProps,
@@ -19,6 +17,7 @@ import type {
   SFormResponsiveColumns,
 } from '../types'
 
+import { useClassPrefix } from '../../../composables/use-class-prefix'
 import { normalizeGap, resolveColumns, scrollFieldIntoView } from '../utils'
 import CollapseToggle from './CollapseToggle'
 

@@ -2,13 +2,12 @@
 import { isEqual } from 'es-toolkit'
 import { computed, onBeforeUnmount } from 'vue'
 
-import type { SFormValues } from '@/components/s-form'
-import type { ElementNode, InspectorField } from '@/core/types'
+import type { SFormValues } from '../../../components/s-form'
+import type { ElementNode, InspectorField } from '../../../core/types'
 
-import { useClassPrefix } from '@/composables/use-class-prefix'
-import { readInspectorValue, writePropsPatch } from '@/core/inspector'
-import { useEditorContext } from '@/designer/context/editor-context'
-
+import { useClassPrefix } from '../../../composables/use-class-prefix'
+import { readInspectorValue, writePropsPatch } from '../../../core/inspector'
+import { useEditorContext } from '../../context/editor-context'
 import DesignerForm from '../forms/designer-form.vue'
 import { createInspectorSchema } from '../forms/inspector-schema'
 

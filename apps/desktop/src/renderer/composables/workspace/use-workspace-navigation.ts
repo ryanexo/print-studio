@@ -3,11 +3,11 @@ import type { RouteLocationRaw } from 'vue-router'
 import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 
-import type { WorkspaceRoute } from '@/renderer/router'
-import type { DiagnosticFilters } from '@/renderer/utils/diagnostic-view'
-import type { DesktopJob, MenuAction } from '@/shared/contracts'
+import type { DesktopJob, MenuAction } from '../../../shared/contracts'
+import type { WorkspaceRoute } from '../../router'
+import type { DiagnosticFilters } from '../../utils/diagnostic-view'
 
-import { jobCategory } from '@/renderer/services/job-console'
+import { jobCategory } from '../../services/job-console'
 
 /** 统一导航和命令触发后的刷新，领域操作由调用方提供。 */
 export function useWorkspaceNavigation(options: {

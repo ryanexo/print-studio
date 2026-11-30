@@ -1,6 +1,7 @@
 import type { TableProps } from '@printstack/print-studio'
 
 import { expect, test } from '@playwright/test'
+import { PDFDocument } from 'pdf-lib'
 
 test('leaves an oversized cell blank while preserving adjacent values and source data', async ({
   page,
@@ -329,9 +330,8 @@ test('exports invoice continuation tables at full width across multiple pages', 
   expect(printedRows).toBe(result.rowCount)
   const pdf = Buffer.from(result.pdf)
   expect(pdf.subarray(0, 5).toString()).toBe('%PDF-')
-  expect(pdf.toString('latin1').match(/\/Type \/Page\b/g)).toHaveLength(
-    rendered.length,
-  )
+  const document = await PDFDocument.load(pdf)
+  expect(document.getPageCount()).toBe(rendered.length)
   await testInfo.attach('invoice.pdf', {
     body: pdf,
     contentType: 'application/pdf',

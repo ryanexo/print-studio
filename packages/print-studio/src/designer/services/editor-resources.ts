@@ -1,8 +1,8 @@
-import type { ErrorRuntime } from '@/components/error-fallback/core'
-import type { ElementRegistry } from '@/core/element-registry'
+import type { ErrorRuntime } from '../../components/error-fallback/core'
+import type { ElementRegistry } from '../../core/element-registry'
 
-import { elementRegistry } from '@/core/element-registry'
-import { getErrorRuntime } from '@/designer/plugins/error-handling'
+import { elementRegistry } from '../../core/element-registry'
+import { getErrorRuntime } from '../plugins/error-handling'
 
 const registries = new WeakMap<object, ElementRegistry>()
 const errorRuntimes = new WeakMap<object, ErrorRuntime>()

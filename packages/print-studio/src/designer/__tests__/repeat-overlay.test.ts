@@ -3,9 +3,8 @@ import { mount } from '@vue/test-utils'
 import { expect, it } from 'vitest'
 import { nextTick } from 'vue'
 
-import { penElement } from '@/elements/definitions/pen-element'
-import { createAnchor } from '@/elements/pen/geometry'
-
+import { penElement } from '../../elements/definitions/pen-element'
+import { createAnchor } from '../../elements/pen/geometry'
 import RepeatOverlay from '../components/stage/repeat-overlay.vue'
 import {
   createEditorRuntime,

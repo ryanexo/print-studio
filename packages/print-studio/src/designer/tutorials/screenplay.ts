@@ -1,18 +1,16 @@
 import { cloneDeep } from 'es-toolkit'
 
-import type { ElementDefinition } from '@/core/element-registry'
-import type { DataSource, ElementNode } from '@/core/types'
-import type { TableColumn } from '@/elements/table/table-style'
-
-import { inferSourceSchema } from '@/core/data-source'
-import { trans } from '@/locales/runtime'
-
+import type { ElementDefinition } from '../../core/element-registry'
+import type { DataSource, ElementNode } from '../../core/types'
+import type { TableColumn } from '../../elements/table/table-style'
 import type {
   TutorialDefinition,
   TutorialOperation,
   TutorialTarget,
 } from './types'
 
+import { inferSourceSchema } from '../../core/data-source'
+import { trans } from '../../locales/runtime'
 import { finishElementCreation } from '../tools'
 import {
   TUTORIAL_TABLE_ID,

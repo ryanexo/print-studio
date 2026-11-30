@@ -33,6 +33,6 @@ for (const [name, entry] of [
     },
     configFile: false,
     plugins: [vue()],
-    resolve: { conditions: ['node', 'production'], tsconfigPaths: true },
+    resolve: { conditions: ['node', 'production'] },
   })
 }

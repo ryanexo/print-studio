@@ -3,16 +3,15 @@ import { createPinia, disposePinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, nextTick, readonly } from 'vue'
 
-import type { DesignerEventMap } from '@/core/events'
+import type { DesignerEventMap } from '../../core/events'
 
 import {
   createElement,
   createTemplate,
   NO_TEMPLATE_ID,
-} from '@/core/document-model'
-import { TypedEventBus } from '@/core/events'
-import { registerBuiltinElements } from '@/elements'
-
+} from '../../core/document-model'
+import { TypedEventBus } from '../../core/events'
+import { registerBuiltinElements } from '../../elements'
 import { bindStoreEvents } from '../events/store-event-bindings'
 import { useEditorStore } from '../stores/editor-store'
 import { PAGE_GAP_MM } from '../stores/types'

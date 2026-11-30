@@ -1,13 +1,13 @@
 import { DEFAULT_HOST, DEFAULT_PORT } from '@printstack/bridge'
 
-import type { ConnectionConfig } from '@/shared/contracts'
+import type { ConnectionConfig } from '../../shared/contracts'
 
 import {
   isListenAddress,
   isListenPort,
   parseOrigin,
   requiresTls,
-} from '@/shared/connection-validation'
+} from '../../shared/connection-validation'
 
 /** 默认仅在本机固定端口接受网页连接。 */
 export const DEFAULT_CONNECTION_CONFIG: ConnectionConfig = {

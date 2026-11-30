@@ -1,9 +1,8 @@
 <script setup lang="ts">
-import { useClassPrefix } from '@/composables/use-class-prefix'
-import { useEditorContext } from '@/designer/context/editor-context'
-import { useElementRegistryQuery } from '@/designer/context/use-element-definition'
-import { buildToolList } from '@/designer/tools'
-
+import { useClassPrefix } from '../../../composables/use-class-prefix'
+import { useEditorContext } from '../../context/editor-context'
+import { useElementRegistryQuery } from '../../context/use-element-definition'
+import { buildToolList } from '../../tools'
 import ToolIcon from '../ui/tool-icon.vue'
 
 const bem = useClassPrefix()

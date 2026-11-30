@@ -1,5 +1,4 @@
-import type { RenderProgress } from '@/core/render/render-task'
-
+import type { RenderProgress } from '../../core/render/render-task'
 import type {
   RenderWorkerContinue,
   RenderWorkerRequest,

@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, watchEffect } from 'vue'
 
-import { useEditorContext } from '@/designer/context/editor-context'
-import { beginGuideDrag } from '@/designer/interactions/guides'
-import { getStageService } from '@/designer/services/stage-service'
-import { RULER_THICKNESS_PX } from '@/designer/stores/types'
+import { useEditorContext } from '../../context/editor-context'
+import { beginGuideDrag } from '../../interactions/guides'
+import { getStageService } from '../../services/stage-service'
+import { RULER_THICKNESS_PX } from '../../stores/types'
 
 const props = defineProps<{
   orientation: 'horizontal' | 'vertical'

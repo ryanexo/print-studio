@@ -425,7 +425,7 @@ console.log(job.id)
 | 命令 | 用途 |
 | --- | --- |
 | `pnpm desktop` 或 `pnpm desktop:dev` | 构建依赖和客户端，启动开发环境 |
-| `pnpm desktop:build` | 构建依赖并生成当前平台发行包；Windows 安装器命名为 `Print Studio Setup <版本>.exe`，位于 `dist/desktop-release/` |
+| `pnpm desktop:build` | 构建依赖并生成当前平台发行包；Windows 安装器命名为 `Print Studio Setup <版本>.exe`，位于 `apps/desktop/release/` |
 | `pnpm desktop:start` | 启动已构建的客户端 |
 | `pnpm desktop:dist` | 与 `pnpm desktop:build` 等价 |
 | `pnpm --filter @printstack/desktop dist:portable` | 生成 Windows 单文件便携版；须先构建依赖 |

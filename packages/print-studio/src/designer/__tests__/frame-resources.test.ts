@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { loadFrameHtml } from '@/core/render/frame'
-import { printHtml } from '@/designer/services/file-service'
+import { loadFrameHtml } from '../../core/render/frame'
 // @vitest-environment jsdom
-import { registerBuiltinElements } from '@/elements'
+import { registerBuiltinElements } from '../../elements'
+import { printHtml } from '../services/file-service'
 
 registerBuiltinElements()
 

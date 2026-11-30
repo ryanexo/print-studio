@@ -37,5 +37,4 @@ export default defineConfig({
       resolvers: [TDesignResolver({ library: 'vue-next' })],
     }),
   ],
-  resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
 })

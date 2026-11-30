@@ -2,10 +2,9 @@ import { createPinia, disposePinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 
-import { createPage } from '@/core/document-model'
+import { createPage } from '../../core/document-model'
 // @vitest-environment jsdom
-import { registerBuiltinElements } from '@/elements'
-
+import { registerBuiltinElements } from '../../elements'
 import { defineEditorStore } from '../stores/editor-store'
 
 registerBuiltinElements()

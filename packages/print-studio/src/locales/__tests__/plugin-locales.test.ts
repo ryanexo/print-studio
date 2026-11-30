@@ -2,10 +2,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { computed } from 'vue'
 
-import type { PluginContext } from '@/designer/plugins/plugin-context'
+import type { PluginContext } from '../../designer/plugins/plugin-context'
 
-import { createEditorRuntime } from '@/designer/context/editor-runtime'
-
+import { createEditorRuntime } from '../../designer/context/editor-runtime'
 import { configureAppI18n, setLocale } from '../index'
 import { createPluginLocale, registerPluginLocale } from '../plugin-locales'
 import { defaultMessages, i18n, trans } from '../runtime'

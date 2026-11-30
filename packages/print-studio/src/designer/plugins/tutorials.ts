@@ -1,7 +1,6 @@
-import { trans } from '@/locales/runtime'
-
 import type { DesignerPlugin } from './types'
 
+import { trans } from '../../locales/runtime'
 import { builtinTutorials } from '../tutorials/builtins'
 import { buildTutorialOperations } from '../tutorials/screenplay'
 

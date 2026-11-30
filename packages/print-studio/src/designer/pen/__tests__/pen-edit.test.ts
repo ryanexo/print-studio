@@ -1,26 +1,25 @@
 import { describe, expect, it } from 'vitest'
 
-import type { ElementNode } from '@/core/types'
-import type { PluginContext } from '@/designer/plugins/plugin-context'
+import type { ElementNode } from '../../../core/types'
+import type { PluginContext } from '../../plugins/plugin-context'
 
-import { createElement, createSeedDocument } from '@/core/document-model'
-import { createEditorRuntime } from '@/designer/context/editor-runtime'
-import {
-  addCanvasElement,
-  beginCanvasElementEdit,
-} from '@/designer/interactions/canvas-element'
+import { createElement, createSeedDocument } from '../../../core/document-model'
 import {
   createBuiltinElementRegistry,
   registerBuiltinElements,
-} from '@/elements'
-import { createPenElement } from '@/elements/definitions/pen-element'
+} from '../../../elements'
+import { createPenElement } from '../../../elements/definitions/pen-element'
 import {
   createAnchor,
   createPenPatch,
   penPointToPage,
   readPenPath,
-} from '@/elements/pen/geometry'
-
+} from '../../../elements/pen/geometry'
+import { createEditorRuntime } from '../../context/editor-runtime'
+import {
+  addCanvasElement,
+  beginCanvasElementEdit,
+} from '../../interactions/canvas-element'
 import {
   closestPenSegment,
   createPenEditPatch,

@@ -3,14 +3,13 @@
  * （从标尺新建参考线由标尺组件调用同一拖拽函数。）
  */
 
-import type { DragSession } from '@/core/pointer-drag'
-import type { Guide, PageNode } from '@/core/types'
-import type { EditorStore } from '@/designer/stores/editor-store'
+import type { DragSession } from '../../core/pointer-drag'
+import type { Guide, PageNode } from '../../core/types'
+import type { EditorStore } from '../stores/editor-store'
 
-import { globalToLocal } from '@/core/coordinate-space'
-import { clamp } from '@/core/units'
-import { getStageService } from '@/designer/services/stage-service'
-
+import { globalToLocal } from '../../core/coordinate-space'
+import { clamp } from '../../core/units'
+import { getStageService } from '../services/stage-service'
 import { startStagePointerDrag } from './pointer-drag'
 
 export interface BeginGuideDragOptions {

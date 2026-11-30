@@ -6,8 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h } from 'vue'
 
 // @vitest-environment jsdom
-import { registerBuiltinElements } from '@/elements'
-
+import { registerBuiltinElements } from '../../elements'
 import { installDomainCommands } from '../commands/domain-commands'
 import { useDocumentPreview } from '../components/dialogs/use-document-preview'
 import { getEditorContext } from '../context/editor-context'
@@ -19,7 +18,7 @@ const { loadFrame, render } = vi.hoisted(() => {
   return { loadFrame: vi.fn(), render: vi.fn() }
 })
 
-vi.mock('@/designer/services/document-actions', () => {
+vi.mock('../services/document-actions', () => {
   return {
     useDocumentActions() {
       return { renderPreviewHtml: render }
@@ -27,7 +26,7 @@ vi.mock('@/designer/services/document-actions', () => {
   }
 })
 
-vi.mock('@/core/render/frame', () => {
+vi.mock('../../core/render/frame', () => {
   return {
     loadFrameHtml: loadFrame,
   }

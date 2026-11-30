@@ -3,10 +3,9 @@ import { mount, shallowMount } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
 import { nextTick } from 'vue'
 
-import type { InspectorSection } from '@/core/types'
+import type { InspectorSection } from '../../core/types'
 
-import { rectElement } from '@/elements/definitions/rect-element'
-
+import { rectElement } from '../../elements/definitions/rect-element'
 import ElementDialog from '../components/dialogs/element-dialog.vue'
 import ElementSettingsWorkspace from '../components/dialogs/element-settings-workspace.vue'
 import InspectorFieldPanel from '../components/panels/inspector-field.vue'

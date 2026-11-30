@@ -1,4 +1,4 @@
-import { createLibraryConfig } from '../../vite-plugins/library-config.ts'
+import { createLibraryConfig } from '@printstack/vite-plugins/library-config'
 
 export default createLibraryConfig({
   external: [/^@printstack\/protocol(?:\/|$)/],

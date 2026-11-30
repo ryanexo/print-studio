@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 
-import type { useDesktopWorkspace } from '@/renderer/composables/use-desktop-workspace'
 import type {
   DesktopDialogRequest,
   DesktopDialogResult,
-} from '@/shared/contracts'
+} from '../../shared/contracts'
+import type { useDesktopWorkspace } from '../composables/use-desktop-workspace'
 
 import { trans } from '../locales/runtime'
 import ClearJobHistoryDialog from './clear-job-history-dialog.vue'

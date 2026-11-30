@@ -2,20 +2,20 @@
 import { Decimal } from 'decimal.js'
 import { computed, h } from 'vue'
 
-import type { TableColumn, TableSummary } from '@/elements/table/table-style'
+import type { TableColumn, TableSummary } from '../../../../elements/table/table-style'
 
-import PopupLayerTooltip from '@/components/popup-layer/popup-layer-tooltip.vue'
-import { usePopupLayer } from '@/components/popup-layer/use-popup-layer'
-import { useClassPrefix } from '@/composables/use-class-prefix'
-import { formatValue } from '@/core/data-context'
-import { DEFAULT_DECIMAL_ROUNDING } from '@/core/decimal-value'
-import DesignerField from '@/designer/components/forms/designer-field.vue'
-import VariableTextField from '@/designer/components/variable-text/variable-text-field.vue'
+import PopupLayerTooltip from '../../../../components/popup-layer/popup-layer-tooltip.vue'
+import { usePopupLayer } from '../../../../components/popup-layer/use-popup-layer'
+import { useClassPrefix } from '../../../../composables/use-class-prefix'
+import { formatValue } from '../../../../core/data-context'
+import { DEFAULT_DECIMAL_ROUNDING } from '../../../../core/decimal-value'
 import {
   DEFAULT_TABLE_SUMMARY_DIGITS,
   MAX_TABLE_SUMMARY_DIGITS,
-} from '@/elements/table/table-style'
-import { trans } from '@/locales/runtime'
+} from '../../../../elements/table/table-style'
+import { trans } from '../../../../locales/runtime'
+import DesignerField from '../../forms/designer-field.vue'
+import VariableTextField from '../../variable-text/variable-text-field.vue'
 
 defineProps<{
   columns: TableColumn[]

@@ -1,13 +1,12 @@
-import type { WorkspaceCommandId } from '@/renderer/services/commands'
 import type {
   InteractionDialogApi,
   InteractionWindowApi,
-} from '@/shared/interaction'
-import type { DesktopThemeMode } from '@/shared/preferences'
-
-import { trans } from '@/renderer/locales/runtime'
-
+} from '../../../shared/interaction'
+import type { DesktopThemeMode } from '../../../shared/preferences'
+import type { WorkspaceCommandId } from '../../services/commands'
 import type { useDesktopWorkspace } from '../use-desktop-workspace'
+
+import { trans } from '../../locales/runtime'
 
 /** 分发外壳专属命令，其余命令由工作区导航执行。 */
 export function createWorkspaceShellCommands(options: {

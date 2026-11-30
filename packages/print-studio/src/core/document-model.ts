@@ -5,8 +5,6 @@
 
 import { v7 as uuidv7 } from 'uuid'
 
-import { trans } from '@/locales/runtime'
-
 import type { ElementRegistry } from './element-registry'
 import type { PageLayout } from './page-layout'
 import type {
@@ -20,6 +18,7 @@ import type {
   RepeatGroup,
 } from './types'
 
+import { trans } from '../locales/runtime'
 import { normalizeDataSources } from './data-source'
 import { deserializeElementGroups, pruneElementGroups } from './element-group'
 import { normalizeElementProps } from './element-props'

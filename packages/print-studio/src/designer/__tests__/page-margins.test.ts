@@ -6,15 +6,14 @@ import { createPinia, disposePinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, nextTick } from 'vue'
 
-import { ButtonGroup } from '@/components/button-group'
+import { ButtonGroup } from '../../components/button-group'
 import {
   BLANK_TEMPLATE_ID,
   createElement,
   NO_TEMPLATE_ID,
-} from '@/core/document-model'
-import { registerBuiltinElements } from '@/elements'
-import { trans } from '@/locales/runtime'
-
+} from '../../core/document-model'
+import { registerBuiltinElements } from '../../elements'
+import { trans } from '../../locales/runtime'
 import { installBuiltinCommands } from '../commands/builtins'
 import DialogSessionHost from '../components/dialogs/dialog-session-host.vue'
 import PageDialog from '../components/dialogs/page-dialog.vue'

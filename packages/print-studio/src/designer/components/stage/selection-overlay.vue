@@ -1,22 +1,21 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
-import type { HandleId, Point } from '@/core/geometry'
-import type { ElementNode, PageNode } from '@/core/types'
+import type { HandleId, Point } from '../../../core/geometry'
+import type { ElementNode, PageNode } from '../../../core/types'
 
-import { useClassPrefix } from '@/composables/use-class-prefix'
-import { HANDLE_IDS, isPointNode } from '@/core/geometry'
-import { getElementSelectionBox, getLayoutBounds } from '@/core/layout-bounds'
-import { useEditorContext } from '@/designer/context/editor-context'
-import { useElementRegistryQuery } from '@/designer/context/use-element-definition'
-import { beginMoveDrag } from '@/designer/interactions/move'
-import { beginPointDrag } from '@/designer/interactions/point'
+import { useClassPrefix } from '../../../composables/use-class-prefix'
+import { HANDLE_IDS, isPointNode } from '../../../core/geometry'
+import { getElementSelectionBox, getLayoutBounds } from '../../../core/layout-bounds'
+import { trans } from '../../../locales/runtime'
+import { useEditorContext } from '../../context/editor-context'
+import { useElementRegistryQuery } from '../../context/use-element-definition'
+import { beginMoveDrag } from '../../interactions/move'
+import { beginPointDrag } from '../../interactions/point'
 import {
   beginResizeDrag,
   beginRotateDrag,
-} from '@/designer/interactions/transform'
-import { trans } from '@/locales/runtime'
-
+} from '../../interactions/transform'
 import { nodeBoxStyle } from './node-style'
 import SelectionMember from './selection-member.vue'
 

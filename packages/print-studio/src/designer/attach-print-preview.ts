@@ -1,5 +1,4 @@
-import type { PreviewDialogOptions } from '@/designer-types'
-
+import type { PreviewDialogOptions } from '../designer-types'
 import type { ThemeMode } from './stores/types'
 
 /** 将已排版 HTML 挂载为只读预览所需的宿主接口。 */

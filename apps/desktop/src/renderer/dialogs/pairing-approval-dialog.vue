@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { PairingApproval } from '@/shared/contracts'
+import type { PairingApproval } from '../../shared/contracts'
 
 import { trans } from '../locales/runtime'
 import ClientDialog from './client-dialog.vue'

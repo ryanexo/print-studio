@@ -1,9 +1,8 @@
-import type { PrintDocument } from '@/core/types'
-
-import { DesignerException } from '@/core/errors'
-import { trans } from '@/locales/runtime'
-
+import type { PrintDocument } from '../../core/types'
 import type { TemplateLibraryEntry, TemplateLibraryProvider } from './types'
+
+import { DesignerException } from '../../core/errors'
+import { trans } from '../../locales/runtime'
 
 /** 远程清单中的模板项：document 内联文档，或 url 指向文档 JSON（相对清单地址解析） */
 export interface RemoteTemplateManifestItem {

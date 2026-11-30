@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 
-import type { useDesktopWorkspace } from '@/renderer/composables/use-desktop-workspace'
+import type { useDesktopWorkspace } from '../../composables/use-desktop-workspace'
 
 import {
   ButtonGroup,
@@ -9,11 +9,11 @@ import {
   ClientCard,
   ClientHeading,
   ClientHint,
-} from '@/renderer/components'
-import ClientIcon from '@/renderer/components/client-icon.vue'
-import { printDeviceCapabilities } from '@/renderer/components/printing/print-parameters'
-import { trans } from '@/renderer/locales/runtime'
-import { printerState } from '@/renderer/services/job-console'
+} from '../../components'
+import ClientIcon from '../../components/client-icon.vue'
+import { printDeviceCapabilities } from '../../components/printing/print-parameters'
+import { trans } from '../../locales/runtime'
+import { printerState } from '../../services/job-console'
 
 const props = defineProps<{
   workspace: Pick<

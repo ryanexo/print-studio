@@ -1,9 +1,8 @@
-import type { Point } from '@/core/geometry'
-import type { EditorContext } from '@/designer/context/editor-context'
-
-import { trans } from '@/locales/runtime'
-
+import type { Point } from '../../core/geometry'
+import type { EditorContext } from '../context/editor-context'
 import type { CommandDefinition, CommandMenuEntry } from './types'
+
+import { trans } from '../../locales/runtime'
 
 const variants = [
   {

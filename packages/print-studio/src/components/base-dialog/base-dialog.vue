@@ -4,13 +4,13 @@ import type { DialogCloseContext } from 'tdesign-vue-next'
 import { CheckIcon, CloseIcon } from 'tdesign-icons-vue-next'
 import { computed, h, inject, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 
-import { PopupContainerKey } from '@/components/popup-layer/container'
-import { useClassPrefix } from '@/composables/use-class-prefix'
-import { useKeyboardShortcuts } from '@/composables/use-keyboard-shortcuts'
-import { useZIndex } from '@/composables/use-z-index'
-import { trans } from '@/locales/runtime'
-
 import type { BaseDialogProps } from './types'
+
+import { useClassPrefix } from '../../composables/use-class-prefix'
+import { useKeyboardShortcuts } from '../../composables/use-keyboard-shortcuts'
+import { useZIndex } from '../../composables/use-z-index'
+import { trans } from '../../locales/runtime'
+import { PopupContainerKey } from '../popup-layer/container'
 
 defineOptions({ inheritAttrs: false })
 

@@ -1,4 +1,4 @@
-import type { SchemaFieldType } from '@/core/types'
+import type { SchemaFieldType } from '../../core/types'
 
 export const SAMPLE_PREVIEW_TEXT_LIMIT = 200
 export const SAMPLE_PREVIEW_FORMAT_LIMIT = 4096

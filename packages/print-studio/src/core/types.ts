@@ -1,4 +1,4 @@
-import { trans } from '@/locales/runtime'
+import type { Point } from './geometry'
 /**
  * 文档模型类型定义。
  *
@@ -6,7 +6,7 @@ import { trans } from '@/locales/runtime'
  * 只依赖这组结构，不依赖任何 UI 代码。
  */
 
-import type { Point } from './geometry'
+import { trans } from '../locales/runtime'
 
 /** 元素节点的唯一标识。 */
 export type ElementId = string

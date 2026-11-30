@@ -1,10 +1,10 @@
 import { cloneDeep } from 'es-toolkit'
 
-import type { ElementRegistry } from '@/core/element-registry'
-import type { ElementNode, PageNode, PrintDocument } from '@/core/types'
+import type { ElementRegistry } from '../core/element-registry'
+import type { ElementNode, PageNode, PrintDocument } from '../core/types'
 
-import { normalizeElementProps } from '@/core/element-props'
-import { reportElementFailure } from '@/core/render/element-warning'
+import { normalizeElementProps } from '../core/element-props'
+import { reportElementFailure } from '../core/render/element-warning'
 
 /**
  * 输出前的文档归一化：按元素定义的默认值补全页面与页面模板中每个元素的属性。

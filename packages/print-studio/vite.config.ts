@@ -1,9 +1,8 @@
+import { designerFramePlugin } from '@printstack/vite-plugins/designer-frame'
+import { createLibraryConfig } from '@printstack/vite-plugins/library-config'
+import { scopedCssPlugin } from '@printstack/vite-plugins/scoped-css'
+import { createSharedConfig } from '@printstack/vite-plugins/shared-config'
 import { defineConfig, mergeConfig } from 'vite'
-
-import { designerFramePlugin } from '../../vite-plugins/designer-frame-plugin.ts'
-import { createLibraryConfig } from '../../vite-plugins/library-config.ts'
-import { scopedCssPlugin } from '../../vite-plugins/scoped-css-plugin.ts'
-import { createSharedConfig } from '../../vite-plugins/shared-config.ts'
 
 const externalPackages = [
   'pinia',

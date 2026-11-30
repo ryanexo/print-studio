@@ -1,12 +1,11 @@
 <script setup lang="ts">
+import { trans } from '../../../locales/runtime'
 /**
  * 对齐面板按钮组（对齐 Adobe Illustrator 的 Align 面板）：
  * align 为对齐对象，distribute 为分布对象，spacing 为分布间距（附固定间距输入）。
  * 全部经命令注册表分发，按钮与菜单共用同一批命令。
  */
-import { useEditorContext } from '@/designer/context/editor-context'
-import { trans } from '@/locales/runtime'
-
+import { useEditorContext } from '../../context/editor-context'
 import { OBJECT_ALIGN_ICON_COMPONENTS } from './align-icons'
 import IconButton from './icon-button.vue'
 

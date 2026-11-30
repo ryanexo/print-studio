@@ -1,18 +1,17 @@
 import { defineStore } from 'pinia'
 import { computed, toRefs } from 'vue'
 
-import type { ElementNode, RepeatGroup } from '@/core/types'
-
-import { createId } from '@/core/document-model'
-import { pruneFollowBlocks } from '@/core/follow-block'
-import { trans } from '@/locales/runtime'
-
+import type { ElementNode, RepeatGroup } from '../../core/types'
 import type { createDocumentStore } from './document-store'
 import type { createElementStore } from './element-store'
 import type { createHistoryStore } from './history-store'
 import type { createPageStore } from './page-store'
 import type { createSelectionStore } from './selection-store'
 import type { createUiStore } from './ui-store'
+
+import { createId } from '../../core/document-model'
+import { pruneFollowBlocks } from '../../core/follow-block'
+import { trans } from '../../locales/runtime'
 
 /**
  * 循环区块（RepeatGroup）领域 store：同一页面上一组元素绑定数组后重复排布。

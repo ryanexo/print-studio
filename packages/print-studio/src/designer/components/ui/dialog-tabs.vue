@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useClassPrefix } from '@/composables/use-class-prefix'
+import { useClassPrefix } from '../../../composables/use-class-prefix'
 
 /**
  * 弹窗内多 tab 布局封装：t-tabs 纵向铺满、各面板独立滚动。

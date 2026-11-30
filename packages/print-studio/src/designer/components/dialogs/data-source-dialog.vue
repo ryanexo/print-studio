@@ -5,24 +5,23 @@ import { computed, h, ref, watch } from 'vue'
 import type {
   ActionProps,
   ButtonGroupClickContext,
-} from '@/components/button-group'
-import type { SFormSchema, SFormValues } from '@/components/s-form'
-import type { DataSource, DataSourceField } from '@/core/types'
+} from '../../../components/button-group'
+import type { SFormSchema, SFormValues } from '../../../components/s-form'
+import type { DataSource, DataSourceField } from '../../../core/types'
 
-import { BaseDialog } from '@/components/base-dialog'
-import { ButtonGroup } from '@/components/button-group'
-import { useClassPrefix } from '@/composables/use-class-prefix'
+import { BaseDialog } from '../../../components/base-dialog'
+import { ButtonGroup } from '../../../components/button-group'
+import { useClassPrefix } from '../../../composables/use-class-prefix'
 import {
   hasSchemaFields,
   inferSourceSchema,
   isValidSourceKey,
-} from '@/core/data-source'
-import { sourceContainsCollection } from '@/core/data-source-path'
-import { SCHEMA_FIELD_TYPES } from '@/core/types'
-import { useRestoredUiState } from '@/designer/composables/use-restored-ui-state'
-import { useEditorContext } from '@/designer/context/editor-context'
-import { trans } from '@/locales/runtime'
-
+} from '../../../core/data-source'
+import { sourceContainsCollection } from '../../../core/data-source-path'
+import { SCHEMA_FIELD_TYPES } from '../../../core/types'
+import { trans } from '../../../locales/runtime'
+import { useRestoredUiState } from '../../composables/use-restored-ui-state'
+import { useEditorContext } from '../../context/editor-context'
 import FieldTree from '../binding/field-tree.vue'
 import SchemaTreeEditor from '../binding/schema-tree-editor.vue'
 import DesignerField from '../forms/designer-field.vue'

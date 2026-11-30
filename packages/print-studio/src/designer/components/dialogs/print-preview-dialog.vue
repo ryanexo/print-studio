@@ -4,16 +4,14 @@ import { computed, h, nextTick, ref, useTemplateRef, watch } from 'vue'
 import type {
   ActionProps,
   ButtonGroupClickContext,
-} from '@/components/button-group'
-import type { PreviewDialogOptions } from '@/designer-types'
-
-import { BaseDialog } from '@/components/base-dialog'
-import { ButtonGroup } from '@/components/button-group'
-import { useClassPrefix } from '@/composables/use-class-prefix'
-import { trans } from '@/locales/runtime'
-
+} from '../../../components/button-group'
+import type { PreviewDialogOptions } from '../../../designer-types'
 import type { PrintPreviewSource } from './print-preview-source'
 
+import { BaseDialog } from '../../../components/base-dialog'
+import { ButtonGroup } from '../../../components/button-group'
+import { useClassPrefix } from '../../../composables/use-class-prefix'
+import { trans } from '../../../locales/runtime'
 import DesignerField from '../forms/designer-field.vue'
 import Icon from '../ui/icon.vue'
 import { usePreviewViewport } from './use-preview-viewport'

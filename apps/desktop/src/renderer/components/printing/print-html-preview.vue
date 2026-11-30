@@ -8,11 +8,11 @@ import {
   watch,
 } from 'vue'
 
-import { trans } from '@/renderer/locales/runtime'
+import { trans } from '../../locales/runtime'
 import {
   readPrintPreviewHtml,
   serializePrintPreview,
-} from '@/renderer/services/print-preview-html'
+} from '../../services/print-preview-html'
 
 /** 使用隔离的 HTML 页面预览实际打印版面。 */
 const props = defineProps<{

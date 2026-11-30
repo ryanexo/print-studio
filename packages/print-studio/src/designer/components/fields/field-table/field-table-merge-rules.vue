@@ -1,18 +1,17 @@
 <script setup lang="ts">
 import { computed, ref, useId, watch } from 'vue'
 
-import type { TableColumn, TableMergeRule } from '@/elements/table/table-style'
+import type { TableColumn, TableMergeRule } from '../../../../elements/table/table-style'
 
-import { useClassPrefix } from '@/composables/use-class-prefix'
-import FormBlock from '@/designer/components/ui/form-block.vue'
-import HintText from '@/designer/components/ui/hint-text.vue'
-import Icon from '@/designer/components/ui/icon.vue'
-import { useEditorContext } from '@/designer/context/editor-context'
-import { normalizeTableMergeRules } from '@/elements/table/table-style'
-import { trans } from '@/locales/runtime'
-
+import { useClassPrefix } from '../../../../composables/use-class-prefix'
+import { normalizeTableMergeRules } from '../../../../elements/table/table-style'
+import { trans } from '../../../../locales/runtime'
+import { useEditorContext } from '../../../context/editor-context'
 import BindingPicker from '../../binding/binding-picker.vue'
 import DesignerField from '../../forms/designer-field.vue'
+import FormBlock from '../../ui/form-block.vue'
+import HintText from '../../ui/hint-text.vue'
+import Icon from '../../ui/icon.vue'
 
 const bem = useClassPrefix()
 const props = defineProps<{

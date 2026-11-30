@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 
-import { createSeedDocument, deserializeDocument } from '@/core/document-model'
-import { INITIAL_PARSER_VERSION } from '@/core/parser-version'
-import { createRenderRuntime } from '@/parser/render-runtime'
-import { ParserRegistry } from '@/parser/types'
+import { createSeedDocument, deserializeDocument } from '../../core/document-model'
+import { INITIAL_PARSER_VERSION } from '../../core/parser-version'
+import { createRenderRuntime } from '../render-runtime'
+import { ParserRegistry } from '../types'
 
 describe('parser versions', () => {
   it('defaults an omitted parser version to the initial version', () => {

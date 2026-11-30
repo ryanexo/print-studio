@@ -1,4 +1,4 @@
-import type { InspectorSection } from '@/core/types'
+import type { InspectorSection } from '../../../core/types'
 
 /** 元素设置中基础分组的内部标识。 */
 export const BASIC_TAB_VALUE = '__basic__'

@@ -52,6 +52,5 @@ export function createLibraryConfig({
         ...declarations,
       }),
     ],
-    resolve: { tsconfigPaths: true },
   })
 }

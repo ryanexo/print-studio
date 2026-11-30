@@ -1,6 +1,7 @@
 import type { Component } from 'vue'
 
-import type { DeclareSFormComponent } from '@/components/s-form/types'
+import type { DeclareSFormComponent } from '../../components/s-form/types'
+import type { TableBorders } from '../../elements/table/table-style'
 /**
  * TDesign 表单扩展插件：把设计器专属控件注册进共享 s-form 注册表，
  * 使对话框 schema 能与 TDesign 内置控件（input / select / inputNumber…）混排。
@@ -14,30 +15,29 @@ import type { DeclareSFormComponent } from '@/components/s-form/types'
  *
  * 卸载时注销注册项，保证插件可 dispose / 热替换。
  */
-import type { DesignerPlugin } from '@/designer/plugins/types'
-import type { TableBorders } from '@/elements/table/table-style'
+import type { DesignerPlugin } from './types'
 
 import {
   getSFormComponent,
   registerSFormComponent,
   unregisterSFormComponent,
-} from '@/components/s-form'
-import FieldBoolean from '@/designer/components/fields/field-boolean.vue'
-import FieldColor from '@/designer/components/fields/field-color.vue'
-import FieldDataPreview from '@/designer/components/fields/field-data-preview.vue'
-import FieldImage from '@/designer/components/fields/field-image.vue'
-import FieldTableBorders from '@/designer/components/fields/field-table-borders.vue'
-import FieldTableContinuationLayout from '@/designer/components/fields/field-table-continuation-layout.vue'
-import FieldTableInheritedStyle from '@/designer/components/fields/field-table-inherited-style.vue'
-import CollectionPickerField from '@/designer/components/forms/collection-picker-field.vue'
-import { registerInspectorControl } from '@/designer/components/forms/inspector-schema'
-import TableInspectorControl from '@/designer/components/forms/table-inspector-control.vue'
-import VariableTextField from '@/designer/components/variable-text/variable-text-field.vue'
-import { normalizeTableProps } from '@/elements/table/table-style'
-import { trans } from '@/locales/runtime'
+} from '../../components/s-form'
+import { normalizeTableProps } from '../../elements/table/table-style'
+import { trans } from '../../locales/runtime'
+import FieldBoolean from '../components/fields/field-boolean.vue'
+import FieldColor from '../components/fields/field-color.vue'
+import FieldDataPreview from '../components/fields/field-data-preview.vue'
+import FieldImage from '../components/fields/field-image.vue'
+import FieldTableBorders from '../components/fields/field-table-borders.vue'
+import FieldTableContinuationLayout from '../components/fields/field-table-continuation-layout.vue'
+import FieldTableInheritedStyle from '../components/fields/field-table-inherited-style.vue'
+import CollectionPickerField from '../components/forms/collection-picker-field.vue'
+import { registerInspectorControl } from '../components/forms/inspector-schema'
+import TableInspectorControl from '../components/forms/table-inspector-control.vue'
+import VariableTextField from '../components/variable-text/variable-text-field.vue'
 
 /* 类型层注册：与运行时 registerSFormComponent 成对，schema 获得精确 props 提示 */
-declare module '@/components/s-form/types' {
+declare module '../../components/s-form/types' {
   interface SFormComponentRegistry {
     booleanField: typeof FieldBoolean
     imageField: typeof FieldImage

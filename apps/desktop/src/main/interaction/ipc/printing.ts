@@ -1,10 +1,5 @@
 import { parsePrintRequest } from '@printstack/bridge'
 
-import type { createJobQueue } from '@/main/core/queue'
-import type { ElectronPreparedPrint } from '@/main/infrastructure/executor/electron-executor'
-import type { createClientDataActions } from '@/main/services/client-data'
-import type { createPrinterSelection } from '@/main/services/printer-selection'
-import type { createPrinterSettings } from '@/main/services/printer-settings'
 import type {
   DesktopJobStatisticsQuery,
   JobEditInput,
@@ -12,8 +7,12 @@ import type {
   JobReorderTarget,
   JobStatisticsGroup,
   PrintSettings,
-} from '@/shared/contracts'
-
+} from '../../../shared/contracts'
+import type { createJobQueue } from '../../core/queue'
+import type { ElectronPreparedPrint } from '../../infrastructure/executor/electron-executor'
+import type { createClientDataActions } from '../../services/client-data'
+import type { createPrinterSelection } from '../../services/printer-selection'
+import type { createPrinterSettings } from '../../services/printer-settings'
 import type { DesktopIpcScope } from '../ipc-manager'
 import type { createPrintPreview } from '../print-preview'
 
@@ -65,7 +64,7 @@ export function registerPrintingIpc(
 ): (
   value: unknown,
   parentId: string,
-) => Promise<import('@/shared/contracts').PrintJob | null> {
+) => Promise<import('../../../shared/contracts').PrintJob | null> {
   const { printerSettings, queue } = options
   handle('jobs:clear-history', options.data.clearHistory)
   function openPrint(value: unknown, parentId: string) {

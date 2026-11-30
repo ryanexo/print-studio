@@ -4,11 +4,10 @@ import { Dialog } from 'tdesign-vue-next'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { h, reactive } from 'vue'
 
-import { ZIndexKey } from '@/composables/use-z-index'
-import { createZIndexState, ZIndexManager } from '@/core/z-index'
-
 import type { BaseDialogProps } from '../types'
 
+import { ZIndexKey } from '../../../composables/use-z-index'
+import { createZIndexState, ZIndexManager } from '../../../core/z-index'
 import { BaseDialog } from '../index'
 
 const disposers: (() => void)[] = []

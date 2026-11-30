@@ -8,17 +8,16 @@ import { dirname, isAbsolute, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { v7 as uuidv7 } from 'uuid'
 
-import type { PreparedPrint, PrintExecutor } from '@/main/core/queue'
-import type { createWindowManager } from '@/main/interaction/window-manager'
-import type { PrinterInfo, PrintRequest } from '@/shared/contracts'
+import type { PrinterInfo, PrintRequest } from '../../../shared/contracts'
+import type { PreparedPrint, PrintExecutor } from '../../core/queue'
+import type { createWindowManager } from '../../interaction/window-manager'
 
 import {
   PrintCanceledError,
   PrintPageSelectionError,
   PrintPreparationError,
-} from '@/main/core/queue'
-import { PDF_PRINT_PARTITION } from '@/main/interaction/window-registry'
-
+} from '../../core/queue'
+import { PDF_PRINT_PARTITION } from '../../interaction/window-registry'
 import { getDefaultPrinter } from './default-printer'
 import { composePrintPdf } from './print-pdf'
 import { openPrinterPreferences } from './printer-preferences'

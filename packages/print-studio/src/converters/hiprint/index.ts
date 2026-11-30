@@ -6,21 +6,21 @@ import type {
   PageTemplate,
   PrintDocument,
   SchemaFieldType,
-} from '@/core/types'
+} from '../../core/types'
 
-import { splitPath } from '@/core/data-context'
-import { isValidSourceKey } from '@/core/data-source'
+import { splitPath } from '../../core/data-context'
+import { isValidSourceKey } from '../../core/data-source'
 import {
   createElement,
   createPage,
   createTemplate,
   DOCUMENT_VERSION,
   NO_TEMPLATE_ID,
-} from '@/core/document-model'
-import { DesignerException } from '@/core/errors'
-import { MM_PER_PT, ptToMm } from '@/core/units'
-import { createBuiltinElementRegistry } from '@/elements'
-import { trans } from '@/locales/runtime'
+} from '../../core/document-model'
+import { DesignerException } from '../../core/errors'
+import { MM_PER_PT, ptToMm } from '../../core/units'
+import { createBuiltinElementRegistry } from '../../elements'
+import { trans } from '../../locales/runtime'
 
 /**
  * hiprint 元素类型定义（JSON 兼容）。

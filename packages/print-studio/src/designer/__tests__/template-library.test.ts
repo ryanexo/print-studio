@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
 
-import { DesignerException } from '@/core/errors'
-import { createEditorContext } from '@/designer/context/editor-context'
-import { TemplateLibraryRegistry } from '@/designer/template-library/registry'
-import { createRemoteTemplateProvider } from '@/designer/template-library/remote-provider'
+import { DesignerException } from '../../core/errors'
 // @vitest-environment jsdom
-import { registerBuiltinElements } from '@/elements'
+import { registerBuiltinElements } from '../../elements'
+import { createEditorContext } from '../context/editor-context'
+import { TemplateLibraryRegistry } from '../template-library/registry'
+import { createRemoteTemplateProvider } from '../template-library/remote-provider'
 
 registerBuiltinElements()
 

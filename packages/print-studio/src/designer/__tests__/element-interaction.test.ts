@@ -4,9 +4,8 @@ import { createPinia, disposePinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 
-import { registerBuiltinElements } from '@/elements'
-import { createAnchor } from '@/elements/pen/geometry'
-
+import { registerBuiltinElements } from '../../elements'
+import { createAnchor } from '../../elements/pen/geometry'
 import ElementRenderer from '../components/stage/element-renderer.vue'
 import { getEditorContext } from '../context/editor-context'
 import { beginMoveDrag } from '../interactions/move'

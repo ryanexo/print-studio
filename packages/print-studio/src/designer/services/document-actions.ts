@@ -7,13 +7,12 @@ import { nextTick } from 'vue'
  * 数据绑定与循环区块，再交给 HTML / PDF 解析器。
  */
 
-import type { EditorContext } from '@/designer/context/editor-context'
-import type { RenderExecutionOptions } from '@/parser'
+import type { RenderExecutionOptions } from '../../parser'
+import type { EditorContext } from '../context/editor-context'
 
-import { buildSampleInput } from '@/core/data-source'
-import { DesignerException } from '@/core/errors'
-import { trans } from '@/locales/runtime'
-
+import { buildSampleInput } from '../../core/data-source'
+import { DesignerException } from '../../core/errors'
+import { trans } from '../../locales/runtime'
 import { pickFile, readFile } from './file-reader'
 import { downloadBlob, downloadText, printHtml } from './file-service'
 

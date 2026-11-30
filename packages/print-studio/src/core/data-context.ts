@@ -12,11 +12,10 @@
 
 import { Decimal } from 'decimal.js'
 
-import { trans } from '@/locales/runtime'
-
 import type { ElementRegistry } from './element-registry'
 import type { ElementNode } from './types'
 
+import { trans } from '../locales/runtime'
 import { DEFAULT_DECIMAL_ROUNDING, MAX_DECIMAL_DIGITS } from './decimal-value'
 import { resolveElementRegistry } from './element-registry'
 import { elementFailureWarning } from './render/element-warning'

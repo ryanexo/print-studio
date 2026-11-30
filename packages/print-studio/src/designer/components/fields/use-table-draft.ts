@@ -1,9 +1,9 @@
 import { cloneDeep } from 'es-toolkit'
 import { computed, ref, watch } from 'vue'
 
-import type { TableProps } from '@/elements/table/table-style'
+import type { TableProps } from '../../../elements/table/table-style'
 
-import { normalizeTableProps } from '@/elements/table/table-style'
+import { normalizeTableProps } from '../../../elements/table/table-style'
 
 export function useTableDraft(
   getProps: () => Record<string, unknown>,

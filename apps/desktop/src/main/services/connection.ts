@@ -3,12 +3,10 @@ import type {
   ListenerAddress,
   PairingCodeInfo,
   ServerInfo,
-} from '@/shared/contracts'
-
-import { isListenAddress, isListenPort } from '@/shared/connection-validation'
-
+} from '../../shared/contracts'
 import type { SettingsRepository } from '../core/settings'
 
+import { isListenAddress, isListenPort } from '../../shared/connection-validation'
 import { parseConnectionConfig } from '../core/config'
 
 /** 连接服务切换和对外查询所需的监听器能力。 */

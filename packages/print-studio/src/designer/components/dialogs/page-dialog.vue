@@ -4,25 +4,24 @@ import { computed, h, ref, watch } from 'vue'
 import type {
   ActionProps,
   ButtonGroupClickContext,
-} from '@/components/button-group'
-import type { SFormSchema, SFormValues } from '@/components/s-form'
-import type { DialogSession } from '@/designer/stores/types'
+} from '../../../components/button-group'
+import type { SFormSchema, SFormValues } from '../../../components/s-form'
+import type { DialogSession } from '../../stores/types'
 
-import { BaseDialog } from '@/components/base-dialog'
-import { ButtonGroup } from '@/components/button-group'
-import { useClassPrefix } from '@/composables/use-class-prefix'
+import { BaseDialog } from '../../../components/base-dialog'
+import { ButtonGroup } from '../../../components/button-group'
+import { useClassPrefix } from '../../../composables/use-class-prefix'
 import {
   NO_TEMPLATE_ID,
   resolveTemplateBackground,
-} from '@/core/document-model'
-import { DesignerException } from '@/core/errors'
-import { getPageContentRect, resolvePageMargins } from '@/core/page-layout'
-import { PAGE_PRESETS } from '@/core/types'
-import { useDialogSession } from '@/designer/composables/use-dialog-session'
-import { useRestoredUiState } from '@/designer/composables/use-restored-ui-state'
-import { useEditorContext } from '@/designer/context/editor-context'
-import { trans } from '@/locales/runtime'
-
+} from '../../../core/document-model'
+import { DesignerException } from '../../../core/errors'
+import { getPageContentRect, resolvePageMargins } from '../../../core/page-layout'
+import { PAGE_PRESETS } from '../../../core/types'
+import { trans } from '../../../locales/runtime'
+import { useDialogSession } from '../../composables/use-dialog-session'
+import { useRestoredUiState } from '../../composables/use-restored-ui-state'
+import { useEditorContext } from '../../context/editor-context'
 import DesignerField from '../forms/designer-field.vue'
 import DesignerForm from '../forms/designer-form.vue'
 import HintText from '../ui/hint-text.vue'

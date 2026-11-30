@@ -1,4 +1,4 @@
-import type { HtmlPrintArtifact } from '@/shared/contracts'
+import type { HtmlPrintArtifact } from '../../shared/contracts'
 
 import { openPreviewPdf } from './preview-pdf'
 import {

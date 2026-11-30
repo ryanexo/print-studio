@@ -1,0 +1,21 @@
+import { defineConfig } from '@playwright/test'
+
+export default defineConfig({
+  expect: { timeout: 15000 },
+  outputDir: '../../../test-results/print-studio',
+  testDir: '.',
+  testMatch: '*.e2e.ts',
+  timeout: 60000,
+  use: {
+    baseURL: 'http://127.0.0.1:5190',
+    viewport: { height: 1000, width: 1440 },
+  },
+  webServer: {
+    command:
+      'pnpm exec vite --config tests/vite.config.ts --host 127.0.0.1 --port 5190 --strictPort',
+    cwd: import.meta.dirname + '/..',
+    reuseExistingServer: false,
+    timeout: 120000,
+    url: 'http://127.0.0.1:5190/tests/standalone.html',
+  },
+})

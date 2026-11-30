@@ -1,4 +1,4 @@
-import type { ElementNode } from '@/core/types'
+import type { ElementNode } from '../../core/types'
 
 /** 将端点映射为以起点为旋转中心的 CSS 线段。 */
 export function lineGeometryStyle(

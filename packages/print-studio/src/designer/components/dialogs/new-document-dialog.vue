@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { BaseDialog } from '@/components/base-dialog'
-import { useEditorContext } from '@/designer/context/editor-context'
-import { trans } from '@/locales/runtime'
+import { BaseDialog } from '../../../components/base-dialog'
+import { trans } from '../../../locales/runtime'
+import { useEditorContext } from '../../context/editor-context'
 
 const ctx = useEditorContext()
 const store = ctx.store()

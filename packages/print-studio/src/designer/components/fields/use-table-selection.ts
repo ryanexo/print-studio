@@ -2,10 +2,10 @@ import type { Ref } from 'vue'
 
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 
-import type { TableCellMerge } from '@/elements/table/table-style'
+import type { TableCellMerge } from '../../../elements/table/table-style'
 
-import { startPointerDrag } from '@/core/pointer-drag'
-import { tableHeaderSelection } from '@/elements/table/table-structure'
+import { startPointerDrag } from '../../../core/pointer-drag'
+import { tableHeaderSelection } from '../../../elements/table/table-structure'
 
 export function useTableSelection(options: {
   cellSelector: string

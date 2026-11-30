@@ -1,7 +1,6 @@
 import { cloneDeep } from 'es-toolkit'
 
-import type { PrintDocument } from '@/core/types'
-
+import type { PrintDocument } from '../core/types'
 import type { BrowserOutputOptions } from './browser-output'
 
 /** 通过 `@printstack/print-studio/printer` 的模块扩充声明目标选项和结果。 */

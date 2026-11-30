@@ -2,14 +2,14 @@ import type { Ref } from 'vue'
 
 import { computed, ref } from 'vue'
 
-import type { TableCellMerge, TableProps } from '@/elements/table/table-style'
+import type { TableCellMerge, TableProps } from '../../../elements/table/table-style'
 
 import {
   createDataContext,
   guessColumnBind,
   resolvePath,
-} from '@/core/data-context'
-import { tableHeaderRows } from '@/elements/table/table-structure'
+} from '../../../core/data-context'
+import { tableHeaderRows } from '../../../elements/table/table-structure'
 
 export function useTableHeaders(options: {
   clearSelection: () => void

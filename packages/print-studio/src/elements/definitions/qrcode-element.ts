@@ -1,15 +1,14 @@
-import type { InspectorSection } from '@/core/types'
+import type { InspectorSection } from '../../core/types'
 /**
  * 二维码元素：内容 + 纠错级别 + 配色。HTML 端输出 PNG dataURL（img），
  * PDF 端直接把同一 Canvas 加入 PDF，视觉完全一致。
  */
 
-import { defineElement } from '@/core/element-registry'
-import { escapeHtml } from '@/core/render/html'
-import { imageToDataUrl, loadImageElement } from '@/core/render/image'
-import { qrCanvasToDataUrl, renderQrCanvas } from '@/core/render/qrcode'
-import { trans } from '@/locales/runtime'
-
+import { defineElement } from '../../core/element-registry'
+import { escapeHtml } from '../../core/render/html'
+import { imageToDataUrl, loadImageElement } from '../../core/render/image'
+import { qrCanvasToDataUrl, renderQrCanvas } from '../../core/render/qrcode'
+import { trans } from '../../locales/runtime'
 import { getQrCodeFeedback, setQrCodeContent } from '../shared/qrcode-inspector'
 
 /** 二维码元素属性：内容、纠错级别、版本、配色、边框与中心 Logo。 */

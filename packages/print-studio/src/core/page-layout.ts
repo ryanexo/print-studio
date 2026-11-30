@@ -1,8 +1,7 @@
-import { trans } from '@/locales/runtime'
-
 import type { Rect } from './geometry'
 import type { PageMargins, PageNode } from './types'
 
+import { trans } from '../locales/runtime'
 import { DesignerException } from './errors'
 
 /** 页面布局子集：尺寸与页边距。 */

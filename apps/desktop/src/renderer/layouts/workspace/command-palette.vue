@@ -1,15 +1,15 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 
-import type { useDesktopWorkspace } from '@/renderer/composables/use-desktop-workspace'
-import type { WorkspaceCommandId } from '@/renderer/services/commands'
-import type { WorkspaceSearchTarget } from '@/renderer/services/search'
+import type { useDesktopWorkspace } from '../../composables/use-desktop-workspace'
+import type { WorkspaceCommandId } from '../../services/commands'
+import type { WorkspaceSearchTarget } from '../../services/search'
 
-import ClientIcon from '@/renderer/components/client-icon.vue'
-import { useKeyboardShortcuts } from '@/renderer/composables/use-keyboard-shortcuts'
-import { trans } from '@/renderer/locales/runtime'
-import { searchWorkspaceCommands } from '@/renderer/services/commands'
-import { searchWorkspaceData } from '@/renderer/services/search'
+import ClientIcon from '../../components/client-icon.vue'
+import { useKeyboardShortcuts } from '../../composables/use-keyboard-shortcuts'
+import { trans } from '../../locales/runtime'
+import { searchWorkspaceCommands } from '../../services/commands'
+import { searchWorkspaceData } from '../../services/search'
 
 const props = defineProps<{
   developer: boolean

@@ -6,7 +6,7 @@ import type {
 
 import { DEFAULT_PRINT_LIMITS, parsePrintSettings } from '@printstack/bridge'
 
-import { formatPageRanges } from '@/renderer/utils/print-settings-labels'
+import { formatPageRanges } from '../../utils/print-settings-labels'
 
 /** 打印界面的可编辑草稿，允许输入框保留尚未校验的字符串。 */
 export interface PrintParameterDraft {

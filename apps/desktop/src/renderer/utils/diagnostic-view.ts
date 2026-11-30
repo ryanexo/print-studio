@@ -1,4 +1,4 @@
-import { isLogDate, localLogDate } from '@/shared/diagnostics'
+import { isLogDate, localLogDate } from '../../shared/diagnostics'
 
 const displayTime = new Intl.DateTimeFormat(undefined, {
   hour: '2-digit',

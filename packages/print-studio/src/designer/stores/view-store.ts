@@ -1,23 +1,21 @@
 import { defineStore } from 'pinia'
 import { computed, reactive, ref, toRefs } from 'vue'
 
-import type { Point, Rect } from '@/core/geometry'
-import type { PreferenceStorage } from '@/designer-types'
-import type { CanvasBackgroundId } from '@/designer/config/canvas-background'
-
-import { globalToLocal, localToGlobal } from '@/core/coordinate-space'
-import { unionRects } from '@/core/geometry'
-import { clamp, round } from '@/core/units'
-import {
-  CANVAS_BACKGROUND_PRESETS,
-  FALLBACK_CANVAS_COLOR,
-  isCanvasBackgroundId,
-} from '@/designer/config/canvas-background'
-
+import type { Point, Rect } from '../../core/geometry'
+import type { PreferenceStorage } from '../../designer-types'
+import type { CanvasBackgroundId } from '../config/canvas-background'
 import type { createScopeStore } from './scope-store'
 import type { createSelectionStore } from './selection-store'
 import type { AlignPanelState, GuideDragState, PageLayoutMode } from './types'
 
+import { globalToLocal, localToGlobal } from '../../core/coordinate-space'
+import { unionRects } from '../../core/geometry'
+import { clamp, round } from '../../core/units'
+import {
+  CANVAS_BACKGROUND_PRESETS,
+  FALLBACK_CANVAS_COLOR,
+  isCanvasBackgroundId,
+} from '../config/canvas-background'
 import { PAGE_GAP_MM, RULER_THICKNESS_PX, STAGE_MARGIN_MM } from './types'
 
 /**

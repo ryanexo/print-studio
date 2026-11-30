@@ -46,6 +46,6 @@ jobs:
           personal_token: ${{ secrets.PAGES_TOKEN }}
           external_repository: print-studio-docs/print-studio-docs.github.io
           publish_branch: gh-pages
-          publish_dir: dist/docs
+          publish_dir: docs/dist
           # 每次部署重置为单提交，避免部署分支历史无限增长
           force_orphan: true

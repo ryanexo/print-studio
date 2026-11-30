@@ -5,14 +5,13 @@ import type {
   SettingsRepository,
   SettingsStore,
   StoredPrinterSettings,
-} from '@/main/core/settings'
+} from '../../core/settings'
 
+import { isPrinterName, isSilentPrinterPolicy } from '../../../shared/preferences'
 import {
   DEFAULT_CONNECTION_CONFIG,
   parseConnectionConfig,
-} from '@/main/core/config'
-import { isPrinterName, isSilentPrinterPolicy } from '@/shared/preferences'
-
+} from '../../core/config'
 import { storageNames } from './data-layout'
 import { openDatabase } from './database'
 import { parseStoredPreferences } from './preferences'

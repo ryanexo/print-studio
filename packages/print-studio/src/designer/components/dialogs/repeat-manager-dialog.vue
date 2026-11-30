@@ -1,14 +1,13 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 
-import type { DialogSession } from '@/designer/stores/types'
+import type { DialogSession } from '../../stores/types'
 
-import { BaseDialog } from '@/components/base-dialog'
-import { useClassPrefix } from '@/composables/use-class-prefix'
-import { useDialogSession } from '@/designer/composables/use-dialog-session'
-import { useEditorContext } from '@/designer/context/editor-context'
-import { trans } from '@/locales/runtime'
-
+import { BaseDialog } from '../../../components/base-dialog'
+import { useClassPrefix } from '../../../composables/use-class-prefix'
+import { trans } from '../../../locales/runtime'
+import { useDialogSession } from '../../composables/use-dialog-session'
+import { useEditorContext } from '../../context/editor-context'
 import EmptyState from '../ui/empty-state.vue'
 import Icon from '../ui/icon.vue'
 

@@ -2,9 +2,8 @@
 import { createPinia, disposePinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { startPointerDrag } from '@/core/pointer-drag'
-import { registerBuiltinElements } from '@/elements'
-
+import { startPointerDrag } from '../../core/pointer-drag'
+import { registerBuiltinElements } from '../../elements'
 import { getEditorContext } from '../context/editor-context'
 import { bindStoreEvents } from '../events/store-event-bindings'
 import { beginCreateDrag } from '../interactions/create'
@@ -15,7 +14,7 @@ import { beginPointDrag } from '../interactions/point'
 import { beginResizeDrag, beginRotateDrag } from '../interactions/transform'
 import { useEditorStore } from '../stores/editor-store'
 
-vi.mock('@/core/pointer-drag', () => {
+vi.mock('../../core/pointer-drag', () => {
   return { startPointerDrag: vi.fn() }
 })
 

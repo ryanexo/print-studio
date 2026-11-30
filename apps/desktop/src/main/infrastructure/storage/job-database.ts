@@ -14,7 +14,7 @@ import type {
   JobAttemptStatus,
   JobEventType,
   PrintJob,
-} from '@/shared/contracts'
+} from '../../../shared/contracts'
 
 /** 快照内容的类别：模板、直接打印内容或业务数据。 */
 export type SnapshotKind = 'content' | 'document' | 'input'

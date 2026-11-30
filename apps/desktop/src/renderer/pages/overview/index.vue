@@ -1,20 +1,19 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 
-import type { useDesktopWorkspace } from '@/renderer/composables/use-desktop-workspace'
-import type { DesktopJob } from '@/shared/contracts'
+import type { DesktopJob } from '../../../shared/contracts'
+import type { useDesktopWorkspace } from '../../composables/use-desktop-workspace'
 
-import ClientEmptyValue from '@/renderer/components/client-empty-value.vue'
-import ClientIcon from '@/renderer/components/client-icon.vue'
-import { useCopyServiceAddress } from '@/renderer/composables/use-copy-service-address'
-import { trans } from '@/renderer/locales/runtime'
+import ClientEmptyValue from '../../components/client-empty-value.vue'
+import ClientIcon from '../../components/client-icon.vue'
+import { useCopyServiceAddress } from '../../composables/use-copy-service-address'
+import { trans } from '../../locales/runtime'
 import {
   executionSeconds,
   isRunning,
   jobCategory,
   printerState,
-} from '@/renderer/services/job-console'
-
+} from '../../services/job-console'
 import OverviewCard from './overview-card.vue'
 import OverviewLink from './overview-link.vue'
 import OverviewStat from './overview-stat.vue'

@@ -5,21 +5,19 @@ import type {
   GroupDisplayRow,
   GroupMovePlacement,
   GroupTreeKey,
-} from '@/core/element-group'
-import type { ElementGroup, ElementNode } from '@/core/types'
-import type { ContextMenuItem } from '@/designer/commands/menu-types'
-
-import { useClassPrefix } from '@/composables/use-class-prefix'
-import { useKeyboardShortcuts } from '@/composables/use-keyboard-shortcuts'
-import { buildGroupDisplayRows } from '@/core/element-group'
-import { clamp } from '@/core/units'
-import { commandMenuItems } from '@/designer/commands/menu-adapter'
-import { divider, menuItem } from '@/designer/commands/menu-types'
-import { useEditorContext } from '@/designer/context/editor-context'
-import { trans } from '@/locales/runtime'
-
+} from '../../../core/element-group'
+import type { ElementGroup, ElementNode } from '../../../core/types'
+import type { ContextMenuItem } from '../../commands/menu-types'
 import type { LayerRowApi, LayerRowData } from './layer-row-types'
 
+import { useClassPrefix } from '../../../composables/use-class-prefix'
+import { useKeyboardShortcuts } from '../../../composables/use-keyboard-shortcuts'
+import { buildGroupDisplayRows } from '../../../core/element-group'
+import { clamp } from '../../../core/units'
+import { trans } from '../../../locales/runtime'
+import { commandMenuItems } from '../../commands/menu-adapter'
+import { divider, menuItem } from '../../commands/menu-types'
+import { useEditorContext } from '../../context/editor-context'
 import Icon from '../ui/icon.vue'
 import PanelFrame from '../ui/panel-frame.vue'
 import InspectorButton from './inspector-button.vue'

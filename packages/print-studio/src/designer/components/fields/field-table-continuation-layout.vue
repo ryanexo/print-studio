@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
-import type { ElementNode } from '@/core/types'
-import type { TableOverflow } from '@/elements/table/table-style'
+import type { ElementNode } from '../../../core/types'
+import type { TableOverflow } from '../../../elements/table/table-style'
 
-import { useClassPrefix } from '@/composables/use-class-prefix'
-import HintText from '@/designer/components/ui/hint-text.vue'
-import { useEditorContext } from '@/designer/context/editor-context'
-import { trans } from '@/locales/runtime'
+import { useClassPrefix } from '../../../composables/use-class-prefix'
+import { trans } from '../../../locales/runtime'
+import { useEditorContext } from '../../context/editor-context'
+import HintText from '../ui/hint-text.vue'
 
 const bem = useClassPrefix()
 const props = defineProps<{

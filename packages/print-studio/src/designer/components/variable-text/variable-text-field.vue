@@ -12,19 +12,18 @@ import {
   watch,
 } from 'vue'
 
-import type { BindingVariable } from '@/core/binding-expression'
+import type { BindingVariable } from '../../../core/binding-expression'
 
-import { usePopupLayer } from '@/components/popup-layer/use-popup-layer'
-import { useClassPrefix } from '@/composables/use-class-prefix'
-import { useKeyboardShortcuts } from '@/composables/use-keyboard-shortcuts'
+import { usePopupLayer } from '../../../components/popup-layer/use-popup-layer'
+import { useClassPrefix } from '../../../composables/use-class-prefix'
+import { useKeyboardShortcuts } from '../../../composables/use-keyboard-shortcuts'
 import {
   parseBindingVariable,
   serializeBindingVariable,
-} from '@/core/binding-expression'
-import { useEditorContext } from '@/designer/context/editor-context'
-import { registerTextInput } from '@/designer/services/text-input'
-import { i18n, trans } from '@/locales/runtime'
-
+} from '../../../core/binding-expression'
+import { i18n, trans } from '../../../locales/runtime'
+import { useEditorContext } from '../../context/editor-context'
+import { registerTextInput } from '../../services/text-input'
 import BindingPicker from '../binding/binding-picker.vue'
 import Icon from '../ui/icon.vue'
 import { useVariableTextBindings } from './use-variable-text-bindings'

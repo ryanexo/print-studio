@@ -1,12 +1,11 @@
-import type { PrinterInfo } from '@/shared/contracts'
-import type { PrinterSettings, SilentPrinterPolicy } from '@/shared/preferences'
-
-import { isPrinterName, isSilentPrinterPolicy } from '@/shared/preferences'
-
+import type { PrinterInfo } from '../../shared/contracts'
+import type { PrinterSettings, SilentPrinterPolicy } from '../../shared/preferences'
 import type {
   SettingsRepository,
   StoredPrinterSettings,
 } from '../core/settings'
+
+import { isPrinterName, isSilentPrinterPolicy } from '../../shared/preferences'
 
 /** 管理客户端的默认设备、静默打印策略和最近一次成功提交的设备。 */
 export function createPrinterSettings(options: {

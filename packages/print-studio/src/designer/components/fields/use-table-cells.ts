@@ -2,11 +2,10 @@ import type { Ref } from 'vue'
 
 import { computed } from 'vue'
 
-import type { TableCellMerge } from '@/elements/table/table-style'
+import type { TableCellMerge } from '../../../elements/table/table-style'
 
-import { computeMergeMap, mergeKey } from '@/elements/table/table-layout'
-import { trans } from '@/locales/runtime'
-
+import { computeMergeMap, mergeKey } from '../../../elements/table/table-layout'
+import { trans } from '../../../locales/runtime'
 import { useTableSelection } from './use-table-selection'
 
 export function useTableCells(options: {

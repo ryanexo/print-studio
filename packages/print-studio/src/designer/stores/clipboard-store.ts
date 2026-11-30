@@ -2,27 +2,11 @@ import { cloneDeep } from 'es-toolkit'
 import { defineStore } from 'pinia'
 import { computed, ref, toRefs } from 'vue'
 
-import type { ElementRegistry } from '@/core/element-registry'
-import type { Point } from '@/core/geometry'
-import type { LayoutReferences } from '@/core/layout-references'
-import type { ElementNode, PageTemplate } from '@/core/types'
-import type { PastePosition } from '@/designer-types'
-
-import {
-  cloneElement,
-  createId,
-  iterateElementContainers,
-} from '@/core/document-model'
-import { elementRegistry } from '@/core/element-registry'
-import { translateNodePatch } from '@/core/geometry'
-import {
-  captureLayoutReferences,
-  copyLayoutReferences,
-} from '@/core/layout-references'
-import { copyPageExtensions } from '@/core/page-extensions'
-import { resolvePastePlacement } from '@/designer/interactions/paste-position'
-import { trans } from '@/locales/runtime'
-
+import type { ElementRegistry } from '../../core/element-registry'
+import type { Point } from '../../core/geometry'
+import type { LayoutReferences } from '../../core/layout-references'
+import type { ElementNode, PageTemplate } from '../../core/types'
+import type { PastePosition } from '../../designer-types'
 import type { createDocumentStore } from './document-store'
 import type { createElementStore } from './element-store'
 import type { createHistoryStore } from './history-store'
@@ -30,6 +14,21 @@ import type { createScopeStore } from './scope-store'
 import type { createSelectionStore } from './selection-store'
 import type { createUiStore } from './ui-store'
 import type { createViewStore } from './view-store'
+
+import {
+  cloneElement,
+  createId,
+  iterateElementContainers,
+} from '../../core/document-model'
+import { elementRegistry } from '../../core/element-registry'
+import { translateNodePatch } from '../../core/geometry'
+import {
+  captureLayoutReferences,
+  copyLayoutReferences,
+} from '../../core/layout-references'
+import { copyPageExtensions } from '../../core/page-extensions'
+import { trans } from '../../locales/runtime'
+import { resolvePastePlacement } from '../interactions/paste-position'
 
 /**
  * 剪贴板领域 store：元素的复制、剪切与粘贴。

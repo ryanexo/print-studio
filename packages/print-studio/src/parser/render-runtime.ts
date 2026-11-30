@@ -1,24 +1,22 @@
-import type { ElementRegistry } from '@/core/element-registry'
-import type { RenderProgress } from '@/core/render/render-task'
-import type { ResourceExecutionOptions } from '@/core/render/resource-task'
-import type { RuntimeConfig } from '@/core/runtime-config'
-import type { PrintDocument } from '@/core/types'
-
-import { DesignerException } from '@/core/errors'
-import {
-  INITIAL_PARSER_VERSION,
-  resolveParserVersion,
-} from '@/core/parser-version'
-import { runResourceTask } from '@/core/render/resource-task'
-import { createRuntimeConfig } from '@/core/runtime-config'
-import { createBuiltinElementRegistry } from '@/elements'
-import { trans } from '@/locales/runtime'
-
+import type { ElementRegistry } from '../core/element-registry'
+import type { RenderProgress } from '../core/render/render-task'
+import type { ResourceExecutionOptions } from '../core/render/resource-task'
+import type { RuntimeConfig } from '../core/runtime-config'
+import type { PrintDocument } from '../core/types'
 import type { HtmlParseOptions } from './html/html-parser'
 import type { PdfParseOptions } from './pdf/pdf-parser'
 import type { DocumentParser } from './types'
 import type { RenderWorkerFactory } from './worker/worker-client'
 
+import { DesignerException } from '../core/errors'
+import {
+  INITIAL_PARSER_VERSION,
+  resolveParserVersion,
+} from '../core/parser-version'
+import { runResourceTask } from '../core/render/resource-task'
+import { createRuntimeConfig } from '../core/runtime-config'
+import { createBuiltinElementRegistry } from '../elements'
+import { trans } from '../locales/runtime'
 import { HtmlParser } from './html/html-parser'
 import { normalizeDocument } from './normalize-document'
 import { PdfParser } from './pdf/pdf-parser'

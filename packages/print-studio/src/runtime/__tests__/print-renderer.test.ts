@@ -2,20 +2,19 @@
 import * as pdfLib from 'pdf-lib'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import type { PrintDocument } from '@/core/types'
-import type { PluginResources } from '@/index'
+import type { PluginResources } from '../..'
+import type { PrintDocument } from '../../core/types'
 
+import { createDesigner } from '../..'
 import {
   createElement,
   createPage,
   deserializeDocument,
-} from '@/core/document-model'
-import { elementRegistry } from '@/core/element-registry'
-import { registerBuiltinElements } from '@/elements'
-import { textElement } from '@/elements/definitions/text-element'
-import { createAnchor, createPenPatch } from '@/elements/pen/geometry'
-import { createDesigner } from '@/index'
-
+} from '../../core/document-model'
+import { elementRegistry } from '../../core/element-registry'
+import { registerBuiltinElements } from '../../elements'
+import { textElement } from '../../elements/definitions/text-element'
+import { createAnchor, createPenPatch } from '../../elements/pen/geometry'
 import { createPrinter } from '../print-renderer'
 
 registerBuiltinElements()

@@ -5,20 +5,18 @@ import type { VNode } from 'vue'
 import { Button } from 'tdesign-vue-next'
 import { computed, h, ref } from 'vue'
 
-import type { DesktopJob } from '@/shared/contracts'
+import type { DesktopJob } from '../../../shared/contracts'
+import type { JobEmptyContent, JobRow } from './job-cells'
 
-import { ClientTooltip } from '@/renderer/components'
-import ClientIcon from '@/renderer/components/client-icon.vue'
-import { commonTableConfig } from '@/renderer/components/table-config'
-import { trans } from '@/renderer/locales/runtime'
+import { ClientTooltip } from '../../components'
+import ClientIcon from '../../components/client-icon.vue'
+import { commonTableConfig } from '../../components/table-config'
+import { trans } from '../../locales/runtime'
 import {
   canActOnJob,
   canEditJob,
   canPreviewJob,
-} from '@/renderer/services/job-console'
-
-import type { JobEmptyContent, JobRow } from './job-cells'
-
+} from '../../services/job-console'
 import { useJobActions } from './job-actions-context'
 import JobActionsMenu from './job-actions-menu.vue'
 import {

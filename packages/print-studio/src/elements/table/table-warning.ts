@@ -1,7 +1,7 @@
-import { describeError } from '@/core/errors'
-import { trans } from '@/locales/runtime'
-
 import type { TableLayoutCell } from './table-layout'
+
+import { describeError } from '../../core/errors'
+import { trans } from '../../locales/runtime'
 
 export function tableCellKey(cell: TableLayoutCell): string {
   let row = cell.row

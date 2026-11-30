@@ -1,20 +1,19 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
 
-import type { useDesktopWorkspace } from '@/renderer/composables/use-desktop-workspace'
-import type { WorkspaceRoute } from '@/renderer/router'
+import type { useDesktopWorkspace } from '../../composables/use-desktop-workspace'
+import type { WorkspaceRoute } from '../../router'
 import type {
   WorkspaceCommand,
   WorkspaceCommandId,
-} from '@/renderer/services/commands'
-
-import { ClientTooltip } from '@/renderer/components'
-import ClientIcon from '@/renderer/components/client-icon.vue'
-import { trans } from '@/renderer/locales/runtime'
-import { workspaceCommands } from '@/renderer/services/commands'
-import { jobCategory, printerState } from '@/renderer/services/job-console'
+} from '../../services/commands'
 
 import logoUrl from '../../../../assets/icon.png?inline'
+import { ClientTooltip } from '../../components'
+import ClientIcon from '../../components/client-icon.vue'
+import { trans } from '../../locales/runtime'
+import { workspaceCommands } from '../../services/commands'
+import { jobCategory, printerState } from '../../services/job-console'
 
 const props = defineProps<{
   section: WorkspaceRoute

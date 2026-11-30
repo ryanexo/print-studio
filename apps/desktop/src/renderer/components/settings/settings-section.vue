@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import { provide, toRef, useId } from 'vue'
 
-import { trans } from '@/renderer/locales/runtime'
-
+import { trans } from '../../locales/runtime'
 import ClientHeading from '../client-heading.vue'
 import ClientIcon from '../client-icon.vue'
 import Surface from '../surface.vue'

@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 
-import { createElement, deserializeDocument } from '@/core/document-model'
-import { normalizeElementProps } from '@/core/element-props'
-import { ElementRegistry } from '@/core/element-registry'
-import { rectElement } from '@/elements/definitions/rect-element'
+import { rectElement } from '../../elements/definitions/rect-element'
+import { createElement, deserializeDocument } from '../document-model'
+import { normalizeElementProps } from '../element-props'
+import { ElementRegistry } from '../element-registry'
 
 describe('element property defaults', () => {
   it('shares defaults and nested normalization between creation and import', () => {

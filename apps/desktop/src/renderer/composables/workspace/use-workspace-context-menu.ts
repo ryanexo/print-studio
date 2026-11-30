@@ -1,6 +1,6 @@
 import { computed, ref } from 'vue'
 
-import type { WindowAction } from '@/shared/contracts'
+import type { WindowAction } from '../../../shared/contracts'
 
 /** 处理工作区文本编辑菜单及其关闭行为。 */
 export function useWorkspaceContextMenu(

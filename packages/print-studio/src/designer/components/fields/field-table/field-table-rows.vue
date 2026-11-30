@@ -1,10 +1,9 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref } from 'vue'
 
-import { useClassPrefix } from '@/composables/use-class-prefix'
-import { useKeyboardShortcuts } from '@/composables/use-keyboard-shortcuts'
-import { trans } from '@/locales/runtime'
-
+import { useClassPrefix } from '../../../../composables/use-class-prefix'
+import { useKeyboardShortcuts } from '../../../../composables/use-keyboard-shortcuts'
+import { trans } from '../../../../locales/runtime'
 import HintText from '../../ui/hint-text.vue'
 import VariableTextField from '../../variable-text/variable-text-field.vue'
 import VariableTextPreview from '../../variable-text/variable-text-preview.vue'

@@ -10,11 +10,11 @@
 
 import { shallowRef } from 'vue'
 
-import type { Point } from '@/core/geometry'
-import type { PageNode } from '@/core/types'
+import type { Point } from '../../core/geometry'
+import type { PageNode } from '../../core/types'
 
-import { clientToGlobal } from '@/core/coordinate-space'
-import { PX_PER_MM } from '@/core/units'
+import { clientToGlobal } from '../../core/coordinate-space'
+import { PX_PER_MM } from '../../core/units'
 
 export function createStageService() {
   const scrollElRef = shallowRef<HTMLElement | null>(null)

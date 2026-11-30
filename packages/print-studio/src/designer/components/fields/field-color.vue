@@ -3,12 +3,12 @@ import type { ColorPickerProps } from 'tdesign-vue-next'
 
 import { computed } from 'vue'
 
-import { usePopupLayer } from '@/components/popup-layer/use-popup-layer'
-import { useClassPrefix } from '@/composables/use-class-prefix'
-import { DesignerException } from '@/core/errors'
-import Icon from '@/designer/components/ui/icon.vue'
-import { useEditorContext } from '@/designer/context/editor-context'
-import { trans } from '@/locales/runtime'
+import { usePopupLayer } from '../../../components/popup-layer/use-popup-layer'
+import { useClassPrefix } from '../../../composables/use-class-prefix'
+import { DesignerException } from '../../../core/errors'
+import { trans } from '../../../locales/runtime'
+import { useEditorContext } from '../../context/editor-context'
+import Icon from '../ui/icon.vue'
 
 const bem = useClassPrefix()
 const props = withDefaults(

@@ -1,10 +1,9 @@
 import frameSource from 'virtual:print-studio-frame'
 
-import { prefixBem, resolveClassPrefix } from '@/core/bem'
-import { guardDocumentUnload } from '@/designer/services/document-unload-guard'
-
 import type { DesignerFrameProps, mountDesignerView } from './view'
 
+import { prefixBem, resolveClassPrefix } from '../../core/bem'
+import { guardDocumentUnload } from '../services/document-unload-guard'
 import { frameShared } from './shared'
 
 export interface DesignerFrameBridge {

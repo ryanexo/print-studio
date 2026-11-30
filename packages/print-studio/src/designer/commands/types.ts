@@ -1,11 +1,11 @@
-import type { EditorContext } from '@/designer/context/editor-context'
-import type { ToolItem } from '@/designer/tools'
+import type { EditorContext } from '../context/editor-context'
+import type { ToolItem } from '../tools'
 /**
  * 命令层类型：命令是"可被命名的动作"——快捷键、菜单项、右键菜单、插件调用
  * 都指向同一条命令。扩展新增功能 = 注册一条命令，自动获得快捷键与菜单能力。
  */
 
-import { trans } from '@/locales/runtime'
+import { trans } from '../../locales/runtime'
 
 /** 菜单栏分组（顶部菜单顺序即此顺序） */
 export type CommandGroup =

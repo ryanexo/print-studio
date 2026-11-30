@@ -1,18 +1,16 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, shallowReactive, watch } from 'vue'
 
-import type { PrintDocument } from '@/core/types'
-import type { PrintDesignerProps } from '@/designer/types'
+import type { PrintDocument } from '../../core/types'
+import type { PrintDesignerProps } from '../types'
+import type { DesignerFrameProps } from './view'
 
-import { createEditorRuntime } from '@/designer/context/editor-runtime'
+import { createEditorRuntime } from '../context/editor-runtime'
 import {
   getDesignerContext,
   onDesignerDispose,
-} from '@/designer/facade/bindings'
-import { createPresetDocument } from '@/designer/presets'
-
-import type { DesignerFrameProps } from './view'
-
+} from '../facade/bindings'
+import { createPresetDocument } from '../presets'
 import { createDesignerFrame } from './host'
 
 const props = defineProps<PrintDesignerProps>()

@@ -1,12 +1,12 @@
-import type { ElementDefinition } from '@/core/element-registry'
-import type { TransformKey } from '@/core/element-transform'
-import type { InspectorField } from '@/core/types'
+import type { ElementDefinition } from '../../../core/element-registry'
+import type { TransformKey } from '../../../core/element-transform'
+import type { InspectorField } from '../../../core/types'
 
 import {
   readTransformValue,
   transformValuePatch,
-} from '@/core/element-transform'
-import { trans } from '@/locales/runtime'
+} from '../../../core/element-transform'
+import { trans } from '../../../locales/runtime'
 
 function transformField(
   key: TransformKey,

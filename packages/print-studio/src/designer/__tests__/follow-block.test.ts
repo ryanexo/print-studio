@@ -4,8 +4,7 @@ import { createPinia, disposePinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, nextTick } from 'vue'
 
-import { registerBuiltinElements } from '@/elements'
-
+import { registerBuiltinElements } from '../../elements'
 import { installBuiltinCommands } from '../commands/builtins'
 import FollowDialog from '../components/dialogs/follow-dialog.vue'
 import FollowManagerDialog from '../components/dialogs/follow-manager-dialog.vue'

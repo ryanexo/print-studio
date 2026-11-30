@@ -1,7 +1,6 @@
-import type { PdfElementContext } from '@/core/element-registry'
-import type { Rect } from '@/core/geometry'
-import type { PdfDraw } from '@/core/render/pdf-draw'
-
+import type { PdfElementContext } from '../../core/element-registry'
+import type { Rect } from '../../core/geometry'
+import type { PdfDraw } from '../../core/render/pdf-draw'
 import type { TableLayout, TableLayoutCell } from './table-layout'
 import type { TableBorderStyle, TableProps } from './table-style'
 

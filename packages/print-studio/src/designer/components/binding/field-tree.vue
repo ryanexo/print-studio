@@ -1,12 +1,11 @@
 <script setup lang="ts">
 import { computed, reactive, watch } from 'vue'
 
-import type { DataSource, DataSourceField, SchemaFieldType } from '@/core/types'
+import type { DataSource, DataSourceField, SchemaFieldType } from '../../../core/types'
 
-import { useClassPrefix } from '@/composables/use-class-prefix'
-import { sourceAsField } from '@/core/data-source'
-import { trans } from '@/locales/runtime'
-
+import { useClassPrefix } from '../../../composables/use-class-prefix'
+import { sourceAsField } from '../../../core/data-source'
+import { trans } from '../../../locales/runtime'
 import Icon from '../ui/icon.vue'
 
 interface TreeNode {

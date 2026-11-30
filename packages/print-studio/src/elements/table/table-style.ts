@@ -7,12 +7,11 @@
 
 import type { Decimal } from 'decimal.js'
 
-import { isPlainObject } from '@/core/data-context'
-import { DEFAULT_DECIMAL_ROUNDING } from '@/core/decimal-value'
-import { isNoColor } from '@/core/render/color'
-import { ptToMm, PX_PER_MM } from '@/core/units'
-import { trans } from '@/locales/runtime'
-
+import { isPlainObject } from '../../core/data-context'
+import { DEFAULT_DECIMAL_ROUNDING } from '../../core/decimal-value'
+import { isNoColor } from '../../core/render/color'
+import { ptToMm, PX_PER_MM } from '../../core/units'
+import { trans } from '../../locales/runtime'
 import {
   resolveTableBodyStyle,
   resolveTableHeaderStyle,

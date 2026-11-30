@@ -1,11 +1,10 @@
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 
-import type { WindowAction } from '@/shared/contracts'
+import type { WindowAction } from '../../../shared/contracts'
 import type {
   InteractionDialogApi,
   InteractionWindowApi,
-} from '@/shared/interaction'
-
+} from '../../../shared/interaction'
 import type { WorkspaceFeedback } from './interaction'
 
 /** 同步原生窗口状态，并在卸载时释放窗口事件。 */

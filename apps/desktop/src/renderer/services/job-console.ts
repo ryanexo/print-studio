@@ -4,7 +4,7 @@ import type {
   JobEventType,
   JobResubmitAction,
   PrinterInfo,
-} from '@/shared/contracts'
+} from '../../shared/contracts'
 
 /** 任务列表的分类，包括整个队列。 */
 export const jobTabs = ['all', 'active', 'done', 'issues'] as const

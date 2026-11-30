@@ -6,10 +6,9 @@ import { createPinia, disposePinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, nextTick } from 'vue'
 
-import type { RepeatGroup } from '@/core/types'
+import type { RepeatGroup } from '../../core/types'
 
-import { registerBuiltinElements } from '@/elements'
-
+import { registerBuiltinElements } from '../../elements'
 import { installBuiltinCommands } from '../commands/builtins'
 import { toMenuItems } from '../commands/menu-adapter'
 import RepeatDialog from '../components/dialogs/repeat-dialog.vue'

@@ -3,8 +3,7 @@ import { mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
 import { nextTick, ref } from 'vue'
 
-import { i18n } from '@/locales/runtime'
-
+import { i18n } from '../../locales/runtime'
 import StatusHints from '../components/panels/status-hints.vue'
 import {
   createEditorRuntime,

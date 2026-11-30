@@ -3,11 +3,7 @@ import type { Component } from 'vue'
 import { defineStore } from 'pinia'
 import { computed, markRaw, ref, shallowReactive } from 'vue'
 
-import type { PreferenceStorage } from '@/designer-types'
-
-import { createId } from '@/core/document-model'
-import { clamp } from '@/core/units'
-
+import type { PreferenceStorage } from '../../designer-types'
 import type {
   PagesPanelView,
   PanelColumn,
@@ -17,6 +13,8 @@ import type {
   PanelLayout,
 } from './types'
 
+import { createId } from '../../core/document-model'
+import { clamp } from '../../core/units'
 import {
   PANEL_RAIL_DEFAULT,
   PANEL_RAIL_MIN,

@@ -1,11 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { registerBuiltinElements } from '@/elements'
-import { createAnchor } from '@/elements/pen/geometry'
-import * as textStyle from '@/elements/shared/text-style'
-
 import type { FollowBlock, PrintDocument } from '../types'
 
+import { registerBuiltinElements } from '../../elements'
+import { createAnchor } from '../../elements/pen/geometry'
+import * as textStyle from '../../elements/shared/text-style'
 import { expandDocument } from '../document-expand'
 import {
   createElement,

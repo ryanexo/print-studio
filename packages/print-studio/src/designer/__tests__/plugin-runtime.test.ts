@@ -1,13 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { computed, defineComponent, ref } from 'vue'
 
-// @vitest-environment jsdom
-import { registerBuiltinElements } from '@/elements'
-import { rectElement } from '@/elements/definitions/rect-element'
-
 import type { PluginContext } from '../plugins/plugin-context'
 import type { PluginDefinition } from '../plugins/types'
 
+// @vitest-environment jsdom
+import { registerBuiltinElements } from '../../elements'
+import { rectElement } from '../../elements/definitions/rect-element'
 import { createEditorContext } from '../context/editor-context'
 import { createEditorRuntime } from '../context/editor-runtime'
 

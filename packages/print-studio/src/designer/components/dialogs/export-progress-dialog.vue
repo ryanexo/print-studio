@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
-import { BaseDialog } from '@/components/base-dialog'
-import { useClassPrefix } from '@/composables/use-class-prefix'
-import { useEditorContext } from '@/designer/context/editor-context'
-import { trans } from '@/locales/runtime'
+import { BaseDialog } from '../../../components/base-dialog'
+import { useClassPrefix } from '../../../composables/use-class-prefix'
+import { trans } from '../../../locales/runtime'
+import { useEditorContext } from '../../context/editor-context'
 
 const bem = useClassPrefix()
 const ctx = useEditorContext()

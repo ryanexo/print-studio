@@ -1,3 +1,4 @@
+export { createBuiltinElementRegistry } from '../elements'
 export { createBem, DEFAULT_CLASS_PREFIX } from './bem'
 export { buildSampleInput } from './data-source'
 export {
@@ -25,4 +26,3 @@ export {
   loadImageElement,
 } from './render/image'
 export * from './types'
-export { createBuiltinElementRegistry } from '@/elements'

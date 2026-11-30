@@ -3,7 +3,7 @@ import { useIntervalFn, useMediaQuery } from '@vueuse/core'
 import { computed, h, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 
-import type { useDesktopWorkspace } from '@/renderer/composables/use-desktop-workspace'
+import type { useDesktopWorkspace } from '../../composables/use-desktop-workspace'
 
 import {
   ButtonGroup,
@@ -12,10 +12,10 @@ import {
   ClientEmptyValue,
   ClientHeading,
   ClientHint,
-} from '@/renderer/components'
-import ClientIcon from '@/renderer/components/client-icon.vue'
-import { useCopyServiceAddress } from '@/renderer/composables/use-copy-service-address'
-import { trans } from '@/renderer/locales/runtime'
+} from '../../components'
+import ClientIcon from '../../components/client-icon.vue'
+import { useCopyServiceAddress } from '../../composables/use-copy-service-address'
+import { trans } from '../../locales/runtime'
 
 /** 引导网页配对，并管理已保存的网页授权。 */
 const props = defineProps<{

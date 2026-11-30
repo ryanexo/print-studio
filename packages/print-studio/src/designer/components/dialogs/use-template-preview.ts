@@ -1,12 +1,11 @@
 import { computed, nextTick, ref, watch } from 'vue'
 
-import type { PrintDocument } from '@/core/types'
-import type { EditorContext } from '@/designer/context/editor-context'
-import type { TemplateLibraryEntry } from '@/designer/template-library/types'
-import type { RenderExecutionOptions } from '@/parser'
+import type { PrintDocument } from '../../../core/types'
+import type { RenderExecutionOptions } from '../../../parser'
+import type { EditorContext } from '../../context/editor-context'
+import type { TemplateLibraryEntry } from '../../template-library/types'
 
-import { buildSampleInput } from '@/core/data-source'
-
+import { buildSampleInput } from '../../../core/data-source'
 import { usePreviewRenderer } from './use-preview-renderer'
 import { usePreviewViewport } from './use-preview-viewport'
 

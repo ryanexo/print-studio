@@ -1,20 +1,19 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 
-import type { ElementNode } from '@/core/types'
-import type { TableProps } from '@/elements/table/table-style'
+import type { ElementNode } from '../../core/types'
+import type { TableProps } from '../../elements/table/table-style'
 
-import { createElement, createPage } from '@/core/document-model'
-import { elementRegistry, ElementRegistry } from '@/core/element-registry'
-import { resizeRectByHandle } from '@/core/geometry'
-import { getElementSelectionBox, getLayoutBounds } from '@/core/layout-bounds'
-import { registerBuiltinElements } from '@/elements'
-import { createAnchor } from '@/elements/pen/geometry'
+import { createElement, createPage } from '../../core/document-model'
+import { elementRegistry, ElementRegistry } from '../../core/element-registry'
+import { resizeRectByHandle } from '../../core/geometry'
+import { getElementSelectionBox, getLayoutBounds } from '../../core/layout-bounds'
+import { registerBuiltinElements } from '../../elements'
+import { createAnchor } from '../../elements/pen/geometry'
 import {
   createTablePreviewProps,
   measureTablePreview,
-} from '@/elements/table/table-preview'
-import { normalizeTableProps } from '@/elements/table/table-style'
-
+} from '../../elements/table/table-preview'
+import { normalizeTableProps } from '../../elements/table/table-style'
 import { createResizeStrategy } from '../interactions/resize-strategies'
 
 beforeEach(() => {

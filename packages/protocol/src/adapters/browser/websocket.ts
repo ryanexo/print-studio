@@ -3,7 +3,7 @@ import type {
   TransportCloseReason,
   TransportListener,
   TransportOpener,
-} from '@/transport/types'
+} from '../../transport/types'
 
 import { fromCloseCode } from '../close-codes'
 

@@ -2,9 +2,9 @@ import type { Ref } from 'vue'
 
 import { computed, onBeforeUnmount, ref } from 'vue'
 
-import type { EditorStore } from '@/designer/stores/editor-store'
+import type { EditorStore } from '../../stores/editor-store'
 
-import { startPointerDrag } from '@/core/pointer-drag'
+import { startPointerDrag } from '../../../core/pointer-drag'
 
 export function useStagePan(
   view: EditorStore['view'],

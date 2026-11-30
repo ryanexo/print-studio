@@ -4,8 +4,8 @@ import type { ComponentPublicInstance } from 'vue'
 import { useResizeObserver } from '@vueuse/core'
 import { computed, ref, shallowReactive, watch } from 'vue'
 
-import { usePopupLayer } from '@/components/popup-layer/use-popup-layer'
-import { useClassPrefix } from '@/composables/use-class-prefix'
+import { useClassPrefix } from '../../composables/use-class-prefix'
+import { usePopupLayer } from '../popup-layer/use-popup-layer'
 
 const bem = useClassPrefix()
 const props = defineProps<{

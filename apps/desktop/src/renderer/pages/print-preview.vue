@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
 
-import type { PrintParameterDraft } from '@/renderer/components/printing/print-parameters'
-import type { PrintPreviewData } from '@/shared/contracts'
-import type { PageWindowAction } from '@/shared/interaction'
-import type { PrintPreviewApi } from '@/shared/print-preview'
+import type { PrintPreviewData } from '../../shared/contracts'
+import type { PageWindowAction } from '../../shared/interaction'
+import type { PrintPreviewApi } from '../../shared/print-preview'
+import type { PrintParameterDraft } from '../components/printing/print-parameters'
 
 import ClientIcon from '../components/client-icon.vue'
 import PrintHtmlPreview from '../components/printing/print-html-preview.vue'

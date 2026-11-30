@@ -1,4 +1,4 @@
-import type { Rect } from '@/core/geometry'
+import type { Rect } from '../../../core/geometry'
 
 import { canvasControlStyle } from './canvas-control-style'
 

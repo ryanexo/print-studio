@@ -1,18 +1,18 @@
-import type { DataContext } from '@/core/data-context'
-import type { ElementRegistry } from '@/core/element-registry'
-import type { FontRequest, PrintFont } from '@/core/render/fonts'
-import type { ElementNode, PageNode, PrintDocument } from '@/core/types'
+import type { DataContext } from '../core/data-context'
+import type { ElementRegistry } from '../core/element-registry'
+import type { FontRequest, PrintFont } from '../core/render/fonts'
+import type { ElementNode, PageNode, PrintDocument } from '../core/types'
 
 import {
   createChildContext,
   resolveElementBindings,
   resolvePath,
   WarningCollector,
-} from '@/core/data-context'
-import { resolveDocumentTemplate } from '@/core/document-model'
-import { createDocumentDataContext } from '@/core/document-variable-resolver'
-import { reportElementFailure } from '@/core/render/element-warning'
-import { prepareFonts } from '@/core/render/fonts'
+} from '../core/data-context'
+import { resolveDocumentTemplate } from '../core/document-model'
+import { createDocumentDataContext } from '../core/document-variable-resolver'
+import { reportElementFailure } from '../core/render/element-warning'
+import { prepareFonts } from '../core/render/fonts'
 
 /** 收集参与资源收集的页面：文档页面加上每个页面关联的页面模板页。 */
 function collectResourcePages(

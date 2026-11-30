@@ -24,8 +24,7 @@ import type {
   PrinterInfo,
   PrintJob,
   PrintRequest,
-} from '@/shared/contracts'
-
+} from '../../shared/contracts'
 import type {
   AttemptChange,
   JobMetadata,

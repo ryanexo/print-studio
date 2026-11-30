@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import { useClassPrefix } from '@/composables/use-class-prefix'
-
+import { useClassPrefix } from '../../../composables/use-class-prefix'
 /**
  * 统一表单区块：父级 sticky 标题条，嵌套子级使用轻量标题与分隔线。
  * 区块标题与内容内边距在此收口，调用方不再手工组合标题条与内边距 div；

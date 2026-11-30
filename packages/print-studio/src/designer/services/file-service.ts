@@ -2,7 +2,7 @@
  * 文件与打印输出服务：下载、通过隐藏 iframe 调用浏览器打印。
  */
 
-import { loadFrameHtml } from '@/core/render/frame'
+import { loadFrameHtml } from '../../core/render/frame'
 
 export function downloadBlob(filename: string, blob: Blob): void {
   const url = URL.createObjectURL(blob)

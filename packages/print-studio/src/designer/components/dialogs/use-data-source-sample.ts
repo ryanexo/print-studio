@@ -1,9 +1,9 @@
 import { computed, ref } from 'vue'
 
-import type { DataSource } from '@/core/types'
+import type { DataSource } from '../../../core/types'
 
-import { sampleFromSource } from '@/core/data-source'
-import { trans } from '@/locales/runtime'
+import { sampleFromSource } from '../../../core/data-source'
+import { trans } from '../../../locales/runtime'
 
 export function useDataSourceSample(options: {
   source: () => DataSource | null

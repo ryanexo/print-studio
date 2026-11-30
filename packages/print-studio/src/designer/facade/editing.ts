@@ -5,9 +5,8 @@ import type {
   AlignOptions,
   DistributeSpacingOptions,
   SpacingDirection,
-} from '@/core/align'
-import type { PastePosition } from '@/designer-types'
-
+} from '../../core/align'
+import type { PastePosition } from '../../designer-types'
 import type { EntityReference, FacadeAccess } from './entities'
 
 import { entityId } from './entities'

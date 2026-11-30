@@ -309,7 +309,7 @@ function launchClient(data) {
       args: [profile],
       executablePath: join(
         import.meta.dirname,
-        '../../../dist/desktop-release',
+        '../release',
         'win-unpacked',
         'Print Studio.exe',
       ),
@@ -2821,7 +2821,7 @@ try {
   const renderPath = packaged
     ? join(
         import.meta.dirname,
-        '../../../dist/desktop-release',
+        '../release',
         'win-unpacked',
         'resources',
         'app.asar',

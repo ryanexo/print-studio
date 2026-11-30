@@ -2,9 +2,8 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { deserializeDocument } from '@/core/document-model'
-import { registerBuiltinElements } from '@/elements'
-
+import { deserializeDocument } from '../../core/document-model'
+import { registerBuiltinElements } from '../../elements'
 import { useEditorStore } from '../stores/editor-store'
 
 function setup() {

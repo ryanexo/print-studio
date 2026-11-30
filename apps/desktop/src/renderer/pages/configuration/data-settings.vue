@@ -1,13 +1,12 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 
-import type { useDesktopWorkspace } from '@/renderer/composables/use-desktop-workspace'
+import type { useDesktopWorkspace } from '../../composables/use-desktop-workspace'
 
-import { SettingsItem, SettingsSection } from '@/renderer/components'
-import { trans } from '@/renderer/locales/runtime'
-import { useInteraction } from '@/renderer/services/interaction'
-import { isJobHistoryRange } from '@/shared/preferences'
-
+import { isJobHistoryRange } from '../../../shared/preferences'
+import { SettingsItem, SettingsSection } from '../../components'
+import { trans } from '../../locales/runtime'
+import { useInteraction } from '../../services/interaction'
 import RetentionSetting from './retention-setting.vue'
 
 /** 配置任务保留并提供手动清理及数据重置入口。 */

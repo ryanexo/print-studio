@@ -11,8 +11,7 @@ import {
   TimePicker,
 } from 'tdesign-vue-next'
 
-import { withPopupLayer } from '@/components/popup-layer/with-popup-layer'
-
+import { withPopupLayer } from '../popup-layer/with-popup-layer'
 import FlexLayout from './layouts/FlexLayout'
 import GridLayout from './layouts/GridLayout'
 import { registerSFormComponents, registerSFormLayouts } from './registry'

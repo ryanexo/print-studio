@@ -1,7 +1,6 @@
 import { computed } from 'vue'
 
-import type { DesignerSnapshot } from '@/designer-types'
-
+import type { DesignerSnapshot } from '../../designer-types'
 import type { EditorContext } from '../context/editor-context'
 import type { FacadeAccess } from './entities'
 

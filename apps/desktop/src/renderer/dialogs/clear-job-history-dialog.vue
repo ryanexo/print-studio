@@ -1,12 +1,11 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 
-import type { JobHistoryRange } from '@/shared/preferences'
+import type { JobHistoryRange } from '../../shared/preferences'
 
-import { vInputAttributes } from '@/renderer/components/control-accessibility'
-import { trans } from '@/renderer/locales/runtime'
-import { JOB_HISTORY_RANGES } from '@/shared/preferences'
-
+import { JOB_HISTORY_RANGES } from '../../shared/preferences'
+import { vInputAttributes } from '../components/control-accessibility'
+import { trans } from '../locales/runtime'
 import ClientDialog from './client-dialog.vue'
 
 /** 确认按选中的结束时间范围清理任务历史。 */

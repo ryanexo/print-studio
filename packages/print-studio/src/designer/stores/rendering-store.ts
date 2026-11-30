@@ -2,22 +2,21 @@ import { cloneDeep } from 'es-toolkit'
 import { defineStore } from 'pinia'
 import { onScopeDispose, ref, watch } from 'vue'
 
-import type { ElementRegistry } from '@/core/element-registry'
-import type { RenderProgress } from '@/core/render/render-task'
-import type { PrintDocument } from '@/core/types'
+import type { ElementRegistry } from '../../core/element-registry'
+import type { RenderProgress } from '../../core/render/render-task'
+import type { PrintDocument } from '../../core/types'
 import type {
   HtmlParseOptions,
   PdfParseOptions,
   RenderExecutionOptions,
-} from '@/parser'
-import type { RenderExecution } from '@/parser/render-runtime'
-import type { ParserRegistry } from '@/parser/types'
-
-import { SilentException } from '@/components/error-fallback/exceptions/SilentException'
-import { yieldRenderTask } from '@/core/render/render-task'
-import { createRenderRuntime } from '@/parser'
-
+} from '../../parser'
+import type { RenderExecution } from '../../parser/render-runtime'
+import type { ParserRegistry } from '../../parser/types'
 import type { createConfigStore } from './config-store'
+
+import { SilentException } from '../../components/error-fallback/exceptions/SilentException'
+import { yieldRenderTask } from '../../core/render/render-task'
+import { createRenderRuntime } from '../../parser'
 
 /**
  * 渲染 store：HTML / PDF 渲染任务的执行、取消与暂停控制。

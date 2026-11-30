@@ -1,6 +1,5 @@
-import { DesignerException } from '@/core/errors'
-import { trans } from '@/locales/runtime'
-
+import { trans } from '../../locales/runtime'
+import { DesignerException } from '../errors'
 import { resourceToDataUrl } from './resource-data'
 
 /**

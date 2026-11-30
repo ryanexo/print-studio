@@ -1,8 +1,7 @@
-import { PX_PER_MM } from '@/core/units'
-
 import type { TableLayoutOptions } from './table-layout'
 import type { TableProps } from './table-style'
 
+import { PX_PER_MM } from '../../core/units'
 import { renderTableLayoutHtml } from './table-html'
 import { buildTableLayout } from './table-layout'
 

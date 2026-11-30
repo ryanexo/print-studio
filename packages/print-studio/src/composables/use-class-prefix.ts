@@ -2,7 +2,7 @@ import type { InjectionKey } from 'vue'
 
 import { inject } from 'vue'
 
-import { DEFAULT_CLASS_PREFIX, prefixBem } from '@/core/bem'
+import { DEFAULT_CLASS_PREFIX, prefixBem } from '../core/bem'
 
 /** 设计器组件树共享的类名前缀。 */
 export const ClassPrefixKey: InjectionKey<string> = Symbol('class-prefix')

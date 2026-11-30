@@ -1,4 +1,4 @@
-import type { Point } from '@/core/geometry'
+import type { Point } from '../../../core/geometry'
 
 export function resolveMenuAnchor(event: MouseEvent): Point {
   const { currentTarget } = event

@@ -1,6 +1,6 @@
 import { createConnection, createServer } from 'node:net'
 
-import type { ListenerAddress } from '@/shared/contracts'
+import type { ListenerAddress } from '../../../shared/contracts'
 
 /** 验证本机能否连接当前 TCP 监听端口。 */
 export function probeListener({ host, port }: ListenerAddress): Promise<void> {

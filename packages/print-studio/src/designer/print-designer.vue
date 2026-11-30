@@ -8,29 +8,27 @@ import {
   watch,
 } from 'vue'
 
-import type { PrintDocument } from '@/core/types'
-import type { PrintDesignerProps } from '@/designer/types'
-
-import { ErrorBoundary } from '@/components/error-fallback'
-import { PopupContainerKey } from '@/components/popup-layer/container'
-import { ClassPrefixKey } from '@/composables/use-class-prefix'
-import { ZIndexKey } from '@/composables/use-z-index'
-import { prefixBem, resolveClassPrefix } from '@/core/bem'
-import { describeError } from '@/core/errors'
-import { registerDragScope } from '@/core/pointer-drag'
-import {
-  createEditorContext,
-  EditorContextKey,
-} from '@/designer/context/editor-context'
-import { i18n, trans } from '@/locales/runtime'
-
+import type { PrintDocument } from '../core/types'
 import type {
   DesignerBootstrapOptions,
   StartupWorkspace,
 } from './startup/bootstrap'
+import type { PrintDesignerProps } from './types'
 
+import { ErrorBoundary } from '../components/error-fallback'
+import { PopupContainerKey } from '../components/popup-layer/container'
+import { ClassPrefixKey } from '../composables/use-class-prefix'
+import { ZIndexKey } from '../composables/use-z-index'
+import { prefixBem, resolveClassPrefix } from '../core/bem'
+import { describeError } from '../core/errors'
+import { registerDragScope } from '../core/pointer-drag'
+import { i18n, trans } from '../locales/runtime'
 import FallbackBlock from './components/ui/fallback-block.vue'
 import Icon from './components/ui/icon.vue'
+import {
+  createEditorContext,
+  EditorContextKey,
+} from './context/editor-context'
 import { bindEditorView } from './context/editor-view'
 import { getDesignerContext, onDesignerDispose } from './facade/bindings'
 import { createPresetDocument } from './presets'
@@ -52,7 +50,7 @@ const emit = defineEmits<{
 const root = ref<HTMLElement>()
 const shell =
   shallowRef<
-    typeof import('@/designer/components/designer-shell.vue').default
+    typeof import('./components/designer-shell.vue').default
   >()
 const isInitialized = ref(false)
 const ctx =

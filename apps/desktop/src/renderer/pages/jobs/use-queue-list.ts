@@ -2,9 +2,9 @@ import type { Ref } from 'vue'
 
 import { computed, ref, watch } from 'vue'
 
-import type { DesktopJob, JobAction } from '@/shared/contracts'
+import type { DesktopJob, JobAction } from '../../../shared/contracts'
 
-import { canActOnJob, isRunning } from '@/renderer/services/job-console'
+import { canActOnJob, isRunning } from '../../services/job-console'
 
 /** 进行中任务页展示的互斥状态。 */
 export const queueStates = ['waiting', 'running', 'paused'] as const

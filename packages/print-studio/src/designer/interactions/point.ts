@@ -5,18 +5,16 @@
  * 拖拽期间 transient 更新（不进历史），结束统一提交一次历史。
  */
 
-import type { Point } from '@/core/geometry'
-import type { DragSession } from '@/core/pointer-drag'
-import type { PageNode } from '@/core/types'
-import type { EditorStore } from '@/designer/stores/editor-store'
-
-import { globalToLocal } from '@/core/coordinate-space'
-import { constrainPointToAngle, pointsNodePatch } from '@/core/geometry'
-import { getEditorElements } from '@/designer/services/editor-resources'
-import { getStageService } from '@/designer/services/stage-service'
-
+import type { Point } from '../../core/geometry'
+import type { DragSession } from '../../core/pointer-drag'
+import type { PageNode } from '../../core/types'
+import type { EditorStore } from '../stores/editor-store'
 import type { SnapOptions } from './snap'
 
+import { globalToLocal } from '../../core/coordinate-space'
+import { constrainPointToAngle, pointsNodePatch } from '../../core/geometry'
+import { getEditorElements } from '../services/editor-resources'
+import { getStageService } from '../services/stage-service'
 import { createGeometryUpdater } from './geometry-update'
 import { startStagePointerDrag } from './pointer-drag'
 import { computePointSnap, snapThresholdMm } from './snap'

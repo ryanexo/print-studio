@@ -1,6 +1,6 @@
 import { createApp, h, ref } from 'vue'
 
-import type { InteractionPageApi, PageWindowAction } from '@/shared/interaction'
+import type { InteractionPageApi, PageWindowAction } from '../../shared/interaction'
 
 import WindowTitlebar from '../components/window-titlebar.vue'
 import { desktopI18n } from '../locales/runtime'

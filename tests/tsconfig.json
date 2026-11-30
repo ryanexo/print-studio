@@ -1,17 +1,5 @@
 {
   "extends": "../tsconfig.json",
-  "compilerOptions": {
-    "paths": {
-      // Playwright 在浏览器中按 Vite URL 加载模块；此处仅解析类型。
-      // SDK 源码 URL 与构建 URL 共用发布产物的声明，避免重复的类型身份。
-      "/@sdk/*": ["../packages/print-studio/dist/*"],
-      "/@sdk/designer/template-library/builtin/*.json": [
-        "../packages/print-studio/src/designer/template-library/builtin/*.json"
-      ],
-      "/tests/*": ["../apps/designer-web/tests/*"],
-      "/@sdk-release/*": ["../packages/print-studio/dist/*"]
-    }
-  },
   "include": [
     "**/*.ts",
     "../packages/bridge/tests/studio.test.ts",

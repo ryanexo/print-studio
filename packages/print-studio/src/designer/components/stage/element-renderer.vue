@@ -3,23 +3,22 @@ import type { Component } from 'vue'
 
 import { computed, ref, watch } from 'vue'
 
-import type { ElementNode, PageNode } from '@/core/types'
-import type { ContextMenuItem } from '@/designer/commands/menu-types'
+import type { ElementNode, PageNode } from '../../../core/types'
+import type { ContextMenuItem } from '../../commands/menu-types'
 
-import { useClassPrefix } from '@/composables/use-class-prefix'
-import { useKeyboardShortcuts } from '@/composables/use-keyboard-shortcuts'
-import { getElementUnrotatedSelectionBox } from '@/core/layout-bounds'
-import { commandMenuItems } from '@/designer/commands/menu-adapter'
-import { divider } from '@/designer/commands/menu-types'
-import { useEditorContext } from '@/designer/context/editor-context'
+import { useClassPrefix } from '../../../composables/use-class-prefix'
+import { useKeyboardShortcuts } from '../../../composables/use-keyboard-shortcuts'
+import { getElementUnrotatedSelectionBox } from '../../../core/layout-bounds'
+import { trans } from '../../../locales/runtime'
+import { commandMenuItems } from '../../commands/menu-adapter'
+import { divider } from '../../commands/menu-types'
+import { useEditorContext } from '../../context/editor-context'
 import {
   useElementDefinition,
   useElementRegistryQuery,
-} from '@/designer/context/use-element-definition'
-import { beginMoveDrag } from '@/designer/interactions/move'
-import { toolOwnsInlineEdit } from '@/designer/tools'
-import { trans } from '@/locales/runtime'
-
+} from '../../context/use-element-definition'
+import { beginMoveDrag } from '../../interactions/move'
+import { toolOwnsInlineEdit } from '../../tools'
 import InlineTextEditor from './inline-text-editor.vue'
 import { nodeBoxStyle } from './node-style'
 

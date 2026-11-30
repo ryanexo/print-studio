@@ -3,12 +3,12 @@ import type { CSSProperties } from 'vue'
 
 import { computed } from 'vue'
 
-import type { ElementNode } from '@/core/types'
+import type { ElementNode } from '../../../core/types'
 
 import {
   lineBorderStyle,
   lineGeometryStyle,
-} from '@/elements/shared/line-style'
+} from '../../../elements/shared/line-style'
 
 const props = defineProps<{
   hovered?: boolean

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
-import { useEditorContext } from '@/designer/context/editor-context'
+import { useEditorContext } from '../../context/editor-context'
 
 const store = useEditorContext().store()
 

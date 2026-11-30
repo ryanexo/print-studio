@@ -1,7 +1,7 @@
 import { MessagePlugin } from 'tdesign-vue-next'
 import { ref } from 'vue'
 
-import type { InteractionApi } from '@/shared/interaction'
+import type { InteractionApi } from '../../shared/interaction'
 
 import { createDialogManager } from '../dialogs/dialog-manager'
 

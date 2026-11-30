@@ -4,17 +4,16 @@ import { computed, h, ref } from 'vue'
 import type {
   ActionProps,
   ButtonGroupClickContext,
-} from '@/components/button-group'
-import type { DataSource } from '@/core/types'
+} from '../../../components/button-group'
+import type { DataSource } from '../../../core/types'
 
-import { BaseDialog } from '@/components/base-dialog'
-import { ButtonGroup } from '@/components/button-group'
-import { useClassPrefix } from '@/composables/use-class-prefix'
-import { sourceAsField } from '@/core/data-source'
-import { sourceContainsCollection } from '@/core/data-source-path'
-import { documentVariableRegistry } from '@/core/document-variables'
-import { trans } from '@/locales/runtime'
-
+import { BaseDialog } from '../../../components/base-dialog'
+import { ButtonGroup } from '../../../components/button-group'
+import { useClassPrefix } from '../../../composables/use-class-prefix'
+import { sourceAsField } from '../../../core/data-source'
+import { sourceContainsCollection } from '../../../core/data-source-path'
+import { documentVariableRegistry } from '../../../core/document-variables'
+import { trans } from '../../../locales/runtime'
 import DesignerField from '../forms/designer-field.vue'
 import HintText from '../ui/hint-text.vue'
 import Icon from '../ui/icon.vue'

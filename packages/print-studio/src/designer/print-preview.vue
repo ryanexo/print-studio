@@ -1,14 +1,13 @@
 <script setup lang="ts">
 import { provide, reactive, ref } from 'vue'
 
-import { PopupContainerKey } from '@/components/popup-layer/container'
-import { ClassPrefixKey } from '@/composables/use-class-prefix'
-import { ZIndexKey } from '@/composables/use-z-index'
-import { prefixBem, resolveClassPrefix } from '@/core/bem'
-import { createZIndexState, ZIndexManager } from '@/core/z-index'
-
 import type { DesignerFrameProps } from './frame/view'
 
+import { PopupContainerKey } from '../components/popup-layer/container'
+import { ClassPrefixKey } from '../composables/use-class-prefix'
+import { ZIndexKey } from '../composables/use-z-index'
+import { prefixBem, resolveClassPrefix } from '../core/bem'
+import { createZIndexState, ZIndexManager } from '../core/z-index'
 import PrintPreviewDialog from './components/dialogs/print-preview-dialog.vue'
 import { useTheme } from './composables/use-theme'
 

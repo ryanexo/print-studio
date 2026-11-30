@@ -5,12 +5,10 @@ import {
   onScopeDispose,
 } from 'vue'
 
-import type { Designer, DesignerOptions } from '@/designer-types'
-
-import { createDesigner } from '@/create-designer'
-
+import type { Designer, DesignerOptions } from '../../designer-types'
 import type { EditorContext } from '../context/editor-context'
 
+import { createDesigner } from '../../create-designer'
 import { EditorContextKey } from '../context/editor-runtime'
 import { createDesignerFacade } from './designer-facade'
 

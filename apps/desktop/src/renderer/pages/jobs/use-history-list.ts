@@ -3,7 +3,7 @@ import type { Ref } from 'vue'
 
 import { computed, ref, watch } from 'vue'
 
-import type { DesktopJob, JobAction, PrinterInfo } from '@/shared/contracts'
+import type { DesktopJob, JobAction, PrinterInfo } from '../../../shared/contracts'
 
 import {
   canActOnJob,
@@ -12,7 +12,7 @@ import {
   jobCategory,
   jobOverviewState,
   jobOverviewStates,
-} from '@/renderer/services/job-console'
+} from '../../services/job-console'
 
 /** 任务历史页的筛选状态；异常聚合失败与结果未知两类。 */
 export const historyStates = [

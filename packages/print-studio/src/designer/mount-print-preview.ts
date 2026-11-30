@@ -1,18 +1,16 @@
 import { cloneDeep } from 'es-toolkit'
 
-import type { DesignerPreviewOptions } from '@/designer-types'
-import type { EditorContext } from '@/designer/context/editor-context'
-import type { PreviewHandle } from '@/runtime/browser-output'
-
-import { prefixBem } from '@/core/bem'
-import { buildSampleInput } from '@/core/data-source'
-import { runResourceTask } from '@/core/render/resource-task'
-
+import type { DesignerPreviewOptions } from '../designer-types'
+import type { PreviewHandle } from '../runtime/browser-output'
 import type {
   PrintPreviewSnapshot,
   PrintPreviewSource,
 } from './components/dialogs/print-preview-source'
+import type { EditorContext } from './context/editor-context'
 
+import { prefixBem } from '../core/bem'
+import { buildSampleInput } from '../core/data-source'
+import { runResourceTask } from '../core/render/resource-task'
 import { getEditorViewClassPrefix } from './context/editor-view'
 
 /**

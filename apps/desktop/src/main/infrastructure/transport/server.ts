@@ -12,20 +12,19 @@ import { readFileSync } from 'node:fs'
 import { createServer as createHttpServer } from 'node:http'
 import { createServer as createHttpsServer } from 'node:https'
 
-import type { createJobQueue } from '@/main/core/queue'
 import type {
   ConnectionConfig,
   PairingCodeInfo,
   PrinterInfo,
   ServerInfo,
-} from '@/shared/contracts'
-
-import { parseConnectionConfig } from '@/main/core/config'
-import { previewPrinter } from '@/main/core/printers'
-import { digestRequest, PrintQueueError } from '@/main/core/queue'
-import { parseOrigin } from '@/shared/connection-validation'
-
+} from '../../../shared/contracts'
+import type { createJobQueue } from '../../core/queue'
 import type { TrustRecord, TrustStore } from '../storage/trust'
+
+import { parseOrigin } from '../../../shared/connection-validation'
+import { parseConnectionConfig } from '../../core/config'
+import { previewPrinter } from '../../core/printers'
+import { digestRequest, PrintQueueError } from '../../core/queue'
 
 /** 将桌面审批、信任存储和打印队列接入协议服务。 */
 export async function createConnectionServer(options: {

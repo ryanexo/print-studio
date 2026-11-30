@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import { useClassPrefix } from '@/composables/use-class-prefix'
-
+import { useClassPrefix } from '../../../composables/use-class-prefix'
 import HintText from '../ui/hint-text.vue'
 
 const bem = useClassPrefix()

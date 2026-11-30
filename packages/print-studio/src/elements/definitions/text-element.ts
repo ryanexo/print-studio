@@ -1,16 +1,14 @@
-import type { InspectorSection } from '@/core/types'
+import type { InspectorSection } from '../../core/types'
 /**
  * 文本元素定义。字号单位为磅（pt），内边距单位为毫米（mm）。
  */
-
-import { defineElement } from '@/core/element-registry'
-import { isNoColor } from '@/core/render/color'
-import { escapeHtml, styleToString } from '@/core/render/html'
-import { FONT_FAMILIES } from '@/core/render/text-layout'
-import { trans } from '@/locales/runtime'
-
 import type { TextProps } from '../shared/text-style'
 
+import { defineElement } from '../../core/element-registry'
+import { isNoColor } from '../../core/render/color'
+import { escapeHtml, styleToString } from '../../core/render/html'
+import { FONT_FAMILIES } from '../../core/render/text-layout'
+import { trans } from '../../locales/runtime'
 import { buildTextStyle, measureTextHeightMm } from '../shared/text-style'
 
 const weightOptions = [

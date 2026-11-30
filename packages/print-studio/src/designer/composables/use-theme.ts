@@ -1,7 +1,7 @@
 import { usePreferredDark, usePreferredReducedMotion } from '@vueuse/core'
 import { nextTick, onScopeDispose, watch } from 'vue'
 
-import type { ThemeMode } from '@/designer/stores/types'
+import type { ThemeMode } from '../stores/types'
 
 /** 所有弹层挂载在当前文档中，与设计器共享 TDesign 的主题基线。 */
 export function useTheme(

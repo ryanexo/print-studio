@@ -2,14 +2,13 @@
 import { useEventListener, useStyleTag, useWindowSize } from '@vueuse/core'
 import { computed, inject } from 'vue'
 
-import type { PanelColumn } from '@/designer/stores/types'
+import type { PanelColumn } from '../../stores/types'
 
-import { PopupContainerKey } from '@/components/popup-layer/container'
-import { useClassPrefix } from '@/composables/use-class-prefix'
-import { useKeyboardShortcuts } from '@/composables/use-keyboard-shortcuts'
-import { useEditorContext } from '@/designer/context/editor-context'
-import { PANEL_RAIL_MIN } from '@/designer/stores/types'
-
+import { PopupContainerKey } from '../../../components/popup-layer/container'
+import { useClassPrefix } from '../../../composables/use-class-prefix'
+import { useKeyboardShortcuts } from '../../../composables/use-keyboard-shortcuts'
+import { useEditorContext } from '../../context/editor-context'
+import { PANEL_RAIL_MIN } from '../../stores/types'
 import PanelColumnView from './panel-column.vue'
 import { usePanelInteractions } from './use-panel-interactions'
 

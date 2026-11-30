@@ -20,19 +20,18 @@ import { createHash } from 'node:crypto'
 import { dirname, join } from 'node:path'
 
 import type {
-  AttemptChange,
-  JobEventInput,
-  JobRecord,
-  JobStore,
-} from '@/main/core/job-model'
-import type {
   DesktopJobAttempt,
   DesktopJobEvent,
   DesktopJobStatistics,
   JobStatisticsCounts,
   JobStatisticsGroup,
-} from '@/shared/contracts'
-
+} from '../../../shared/contracts'
+import type {
+  AttemptChange,
+  JobEventInput,
+  JobRecord,
+  JobStore,
+} from '../../core/job-model'
 import type { JobDatabase, SnapshotKind } from './job-database'
 
 import { artifactPaths, createArtifactStore } from './artifact-store'

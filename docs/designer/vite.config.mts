@@ -10,9 +10,7 @@ export default defineConfig(({ mode }) => ({
     emptyOutDir: true,
     outDir: fileURLToPath(
       new URL(
-        mode === 'development'
-          ? '../public/designer'
-          : '../../dist/docs/designer',
+        mode === 'development' ? '../public/designer' : '../dist/designer',
         import.meta.url,
       ),
     ),

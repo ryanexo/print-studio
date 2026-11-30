@@ -1,7 +1,6 @@
 import { nextTick } from 'vue'
 
-import type { Designer } from '@/designer-types'
-
+import type { Designer } from '../../designer-types'
 import type { EditorContext } from '../context/editor-context'
 import type { DesignerViewOptions, StartupStage } from '../types'
 
