@@ -61,7 +61,7 @@ const isMac = /Mac|iPhone|iPad/.test(navigator.platform)
 
 const { maximized, shell, windowAction } = useWorkspaceWindow({
   cancelDialogs: dialog.cancelAll,
-  closeWindow: workspace.closeWindow,
+  dialog,
   run,
   window: interaction.window,
 })

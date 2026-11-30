@@ -36,9 +36,11 @@ import type {
   DesktopThemeMode,
   GeneralPreferenceChange,
   GeneralPreferences,
+  JobHistoryRange,
   PrinterSettings,
   PrinterSettingsChange,
   PrintPreferences,
+  ResetDataRequest,
 } from './preferences'
 
 /** 单个请求通道的参数和结果。 */
@@ -48,6 +50,7 @@ type Request<Input, Output> = { input: Input; output: Output }
 export interface DesktopIpcRequests {
   'jobs:action': Request<{ action: JobStateAction; id: string }, boolean>
   'jobs:artifact': Request<{ attemptId: string; id: string }, null | string>
+  'jobs:clear-history': Request<JobHistoryRange, number>
   'jobs:detail': Request<string, DesktopJobDetail | null>
   'jobs:edit': Request<{ id: string; update: JobEditInput }, boolean>
   'jobs:list': Request<undefined, DesktopJob[]>
@@ -105,6 +108,7 @@ export interface DesktopIpcRequests {
   'server:reconnect': Request<undefined, ServerInfo>
   'server:select-tls-file': Request<undefined, null | string>
   'server:test-listener': Request<ListenerAddress | undefined, boolean>
+  'system:reset-data': Request<ResetDataRequest, 'busy' | 'started'>
   'window:action': Request<WindowAction, void>
   'window:close': Request<string, void>
   'window:close-all': Request<undefined, void>
@@ -129,7 +133,7 @@ export interface DesktopIpcEvents {
   'preference:theme-changed': DesktopThemeMode
   'printers:selection': null | PrinterSelection
   'server:changed': undefined
-  'window:close-requested': undefined
+  'window:close-requested': boolean
   'window:data': Record<string, unknown> | undefined
   'window:hidden': undefined
   'window:message': WindowMessage

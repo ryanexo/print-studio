@@ -13,6 +13,9 @@ const api: DesktopApi = {
   actOnJob(action, id) {
     return ipc.invoke('jobs:action', { action, id })
   },
+  clearJobHistory(range) {
+    return ipc.invoke('jobs:clear-history', range)
+  },
   clearLogs() {
     return ipc.invoke('logs:clear')
   },
@@ -102,6 +105,9 @@ const api: DesktopApi = {
   },
   reprintJob(action, id, overrides) {
     return ipc.invoke('jobs:reprint', { action, id, overrides })
+  },
+  resetData(request) {
+    return ipc.invoke('system:reset-data', request)
   },
   revokeTrust(id) {
     return ipc.invoke('pairing:revoke', id)

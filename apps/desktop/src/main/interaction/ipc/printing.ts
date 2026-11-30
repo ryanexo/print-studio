@@ -11,6 +11,7 @@ import type {
 
 import type { createJobQueue } from '../../core/queue'
 import type { ElectronPreparedPrint } from '../../infrastructure/executor/electron-executor'
+import type { createClientDataActions } from '../../services/client-data'
 import type { createPrinterSelection } from '../../services/printer-selection'
 import type { createPrinterSettings } from '../../services/printer-settings'
 import type { DesktopIpcScope } from '../ipc-manager'
@@ -32,6 +33,7 @@ const statisticsGroups: readonly JobStatisticsGroup[] = [
 export function registerPrintingIpc(
   { handle }: DesktopIpcScope,
   options: {
+    data: Pick<ReturnType<typeof createClientDataActions>, 'clearHistory'>
     printerSelection: Pick<
       ReturnType<typeof createPrinterSelection>,
       'complete' | 'current'
@@ -65,6 +67,7 @@ export function registerPrintingIpc(
   parentId: string,
 ) => Promise<import('@/shared/contracts').PrintJob | null> {
   const { printerSettings, queue } = options
+  handle('jobs:clear-history', options.data.clearHistory)
   function openPrint(value: unknown, parentId: string) {
     if (typeof value !== 'object' || value === null || Array.isArray(value)) {
       throw new Error('Invalid template print input')

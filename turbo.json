@@ -6,24 +6,29 @@
     "scripts/package-alias.ts",
     "scripts/print-studio-build/**",
     "scripts/register-package-alias.mjs",
-    "scripts/rewrite-package-aliases.mjs"
+    "scripts/rewrite-package-aliases.mjs",
+    "scripts/stage-build.mjs"
   ],
   "tasks": {
     "build": { "dependsOn": ["^build"] },
     "@printstack/protocol#build": {
-      "outputs": ["dist/**"]
+      "outputs": ["dist/**", "$TURBO_ROOT$/dist/protocol/**"]
     },
     "@printstack/print-client#build": {
       "dependsOn": ["^build"],
-      "outputs": ["dist/**"]
+      "outputs": ["dist/**", "$TURBO_ROOT$/dist/print-client/**"]
     },
     "@printstack/print-studio#build": {
       "dependsOn": ["^build"],
-      "outputs": ["dist/**", "$TURBO_ROOT$/dist/lib/**"]
+      "outputs": ["dist/**", "$TURBO_ROOT$/dist/print-studio/**"]
     },
     "@printstack/saas#build": {
       "dependsOn": ["^build"],
-      "outputs": ["dist/**"]
+      "outputs": ["dist/**", "$TURBO_ROOT$/dist/saas/**"]
+    },
+    "@printstack/desktop#build": {
+      "dependsOn": ["^build"],
+      "outputs": ["dist/**", "$TURBO_ROOT$/dist/desktop/**"]
     },
     "@printstack/designer-web#build": {
       "dependsOn": ["^build"],
@@ -37,15 +42,11 @@
     "@printstack/docs#build": {
       "dependsOn": ["^build"],
       "env": ["DOCS_BASE"],
-      "outputs": [
-        "public/designer/**",
-        "public/playground/**",
-        "$TURBO_ROOT$/dist/docs/**"
-      ]
+      "outputs": ["$TURBO_ROOT$/dist/docs/**"]
     },
     "@printstack/example-frontend#build": {
       "dependsOn": ["^build"],
-      "outputs": ["dist/**"]
+      "outputs": ["$TURBO_ROOT$/dist/example/**"]
     },
     "typecheck": { "dependsOn": ["^build"] },
     "dev": { "cache": false, "persistent": true }

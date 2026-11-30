@@ -15,6 +15,7 @@ import { registerDesktopIpc } from '../interaction/ipc'
 import { createNotificationManager } from '../interaction/notification-manager'
 import { createDesktopTray } from '../interaction/tray'
 import { createWindowManager } from '../interaction/window-manager'
+import { createClientDataActions } from '../services/client-data'
 import { createGeneralPreferences } from '../services/general-preferences'
 import { createPreferenceService } from '../services/preferences'
 import { createLoginItem } from './login-item'
@@ -88,6 +89,7 @@ export function registerDesktopServices(
     () =>
       createDesktopTray({
         focus: () => focusWorkspace?.(),
+        iconPath: join(root, 'dist', 'icon.png'),
         quit: requestQuit,
       }),
     (tray) => tray.dispose(),
@@ -107,6 +109,7 @@ export function registerDesktopServices(
           diagnostics.record(`${message}：${String(error)}`)
           console.error(error)
         },
+        onJobRetentionChanged: () => events.emit('jobRetentionChanged'),
         store: preferences,
         tray,
       })
@@ -114,8 +117,8 @@ export function registerDesktopServices(
   )
   services.register(
     'desktop',
-    ['tray', 'windows'],
-    ({ tray, windows }) => {
+    ['preferences', 'tray', 'windows'],
+    ({ preferences, tray, windows }) => {
       const desktop = createDesktopWindow(
         root,
         () => {
@@ -127,6 +130,7 @@ export function registerDesktopServices(
         },
         windows,
         tray.enabled,
+        preferences.closeBehavior,
       )
       focusWorkspace = desktop.focus
       return desktop
@@ -142,6 +146,7 @@ export function registerDesktopServices(
 export function registerWorkspace(
   services: ServiceContainer<ClientServices>,
   signal: AbortSignal,
+  environment: RuntimeEnvironment,
 ): void {
   services.register(
     'workspace',
@@ -161,8 +166,32 @@ export function registerWorkspace(
       'windows',
     ],
     async (dependencies) => {
-      const { desktop, printPreview } = dependencies
-      registerDesktopIpc(dependencies)
+      const { desktop, diagnostics, preferences, printPreview, queue } =
+        dependencies
+      const data = createClientDataActions({
+        clearHistory: queue.clearHistory,
+        hasUnfinishedJobs: queue.hasUnfinishedJobs,
+        reset(restart) {
+          if (!environment.requestReset) {
+            throw new Error('当前运行环境不支持重置')
+          }
+          const directories = new Set([
+            diagnostics.settings().directory,
+            join(environment.userData, 'logs'),
+            ...preferences.logDirectories(),
+          ])
+          environment.requestReset({
+            clearLogs() {
+              for (const directory of directories) {
+                diagnostics.clear(directory)
+              }
+            },
+            restart,
+          })
+          void queue.stop()
+        },
+      })
+      registerDesktopIpc({ ...dependencies, data })
       try {
         await desktop.open(signal)
         printPreview.workspaceReady()

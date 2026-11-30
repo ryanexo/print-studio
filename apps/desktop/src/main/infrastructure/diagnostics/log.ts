@@ -61,8 +61,11 @@ export function createDiagnosticLog(defaultDirectory?: string) {
   let writeFailed = false
 
   /** 枚举本目录中的普通日志文件，可选清理保留窗口之外的日期。 */
-  function dailyFiles(mode: 'all' | 'prune' | 'visible'): string[] {
-    const { directory, retentionDays } = settings
+  function dailyFiles(
+    mode: 'all' | 'prune' | 'visible',
+    directory = settings.directory,
+  ): string[] {
+    const { retentionDays } = settings
     if (!directory || !lstatSync(directory, { throwIfNoEntry: false })) {
       return []
     }
@@ -104,17 +107,17 @@ export function createDiagnosticLog(defaultDirectory?: string) {
       }
     },
     /** 清除客户端管理的每日文件以及旧版轮转文件。 */
-    clear(): void {
-      if (!settings.directory) {
+    clear(directory = settings.directory): void {
+      if (!isAbsolute(directory)) {
         return
       }
       writeFailed = false
       for (const name of [
-        ...dailyFiles('all').map((date) => `client-${date}.log`),
+        ...dailyFiles('all', directory).map((date) => `client-${date}.log`),
         'client.log',
         'client.previous.log',
       ]) {
-        const file = join(settings.directory, name)
+        const file = join(directory, name)
         if (lstatSync(file, { throwIfNoEntry: false })?.isFile()) {
           rmSync(file, { force: true })
         }

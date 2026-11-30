@@ -8,20 +8,20 @@
     "typecheck": "vue-tsc --noEmit"
   },
   "dependencies": {
-    "vue": "^3.5.45",
-    "@printstack/print-studio": "workspace:*",
     "@printstack/example-contracts": "workspace:*",
-    "axios": "^1.13.6",
-    "vue-i18n": "^11.4.22",
-    "@printstack/print-client": "workspace:*"
+    "@printstack/print-client": "workspace:*",
+    "@printstack/print-studio": "workspace:*",
+    "axios": "^1.21.1",
+    "vue": "^3.5.46",
+    "vue-i18n": "^11.4.24"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.5",
-    "@types/node": "^24.19.2",
+    "@types/node": "^24.19.4",
     "@vitejs/plugin-vue": "^6.0.11",
     "tailwindcss": "^4.3.5",
     "typescript": "~5.9.3",
-    "vite": "^8.3.8",
+    "vite": "^8.4.0",
     "vue-tsc": "^3.3.14"
   }
 }

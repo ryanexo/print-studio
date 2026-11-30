@@ -21,7 +21,7 @@ const application = createApplication({
   now: () => new Date().toISOString().slice(0, 16).replace('T', ' '),
 })
 const staticDirectory = fileURLToPath(
-  new URL('../../example-frontend/dist', import.meta.url),
+  new URL('../../../dist/example', import.meta.url),
 )
 const port = Number(process.env.EXAMPLE_API_PORT ?? 14310)
 const app = createHttpApp(application, staticDirectory)

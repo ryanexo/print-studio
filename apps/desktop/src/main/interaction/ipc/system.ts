@@ -1,6 +1,7 @@
 import { shell } from 'electron'
 
 import type { createDiagnosticLog } from '../../infrastructure/diagnostics/log'
+import type { createClientDataActions } from '../../services/client-data'
 import type { createDesktopWindow } from '../desktop-window'
 import type { DesktopIpcScope } from '../ipc-manager'
 import type { createNotificationManager } from '../notification-manager'
@@ -9,6 +10,7 @@ import type { createNotificationManager } from '../notification-manager'
 export function registerSystemIpc(
   { handle }: DesktopIpcScope,
   options: {
+    data: Pick<ReturnType<typeof createClientDataActions>, 'reset'>
     desktop: Pick<ReturnType<typeof createDesktopWindow>, 'selectLogDirectory'>
     diagnostics: Pick<
       ReturnType<typeof createDiagnosticLog>,
@@ -18,6 +20,7 @@ export function registerSystemIpc(
   },
 ): void {
   const { diagnostics } = options
+  handle('system:reset-data', options.data.reset)
   handle('logs:clear', () => {
     try {
       diagnostics.clear()

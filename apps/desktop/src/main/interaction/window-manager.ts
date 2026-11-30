@@ -175,6 +175,7 @@ export function createWindowManager(root: string, developmentOrigin?: string) {
     const window = new BrowserWindow({
       frame: settings.frame ?? true,
       height: settings.height,
+      icon: join(root, 'dist', 'icon.png'),
       maximizable: settings.maximizable ?? true,
       minHeight: settings.minHeight,
       minimizable: settings.minimizable ?? true,

@@ -1,6 +1,7 @@
 import type { createJobQueue } from '../../core/queue'
 import type { createDiagnosticLog } from '../../infrastructure/diagnostics/log'
 import type { ElectronPreparedPrint } from '../../infrastructure/executor/electron-executor'
+import type { createClientDataActions } from '../../services/client-data'
 import type { manageConnection } from '../../services/connection'
 import type { createGeneralPreferences } from '../../services/general-preferences'
 import type { createPairingApproval } from '../../services/pairing-approval'
@@ -22,6 +23,7 @@ import { registerWindowIpc } from './windows'
 /** 将受限的桌面宿主操作绑定到主窗口的 IPC 请求。 */
 export function registerDesktopIpc(options: {
   connection: Awaited<ReturnType<typeof manageConnection>>
+  data: ReturnType<typeof createClientDataActions>
   desktop: ReturnType<typeof createDesktopWindow>
   diagnostics: ReturnType<typeof createDiagnosticLog>
   generalPreferences: ReturnType<typeof createGeneralPreferences>

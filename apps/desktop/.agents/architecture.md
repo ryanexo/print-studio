@@ -9,7 +9,7 @@
 | `src/main/application/` | `main.ts` 调用 Bootstrap 获取单实例锁。Lifecycle 协调 Electron 就绪、窗口激活、关闭确认和退出。Runtime 通过 `desktop-runtime.ts` 与 `printing-runtime.ts` 分组装配服务。新增资源的注册、事件连接、启动与释放放在这里。业务规则与用例流程留在 Core 或 Services。 |
 | `src/main/core/` | `queue.ts` 管理任务状态、执行顺序、持久化协调、恢复与停止。`config.ts` 解析连接配置。新增领域规则、状态转换及其所需接口放在这里。`job-model.ts` 定义任务记录、尝试与事件变化及 `JobStore` 契约。队列通过 `JobStore`、`PrintExecutor` 使用存储与执行能力，内存中只保留任务元数据，执行或重印时从快照恢复请求，可在脱离 Electron 的环境中测试。 |
 | `src/main/services/` | 管理连接监听器切换、偏好、配对审批和打印机选择。新增应用用例与业务编排放在这里。Services 可依赖 Core 与共享契约，通过注入的接口或回调调用存储、监听器和交互能力，禁止自行创建具体适配器或查找全局服务。 |
-| `src/main/infrastructure/` | `storage/`、`executor/`、`diagnostics/` 和 `transport/` 分别实现存储、系统打印、诊断与协议传输。任务存储由 `job-database.ts`（Drizzle 表结构与建表）、`job-store.ts`（`JobStore` 实现）和 `artifact-store.ts`（快照与渲染产物）组成。`storage/settings.ts` 持有独立的设置数据库，通过 Core 的存储接口提供通用偏好、连接配置和打印机设置。Windows 便携版的数据库与任务产物目录由 Bootstrap 定位到便携启动器同级。其他运行环境使用用户数据目录。诊断日志默认使用用户数据目录。新增技术实现放在这里，依赖调用方定义的接口及必要的宿主 API，禁止依赖 Runtime 或直接依赖 Services、Interaction 的实现，现有跨层依赖见下文。 |
+| `src/main/infrastructure/` | `storage/`、`executor/`、`diagnostics/` 和 `transport/` 分别实现存储、系统打印、诊断与协议传输。任务存储由 `job-database.ts`（Drizzle 表结构与建表）、`job-store.ts`（`JobStore` 实现）和 `artifact-store.ts`（快照与渲染产物）组成。`storage/settings.ts` 持有独立的设置数据库，通过 Core 的存储接口提供通用偏好、连接配置和打印机设置。数据库与任务产物使用用户数据目录；Bootstrap 在打开存储前迁入尚未初始化的旧便携版资料。诊断日志默认使用用户数据目录。新增技术实现放在这里，依赖调用方定义的接口及必要的宿主 API，禁止依赖 Runtime 或直接依赖 Services、Interaction 的实现，现有跨层依赖见下文。 |
 | `src/main/interaction/` | 管理窗口、对话框、通知、IPC 和渲染进程通信。`window-registry.ts` 声明角色、入口、Preload 和可接收事件。新增交互通过对应管理器和 IPC 领域模块接入，调用注入的用例或能力。禁止直接访问 Repository、数据库和协议监听器实现。 |
 | `src/shared/`、`src/preload/` | Shared 定义跨进程契约。Preload 使用 Electron 桥接 API、共享契约和必要的页面桥接代码，禁止依赖 Main 内部实现或导入 Renderer 界面代码。 |
 | `src/renderer/` | `entries/` 和 `styles/` 管理入口和公共样式，`router/` 管理路由，`layouts/` 管理应用外壳与页面布局，`pages/` 管理页面及其私有子组件，`components/` 提供通用界面组件，`dialogs/` 管理对话框，`composables/` 管理组合式状态编排，`services/` 管理领域与交互服务，`utils/` 仅放无状态纯辅助函数。Renderer 通过 Preload 访问宿主能力，禁止直接访问 Main、Electron、Node.js、基础设施或本机协议连接。 |
@@ -23,8 +23,8 @@
 **当前行为**
 
 1. Bootstrap 获取单实例锁。Electron 就绪后，Runtime 按注册顺序创建资源，业务服务就绪后注册 IPC 并等待首屏加载。运行期间第二实例请求聚焦工作区，应用重新激活时可打开缺失的工作区。
-2. 启用托盘时，关闭工作区只隐藏窗口；显式退出仍走确认和正常清理。工作区可用且尚未确认关闭时，正常退出先请求窗口确认。启动期间也可请求退出，Runtime 中止仍在加载的首屏。容器等待当前工厂结束并停止后续创建。启动失败或取消时，先移除已注册的 IPC，再按逆序回滚已交给容器的资源。
-3. 清理期间拦截重复退出。先移除 IPC，再关闭连接、停止队列，随后按逆序释放持久化资源、执行器和窗口等资源。窗口管理器销毁窗口以中断加载，再等待未完成的打开请求。正常退出等待清理结束，清理失败或超过 15 秒时以退出码 `1` 结束进程。
+2. 主窗口按关闭行为设置询问或直接处理。启用托盘时可隐藏窗口；显式退出跳过关闭行为设置，走正常清理。启动期间也可请求退出，Runtime 中止仍在加载的首屏。容器等待当前工厂结束并停止后续创建。启动失败或取消时，先移除已注册的 IPC，再按逆序回滚已交给容器的资源。
+3. 清理期间拦截重复退出。先移除 IPC，再关闭连接、停止队列，随后按逆序释放持久化资源、执行器和窗口等资源。窗口管理器销毁窗口以中断加载，再等待未完成的打开请求。重置仅在资源释放后清除落盘数据，且仅在用户勾选重新启动时安排重新启动。正常退出等待清理结束，清理失败或超过 15 秒时以退出码 `1` 结束进程。
 
 **编码约束**
 

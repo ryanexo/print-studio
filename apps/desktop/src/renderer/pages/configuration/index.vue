@@ -8,6 +8,7 @@ import { trans } from '@/renderer/locales/runtime'
 import type { useDesktopWorkspace } from '../../composables/use-desktop-workspace'
 
 import ConnectionSettings from './connection-settings.vue'
+import DataSettings from './data-settings.vue'
 import GeneralSettings from './general-settings.vue'
 import PrintSettings from './print-settings.vue'
 
@@ -16,6 +17,7 @@ defineOptions({ name: 'ConfigurationPanel' })
 const props = defineProps<{
   version: string
   workspace: InstanceType<typeof ConnectionSettings>['$props']['workspace'] &
+    InstanceType<typeof DataSettings>['$props']['workspace'] &
     InstanceType<typeof GeneralSettings>['$props']['workspace'] &
     InstanceType<typeof PrintSettings>['$props']['workspace'] &
     Pick<ReturnType<typeof useDesktopWorkspace>, 'run'>
@@ -76,6 +78,7 @@ function changeTab(value: number | string): void {
   >
     <general-settings :workspace="workspace" />
     <print-settings :workspace="workspace" />
+    <data-settings :workspace="workspace" />
   </div>
   <client-card v-if="active === 'about'" class="grid gap-3 py-3">
     <client-heading :title="`Print Studio ${version}`" />

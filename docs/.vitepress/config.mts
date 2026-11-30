@@ -14,6 +14,9 @@ export default defineConfig({
   description:
     'Print Studio：轻量级 Web 打印解决方案——可视化模板设计、动态数据绑定与打印输出，支持独立使用或嵌入业务系统',
   lang: 'zh-CN',
+  ignoreDeadLinks: [
+    /(?:^|\/)(?:playground|designer)\/index(?:\.html)?(?:[?#].*)?$/,
+  ],
   outDir: fileURLToPath(new URL('../../dist/docs', import.meta.url)),
   srcExclude: [
     '**/AGENTS.md',

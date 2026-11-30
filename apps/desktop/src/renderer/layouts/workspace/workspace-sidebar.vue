@@ -8,6 +8,7 @@ import type {
   WorkspaceCommandId,
 } from '../../services/commands'
 
+import logoUrl from '../../../../assets/icon.png?inline'
 import { ClientTooltip } from '../../components'
 import ClientIcon from '../../components/client-icon.vue'
 import { trans } from '../../locales/runtime'
@@ -109,11 +110,7 @@ defineExpose({ toggleSidebar })
     <div
       class="-mx-2 -mt-2 mb-3 flex h-desktop-header min-w-0 items-center gap-2.5 px-3 [-webkit-app-region:drag]"
     >
-      <span
-        class="grid size-7 flex-none place-items-center rounded-desktop bg-accent text-on-accent"
-      >
-        <client-icon class="size-4" name="print" />
-      </span>
+      <img :src="logoUrl" alt="" class="size-7 flex-none rounded-desktop" />
       <div v-if="!sidebarCollapsed" class="grid leading-[1.25]">
         <strong class="text-[14px] font-[650]">Print Studio</strong>
         <span class="mt-0.5 text-xs text-ink-dim">

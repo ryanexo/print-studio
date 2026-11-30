@@ -11,9 +11,11 @@ import type {
   DesktopThemeMode,
   GeneralPreferenceChange,
   GeneralPreferences,
+  JobHistoryRange,
   PrinterSettings,
   PrinterSettingsChange,
   PrintPreferences,
+  ResetDataRequest,
 } from './preferences'
 
 export type { PrintPreferences } from './preferences'
@@ -180,8 +182,11 @@ export type DesktopDialogRequest =
       placeholder?: string
       title: string
     }
+  | { canHide: boolean; id: string; kind: 'close-workspace' }
+  | { id: string; kind: 'clear-job-history' }
   | { id: string; kind: 'pairing'; request: PairingApproval }
   | { id: string; kind: 'printer'; request: PrinterSelection }
+  | { id: string; kind: 'reset-data' }
   | {
       id: string
       kind: 'job-reprint'
@@ -204,6 +209,7 @@ export type DesktopDialogRequest =
 export type DesktopDialogResult =
   | ListenerAddress
   | null
+  | ResetDataRequest
   | string
   | true
   | { copies: number; printerName: string }
@@ -215,6 +221,7 @@ export type WindowAction =
   | 'copy'
   | 'cut'
   | 'devtools'
+  | 'hide-to-tray'
   | 'maximize'
   | 'minimize'
   | 'paste'
@@ -350,6 +357,7 @@ export interface DesktopJobStatisticsQuery {
 /** 宿主界面可以使用的桌面能力。 */
 export interface DesktopApi {
   actOnJob(action: JobStateAction, id: string): Promise<boolean>
+  clearJobHistory(range: JobHistoryRange): Promise<number>
   /** 清理当前目录的诊断日志和运行日志列表。 */
   clearLogs(): Promise<void>
   completePairingApproval(id: string, approved: boolean): Promise<boolean>
@@ -401,6 +409,7 @@ export interface DesktopApi {
     id: string,
     overrides?: JobOverrides,
   ): Promise<null | PrintJob>
+  resetData(request: ResetDataRequest): Promise<'busy' | 'started'>
   revokeTrust(id: string): Promise<void>
   selectLogDirectory(): Promise<null | string>
   /** 选择单个 TLS 文件；取消时返回 null。 */

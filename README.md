@@ -135,6 +135,8 @@ export async function exportOrderPdf(template, orderNo) {
 
 ## 命令
 
+默认构建 desktop、docs、example、print-client、protocol、web 和 print-studio。工作区内部仍使用各包本地的 `dist/` 解析公开入口。
+
 | 命令 | 说明 |
 | --- | --- |
 | `pnpm dev` | 启动独立设计器开发服务 |
@@ -142,19 +144,20 @@ export async function exportOrderPdf(template, orderNo) {
 | `pnpm example:dev` / `pnpm example:serve` | 构建发布库后并行启动示例前后端；或仅启动示例后端 |
 | `pnpm docs:dev` / `pnpm docs:preview` | 构建发布库后启动文档站；或预览已构建文档 |
 | `pnpm server` / `pnpm server:user` | 构建渲染产物并启动本地 SaaS 服务；创建用户 |
-| `pnpm build` | 全量构建（Turborepo 按依赖编排） |
-| `pnpm web:build` / `pnpm lib:build` / `pnpm server:build` | 单独构建独立设计器（`dist/web`）、SDK 发布产物（`dist/lib`）或服务端渲染（`dist/server-render`） |
-| `pnpm desktop:build` / `pnpm desktop:dist` / `pnpm desktop:smoke` | 构建桌面客户端、打包当前平台的安装包或执行客户端冒烟检查 |
-| `pnpm example:build` / `pnpm docs:build` | 构建示例前端并检查后端类型，或构建文档站（`dist/docs`） |
-| `pnpm docs:playground` / `pnpm docs:designer` | 构建 Playground 或在线设计器页面产物 |
+| `pnpm build` | 构建上述七个项目，产物归集到仓库根目录 `dist/` |
+| `pnpm web:build` / `pnpm print-studio:build` / `pnpm server:build` | 单独构建独立设计器（`dist/web`）、Print Studio 发布产物（`dist/print-studio`）或服务端渲染（`dist/server-render`） |
+| `pnpm desktop:build` / `pnpm desktop:dist` / `pnpm desktop:smoke` | 构建桌面客户端（`dist/desktop`）、生成当前平台发行包（`dist/desktop-release`）或执行冒烟检查 |
+| `pnpm example:build` / `pnpm docs:build` | 构建示例前端（`dist/example`）并检查后端类型，或构建文档站（`dist/docs`） |
+| `pnpm docs:playground` / `pnpm docs:designer` | 单独构建 `dist/docs/playground` 或 `dist/docs/designer` |
 | `pnpm test` | 运行单元测试 |
 | `pnpm e2e` | 在 `pnpm build` 后顺序运行 `tests/` 下全部 Playwright 配置 |
 | `pnpm example:test` / `pnpm docs:test` / `pnpm server:test` | 运行示例、文档站 e2e 或服务端冒烟测试 |
 | `pnpm typecheck` | 检查项目、文档示例及测试脚本的类型 |
 | `pnpm lint` | 执行 oxlint 与 ESLint |
 | `pnpm format` / `pnpm format:check` | Prettier 格式化或检查 |
-| `pnpm protocol:pack` | 打包双端通信 SDK，发布 Print Studio 前先发布其依赖的协议包版本 |
-| `pnpm lib:pack` / `pnpm lib:publish` / `pnpm lib:publish:dry-run` | 打包或发布 `dist/lib` 发布产物 |
+| `pnpm protocol:build` / `pnpm protocol:pack` | 构建独立的 `@printstack/protocol` 发布目录 `dist/protocol`，或打包 `.tgz` 到 `dist/` |
+| `pnpm protocol:publish:dry-run` / `pnpm protocol:publish` | 预检或独立发布 `@printstack/protocol` |
+| `pnpm print-studio:pack` / `pnpm print-studio:publish` / `pnpm print-studio:publish:dry-run` | 将 `dist/print-studio` 打包为 `dist/` 下的 `.tgz`，或正式发布／预检 Print Studio 发布包 |
 
 ## 项目结构
 

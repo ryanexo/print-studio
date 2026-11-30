@@ -1,10 +1,12 @@
 import type {
+  CloseBehavior,
   DesktopThemeMode,
   LoggingPreferences,
   PrintPreferences,
 } from '@/shared/preferences'
 
 import {
+  DEFAULT_JOB_RETENTION_DAYS,
   DEFAULT_PRINT_PREFERENCES,
   isDesktopThemeMode,
   isPrintPreferences,
@@ -22,7 +24,13 @@ export function createPreferenceService(options: {
   let theme = stored?.theme
   let print = stored?.print
   let logging = stored?.logging
-  let trayEnabled = stored?.trayEnabled ?? false
+  let trayEnabled = stored?.trayEnabled ?? true
+  let closeBehavior: CloseBehavior = stored?.closeBehavior ?? 'ask'
+  let jobRetentionDays = stored?.jobRetentionDays ?? DEFAULT_JOB_RETENTION_DAYS
+  const logDirectories = new Set(stored?.logDirectories)
+  if (logging?.directory) {
+    logDirectories.add(logging.directory)
+  }
 
   function set(value: unknown): DesktopThemeMode {
     if (!isDesktopThemeMode(value)) {
@@ -58,6 +66,8 @@ export function createPreferenceService(options: {
   }
 
   return {
+    /** 读取当前关闭行为。 */
+    closeBehavior: () => closeBehavior,
     current(): DesktopThemeMode {
       return theme ?? 'light'
     },
@@ -70,6 +80,10 @@ export function createPreferenceService(options: {
       }
       return theme
     },
+    /** 读取任务历史保留天数。 */
+    jobRetentionDays: () => jobRetentionDays,
+    /** 返回曾配置的日志目录，供重置清理。 */
+    logDirectories: () => [...logDirectories],
     /** 读取已保存的日志配置；未配置时由宿主提供默认目录。 */
     logging() {
       return logging && { ...logging }
@@ -79,9 +93,23 @@ export function createPreferenceService(options: {
       return { ...DEFAULT_PRINT_PREFERENCES, ...print }
     },
     set,
+    /** 保存已验证的关闭行为。 */
+    setCloseBehavior(value: CloseBehavior): void {
+      options.store.save({ closeBehavior: value })
+      closeBehavior = value
+    },
+    /** 保存已验证的任务历史保留天数。 */
+    setJobRetentionDays(value: number): void {
+      options.store.save({ jobRetentionDays: value })
+      jobRetentionDays = value
+    },
     /** 保存已验证的日志配置。 */
     setLogging(value: LoggingPreferences): void {
-      options.store.save({ logging: value })
+      options.store.save({
+        logDirectories: [...new Set([...logDirectories, value.directory])],
+        logging: value,
+      })
+      logDirectories.add(value.directory)
       logging = { ...value }
     },
     setPrint,

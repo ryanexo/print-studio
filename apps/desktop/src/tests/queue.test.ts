@@ -646,6 +646,39 @@ describe('print job queue', () => {
     }
   })
 
+  it('expires terminal history on time and clears only the requested terminal range', async () => {
+    vi.useFakeTimers()
+    const store = repository()
+    const queue = createJobQueue(store, executor(), { historyTtlMs: () => 100 })
+    try {
+      const first = queue.submit('desktop', {
+        ...request(),
+        idempotencyKey: 'first',
+      })
+      await vi.advanceTimersByTimeAsync(50)
+      const second = queue.submit('desktop', {
+        ...request(),
+        idempotencyKey: 'second',
+      })
+      await vi.advanceTimersByTimeAsync(0)
+      expect(queue.clearHistory(Date.now() - 1, Date.now())).toBe(1)
+      expect(queue.get('desktop', second.id)).toBeNull()
+      const pending = queue.submit('desktop', {
+        ...request(),
+        idempotencyKey: 'pending',
+      })
+      expect(queue.hasUnfinishedJobs()).toBe(true)
+      expect(queue.clearHistory(Date.now(), Infinity)).toBe(0)
+      expect(queue.listDesktop().some(({ id }) => id === pending.id)).toBe(true)
+      await vi.advanceTimersByTimeAsync(50)
+      expect(queue.listDesktop().map(({ id }) => id)).not.toContain(first.id)
+      expect(store.loadRequest(first.id)).toBeNull()
+    } finally {
+      await queue.stop(0)
+      vi.useRealTimers()
+    }
+  })
+
   it('records attempts, events and metadata that survive a restart', async () => {
     const store = repository()
     const execute = executor()
