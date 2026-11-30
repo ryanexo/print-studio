@@ -1,8 +1,5 @@
 <script setup lang="ts">
-import type {
-  PrinterInfo,
-  PrintSettings,
-} from '@printstack/print-client/contracts'
+import type { PrinterInfo, PrintSettings } from '@printstack/bridge'
 
 import { computed } from 'vue'
 

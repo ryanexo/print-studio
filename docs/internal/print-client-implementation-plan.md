@@ -1,4 +1,4 @@
-# Print Client SDK 与 Print Studio 打印插件实施方案
+# Bridge SDK 与 Print Studio 打印插件实施方案
 
 **状态：已实施。** 桌面监听使用 `/v2`，已移除 v1 协议与原 Studio 客户端入口。
 
@@ -10,14 +10,11 @@
 
 ## 2. 包与依赖边界
 
-新建 `packages/print-client`，包名为 `@printstack/print-client`。新增代码按客户端、共享契约、宿主注册和 Studio 集成划分；包内维护 `AGENTS.md`、README 和测试。
+新建 `packages/bridge`，包名为 `@printstack/bridge`。新增代码按客户端、共享契约、宿主注册和 Studio 集成划分；包内维护 `AGENTS.md`、README 和测试。
 
 | 公开入口 | 职责 |
 | --- | --- |
-| `@printstack/print-client` | 网页 SDK：连接、授权接入、打印提交、打印机与任务查询 |
-| `@printstack/print-client/contracts` | 网页和宿主共用的业务契约及运行时校验；不加载 Vue 或 Node |
-| `@printstack/print-client/server` | 将共享契约和宿主处理器注册到 v2；不持有任务、设备或存储 |
-| `@printstack/print-client/studio` | 设计器插件与无 UI 打印器适配器 |
+| `@printstack/bridge` | 网页 SDK、共享契约、宿主处理器注册及设计器插件与无 UI 打印器适配器 |
 
 `protocol` 继续提供通用通信。`print-studio` 只暴露通用打印目标扩展点，不依赖新包或桌面传输。`apps/desktop` 装配 v2 服务，保有认证审批、设备策略、持久化和实际执行。网页 SDK 根入口不加载设计器、Vue 或 Node 服务端代码。
 
@@ -26,7 +23,7 @@
 ### 最小调用
 
 ```ts
-import { createPrintClient } from '@printstack/print-client'
+import { createPrintClient } from '@printstack/bridge'
 
 const client = createPrintClient()
 const job = await client.print({ document: template, input: data })
@@ -65,8 +62,8 @@ const job = await client.print({
 
 ```ts
 import { createDesigner } from '@printstack/print-studio'
-import { createPrintClient } from '@printstack/print-client'
-import { createPrintPlugin } from '@printstack/print-client/studio'
+import { createPrintClient } from '@printstack/bridge'
+import { createPrintPlugin } from '@printstack/bridge/studio'
 
 const client = createPrintClient()
 const studio = createDesigner()
@@ -94,7 +91,7 @@ const job = await studio.print(input, {
 
 ```ts
 import { createPrinter } from '@printstack/print-studio/printer'
-import { createPrintTarget } from '@printstack/print-client/studio'
+import { createPrintTarget } from '@printstack/bridge/studio'
 
 const printer = createPrinter({ printTargets: [createPrintTarget({ client })] })
 await printer.print(template, input, { target: 'desktop' })
@@ -131,6 +128,6 @@ await printer.print(template, input, { target: 'desktop' })
 
 ## 7. 已确认决策
 
-1. 新包命名为 `@printstack/print-client`。
+1. 新包命名为 `@printstack/bridge`。
 2. 使用 `target` 选择最终打印目标，与渲染位置和桌面预览模式分开。
 3. 在 Print Studio 增加通用打印目标注册机制；桌面侧实现放在独立插件，不写进 Studio 核心。

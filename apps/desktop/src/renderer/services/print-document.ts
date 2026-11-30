@@ -1,4 +1,4 @@
-import type { PrintSettings } from '@printstack/print-client/contracts'
+import type { PrintSettings } from '@printstack/bridge'
 
 import { deserializeDocument } from '@printstack/print-studio/core'
 import { createPrinter } from '@printstack/print-studio/printer'

@@ -16,11 +16,8 @@ export default mergeConfig(
         cssFileName: 'style',
         entry: {
           core: 'src/core/index.ts',
-          designer: 'src/designer.ts',
-          hiprint: 'src/converters/hiprint/index.ts',
           index: 'src/index.ts',
           printer: 'src/printer.ts',
-          runtime: 'src/runtime/print-renderer.ts',
           ui: 'src/ui.ts',
           vue: 'src/vue.ts',
         },

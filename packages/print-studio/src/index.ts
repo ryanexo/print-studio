@@ -32,10 +32,11 @@ export type {
 } from './core/types'
 export { createDesigner } from './create-designer'
 export type * from './designer-types'
+export { attachPrintPreview } from './designer/attach-print-preview'
+export type { AttachPrintPreviewOptions } from './designer/attach-print-preview'
 export { installBuiltinCommands } from './designer/commands/builtins'
-export { createEditorContext } from './designer/context/editor-context'
-export { createEditorRuntime } from './designer/context/editor-runtime'
 export { getDesignerContext } from './designer/facade/bindings'
+export { attachDesigner } from './designer/mount-print-designer'
 export { PLUGIN_API_VERSION } from './designer/plugins/extension-points'
 export type {
   ExtensionContribution,
@@ -52,6 +53,7 @@ export { createSandboxedPlugin } from './designer/plugins/sandbox-plugin'
 export type { SandboxedPluginOptions } from './designer/plugins/sandbox-plugin'
 export { definePlugin } from './designer/plugins/types'
 export type {
+  DesignerPlugin,
   DesignerPluginFactory,
   LazyPlugin,
   PluginDefinition,
@@ -63,9 +65,25 @@ export type {
   PluginResources,
   PluginStatus,
 } from './designer/plugins/types'
+export type { DesignerPresets } from './designer/presets'
 export { createLocalPreferenceStorage } from './designer/services/preference-storage'
 export { loadBuiltinDocument } from './designer/template-library/builtin-templates'
-export type { DesignerStartupOptions, StartupStage } from './designer/types'
+export { createRemoteTemplateProvider } from './designer/template-library/remote-provider'
+export type {
+  RemoteTemplateManifest,
+  RemoteTemplateProviderOptions,
+} from './designer/template-library/remote-provider'
+export type {
+  TemplateLibraryEntry,
+  TemplateLibraryProvider,
+} from './designer/template-library/types'
+export type {
+  DesignerStartupOptions,
+  DesignerViewOptions,
+  MountDesignerOptions,
+  MountedDesigner,
+  StartupStage,
+} from './designer/types'
 export { builtinElements } from './elements'
 export { penElement } from './elements/definitions/pen-element'
 export { penPointToPage, readPenPath } from './elements/pen/geometry'

@@ -940,7 +940,7 @@ function convertPanels(
  *
  * @example
  * ```ts
- * import { convertHiprintTemplate } from '@printstack/print-studio/hiprint'
+ * import { convertHiprintTemplate } from '@printstack/print-studio'
  *
  * const { document, warnings } = convertHiprintTemplate(hiprintJson, {
  *   name: '迁移模板',

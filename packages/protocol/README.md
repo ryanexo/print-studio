@@ -12,21 +12,16 @@
 
 ## 入口
 
-| 入口                          | 内容                                      |
-| ----------------------------- | ----------------------------------------- |
-| `@printstack/protocol`        | 扩展契约、协议错误、内存回环传输          |
-| `@printstack/protocol/server` | `ProtocolServer`、Node WebSocket 接入     |
-| `@printstack/protocol/web`    | `ProtocolClient`、浏览器 WebSocket 打开器 |
-| `@printstack/protocol/print`  | 可选打印请求契约                          |
+| 入口                        | 内容                                           |
+| --------------------------- | ---------------------------------------------- |
+| `@printstack/protocol`      | 协议契约、客户端、服务端、浏览器传输及打印契约 |
+| `@printstack/protocol/node` | Node WebSocket 接入                            |
 
 ## 宿主注册
 
 ```ts
-import {
-  ProtocolServer,
-  createConnectionServer,
-} from '@printstack/protocol/server'
-import { printSubmitContract } from '@printstack/protocol/print'
+import { ProtocolServer, printSubmitContract } from '@printstack/protocol'
+import { createConnectionServer } from '@printstack/protocol/node'
 
 const server = new ProtocolServer({
   authenticate: (credentials, context) =>
@@ -44,8 +39,11 @@ createConnectionServer(server, {
 客户端注册相同契约，调用宿主能力：
 
 ```ts
-import { ProtocolClient, createWebSocketOpen } from '@printstack/protocol/web'
-import { printSubmitContract } from '@printstack/protocol/print'
+import {
+  ProtocolClient,
+  createWebSocketOpen,
+  printSubmitContract,
+} from '@printstack/protocol'
 
 const client = new ProtocolClient({
   open: createWebSocketOpen('ws://127.0.0.1:8722/print'),

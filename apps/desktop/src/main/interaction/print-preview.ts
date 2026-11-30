@@ -1,4 +1,4 @@
-import { parsePrintRequest } from '@printstack/print-client/contracts'
+import { parsePrintRequest } from '@printstack/bridge'
 import { randomUUID } from 'node:crypto'
 
 import type {

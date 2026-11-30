@@ -7,7 +7,6 @@ import {
   PrintDesigner,
   useDesigner,
   installDesigner,
-  createEditorContext,
 } from '@printstack/print-studio/vue'
 ```
 
@@ -115,10 +114,10 @@ function attachDesigner(
 ): MountedDesigner
 ```
 
-`@printstack/print-studio/designer` 的命令式挂载，**同步**返回句柄：
+`@printstack/print-studio` 的命令式挂载，**同步**返回句柄：
 
 ```ts
-import { attachDesigner } from '@printstack/print-studio/designer'
+import { attachDesigner } from '@printstack/print-studio'
 
 const mounted = attachDesigner(container, { studio })
 await mounted.ready // 界面与插件就绪
@@ -131,10 +130,10 @@ await mounted.ready // 界面与插件就绪
 
 同一容器重复挂载抛错。推荐优先使用 `studio.mount({ el })`（实例统一入口）。
 
-## installDesigner() / createEditorContext()
+## installDesigner()
 
-进阶 API：`createEditorContext()` 显式创建编辑上下文（跨组件 / 路由复用），`installDesigner()` 在应用层注册设计器能力。多数业务只需 `useDesigner` + `<PrintDesigner>` 或 `createDesigner` + `studio.mount`。
+进阶 API：`installDesigner()` 在应用层注册设计器能力。多数业务只需 `useDesigner` + `<PrintDesigner>` 或 `createDesigner` + `studio.mount`。
 
-独立宿主可从 `@printstack/print-studio` 导入 `createEditorContext()`，在领域插件之外加载完整的设计器内置插件。需要自行控制装配时，根入口的 `createEditorRuntime()` 与 `@printstack/print-studio/vue` 的 `createEditorContext()` 默认只安装领域插件。根入口的 `installBuiltinCommands(ctx)` 可单独安装设计器内置命令并返回卸载函数。`getDesignerContext(studio)` 读取仍有效的 `Designer` 实例所关联的上下文。
+根入口的 `installBuiltinCommands(ctx)` 可单独安装设计器内置命令并返回卸载函数。`getDesignerContext(studio)` 读取仍有效的 `Designer` 实例所关联的上下文。
 
 设计器挂载在顶层页面或由设计器入口创建的 iframe 内时，文档处于 `dirty` 状态会请求浏览器在刷新或关闭宿主页面时确认。是否提示及文案由浏览器决定；卸载设计器后不再拦截。

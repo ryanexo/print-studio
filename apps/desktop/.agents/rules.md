@@ -63,7 +63,7 @@
 - 依赖关系应保持单向、清晰，避免循环依赖和跨层直接调用。
 - 主进程不得把数据库、Electron API 直接塞进可测试的队列逻辑；Renderer 不得绕过 Preload。
 - 跨包依赖以 `workspace:*` 声明，仅通过公开入口使用；样式构建不通过相对路径扫描其他包。
-- IPC 和 WebSocket 契约优先复用 `@printstack/print-client/contracts`、`@printstack/protocol` 及 `src/shared/` 类型。
+- IPC 和 WebSocket 契约优先复用 `@printstack/bridge`、`@printstack/protocol` 及 `src/shared/` 类型。
 - 跨模块传递的数据应通过明确的接口和类型定义，不直接暴露内部状态和可变实现细节。
 - 修改模块公开接口时，应同步检查所有调用方，避免接口变更造成隐性兼容问题。
 

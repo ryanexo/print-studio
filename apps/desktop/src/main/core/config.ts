@@ -1,4 +1,4 @@
-import { DEFAULT_HOST, DEFAULT_PORT } from '@printstack/print-client/contracts'
+import { DEFAULT_HOST, DEFAULT_PORT } from '@printstack/bridge'
 
 import type { ConnectionConfig } from '@/shared/contracts'
 

@@ -1,12 +1,6 @@
-import type {
-  PrintRequest,
-  PrintSettings,
-} from '@printstack/print-client/contracts'
+import type { PrintRequest, PrintSettings } from '@printstack/bridge'
 
-import {
-  DEFAULT_PRINT_LIMITS,
-  parsePrintRequest,
-} from '@printstack/print-client/contracts'
+import { DEFAULT_PRINT_LIMITS, parsePrintRequest } from '@printstack/bridge'
 
 import { trans } from '../locales/runtime'
 

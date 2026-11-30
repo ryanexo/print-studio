@@ -16,21 +16,9 @@
       "types": "./dist/core/index.d.ts",
       "import": "./dist/core.js"
     },
-    "./designer": {
-      "types": "./dist/designer.d.ts",
-      "import": "./dist/designer.js"
-    },
-    "./hiprint": {
-      "types": "./dist/converters/hiprint/index.d.ts",
-      "import": "./dist/hiprint.js"
-    },
     "./printer": {
       "types": "./dist/printer.d.ts",
       "import": "./dist/printer.js"
-    },
-    "./runtime": {
-      "types": "./dist/runtime/print-renderer.d.ts",
-      "import": "./dist/runtime.js"
     },
     "./ui": {
       "types": "./dist/ui.d.ts",

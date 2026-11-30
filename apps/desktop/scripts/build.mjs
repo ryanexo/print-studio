@@ -1,10 +1,7 @@
 import vue from '@vitejs/plugin-vue'
 import { copyFile, rm } from 'node:fs/promises'
 import { isBuiltin } from 'node:module'
-import { fileURLToPath } from 'node:url'
 import { build } from 'vite'
-
-import { stageBuild } from '../../../scripts/stage-build.mjs'
 
 await rm(new URL('../dist', import.meta.url), { force: true, recursive: true })
 await build()
@@ -39,4 +36,3 @@ for (const [name, entry] of [
     resolve: { conditions: ['node', 'production'], tsconfigPaths: true },
   })
 }
-await stageBuild(fileURLToPath(new URL('../', import.meta.url)), 'desktop')

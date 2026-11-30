@@ -12,6 +12,8 @@ Print Studio 桌面客户端连接业务网页与本机打印机。它接收网�
 
 ## 快速开始
 
+Windows 安装包支持在安装向导中选择安装目录；客户端数据保存在用户数据目录。
+
 开发环境建议使用 Node.js 24 和 `pnpm@12.6.0`。打包使用 `better-sqlite3` 自带的对应平台预编译模块。
 
 在仓库根目录运行：
@@ -35,7 +37,7 @@ pnpm desktop
 ### 连接业务网页
 
 1. 保持客户端运行，默认连接地址为 `ws://127.0.0.1:17890/v2`。
-2. 网页使用 `@printstack/print-client` 连接客户端并发起打印。首次连接时，在客户端确认网页来源并授权。
+2. 网页使用 `@printstack/bridge` 连接客户端并发起打印。首次连接时，在客户端确认网页来源并授权。
 3. 如在「连接设置」中选择「配对码」，先在客户端生成一次性配对码，由网页提交配对码后再确认授权。
 4. 在「网页配对」中查看或撤销授权；清除网页凭据或撤销授权后需要重新配对。
 
@@ -84,20 +86,20 @@ pnpm desktop
 
 ## 网页开发指南
 
-网页通过 `@printstack/print-client` 与运行中的桌面客户端通信。SDK 负责连接、配对、认证和请求编码；打印由桌面客户端执行。下列示例使用 TypeScript，适用于浏览器页面。
+网页通过 `@printstack/bridge` 与运行中的桌面客户端通信。SDK 负责连接、配对、认证和请求编码；打印由桌面客户端执行。下列示例使用 TypeScript，适用于浏览器页面。
 
 ### 安装与首次打印
 
 在业务网页项目中安装 SDK（在本仓库的 workspace 内开发时也可使用该包）：
 
 ```bash
-pnpm add @printstack/print-client
+pnpm add @printstack/bridge
 ```
 
 启动桌面客户端，并确保系统已安装可用打印机。在网页中创建客户端，连接并提交 HTML：
 
 ```ts
-import { createPrintClient, PrintClientError } from '@printstack/print-client'
+import { createPrintClient, PrintClientError } from '@printstack/bridge'
 
 const client = createPrintClient({ account: '订单工作台' })
 
@@ -316,8 +318,8 @@ try {
 
 ```ts
 import { createDesigner } from '@printstack/print-studio'
-import { createPrintClient } from '@printstack/print-client'
-import { createPrintPlugin } from '@printstack/print-client/studio'
+import { createPrintClient } from '@printstack/bridge'
+import { createPrintPlugin } from '@printstack/bridge/studio'
 
 const client = createPrintClient({ account: '订单工作台' })
 const studio = createDesigner()
@@ -332,19 +334,19 @@ const job = await studio.print(
 console.log(job.id)
 ```
 
-此例需先在设计器中加载业务模板。可通过 `createPrintPlugin({ client, defaultTarget: 'desktop' })` 设置默认输出目标。无界面打印器可使用 `createPrintTarget({ client })`；详见 [Print Client SDK](../../packages/print-client/README.md)。
+此例需先在设计器中加载业务模板。可通过 `createPrintPlugin({ client, defaultTarget: 'desktop' })` 设置默认输出目标。无界面打印器可使用 `createPrintTarget({ client })`；详见 [Bridge SDK](../../packages/bridge/README.md)。
 
 ### WebSocket 协议
 
-自行实现客户端时，连接 `/v2` 并协商 `print-client` 版本 2。WebSocket 升级校验 `Host` 和 `Origin`；握手、认证、心跳、取消和消息信封见 [Print Protocol v2](../../packages/protocol/docs/protocol.md)。首次调用 `print-client.pair`，参数为 `{ account, code? }`，结果为 `{ token }`；随后调用 `session.authenticate`，参数为 `{ credentials: { token } }`。除配对外，下列方法均需认证，返回结果直接放在成功响应的 `result` 中。
+自行实现客户端时，连接 `/v2` 并协商 `client` 版本 3。WebSocket 升级校验 `Host` 和 `Origin`；握手、认证、心跳、取消和消息信封见 [Print Protocol v2](../../packages/protocol/docs/protocol.md)。首次调用 `client.pair`，参数为 `{ account, code? }`，结果为 `{ token }`；随后调用 `session.authenticate`，参数为 `{ credentials: { token } }`。除配对外，下列方法均需认证，返回结果直接放在成功响应的 `result` 中。
 
 | 方法 | `params` | `result` |
 | --- | --- | --- |
-| `print-client.printers` | `{}` | `Printer[]` |
-| `print-client.submit` | `{ copies, idempotencyKey, input?, printerId?, options?, document?, content? }` | `PrintJob` |
-| `print-client.get` | `{ id }` | `PrintJob` |
-| `print-client.list` | `{ limit?, status? }` | `PrintJob[]` |
-| `print-client.cancel` | `{ id }` | `PrintJob` |
+| `client.printers` | `{}` | `Printer[]` |
+| `client.submit` | `{ copies, idempotencyKey, input?, printerId?, options?, document?, content? }` | `PrintJob` |
+| `client.get` | `{ id }` | `PrintJob` |
+| `client.list` | `{ limit?, status? }` | `PrintJob[]` |
+| `client.cancel` | `{ id }` | `PrintJob` |
 
 提交时 `document` 与 `content` 二选一；模板须提供 `input`，直接内容为 `{ type: 'html' | 'pdf', data: string }`，其中 `data` 是 UTF-8 HTML 或原始 PDF 字节的 Base64。底层协议请求为 `{ id, method, params }`，成功响应为 `{ id, ok: true, result }`，失败响应为 `{ id, ok: false, error: { code, message, ... } }`。
 
@@ -356,13 +358,13 @@ console.log(job.id)
   "method": "handshake",
   "params": {
     "protocol": [2],
-    "extensions": { "print-client": 2 },
+    "extensions": { "client": 3 },
     "capabilities": {
       "methods": [
-        "print-client.pair",
-        "print-client.printers",
-        "print-client.submit",
-        "print-client.get"
+        "client.pair",
+        "client.printers",
+        "client.submit",
+        "client.get"
       ],
       "events": []
     }
@@ -370,12 +372,12 @@ console.log(job.id)
 }
 ```
 
-确认响应的 `result` 中已协商 `print-client` 和所需方法后，没有凭据时发送配对请求：
+确认响应的 `result` 中已协商 `client` 和所需方法后，没有凭据时发送配对请求：
 
 ```json
 {
   "id": "2",
-  "method": "print-client.pair",
+  "method": "client.pair",
   "params": { "account": "订单工作台" }
 }
 ```
@@ -393,7 +395,7 @@ console.log(job.id)
 认证成功后可查询打印机：
 
 ```json
-{ "id": "request-1", "method": "print-client.printers", "params": {} }
+{ "id": "request-1", "method": "client.printers", "params": {} }
 ```
 
 成功响应示例：
@@ -422,9 +424,9 @@ console.log(job.id)
 | 命令 | 用途 |
 | --- | --- |
 | `pnpm desktop` 或 `pnpm desktop:dev` | 构建依赖和客户端，启动开发环境 |
-| `pnpm desktop:build` | 构建依赖和客户端 |
+| `pnpm desktop:build` | 构建依赖并生成当前平台发行包；Windows 安装器命名为 `Print Studio Setup <版本>.exe`，位于 `dist/desktop-release/` |
 | `pnpm desktop:start` | 启动已构建的客户端 |
-| `pnpm desktop:dist` | 构建并打包当前平台；Windows 生成 `dist/desktop-release/` 下的安装包 |
+| `pnpm desktop:dist` | 与 `pnpm desktop:build` 等价 |
 | `pnpm --filter @printstack/desktop dist:portable` | 生成 Windows 单文件便携版；须先构建依赖 |
 | `pnpm desktop:smoke` | 构建并执行 Electron 冒烟检查 |
 | `node apps/desktop/scripts/smoke-portable.mjs` | 在 Windows 检查便携版在独立用户数据目录建库和读取设置，须先打包便携版 |

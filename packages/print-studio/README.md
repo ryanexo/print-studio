@@ -91,8 +91,8 @@ Vue 宿主可从 `@printstack/print-studio/ui` 导入 `SForm`、`ButtonGroup`、
 ### 连接桌面客户端
 
 ```ts
-import { createPrintClient } from '@printstack/print-client'
-import { createPrintPlugin } from '@printstack/print-client/studio'
+import { createPrintClient } from '@printstack/bridge'
+import { createPrintPlugin } from '@printstack/bridge/studio'
 
 const client = createPrintClient()
 await studio.plugins.use(createPrintPlugin({ client }))
@@ -137,7 +137,7 @@ const updatedTemplateJson = studio.export.json()
 ### 迁移 hiprint 模板
 
 ```js
-import { convertHiprintTemplate } from '@printstack/print-studio/hiprint'
+import { convertHiprintTemplate } from '@printstack/print-studio'
 
 const { document, warnings } = convertHiprintTemplate(hiprintJson)
 studio.document.load(document)

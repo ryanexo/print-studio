@@ -8,10 +8,7 @@
   ],
   "exports": {
     ".": "./dist/index.js",
-    "./package.json": "./package.json",
-    "./web": "./dist/web.js",
-    "./server": "./dist/server.js",
-    "./print": "./dist/print.js"
+    "./node": "./dist/node.js"
   },
   "scripts": {
     "build": "tsc -p tsconfig.json && node ../../scripts/rewrite-package-aliases.mjs dist && node ../../scripts/stage-build.mjs protocol --publishable",

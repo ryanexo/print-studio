@@ -1,4 +1,4 @@
-import type { PrintSettings } from '@printstack/print-client/contracts'
+import type { PrintSettings } from '@printstack/bridge'
 
 import { trans } from '../locales/runtime'
 

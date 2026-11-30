@@ -8,10 +8,13 @@
       "/@sdk/designer/template-library/builtin/*.json": [
         "../packages/print-studio/src/designer/template-library/builtin/*.json"
       ],
-      "/@saas/*": ["../packages/saas/src/*"],
       "/tests/*": ["../apps/designer-web/tests/*"],
       "/dist/print-studio/*": ["../dist/print-studio/*"]
     }
   },
-  "include": ["**/*.ts", "../vitest.config.ts"]
+  "include": [
+    "**/*.ts",
+    "../packages/bridge/tests/studio.test.ts",
+    "../vitest.config.ts"
+  ]
 }

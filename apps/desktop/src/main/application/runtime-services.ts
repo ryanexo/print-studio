@@ -1,5 +1,5 @@
-import type { PrintLimits } from '@printstack/print-client/contracts'
-import type { ServiceLimits } from '@printstack/protocol/server'
+import type { PrintLimits } from '@printstack/bridge'
+import type { ServiceLimits } from '@printstack/protocol'
 import type { EventEmitter } from 'node:events'
 
 import type { createJobQueue, JobRetention } from '../core/queue'

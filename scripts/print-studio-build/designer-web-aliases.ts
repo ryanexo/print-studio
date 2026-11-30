@@ -35,12 +35,6 @@ export function designerWebAliases(sourceMode: boolean) {
         ]
       : []),
     {
-      find: '/@saas',
-      replacement: fileURLToPath(
-        new URL('../../packages/saas/src', import.meta.url),
-      ),
-    },
-    {
       find: '/@sdk',
       replacement: fileURLToPath(
         new URL('../../packages/print-studio/src', import.meta.url),

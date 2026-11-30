@@ -94,7 +94,7 @@ console.log(embedded.element, embedded.warnings)
 
 ### 预览已排版的 HTML
 
-从 `@printstack/print-studio/designer` 导入 `attachPrintPreview({ container, name, load, onClose, onError, themeMode, dialog })`，可在指定容器挂载只读打印预览。`load(signal)` 返回完整 HTML，宿主负责限制 HTML 加载的外部资源。
+从 `@printstack/print-studio` 导入 `attachPrintPreview({ container, name, load, onClose, onError, themeMode, dialog })`，可在指定容器挂载只读打印预览。`load(signal)` 返回完整 HTML，宿主负责限制 HTML 加载的外部资源。
 
 分页和缩放根据 `data-print-sheet` 标记的纸张或 `data-print-page` 标记的页面计算。两者同时存在时优先使用纸张。各页元素都须有正数毫米值的内联 `width` 和 `height`，否则只展示 HTML。
 

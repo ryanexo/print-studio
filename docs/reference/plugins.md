@@ -263,11 +263,11 @@ export const plugin = definePlugin({
 
 ## 远程模板库
 
-`@printstack/print-studio/designer` 提供 `createRemoteTemplateProvider(options)`，把自建模板服务接入模板库；在插件 `setup` 中经 `ctx.templateLibrary.register(provider)` 注册（清单需 `templates` 权限）：
+`@printstack/print-studio` 提供 `createRemoteTemplateProvider(options)`，把自建模板服务接入模板库；在插件 `setup` 中经 `ctx.templateLibrary.register(provider)` 注册（清单需 `templates` 权限）：
 
 ```ts
 import { definePlugin } from '@printstack/print-studio'
-import { createRemoteTemplateProvider } from '@printstack/print-studio/designer'
+import { createRemoteTemplateProvider } from '@printstack/print-studio'
 
 const remoteTemplates = definePlugin({
   manifest: {
@@ -363,37 +363,3 @@ interface TemplateLibraryEntry {
 模板预览使用示例数据渲染，并与其他输出入口共用元素属性的默认值补全与归一化规则。
 
 清单或文档请求失败时，该来源在模板库面板显示加载失败，不影响其他来源。
-
-## SaaS 集成
-
-`createSaasClient / createSaasPlugin / createSaasTemplateProvider / SaasHttpError` 从独立包 `@printstack/saas` 导出：
-
-```ts
-import { createSaasClient, createSaasPlugin } from '@printstack/saas'
-
-const client = createSaasClient({/* SaasClientOptions */})
-const plugin = createSaasPlugin(client, {
-  workspace: true, // 实例文档持久化（自动保存 + 下载 JSON 命令）
-  templates: true, // 接入 SaaS 模板库（布尔开关）
-})
-```
-
-`createSaasPlugin` 选项（全部可选，缺省值见表）：
-
-<ApiParams
-  label="选项"
-  :rows="[
-    { name: 'workspace', type: 'boolean', description: '启用实例文档持久化' },
-    { name: 'templates', type: 'boolean', description: '启用 SaaS 模板库（经 createSaasTemplateProvider 接入）' },
-    { name: 'exports', type: 'boolean', description: '启用导出命令（导出作业轮询）' },
-    { name: 'preferences', type: 'boolean', description: '启用偏好持久化' },
-    { name: 'logout', type: 'boolean', description: '注册退出登录命令，缺省关闭' },
-    { name: 'saveDelayMs', type: 'number', description: '自动保存防抖延迟（ms），缺省 800' },
-    { name: 'initialSnapshot', type: 'PrintDocument', description: '实例初始文档快照；传入后跳过远端初始化，以其为基线' },
-    { name: 'initialRevision', type: 'number', description: '实例初始版本号，缺省 0' },
-  ]"
-/>
-
-安装 `@printstack/saas` 和兼容版本的 `@printstack/print-studio`。宿主负责登录、认证凭据与未授权处理；`prepare()` 默认不检查会话，设置 `authenticate: true` 可调用服务端会话接口。可通过 `headers`、`credentials`、`fetcher`、`api` 和 `hooks` 自定义认证及传输。
-
-`createSaasTemplateProvider` 供模板库来源使用；`SaasHttpError` 为 HTTP 失败异常类型。渲染管线依赖浏览器环境 API，不支持 Node SSR。

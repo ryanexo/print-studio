@@ -1,16 +1,13 @@
-import type { HandlerContext, ServiceLimits } from '@printstack/protocol/server'
+import type { HandlerContext, ServiceLimits } from '@printstack/protocol'
 
 import {
   decodeCredential,
   parsePrintRequest,
   PRINT_CLIENT_PATH,
-} from '@printstack/print-client/contracts'
-import { registerPrintClient } from '@printstack/print-client/server'
-import { ProtocolError } from '@printstack/protocol'
-import {
-  createConnectionServer as bindWebSocket,
-  ProtocolServer,
-} from '@printstack/protocol/server'
+  registerPrintClient,
+} from '@printstack/bridge'
+import { ProtocolError, ProtocolServer } from '@printstack/protocol'
+import { createConnectionServer as bindWebSocket } from '@printstack/protocol/node'
 import stringify from 'fast-json-stable-stringify'
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
@@ -42,7 +39,7 @@ export async function createConnectionServer(options: {
   config: ConnectionConfig
   limits?: Partial<ServiceLimits>
   log?: (message: string) => void
-  /** 一次性配对码服务；提供后网页可用 `print-client.pair` 的 `code` 完成预校验。 */
+  /** 一次性配对码服务；提供后网页可用 `client.pair` 的 `code` 完成预校验。 */
   pairingCode?: {
     create(): PairingCodeInfo
     current(): null | PairingCodeInfo
@@ -108,7 +105,7 @@ export async function createConnectionServer(options: {
   }
 
   registerPrintClient(protocol, {
-    'print-client.cancel'({ id }, context) {
+    'client.cancel'({ id }, context) {
       try {
         const job = options.queue.cancel(owner(context), id)
         if (!job) {
@@ -122,17 +119,17 @@ export async function createConnectionServer(options: {
         throw error
       }
     },
-    'print-client.get'({ id }, context) {
+    'client.get'({ id }, context) {
       const job = options.queue.get(owner(context), id)
       if (!job) {
         throw new ProtocolError('JOB_NOT_FOUND')
       }
       return job
     },
-    'print-client.list'(params, context) {
+    'client.list'(params, context) {
       return options.queue.listJobs(owner(context), params)
     },
-    async 'print-client.pair'({ account, code }, { session, signal }) {
+    async 'client.pair'({ account, code }, { session, signal }) {
       if (session.principal) {
         throw new ProtocolError('ALREADY_AUTHENTICATED')
       }
@@ -164,7 +161,7 @@ export async function createConnectionServer(options: {
       const { token } = options.trust.add(origin, account)
       return { token }
     },
-    async 'print-client.printers'(_params, context) {
+    async 'client.printers'(_params, context) {
       requireTrust(context)
       const printers = await options.printerSettings.listPrinters()
       requireTrust(context)
@@ -172,7 +169,7 @@ export async function createConnectionServer(options: {
         return { ...printer, id: name }
       })
     },
-    async 'print-client.submit'(submission, context) {
+    async 'client.submit'(submission, context) {
       const jobOwner = owner(context)
       const { printerId, ...request } = submission
       const digest =

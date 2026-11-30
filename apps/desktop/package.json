@@ -7,11 +7,12 @@
   "author": "Print Studio contributors",
   "main": "dist/main.cjs",
   "scripts": {
-    "build": "vue-tsc --noEmit && node scripts/build.mjs",
-    "dev": "pnpm build && node scripts/dev.mjs",
-    "dist": "pnpm build && electron-builder",
-    "dist:portable": "pnpm build && electron-builder --win portable",
-    "smoke": "pnpm build && node scripts/smoke.mjs",
+    "build": "pnpm build:app && electron-builder",
+    "build:app": "vue-tsc --noEmit && node scripts/build.mjs",
+    "dev": "pnpm build:app && node scripts/dev.mjs",
+    "dist": "pnpm build",
+    "dist:portable": "pnpm build:app && electron-builder --win portable",
+    "smoke": "pnpm build:app && node scripts/smoke.mjs",
     "start": "electron .",
     "typecheck": "vue-tsc --noEmit"
   },
@@ -40,6 +41,10 @@
       ],
       "category": "public.app-category.productivity"
     },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    },
     "win": {
       "target": [
         "nsis"
@@ -47,7 +52,7 @@
     }
   },
   "dependencies": {
-    "@printstack/print-client": "workspace:*",
+    "@printstack/bridge": "workspace:*",
     "@printstack/print-studio": "workspace:*",
     "@printstack/protocol": "workspace:*",
     "@vueuse/core": "^15.1.0",

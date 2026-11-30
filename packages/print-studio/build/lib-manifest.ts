@@ -1,11 +1,11 @@
-const externalDependencies = {
-  pinia: '^4.1.0',
-  'tdesign-icons-vue-next': '^0.4.12',
-  vue: '^3.5.0',
-  'vue-i18n': '^11.4.18',
-}
+import workspace from '../package.json' with { type: 'json' }
 
-const externalPackages = Object.keys(externalDependencies)
+const externalPackages = [
+  'pinia',
+  'tdesign-icons-vue-next',
+  'vue',
+  'vue-i18n',
+] as const
 
 export function isLibExternal(id: string): boolean {
   return externalPackages.some((name) => {
@@ -13,42 +13,44 @@ export function isLibExternal(id: string): boolean {
   })
 }
 
-function createLibExport(importPath: string, typesPath: string) {
-  return Object.fromEntries([
-    ['types', typesPath],
-    ['import', importPath],
-  ])
+function releasePath(path: string): string {
+  if (!path.startsWith('./dist/')) {
+    throw new Error(`Expected an export inside dist: ${path}`)
+  }
+  return `./${path.slice('./dist/'.length)}`
 }
 
-export function createLibManifest(version: string) {
+export function createLibManifest() {
+  const entry = workspace.exports['.']
   return {
     dependencies: {
-      '@vueuse/core': '^15.0.0',
-      ...externalDependencies,
-      'pdf-lib': '^1.17.1',
-      tailwindcss: '^4.3.5',
-      'tdesign-vue-next': '^1.20.11',
+      ...Object.fromEntries(
+        (
+          [
+            '@vueuse/core',
+            'pdf-lib',
+            'tdesign-vue-next',
+            ...externalPackages,
+          ] as const
+        ).map((name) => [name, workspace.dependencies[name]]),
+      ),
+      tailwindcss: workspace.devDependencies.tailwindcss,
     },
     description:
       'Print Studio —— Web 打印，从此简单。轻量级 Web 打印解决方案：可视化设计模板、绑定业务数据，即可预览、打印并导出 HTML / PDF。',
-    exports: {
-      '.': createLibExport('./index.js', './index.d.ts'),
-      './core': createLibExport('./core.js', './core/index.d.ts'),
-      './design-system.css': './styles/design-system.css',
-      './designer': createLibExport('./designer.js', './designer.d.ts'),
-      './hiprint': createLibExport(
-        './hiprint.js',
-        './converters/hiprint/index.d.ts',
-      ),
-      './printer': createLibExport('./printer.js', './printer.d.ts'),
-      './runtime': createLibExport(
-        './runtime.js',
-        './runtime/print-renderer.d.ts',
-      ),
-      './theme.css': './styles/theme.css',
-      './ui': createLibExport('./ui.js', './ui.d.ts'),
-      './vue': createLibExport('./vue.js', './vue.d.ts'),
-    },
+    exports: Object.fromEntries(
+      Object.entries(workspace.exports).map(([name, target]) => [
+        name,
+        typeof target === 'string'
+          ? releasePath(target)
+          : Object.fromEntries(
+              Object.entries(target).map(([condition, path]) => [
+                condition,
+                releasePath(path),
+              ]),
+            ),
+      ]),
+    ),
     files: ['**/*'],
     keywords: [
       'print',
@@ -60,12 +62,12 @@ export function createLibManifest(version: string) {
       'pdf',
       'pdf-export',
     ],
-    main: './index.js',
-    module: './index.js',
-    name: '@printstack/print-studio',
+    main: releasePath(entry.import),
+    module: releasePath(entry.import),
+    name: workspace.name,
     sideEffects: false,
-    type: 'module',
-    types: './index.d.ts',
-    version,
+    type: workspace.type,
+    types: releasePath(entry.types),
+    version: workspace.version,
   }
 }
