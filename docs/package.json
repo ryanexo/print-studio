@@ -3,23 +3,25 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "pnpm typecheck && pnpm playground && pnpm designer && vitepress build .",
-    "dev": "pnpm typecheck && pnpm playground && pnpm designer && vitepress dev .",
+    "build": "pnpm typecheck && vitepress build . && pnpm playground && pnpm designer",
+    "dev": "pnpm typecheck && pnpm playground:dev && pnpm designer:dev && vitepress dev .",
     "typecheck": "vue-tsc --noEmit",
     "playground": "vite build --config playground/vite.config.mts && vite build --config playground/vendor.vite.config.mts",
+    "playground:dev": "vite build --mode development --config playground/vite.config.mts && vite build --mode development --config playground/vendor.vite.config.mts",
     "designer": "vite build --config designer/vite.config.mts",
+    "designer:dev": "vite build --mode development --config designer/vite.config.mts",
     "preview": "vitepress preview ."
   },
   "dependencies": {
+    "@printstack/print-studio": "workspace:*",
     "monaco-editor": "^0.52.2",
-    "vue": "^3.5.45",
-    "@printstack/print-studio": "workspace:*"
+    "vue": "^3.5.46"
   },
   "devDependencies": {
-    "@types/node": "^24.19.2",
+    "@types/node": "^24.19.4",
     "@vitejs/plugin-vue": "^6.0.11",
     "typescript": "~5.9.3",
-    "vite": "^8.3.8",
+    "vite": "^8.4.0",
     "vitepress": "^1.6.4",
     "vue-tsc": "^3.3.14"
   }

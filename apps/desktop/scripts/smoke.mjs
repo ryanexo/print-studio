@@ -1,6 +1,13 @@
 import { createPrintClient } from '@printstack/print-client'
 import { execFile } from 'node:child_process'
-import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import {
+  lstat,
+  mkdtemp,
+  readdir,
+  readFile,
+  rm,
+  writeFile,
+} from 'node:fs/promises'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -302,8 +309,7 @@ function launchClient(data) {
       args: [profile],
       executablePath: join(
         import.meta.dirname,
-        '..',
-        'release',
+        '../../../dist/desktop-release',
         'win-unpacked',
         'Print Studio.exe',
       ),
@@ -1158,8 +1164,6 @@ try {
   ) {
     throw new Error('Warning policy select exceeds its compact width')
   }
-  await policySelect.click()
-  await window.getByText('记录警告并继续打印', { exact: true }).click()
   await window.waitForFunction(
     async () =>
       (await window.desktop.getPrintPreferences()).warningPolicy === 'allow',
@@ -1203,7 +1207,14 @@ try {
   if (!rejectsDirectoryActions)
     throw new Error('Host allowed directory operation with logs disabled')
   const retention = window.getByRole('radiogroup', { name: '日志保留时间' })
-  const customDays = window.getByRole('textbox', { name: '自定义保留天数' })
+  const customDays = window
+    .getByRole('textbox', { name: '自定义保留天数' })
+    .first()
+  for (const option of await retention.getByRole('radio').all()) {
+    if (!(await option.isDisabled()))
+      throw new Error('Log retention can be changed while logging is disabled')
+  }
+  await logging.click()
   await retention.getByText('30 天', { exact: true }).click()
   await window.waitForFunction(
     async () =>
@@ -1220,7 +1231,7 @@ try {
     await customDays.blur()
     await window.waitForFunction(async (expected) => {
       const { logging } = await window.desktop.getGeneralPreferences()
-      return !logging.enabled && logging.retentionDays === expected
+      return logging.enabled && logging.retentionDays === expected
     }, days)
     if (preset !== null) {
       await customDays.waitFor({ state: 'hidden' })
@@ -1229,7 +1240,11 @@ try {
       }
     }
   }
-  for (const invalid of ['', '0', '12.5', '3651']) {
+  await customDays.fill('a1-2x')
+  if ((await customDays.inputValue()) !== '12') {
+    throw new Error('Log retention accepted nonnumeric input')
+  }
+  for (const invalid of ['', '0', '3651']) {
     await customDays.fill(invalid)
     await customDays.blur()
     if ((await customDays.inputValue()) !== '12') {
@@ -1244,7 +1259,6 @@ try {
   }
   await retention.getByText('7 天', { exact: true }).click()
   await customDays.waitFor({ state: 'hidden' })
-  await logging.click()
   await window.waitForFunction(
     async () => (await window.desktop.getGeneralPreferences()).logging.enabled,
   )
@@ -1545,9 +1559,14 @@ try {
       --dark-text-on-primary: #f2f5fc;
     }`,
   })
-  const traySwitch = await window
-    .getByRole('switch', { exact: true, name: '显示系统托盘图标' })
-    .elementHandle()
+  const trayControl = window.getByRole('switch', {
+    exact: true,
+    name: '显示系统托盘图标',
+  })
+  if (await trayControl.isChecked()) {
+    await trayControl.click()
+  }
+  const traySwitch = await trayControl.elementHandle()
   const themeGroup = await themes.elementHandle()
   await window.mouse.move(0, 0)
   await window.waitForFunction(
@@ -2802,8 +2821,7 @@ try {
   const renderPath = packaged
     ? join(
         import.meta.dirname,
-        '..',
-        'release',
+        '../../../dist/desktop-release',
         'win-unpacked',
         'resources',
         'app.asar',
@@ -2834,15 +2852,21 @@ try {
   if (errors.length > 0 || !rendered.content.includes('data-print-page')) {
     throw new Error(`Desktop smoke test failed: ${JSON.stringify(errors)}`)
   }
-  // 托盘关闭只隐藏窗口，保持监听服务运行。
   await desktopMenu.getByRole('button', { exact: true, name: '设置' }).click()
-  await window
-    .getByRole('switch', { exact: true, name: '显示系统托盘图标' })
-    .click()
+  if (!(await trayControl.isChecked())) {
+    await trayControl.click()
+  }
   await window.waitForFunction(
     async () => (await window.desktop.getGeneralPreferences()).trayEnabled,
   )
   await window.getByRole('button', { exact: true, name: '关闭窗口' }).click()
+  await window.getByRole('button', { exact: true, name: '隐藏到托盘' }).click()
+  await window.waitForFunction(
+    async () =>
+      !(await window.interaction.window.getAll()).some(
+        ({ id, visible }) => id === 'main' && visible,
+      ),
+  )
   if (
     await app.evaluate(
       ({ BrowserWindow }, id) => BrowserWindow.fromId(id)?.isVisible(),
@@ -2872,6 +2896,10 @@ try {
     )
   }
   const restarted = await launchClient(data)
+  let restartedClosed = false
+  restarted.on('close', () => {
+    restartedClosed = true
+  })
   try {
     const restoredWindow = await restarted.firstWindow()
     await restoredWindow.waitForFunction(
@@ -2884,8 +2912,61 @@ try {
     ) {
       throw new Error('Tray preference did not persist across restart')
     }
+    await restoredWindow
+      .getByRole('navigation', { name: '主菜单' })
+      .getByRole('button', { exact: true, name: '设置' })
+      .click()
+    await restoredWindow
+      .getByRole('button', { exact: true, name: '清理任务历史' })
+      .click()
+    const historyDialog = restoredWindow.getByRole('dialog', {
+      name: '清理任务历史',
+    })
+    await historyDialog.getByLabel('时间范围').click()
+    await restoredWindow.getByText('全部时间', { exact: true }).click()
+    await historyDialog
+      .getByRole('button', { exact: true, name: '清理' })
+      .click()
+    await restoredWindow.waitForFunction(
+      async () => (await window.desktop.listJobs()).length === 0,
+    )
+    await restoredWindow
+      .getByRole('button', { exact: true, name: '重置所有数据' })
+      .click()
+    const reset = restoredWindow.getByRole('dialog', { name: '重置所有数据' })
+    const confirm = reset.getByRole('button', {
+      exact: true,
+      name: '重置所有数据',
+    })
+    if (
+      !(await confirm.isDisabled()) ||
+      (await reset
+        .getByRole('checkbox', { name: '重置后重新启动' })
+        .isChecked())
+    ) {
+      throw new Error(
+        'Reset must require typed confirmation and default to exiting',
+      )
+    }
+    await reset.getByRole('textbox').fill('重置所有数据')
+    await Promise.all([restarted.waitForEvent('close'), confirm.click()])
+    for (const name of [
+      'settings.sqlite',
+      'trust.sqlite',
+      'print-jobs.sqlite',
+      'artifacts',
+      'connection.json',
+      'logs',
+    ]) {
+      const remaining = await lstat(join(data, name)).catch((error) => {
+        if (error.code !== 'ENOENT') throw error
+      })
+      if (remaining) throw new Error(`Reset left behind ${name}`)
+    }
   } finally {
-    await restarted.close()
+    if (!restartedClosed) {
+      await restarted.close()
+    }
   }
   console.log(
     JSON.stringify({

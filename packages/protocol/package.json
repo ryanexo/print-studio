@@ -3,7 +3,8 @@
   "version": "0.1.0",
   "type": "module",
   "files": [
-    "dist"
+    "dist",
+    "docs"
   ],
   "exports": {
     ".": "./dist/index.js",
@@ -13,14 +14,14 @@
     "./print": "./dist/print.js"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.json && node ../../scripts/rewrite-package-aliases.mjs dist",
+    "build": "tsc -p tsconfig.json && node ../../scripts/rewrite-package-aliases.mjs dist && node ../../scripts/stage-build.mjs protocol --publishable",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
-    "ws": "^8.23.0"
+    "ws": "^8.23.1"
   },
   "devDependencies": {
-    "@types/node": "^24.19.2",
+    "@types/node": "^24.19.4",
     "@types/ws": "^8.18.2",
     "typescript": "~5.9.3"
   }

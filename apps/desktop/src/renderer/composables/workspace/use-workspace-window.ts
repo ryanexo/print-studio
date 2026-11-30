@@ -1,27 +1,56 @@
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 
 import type { WindowAction } from '@/shared/contracts'
-import type { InteractionWindowApi } from '@/shared/interaction'
+import type {
+  InteractionDialogApi,
+  InteractionWindowApi,
+} from '@/shared/interaction'
 
 import type { WorkspaceFeedback } from './interaction'
 
 /** 同步原生窗口状态，并在卸载时释放窗口事件。 */
 export function useWorkspaceWindow(options: {
   cancelDialogs: () => void
-  closeWindow: () => Promise<void>
+  dialog: Pick<InteractionDialogApi, 'open'>
   run: WorkspaceFeedback['run']
   window: Pick<
     InteractionWindowApi,
     'action' | 'getShellState' | 'onCloseRequested' | 'onHidden' | 'onState'
   >
 }) {
-  const { cancelDialogs, closeWindow, run, window } = options
+  const { cancelDialogs, dialog, run, window } = options
   const maximized = ref(false)
   const shell = ref({ developer: false, version: '' })
   let offWindowState: (() => void) | undefined
   let windowStateVersion = 0
   let disposed = false
-  const offCloseRequested = window.onCloseRequested(() => void run(closeWindow))
+  let confirmingClose = false
+
+  /** 同一时间只打开一个关闭确认对话框。 */
+  async function confirmClose(canHide: boolean): Promise<void> {
+    if (confirmingClose) {
+      return
+    }
+    confirmingClose = true
+    try {
+      const result = await dialog.open({
+        canHide,
+        id: crypto.randomUUID(),
+        kind: 'close-workspace',
+      })
+      if (!disposed && result === true) {
+        await window.action('confirm-close')
+      } else if (!disposed && canHide && result === 'hide') {
+        await window.action('hide-to-tray')
+      }
+    } finally {
+      confirmingClose = false
+    }
+  }
+
+  const offCloseRequested = window.onCloseRequested(
+    (canHide) => void run(() => confirmClose(canHide)),
+  )
   const offHidden = window.onHidden(cancelDialogs)
 
   onMounted(() => {

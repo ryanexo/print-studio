@@ -47,9 +47,9 @@ export function designerWebAliases(sourceMode: boolean) {
       ),
     },
     {
-      find: '/dist/lib',
+      find: '/dist/print-studio',
       replacement: fileURLToPath(
-        new URL('../../packages/print-studio/dist', import.meta.url),
+        new URL('../../dist/print-studio', import.meta.url),
       ),
     },
   ]

@@ -118,6 +118,8 @@ export function createJobQueue<Prepared extends PreparedPrint>(
   store: JobStore,
   executor: PrintExecutor<Prepared>,
   options: {
+    /** 已结束任务的历史保留时长，由运行时提供当前设置。 */
+    historyTtlMs?: () => number
     limits?: Partial<PrintLimits>
     onChange?: (owner: string) => void
     onError?: (error: unknown) => void
@@ -629,8 +631,39 @@ export function createJobQueue<Prepared extends PreparedPrint>(
       .slice(0, count)
   }
 
+  /** 删除指定结束时段内的终态记录，不影响等待或执行中的任务。 */
+  function clearHistory(from: number, to: number): number {
+    let count = 0
+    const owners = new Set<string>()
+    try {
+      for (let index = jobs.length - 1; index >= 0; index--) {
+        const stored = jobs[index]
+        if (
+          stored &&
+          isTerminalStatus(stored.job.status) &&
+          stored.job.updatedAt >= from &&
+          stored.job.updatedAt <= to
+        ) {
+          store.remove(stored.job.id)
+          jobs.splice(index, 1)
+          owners.add(stored.owner)
+          count++
+        }
+      }
+    } finally {
+      for (const owner of owners) {
+        publishChange(owner)
+      }
+    }
+    return count
+  }
+
   /** 淘汰超出保留上限的终态记录，并剥离剩余记录的过期内容。 */
   function enforceRetention(now: number): void {
+    const historyTtlMs = options.historyTtlMs?.()
+    if (historyTtlMs !== undefined) {
+      clearHistory(-Infinity, now - historyTtlMs)
+    }
     const terminalCount = jobs.filter((stored) =>
       isTerminalStatus(stored.job.status),
     ).length
@@ -648,12 +681,14 @@ export function createJobQueue<Prepared extends PreparedPrint>(
       return
     }
     let nextExpiry = Infinity
+    const historyTtlMs = options.historyTtlMs?.()
     for (const stored of jobs) {
-      if (stored.hasContent && isTerminalStatus(stored.job.status)) {
-        nextExpiry = Math.min(
-          nextExpiry,
-          stored.job.updatedAt + retention.terminalTtlMs,
+      if (isTerminalStatus(stored.job.status)) {
+        const ttl = Math.min(
+          historyTtlMs ?? Infinity,
+          stored.hasContent ? retention.terminalTtlMs : Infinity,
         )
+        nextExpiry = Math.min(nextExpiry, stored.job.updatedAt + ttl)
       }
     }
     const delay = retry ? RETENTION_RETRY_MS : nextExpiry - Date.now()
@@ -668,6 +703,9 @@ export function createJobQueue<Prepared extends PreparedPrint>(
 
   /** 执行保留策略；存储暂时不可用时记录异常并稍后重试。 */
   function maintainRetention(): void {
+    if (stopped) {
+      return
+    }
     try {
       enforceRetention(Date.now())
     } catch (error) {
@@ -1157,17 +1195,22 @@ export function createJobQueue<Prepared extends PreparedPrint>(
   return {
     actDesktop,
     cancel,
+    clearHistory,
     editDesktop,
     get,
     getDesktopArtifact,
     getDesktopDetail,
     getSubmission,
+    /** 判断是否仍有等待或执行中的任务。 */
+    hasUnfinishedJobs: () =>
+      jobs.some(({ job }) => !isTerminalStatus(job.status)),
     get limits() {
       return { ...limits }
     },
     list,
     listDesktop,
     listJobs,
+    maintainRetention,
     remove,
     reorderDesktop,
     reprint,

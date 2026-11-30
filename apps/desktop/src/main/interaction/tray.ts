@@ -1,26 +1,11 @@
 import { Menu, nativeImage, Tray } from 'electron'
 
-const printerIcon = [
-  '................',
-  '....########....',
-  '....#......#....',
-  '....#......#....',
-  '..############..',
-  '.##############.',
-  '.###########.##.',
-  '.##############.',
-  '.###........###.',
-  '.###.######.###.',
-  '..##........##..',
-  '....#......#....',
-  '....#.####.#....',
-  '....########....',
-  '................',
-  '................',
-]
-
 /** 管理系统托盘入口；启用失败不改变当前托盘状态。 */
-export function createDesktopTray(options: { focus(): void; quit(): void }) {
+export function createDesktopTray(options: {
+  focus(): void
+  iconPath: string
+  quit(): void
+}) {
   let tray: Tray | undefined
 
   /** 创建或释放托盘图标。 */
@@ -29,14 +14,7 @@ export function createDesktopTray(options: { focus(): void; quit(): void }) {
       tray?.destroy()
       tray = undefined
     } else if (!tray) {
-      const bitmap = Buffer.from(
-        printerIcon.flatMap((row) =>
-          [...row].flatMap((pixel) =>
-            pixel === '#' ? [211, 118, 37, 255] : [0, 0, 0, 0],
-          ),
-        ),
-      )
-      const icon = nativeImage.createFromBitmap(bitmap, {
+      const icon = nativeImage.createFromPath(options.iconPath).resize({
         height: 16,
         width: 16,
       })

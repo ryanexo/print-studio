@@ -1,10 +1,11 @@
-import { cp, rm } from 'node:fs/promises'
+import { cp } from 'node:fs/promises'
+import { fileURLToPath } from 'node:url'
 
-const release = new URL('../../../dist/lib/', import.meta.url)
-await rm(release, { force: true, recursive: true })
+import { stageBuild } from '../../../scripts/stage-build.mjs'
+
 await cp(
   new URL('../src/styles/', import.meta.url),
   new URL('../dist/styles/', import.meta.url),
   { recursive: true },
 )
-await cp(new URL('../dist/', import.meta.url), release, { recursive: true })
+await stageBuild(fileURLToPath(new URL('../', import.meta.url)), 'print-studio')

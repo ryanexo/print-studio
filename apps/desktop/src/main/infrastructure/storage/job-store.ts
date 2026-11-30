@@ -37,6 +37,7 @@ import type { JobDatabase, SnapshotKind } from './job-database'
 
 import { isTerminalJobStatus } from '../../core/job-model'
 import { artifactPaths, createArtifactStore } from './artifact-store'
+import { storageNames } from './data-layout'
 import {
   createJobDatabase,
   jobEvents,
@@ -82,7 +83,7 @@ export function openJobStore(
   options: JobStoreOptions = {},
 ): JobStore {
   const artifacts = createArtifactStore(
-    options.artifactRoot ?? join(dirname(path), 'artifacts'),
+    options.artifactRoot ?? join(dirname(path), storageNames.artifacts),
   )
   const inlineBytes = options.inlineSnapshotBytes ?? INLINE_SNAPSHOT_BYTES
   const onError = options.onError ?? console.error

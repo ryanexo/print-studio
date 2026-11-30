@@ -5,12 +5,9 @@ import { ref, watch } from 'vue'
 import { vInputAttributes } from '@/renderer/components/control-accessibility'
 import { trans } from '@/renderer/locales/runtime'
 import { useInteraction } from '@/renderer/services/interaction'
-import {
-  isLogRetentionDays,
-  MAX_LOG_RETENTION_DAYS,
-} from '@/shared/preferences'
+import { isRetentionDays, MAX_RETENTION_DAYS } from '@/shared/preferences'
 
-/** 选择预设或在自定义输入失焦时提交日志保留天数。 */
+/** 选择预设或在自定义输入失焦时提交保留天数。 */
 const props = defineProps<{
   days: number
   descriptionIds?: string
@@ -36,7 +33,7 @@ function reflectDays(days: number): void {
 watch(
   [() => props.days, () => props.disabled],
   ([days, disabled]) => {
-    if (!disabled) {
+    if (!disabled || !customDays.value) {
       reflectDays(days)
     }
   },
@@ -50,6 +47,15 @@ function commitDays(days: number): void {
     return
   }
   emit('save', days)
+}
+
+/** 过滤键入或粘贴的非数字字符，同时同步原生输入框。 */
+function updateCustom(value: number | string, context?: { e?: Event }): void {
+  const digits = String(value).replace(/\D/g, '')
+  if (context?.e?.target instanceof HTMLInputElement) {
+    context.e.target.value = digits
+  }
+  customDays.value = digits
 }
 
 /** 选择预设时立即提交，选择自定义时展开输入框。 */
@@ -74,11 +80,11 @@ async function commitCustom(): Promise<void> {
   }
   const text = customDays.value.trim()
   const days = Number(text)
-  if (!/^\d+$/.test(text) || !isLogRetentionDays(days)) {
+  if (!isRetentionDays(days)) {
     customDays.value = String(props.days)
     await message.error(
       trans('client.configuration.invalidLogRetention', {
-        max: String(MAX_LOG_RETENTION_DAYS),
+        max: String(MAX_RETENTION_DAYS),
       }),
     )
     return
@@ -111,18 +117,20 @@ async function commitCustom(): Promise<void> {
     </t-radio-group>
     <t-input
       v-if="preset === 'custom'"
-      v-model="customDays"
       v-input-attributes="{
         'aria-describedby': descriptionIds,
         'aria-label': trans('client.configuration.logDays'),
         inputmode: 'numeric',
       }"
+      :value="customDays"
       class="w-28! max-w-full"
       :disabled="disabled"
       align="right"
       autocomplete="off"
       :spell-check="false"
       @blur="commitCustom"
+      @change="updateCustom"
+      @enter="commitCustom"
     >
       <template #suffix>
         {{ trans('client.configuration.daysUnit') }}

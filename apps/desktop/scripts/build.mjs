@@ -1,10 +1,17 @@
 import vue from '@vitejs/plugin-vue'
-import { rm } from 'node:fs/promises'
+import { copyFile, rm } from 'node:fs/promises'
 import { isBuiltin } from 'node:module'
+import { fileURLToPath } from 'node:url'
 import { build } from 'vite'
+
+import { stageBuild } from '../../../scripts/stage-build.mjs'
 
 await rm(new URL('../dist', import.meta.url), { force: true, recursive: true })
 await build()
+await copyFile(
+  new URL('../assets/icon.png', import.meta.url),
+  new URL('../dist/icon.png', import.meta.url),
+)
 for (const [name, entry] of [
   ['main', 'src/main/main.ts'],
   ['preload', 'src/preload/index.ts'],
@@ -32,3 +39,4 @@ for (const [name, entry] of [
     resolve: { conditions: ['node', 'production'], tsconfigPaths: true },
   })
 }
+await stageBuild(fileURLToPath(new URL('../', import.meta.url)), 'desktop')

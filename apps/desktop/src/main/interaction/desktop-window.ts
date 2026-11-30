@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url'
 
 import type { DesktopShellState, WindowAction } from '@/shared/contracts'
 import type { DesktopIpcEvents } from '@/shared/ipc'
+import type { CloseBehavior } from '@/shared/preferences'
 
 import type { createWindowManager } from './window-manager'
 
@@ -17,6 +18,7 @@ export function createDesktopWindow(
   onClosed: () => void,
   windows: ReturnType<typeof createWindowManager>,
   shouldHideOnClose: () => boolean,
+  closeBehavior: () => CloseBehavior = () => 'ask',
 ) {
   let mainWindow: BrowserWindow | undefined
   let developerToolsWindow: BrowserWindow | undefined
@@ -109,6 +111,12 @@ export function createDesktopWindow(
       case 'devtools':
         if (shellState().developer) {
           openDeveloperTools(window)
+        }
+        break
+      case 'hide-to-tray':
+        if (shouldHideOnClose()) {
+          developerToolsWindow?.hide()
+          window.hide()
         }
         break
       case 'maximize':
@@ -214,15 +222,21 @@ export function createDesktopWindow(
       ) {
         return
       }
+      const canHide = !quitRequested && shouldHideOnClose()
+      if (quitRequested || (closeBehavior() === 'direct' && !canHide)) {
+        closeConfirmed = true
+        developerToolsWindow?.close()
+        return
+      }
       event.preventDefault()
       developerToolsWindow?.hide()
-      if (!quitRequested && shouldHideOnClose()) {
+      if (closeBehavior() === 'direct') {
         window.hide()
         return
       }
       window.show()
       window.focus()
-      window.webContents.send('window:close-requested')
+      window.webContents.send('window:close-requested', canHide)
     })
     window.on('closed', () => {
       mainWindow = undefined

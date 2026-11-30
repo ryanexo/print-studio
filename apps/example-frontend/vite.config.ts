@@ -16,6 +16,7 @@ export default defineConfig({
   base: '/example/',
   build: {
     emptyOutDir: true,
+    outDir: '../../dist/example',
   },
   plugins: [packageAliasPlugin(), tailwindcss(), vue()],
   resolve: { tsconfigPaths: true },

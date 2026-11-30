@@ -27,9 +27,9 @@ pnpm docs:build
 
 ## 示例容器与浏览器检查
 
-`docs:playground` 使用构建后的 `packages/print-studio/dist` 公共入口，将独立 Vue 应用生成到 `docs/public/playground/`，由文档站复制到输出目录。生成文件已忽略，不提交。`docs:dev` 和 `docs:build` 都先准备容器；修改示例源码后需重新执行 `pnpm docs:playground`。
+`docs:playground` 使用构建后的 `packages/print-studio/dist` 公共入口，将独立 Vue 应用生成到 `dist/docs/playground/`。`docs:build` 在生成文档站后构建该应用；`docs:dev` 则先生成到 `docs/public/playground/`。修改示例源码后，在开发模式下可执行 `pnpm --filter @printstack/docs playground:dev` 刷新。
 
-`docs:designer` 同样基于 `packages/print-studio/dist` 公共入口，把 `docs/designer/` 构建为全屏独立设计器页面 `docs/public/designer/`（挂载 `@printstack/print-studio/designer` 的 `attachDesigner`，文档持久化到 localStorage）。没有已保存文档时打开内置欢迎模板；已有保存内容时优先恢复。导航栏「设计器」入口指向 `/designer/index.html`；修改 `docs/designer/` 源码后需重新执行 `pnpm docs:designer`。
+`docs:designer` 同样基于 `packages/print-studio/dist` 公共入口，将全屏设计器生成到 `dist/docs/designer/`；`docs:dev` 使用 `docs/public/designer/`，可执行 `pnpm --filter @printstack/docs designer:dev` 刷新开发产物。导航栏「设计器」入口指向 `/designer/index.html`；它挂载 `attachDesigner`，优先恢复 localStorage 中的文档，无保存文档时打开内置欢迎模板。
 
 文档通过 `DemoFrame` / `PlaygroundEmbed` 组件引用容器，使用 `withBase` 适配站点子路径并附带 `embed=1` 隐藏容器自带头部；容器自己的资源使用相对路径。仅切换页面不把设计器样式引入文档主题，重置通过重建 iframe 释放旧运行环境。新增运行示例先登记到 `playground/example-registry.ts`（切换器与入口共用该清单），案例页位于 `playground/cases/`，复用 `playground/snippets/` 中的共享源码；案例 id 必须同步登记到 `playground/editor/editor-examples.ts` 的编辑模式示例（可运行代码与文档页「在 Playground 中编辑」、案例页「查看代码」均按同 id 解析）；`examples/snippets/` 中被 `<<<` 引用的教学源码保持自包含样式，通过 `playground/cases/` 下的案例页包装接入演练场。
 

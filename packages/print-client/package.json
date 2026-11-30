@@ -12,7 +12,7 @@
     "./studio": "./dist/studio.js"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.json",
+    "build": "tsc -p tsconfig.json && node ../../scripts/stage-build.mjs print-client",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {

@@ -7,6 +7,9 @@ import type {
   DesktopDialogResult,
 } from '@/shared/contracts'
 
+import { trans } from '../locales/runtime'
+import ClearJobHistoryDialog from './clear-job-history-dialog.vue'
+import ClientDialog from './client-dialog.vue'
 import JobReprintDialog from './job-reprint-dialog.vue'
 import ListenerDialog from './listener-dialog.vue'
 import NoticeDialog from './notice-dialog.vue'
@@ -14,6 +17,7 @@ import PairingApprovalDialog from './pairing-approval-dialog.vue'
 import PrinterSelectionDialog from './printer-selection-dialog.vue'
 import PromptDialog from './prompt-dialog.vue'
 import QuickPrintDialog from './quick-print-dialog.vue'
+import ResetDataDialog from './reset-data-dialog.vue'
 
 /** 渲染队列当前的工作区弹层，并返回用户操作结果。 */
 const props = defineProps<{
@@ -44,6 +48,47 @@ function complete(result: DesktopDialogResult): void {
     :title="request.title"
     @close="complete(null)"
     @confirm="complete(true)"
+  />
+  <client-dialog
+    v-else-if="request.kind === 'close-workspace'"
+    :title="trans('client.configuration.closeTitle')"
+    :cancel-label="trans('client.selection.cancel')"
+    :confirm-label="trans('client.configuration.closeExit')"
+    :actions="
+      request.canHide
+        ? [
+            {
+              id: 'tray',
+              text: trans('client.configuration.closeHide'),
+              theme: 'default',
+              variant: 'outline',
+            },
+          ]
+        : []
+    "
+    @action="complete('hide')"
+    @cancel="complete(null)"
+    @confirm="complete(true)"
+  >
+    <p>
+      {{
+        trans(
+          request.canHide
+            ? 'client.configuration.closeWithTrayHint'
+            : 'client.configuration.closeExitHint',
+        )
+      }}
+    </p>
+  </client-dialog>
+  <clear-job-history-dialog
+    v-else-if="request.kind === 'clear-job-history'"
+    @cancel="complete(null)"
+    @confirm="complete"
+  />
+  <reset-data-dialog
+    v-else-if="request.kind === 'reset-data'"
+    @cancel="complete(null)"
+    @confirm="complete"
   />
   <job-reprint-dialog
     v-else-if="request.kind === 'job-reprint'"

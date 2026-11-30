@@ -8,23 +8,64 @@ export function isDesktopThemeMode(value: unknown): value is DesktopThemeMode {
 
 /** 工作区显示的常规偏好；不支持的系统自启能力返回 null。 */
 export interface GeneralPreferences {
+  closeBehavior: CloseBehavior
+  jobRetentionDays: number
   launchAtLogin: boolean | null
   logging: LoggingPreferences
   trayEnabled: boolean
 }
 
+/** 工作区关闭时直接处理或询问。 */
+export type CloseBehavior = 'ask' | 'direct'
+
+/** 工作区手动清理任务历史支持的时间范围。 */
+export const JOB_HISTORY_RANGES = [
+  'hour',
+  'day',
+  'week',
+  'month',
+  'all',
+] as const
+/** 用户选择的手动清理时段。 */
+export type JobHistoryRange = (typeof JOB_HISTORY_RANGES)[number]
+
+/** 验证弹层返回的清理范围。 */
+export function isJobHistoryRange(value: string): value is JobHistoryRange {
+  return JOB_HISTORY_RANGES.some((range) => range === value)
+}
+
+/** 重置所有数据时必须逐字输入的确认文案。 */
+export const RESET_CONFIRMATION = '重置所有数据'
+
+/** 工作区提交的重置确认与重新启动选项。 */
+export interface ResetDataRequest {
+  confirmation: string
+  restart: boolean
+}
+
+/** 一天的毫秒数，用于任务结束时间的滚动保留窗口。 */
+export const DAY_MS = 86_400_000
+
+/** 校验工作区关闭行为。 */
+export function isCloseBehavior(value: unknown): value is CloseBehavior {
+  return value === 'direct' || value === 'ask'
+}
+
+/** 默认保留最近 30 天已结束的任务。 */
+export const DEFAULT_JOB_RETENTION_DAYS = 30
+
 /** 默认保留最近七个本地日历日。 */
 export const DEFAULT_LOG_RETENTION_DAYS = 7
 /** 客户端允许配置的最长日志保留天数。 */
-export const MAX_LOG_RETENTION_DAYS = 3650
+export const MAX_RETENTION_DAYS = 3650
 
 /** 判断自定义保留天数是否在支持范围内。 */
-export function isLogRetentionDays(value: unknown): value is number {
+export function isRetentionDays(value: unknown): value is number {
   return (
     typeof value === 'number' &&
     Number.isInteger(value) &&
     value >= 1 &&
-    value <= MAX_LOG_RETENTION_DAYS
+    value <= MAX_RETENTION_DAYS
   )
 }
 
@@ -37,9 +78,10 @@ export interface LoggingPreferences {
 
 /** 常规偏好每次只提交一个独立变更。 */
 export type GeneralPreferenceChange =
+  | { kind: 'closeBehavior'; value: CloseBehavior }
+  | { kind: 'jobRetentionDays' | 'logRetentionDays'; value: number }
   | { kind: 'launchAtLogin' | 'loggingEnabled' | 'trayEnabled'; value: boolean }
   | { kind: 'logDirectory'; value: string }
-  | { kind: 'logRetentionDays'; value: number }
 
 /** 校验跨进程和持久化的日志配置结构。 */
 export function isLoggingPreferences(
@@ -53,7 +95,7 @@ export function isLoggingPreferences(
     'enabled' in value &&
     typeof value.enabled === 'boolean' &&
     'retentionDays' in value &&
-    isLogRetentionDays(value.retentionDays)
+    isRetentionDays(value.retentionDays)
   )
 }
 
@@ -82,7 +124,7 @@ export const DEFAULT_PRINT_PREFERENCES: Readonly<PrintPreferences> =
   Object.freeze({
     renderTimeoutMs: 60_000,
     submitTimeoutMs: 30_000,
-    warningPolicy: 'block',
+    warningPolicy: 'allow',
   })
 
 /** 判断输入是否为有效的毫秒超时。 */

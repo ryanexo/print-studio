@@ -85,7 +85,7 @@ export function createApplicationLifecycle(
   }
 
   /** 等待运行时释放，达到退出上限时强制结束进程。 */
-  async function stop(): Promise<void> {
+  async function stop(afterClose?: () => Promise<void>): Promise<void> {
     state = 'stopping'
     const timeout = setTimeout(() => {
       options.reportShutdownError(new Error('客户端退出清理超时'))
@@ -93,6 +93,9 @@ export function createApplicationLifecycle(
     }, options.quitTimeoutMs ?? 15_000)
     try {
       await runtime?.close()
+      if (state === 'stopping' && afterClose) {
+        await afterClose()
+      }
       if (state === 'stopping') {
         finish()
       }
@@ -128,6 +131,13 @@ export function createApplicationLifecycle(
   app.on('before-quit', beforeQuit)
 
   return {
+    /** 仅在运行时完全释放后执行重置；不再触发窗口关闭确认。 */
+    reset(afterClose: () => Promise<void>): void {
+      if (state !== 'running') {
+        throw new Error('客户端尚未就绪或已在退出')
+      }
+      void stop(afterClose)
+    },
     /** Electron 就绪后启动运行时，并在启动失败回滚后报告错误。 */
     async start(createRuntime: () => ApplicationRuntime): Promise<void> {
       try {

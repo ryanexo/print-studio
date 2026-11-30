@@ -1,5 +1,6 @@
 import type { ConnectionConfig } from '@/shared/contracts'
 import type {
+  CloseBehavior,
   DesktopThemeMode,
   LoggingPreferences,
   PrintPreferences,
@@ -8,6 +9,9 @@ import type {
 
 /** 桌面客户端保存的通用偏好。 */
 export interface StoredPreferences {
+  closeBehavior?: CloseBehavior
+  jobRetentionDays?: number
+  logDirectories?: string[]
   logging?: LoggingPreferences
   print?: PrintPreferences
   theme?: DesktopThemeMode

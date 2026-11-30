@@ -1,8 +1,10 @@
 import {
   DEFAULT_LOG_RETENTION_DAYS,
+  isCloseBehavior,
   isDesktopThemeMode,
   isLoggingPreferences,
   isPrintPreferences,
+  isRetentionDays,
 } from '@/shared/preferences'
 
 import type { StoredPreferences } from '../../core/settings'
@@ -14,6 +16,27 @@ export function parseStoredPreferences(value: unknown): StoredPreferences {
   }
   const record = value as Record<string, unknown>
   const stored: StoredPreferences = {}
+  if (record.closeBehavior !== undefined) {
+    if (!isCloseBehavior(record.closeBehavior)) {
+      throw new Error('Invalid desktop preferences')
+    }
+    stored.closeBehavior = record.closeBehavior
+  }
+  if (record.jobRetentionDays !== undefined) {
+    if (!isRetentionDays(record.jobRetentionDays)) {
+      throw new Error('Invalid desktop preferences')
+    }
+    stored.jobRetentionDays = record.jobRetentionDays
+  }
+  if (record.logDirectories !== undefined) {
+    if (
+      !Array.isArray(record.logDirectories) ||
+      !record.logDirectories.every((directory) => typeof directory === 'string')
+    ) {
+      throw new Error('Invalid desktop preferences')
+    }
+    stored.logDirectories = record.logDirectories
+  }
   if (record.theme !== undefined) {
     if (!isDesktopThemeMode(record.theme)) {
       throw new Error('Invalid desktop preferences')

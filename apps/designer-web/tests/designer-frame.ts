@@ -18,13 +18,13 @@ const options = {
 }
 const parameters = new URLSearchParams(location.search)
 const mode = parameters.get('mode')
-const entry = parameters.has('lib') ? '/dist/lib/' : '/@sdk/'
+const entry = parameters.has('release') ? '/dist/print-studio/' : '/@sdk/'
 let designer: { ready: Promise<void>; unmount(): void }
 
 if (mode === 'vue') {
   const { PrintDesigner }: typeof import('@printstack/print-studio/vue') =
     await import(
-      /* @vite-ignore */ `${entry}vue.${parameters.has('lib') ? 'js' : 'ts'}`
+      /* @vite-ignore */ `${entry}vue.${parameters.has('release') ? 'js' : 'ts'}`
     )
   let resolveReady: () => void
   const ready = new Promise<void>((resolve) => {
@@ -40,7 +40,7 @@ if (mode === 'vue') {
 } else {
   const { attachDesigner }: typeof import('@printstack/print-studio/designer') =
     await import(
-      /* @vite-ignore */ `${entry}designer.${parameters.has('lib') ? 'js' : 'ts'}`
+      /* @vite-ignore */ `${entry}designer.${parameters.has('release') ? 'js' : 'ts'}`
     )
   designer = attachDesigner(container, options)
 }

@@ -1,9 +1,10 @@
 import type {
+  CloseBehavior,
   GeneralPreferences,
   LoggingPreferences,
 } from '@/shared/preferences'
 
-import { isLogRetentionDays } from '@/shared/preferences'
+import { isCloseBehavior, isRetentionDays } from '@/shared/preferences'
 
 /** 应用常规偏好，并将持久化与系统状态保持一致。 */
 export function createGeneralPreferences(options: {
@@ -14,8 +15,13 @@ export function createGeneralPreferences(options: {
   }
   login: { current(): boolean | null; set(value: boolean): void }
   onError(message: string, error: unknown): void
+  onJobRetentionChanged(): void
   store: {
+    closeBehavior(): CloseBehavior
+    jobRetentionDays(): number
     logging(): LoggingPreferences | undefined
+    setCloseBehavior(value: CloseBehavior): void
+    setJobRetentionDays(value: number): void
     setLogging(value: LoggingPreferences): void
     setTrayEnabled(value: boolean): void
     trayEnabled(): boolean
@@ -38,6 +44,8 @@ export function createGeneralPreferences(options: {
   /** 读取当前生效的常规设置。 */
   function current(): GeneralPreferences {
     return {
+      closeBehavior: store.closeBehavior(),
+      jobRetentionDays: store.jobRetentionDays(),
       launchAtLogin: login.current(),
       logging: logging.settings(),
       trayEnabled: tray.enabled(),
@@ -74,8 +82,17 @@ export function createGeneralPreferences(options: {
         if (previous.enabled !== value) {
           updateLogging({ ...previous, enabled: value })
         }
-      } else if (kind === 'logRetentionDays' && isLogRetentionDays(value)) {
-        updateLogging({ ...logging.settings(), retentionDays: value })
+      } else if (kind === 'closeBehavior' && isCloseBehavior(value)) {
+        store.setCloseBehavior(value)
+      } else if (kind === 'jobRetentionDays' && isRetentionDays(value)) {
+        store.setJobRetentionDays(value)
+        options.onJobRetentionChanged()
+      } else if (kind === 'logRetentionDays' && isRetentionDays(value)) {
+        const previous = logging.settings()
+        if (!previous.enabled) {
+          throw new Error('请先开启日志记录')
+        }
+        updateLogging({ ...previous, retentionDays: value })
       } else if (kind === 'logDirectory' && typeof value === 'string') {
         const previous = logging.settings()
         if (!previous.enabled) {

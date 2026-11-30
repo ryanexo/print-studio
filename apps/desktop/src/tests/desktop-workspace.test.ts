@@ -129,12 +129,15 @@ let dispose: (() => void) | undefined
 
 async function createFixture(addressInUse = false) {
   const general = {
+    closeBehavior: 'ask' as const,
+    jobRetentionDays: 30,
     launchAtLogin: null,
     logging: { directory: 'logs', enabled: true, retentionDays: 7 },
     trayEnabled: false,
   }
   const desktop: DesktopApi = {
     actOnJob: vi.fn(async () => true),
+    clearJobHistory: vi.fn(async () => 0),
     clearLogs: vi.fn(async () => {}),
     completePairingApproval: vi.fn(async () => true),
     completePrinterSelection: vi.fn(async () => true),
@@ -189,6 +192,7 @@ async function createFixture(addressInUse = false) {
     removeJob: vi.fn(async () => true),
     reorderJob: vi.fn(async () => true),
     reprintJob: vi.fn(async () => queuedJob),
+    resetData: vi.fn(async () => 'started' as const),
     revokeTrust: vi.fn(async () => {}),
     selectLogDirectory: vi.fn(async () => null),
     selectTlsFile: vi.fn(async () => null),

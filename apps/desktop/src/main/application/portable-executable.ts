@@ -1,6 +1,6 @@
 import { win32 } from 'node:path'
 
-/** 识别 Windows 便携启动器的原始 exe 路径，用于持久化定位和开机自启。 */
+/** 识别 Windows 便携启动器的原始 exe 路径，用于迁移、重新启动和开机自启。 */
 export function resolvePortableExecutable(options: {
   executablePath?: string
   isPackaged: boolean

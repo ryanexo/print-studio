@@ -91,12 +91,12 @@ async function startPortable(executable, profile, temporary, port) {
   }
 }
 
-/** 验证数据库、任务产物目录和已保存的设置均位于启动器旁。 */
-async function checkPortableStorage(directory) {
+/** 验证数据库、任务产物及设置分配到各自的用户数据目录。 */
+async function checkPortableStorage(directory, theme) {
   for (const name of ['trust.sqlite', 'print-jobs.sqlite']) {
     assert(
       (await stat(join(directory, name))).isFile(),
-      `${name} 必须位于启动器旁`,
+      `${name} 必须位于用户数据目录`,
     )
   }
   assert((await stat(join(directory, 'artifacts'))).isDirectory())
@@ -110,7 +110,11 @@ async function checkPortableStorage(directory) {
     )
     const row = statement.get('preferences')
     assert(row, '未找到已保存的偏好')
-    assert.equal(JSON.parse(row.value).theme, 'dark', '未保留便携版主题设置')
+    assert.equal(
+      JSON.parse(row.value).theme,
+      theme,
+      '未使用该用户数据目录的主题设置',
+    )
   } finally {
     database.close()
   }
@@ -124,16 +128,20 @@ const project = join(import.meta.dirname, '..')
 const { build, version } = JSON.parse(
   await readFile(join(project, 'package.json'), 'utf8'),
 )
-const artifact = join(project, 'release', `${build.productName} ${version}.exe`)
+const artifact = join(
+  project,
+  build.directories.output,
+  `${build.productName} ${version}.exe`,
+)
 const directory = await mkdtemp(join(tmpdir(), 'print-studio-portable-'))
 try {
   const executable = join(directory, `${build.productName}.exe`)
   const temporary = join(directory, 'temp')
-  const port = await selectSmokePort()
   await mkdir(temporary)
   await copyFile(artifact, executable)
 
   for (const theme of ['dark', 'light']) {
+    const port = await selectSmokePort()
     const profile = join(directory, `profile-${theme}`)
     await prepareSmokeProfile(profile, port)
     await writeFile(
@@ -142,7 +150,7 @@ try {
     )
 
     await startPortable(executable, profile, temporary, port)
-    await checkPortableStorage(directory)
+    await checkPortableStorage(profile, theme)
   }
 } finally {
   await rm(directory, {
@@ -152,4 +160,4 @@ try {
     retryDelay: 500,
   })
 }
-console.log('便携版已在启动器旁建库，切换用户数据目录后仍保留设置')
+console.log('便携版已在各自的用户数据目录建库并读取对应设置')

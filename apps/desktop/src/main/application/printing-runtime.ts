@@ -1,5 +1,7 @@
 import { join } from 'node:path'
 
+import { DAY_MS } from '@/shared/preferences'
+
 import type { ElectronPreparedPrint } from '../infrastructure/executor/electron-executor'
 import type {
   ClientRuntimeOptions,
@@ -11,6 +13,7 @@ import type { ServiceContainer } from './service-container'
 
 import { createJobQueue } from '../core/queue'
 import { createElectronExecutor } from '../infrastructure/executor/electron-executor'
+import { storageNames } from '../infrastructure/storage/data-layout'
 import { openJobStore } from '../infrastructure/storage/job-store'
 import { openTrustStore } from '../infrastructure/storage/trust'
 import {
@@ -116,7 +119,7 @@ export function registerPrintingServices(
     'jobStore',
     ['diagnostics'],
     ({ diagnostics }) =>
-      openJobStore(join(storageDirectory, 'print-jobs.sqlite'), {
+      openJobStore(join(storageDirectory, storageNames.jobs), {
         onError(error) {
           diagnostics.record(`任务存储错误：${String(error)}`)
           console.error(error)
@@ -127,14 +130,15 @@ export function registerPrintingServices(
   services.register(
     'trust',
     [],
-    () => openTrustStore(join(storageDirectory, 'trust.sqlite')),
+    () => openTrustStore(join(storageDirectory, storageNames.trust)),
     (trust) => trust.close(),
   )
   services.register(
     'queue',
     ['diagnostics', 'executor', 'jobStore', 'preferences', 'printerSettings'],
-    ({ diagnostics, executor, jobStore, preferences, printerSettings }) =>
-      createJobQueue(jobStore, executor, {
+    ({ diagnostics, executor, jobStore, preferences, printerSettings }) => {
+      const queue = createJobQueue(jobStore, executor, {
+        historyTtlMs: () => preferences.jobRetentionDays() * DAY_MS,
         limits: options.limits?.print,
         onChange(owner) {
           events.emit('jobsChanged', owner)
@@ -146,8 +150,14 @@ export function registerPrintingServices(
         onSubmitted: printerSettings.recordSubmission,
         retention: options.retention,
         warningPolicy: () => preferences.printPreferences().warningPolicy,
-      }),
-    (queue) => queue.stop(),
+      })
+      events.on('jobRetentionChanged', queue.maintainRetention)
+      return queue
+    },
+    (queue) => {
+      events.off('jobRetentionChanged', queue.maintainRetention)
+      return queue.stop()
+    },
   )
   services.register(
     'connection',

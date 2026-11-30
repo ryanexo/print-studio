@@ -25,7 +25,7 @@ export function createClientRuntime(
   services.register('ipc', [], () => ipc)
   registerDesktopServices(services, environment, events)
   registerPrintingServices(services, environment, options, events)
-  registerWorkspace(services, startup.signal)
+  registerWorkspace(services, startup.signal, environment)
 
   return {
     /** 停止启动或运行中的服务；取消仍在加载的首屏。 */

@@ -1,9 +1,10 @@
 import { app, dialog } from 'electron'
-import { dirname } from 'node:path'
 
+import { migratePortableData } from '../infrastructure/storage/portable-data'
 import { getDevelopmentOrigin } from '../interaction/window-registry'
 import { createApplicationLifecycle } from './lifecycle'
 import { resolvePortableExecutable } from './portable-executable'
+import { resetClientProfile } from './reset-profile'
 import { createClientRuntime } from './runtime'
 
 /** 获取单实例锁并启动桌面客户端。 */
@@ -27,6 +28,7 @@ export function bootstrap(): void {
       isPackaged: app.isPackaged,
       platform: process.platform,
     })
+    migratePortableData(userData, portableExecutable)
 
     return createClientRuntime({
       developmentOrigin: getDevelopmentOrigin(
@@ -35,10 +37,18 @@ export function bootstrap(): void {
       ),
       portableExecutable,
       requestQuit: () => app.quit(),
+      requestReset({ clearLogs, restart }) {
+        lifecycle.reset(() =>
+          resetClientProfile({
+            clearLogs,
+            portableExecutable,
+            restart,
+            userData,
+          }),
+        )
+      },
       root: app.getAppPath(),
-      storageDirectory: portableExecutable
-        ? dirname(portableExecutable)
-        : userData,
+      storageDirectory: userData,
       userData,
       version: app.getVersion(),
     })

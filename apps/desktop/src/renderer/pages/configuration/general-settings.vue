@@ -16,12 +16,12 @@ import {
   vInputAttributes,
 } from '@/renderer/components/control-accessibility'
 import { trans } from '@/renderer/locales/runtime'
-import { isDesktopThemeMode } from '@/shared/preferences'
+import { isCloseBehavior, isDesktopThemeMode } from '@/shared/preferences'
 
 import type { useDesktopWorkspace } from '../../composables/use-desktop-workspace'
 
 import { useInteraction } from '../../services/interaction'
-import LogRetentionSetting from './log-retention-setting.vue'
+import RetentionSetting from './retention-setting.vue'
 
 /** 编辑桌面行为、主题及诊断日志。 */
 const props = defineProps<{
@@ -198,6 +198,31 @@ async function changeTheme(value: unknown): Promise<void> {
         />
       </settings-item>
       <settings-item
+        v-if="settings"
+        v-slot="{ labelId, descriptionIds }"
+        :label="trans('client.configuration.closeBehavior')"
+        :description="trans('client.configuration.closeBehaviorHint')"
+      >
+        <t-radio-group
+          :value="settings.closeBehavior"
+          :disabled="saving.has('closeBehavior')"
+          :aria-labelledby="labelId"
+          :aria-describedby="descriptionIds"
+          variant="default-filled"
+          @change="
+            isCloseBehavior($event) &&
+            apply({ kind: 'closeBehavior', value: $event })
+          "
+        >
+          <t-radio-button value="direct">
+            {{ trans('client.configuration.closeDirect') }}
+          </t-radio-button>
+          <t-radio-button value="ask">
+            {{ trans('client.configuration.closeAsk') }}
+          </t-radio-button>
+        </t-radio-group>
+      </settings-item>
+      <settings-item
         v-if="settings && settings.launchAtLogin !== null"
         v-slot="{ labelId, descriptionIds }"
         :label="trans('client.configuration.launchAtLogin')"
@@ -311,10 +336,14 @@ async function changeTheme(value: unknown): Promise<void> {
       :label="trans('client.configuration.logRetention')"
       :description="trans('client.configuration.logRetentionHint')"
     >
-      <log-retention-setting
+      <retention-setting
         :days="settings.logging.retentionDays"
         :description-ids="descriptionIds"
-        :disabled="saving.has('logRetentionDays')"
+        :disabled="
+          !settings.logging.enabled ||
+          saving.has('loggingEnabled') ||
+          saving.has('logRetentionDays')
+        "
         :label-id="labelId"
         @save="apply({ kind: 'logRetentionDays', value: $event })"
       />

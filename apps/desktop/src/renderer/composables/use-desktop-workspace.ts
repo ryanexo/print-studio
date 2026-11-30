@@ -1,8 +1,5 @@
 import type { DesktopApi } from '@/shared/contracts'
-import type {
-  InteractionDialogApi,
-  InteractionWindowApi,
-} from '@/shared/interaction'
+import type { InteractionDialogApi } from '@/shared/interaction'
 
 import type { WorkspaceMessages } from './workspace/interaction'
 
@@ -21,10 +18,9 @@ export function useDesktopWorkspace(
   interaction: {
     dialog: Pick<InteractionDialogApi, 'confirm' | 'dismiss' | 'open'>
     message: WorkspaceMessages
-    window: Pick<InteractionWindowApi, 'action'>
   },
 ) {
-  const { dialog, message, window } = interaction
+  const { dialog, message } = interaction
   const feedback = createWorkspaceFeedback(message)
   const printerState = useWorkspacePrinters(desktop, feedback)
   const { hasPrinter: _hasPrinter, ...printers } = printerState
@@ -68,8 +64,9 @@ export function useDesktopWorkspace(
     ...preferences,
     ...printers,
     ...printing,
-    closeWindow: () => window.action('confirm-close'),
+    clearJobHistory: desktop.clearJobHistory,
     error: feedback.error,
+    resetData: desktop.resetData,
     run: feedback.run,
   }
 }

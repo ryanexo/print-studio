@@ -65,6 +65,7 @@ export interface RuntimeEnvironment {
   /** Windows 便携启动器的原始 exe 路径。 */
   portableExecutable?: string
   requestQuit(): void
+  requestReset?(options: { clearLogs(): void; restart: boolean }): void
   root: string
   /** 设置库、信任库和任务存储所在目录。 */
   storageDirectory: string
@@ -74,6 +75,7 @@ export interface RuntimeEnvironment {
 
 /** 队列和工作区向运行时发布的领域事件。 */
 export type RuntimeEvents = EventEmitter<{
+  jobRetentionChanged: []
   jobsChanged: [owner: string]
   workspaceClosed: []
 }>

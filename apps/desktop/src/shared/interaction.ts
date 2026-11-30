@@ -53,7 +53,7 @@ export interface InteractionWindowApi {
   getAll(): Promise<WindowState[]>
   getShellState(): Promise<DesktopShellState>
   hide(id: string): Promise<void>
-  onCloseRequested(listener: () => void): () => void
+  onCloseRequested(listener: (canHide: boolean) => void): () => void
   onHidden(listener: () => void): () => void
   onMessage(listener: (message: WindowMessage) => void): () => void
   onState(listener: (maximized: boolean) => void): () => void

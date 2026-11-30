@@ -107,7 +107,7 @@ for (const mode of ['iframe', 'standalone'] as const) {
 }
 
 for (const mode of ['iframe', 'standalone'] as const) {
-  for (const entry of ['source', 'lib'] as const) {
+  for (const entry of ['source', 'release'] as const) {
     test(`applies dialog themes in ${mode} mode from ${entry}`, async ({
       page,
     }) => {
@@ -118,7 +118,9 @@ for (const mode of ['iframe', 'standalone'] as const) {
           }
           window.addEventListener('DOMContentLoaded', async () => {
             const path =
-              entry === 'source' ? '/@sdk/designer.ts' : '/dist/lib/designer.js'
+              entry === 'source'
+                ? '/@sdk/designer.ts'
+                : '/dist/print-studio/designer.js'
             const { attachDesigner } = await import(path)
             const container = document.querySelector<HTMLElement>('#preview')
             if (!container) {
@@ -171,7 +173,7 @@ test('keeps custom BEM prefixes and TDesign styles in concurrent views and previ
 }) => {
   await page.goto('/tests/standalone-print-preview.html')
   const result = await page.evaluate(async () => {
-    const { createDesigner } = await import('/dist/lib/index.js')
+    const { createDesigner } = await import('/dist/print-studio/index.js')
     const configurations = [
       { prefix: 'ps', viewPrefix: undefined },
       { prefix: 'ps2', viewPrefix: undefined },
@@ -1203,7 +1205,7 @@ test('commits canvas variable text through the shared history and event flow', a
   ).toBe(true)
 })
 
-for (const mode of ['imperative', 'vue', 'imperative-lib', 'vue-lib']) {
+for (const mode of ['imperative', 'vue', 'imperative-release', 'vue-release']) {
   test(`isolates tutorial completion, feedback, styles and host input (${mode})`, async ({
     page,
   }) => {
@@ -1215,9 +1217,9 @@ for (const mode of ['imperative', 'vue', 'imperative-lib', 'vue-lib']) {
         eventMessages.push(message.text())
       }
     })
-    const source = mode.endsWith('-lib') ? '&lib' : ''
+    const source = mode.endsWith('-release') ? '&release' : ''
     await page.goto(
-      `/tests/designer-frame.html?mode=${mode.replace('-lib', '')}${source}`,
+      `/tests/designer-frame.html?mode=${mode.replace('-release', '')}${source}`,
     )
     const frame = page.frameLocator('iframe[title="Print Studio"]')
     await expect(frame.locator('[data-designer-shell]')).toBeVisible()
@@ -1567,7 +1569,7 @@ test('standalone preview also works from the built library entry', async ({
 }) => {
   await page.goto('/tests/standalone-print-preview.html')
   const result = await page.evaluate(async () => {
-    const { createDesigner } = await import('/dist/lib/index.js')
+    const { createDesigner } = await import('/dist/print-studio/index.js')
     const studio = createDesigner({ storage: false })
     studio.document.create()
     studio.page.active.elements.clear()
@@ -1615,7 +1617,7 @@ test('shares global locale across concurrent designer frames and survives dispos
       createDesigner,
       registerLocaleMessages,
       setLocale,
-    } = await import('/dist/lib/index.js')
+    } = await import('/dist/print-studio/index.js')
     let finish: (messages: {
       elements: { penElement: { tool: string } }
     }) => void = () => {}
@@ -1679,9 +1681,9 @@ test('embeds and renders a saved pen template with only built library entries', 
   await page.goto('/tests/standalone-print-preview.html')
   const result = await page.evaluate(async () => {
     const { configureAppI18n, createDesigner, setLocale } =
-      await import('/dist/lib/index.js')
+      await import('/dist/print-studio/index.js')
     const { createPrinter, deserializeDocument } =
-      await import('/dist/lib/printer.js')
+      await import('/dist/print-studio/printer.js')
     document.documentElement.lang = 'fr'
     configureAppI18n({
       loaders: [
@@ -1830,7 +1832,7 @@ test('embeds and renders a saved pen template with only built library entries', 
   })
 })
 
-for (const entry of ['source', 'lib']) {
+for (const entry of ['source', 'release']) {
   test(`standalone preview preserves designer state, extensions and error reporting (${entry})`, async ({
     page,
   }) => {
@@ -1843,7 +1845,7 @@ for (const entry of ['source', 'lib']) {
     })
     page.on('pageerror', (error) => pageErrors.push(error.message))
     await page.goto(
-      `/tests/designer-frame.html${entry === 'lib' ? '?lib' : ''}`,
+      `/tests/designer-frame.html${entry === 'release' ? '?release' : ''}`,
     )
     const designer = page.frameLocator('#designer > iframe')
     await expect(designer.locator('[data-designer-shell]')).toBeVisible()

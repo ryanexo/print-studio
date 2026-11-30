@@ -55,6 +55,7 @@ function setup() {
     },
   } as DesktopIpcScope
   registerPrintingIpc(scope, {
+    data: { clearHistory: vi.fn() },
     printerSelection: { complete: vi.fn(), current: vi.fn(() => null) },
     printerSettings: {
       current: vi.fn(),

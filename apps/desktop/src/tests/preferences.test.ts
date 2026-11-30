@@ -73,7 +73,7 @@ describe('desktop preferences', () => {
     expect(preferences.printPreferences()).toEqual({
       renderTimeoutMs: 60000,
       submitTimeoutMs: 30000,
-      warningPolicy: 'block',
+      warningPolicy: 'allow',
     })
   })
 
@@ -89,7 +89,7 @@ describe('desktop preferences', () => {
     expect(preferences.printPreferences()).toEqual({
       renderTimeoutMs: 60000,
       submitTimeoutMs: 30000,
-      warningPolicy: 'block',
+      warningPolicy: 'allow',
     })
     preferences.set('dark')
     expect(
@@ -183,7 +183,12 @@ describe('general preferences', () => {
     const directory = mkdtempSync(join(tmpdir(), 'desktop-preferences-'))
     directories.push(directory)
     const store = openPreferences(directory)
-    const options = { onError: vi.fn(), publish: vi.fn(), store }
+    const options = {
+      onError: vi.fn(),
+      onJobRetentionChanged: vi.fn(),
+      publish: vi.fn(),
+      store,
+    }
     let atLogin = false
     let trayEnabled = false
     const login = {
@@ -209,9 +214,17 @@ describe('general preferences', () => {
     expect(
       general.set({ kind: 'launchAtLogin', value: true }).launchAtLogin,
     ).toBe(true)
-    expect(general.set({ kind: 'trayEnabled', value: true }).trayEnabled).toBe(
-      true,
+    expect(general.current()).toMatchObject({
+      closeBehavior: 'ask',
+      jobRetentionDays: 30,
+      trayEnabled: true,
+    })
+    expect(general.set({ kind: 'trayEnabled', value: false }).trayEnabled).toBe(
+      false,
     )
+    general.set({ kind: 'closeBehavior', value: 'direct' })
+    general.set({ kind: 'jobRetentionDays', value: 15 })
+    expect(options.onJobRetentionChanged).toHaveBeenCalledOnce()
     expect(() =>
       general.set({
         kind: 'logDirectory',
@@ -224,6 +237,9 @@ describe('general preferences', () => {
     general.set({ kind: 'logRetentionDays', value: 12 })
     logging.record('written')
     general.set({ kind: 'loggingEnabled', value: false })
+    expect(() => general.set({ kind: 'logRetentionDays', value: 7 })).toThrow(
+      '请先开启日志记录',
+    )
     expect(() =>
       general.set({ kind: 'logDirectory', value: directory }),
     ).toThrow('请先开启日志记录')
@@ -241,7 +257,7 @@ describe('general preferences', () => {
     expect(text).toContain('written')
     expect(text).not.toContain('not written')
     expect(snapshot.entries).toHaveLength(1)
-    tray.setEnabled(false)
+    tray.setEnabled(true)
     const restored = createGeneralPreferences({
       ...options,
       logging: createDiagnosticLog(),
@@ -250,9 +266,11 @@ describe('general preferences', () => {
       tray,
     })
     expect(restored.current()).toEqual({
+      closeBehavior: 'direct',
+      jobRetentionDays: 15,
       launchAtLogin: true,
       logging: { directory: custom, enabled: false, retentionDays: 12 },
-      trayEnabled: true,
+      trayEnabled: false,
     })
   })
 })

@@ -189,6 +189,7 @@ export function registerWindowIpc(
       'copy',
       'cut',
       'devtools',
+      'hide-to-tray',
       'maximize',
       'minimize',
       'paste',

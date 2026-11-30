@@ -10,7 +10,7 @@
       ],
       "/@saas/*": ["../packages/saas/src/*"],
       "/tests/*": ["../apps/designer-web/tests/*"],
-      "/dist/lib/*": ["../packages/print-studio/dist/*"]
+      "/dist/print-studio/*": ["../dist/print-studio/*"]
     }
   },
   "include": ["**/*.ts", "../vitest.config.ts"]

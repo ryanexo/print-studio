@@ -54,6 +54,26 @@ function createFixture() {
 }
 
 describe('Electron application lifecycle', () => {
+  it('runs reset only after resources close and exits after reset completes', async () => {
+    const { app, options, quitProcess, runtime, workspace } = createFixture()
+    const closing = defer()
+    const clearing = defer()
+    const clear = vi.fn(() => clearing.promise)
+    runtime.close.mockReturnValue(closing.promise)
+    const lifecycle = createApplicationLifecycle(app, options)
+    await lifecycle.start(() => runtime)
+    lifecycle.reset(clear)
+    expect(workspace.requestClose).not.toHaveBeenCalled()
+    expect(clear).not.toHaveBeenCalled()
+    closing.resolve()
+    await Promise.resolve()
+    expect(clear).toHaveBeenCalledOnce()
+    expect(quitProcess).not.toHaveBeenCalled()
+    clearing.resolve()
+    await Promise.resolve()
+    expect(quitProcess).toHaveBeenCalledOnce()
+  })
+
   it('focuses on second instance, reopens on activation, and waits for close confirmation', async () => {
     const { app, events, options, quitProcess, runtime, workspace } =
       createFixture()
