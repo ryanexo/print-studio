@@ -10,8 +10,7 @@ import type {
   PrintWindowSettings,
   PrintWindowUpdate,
   TemplatePrintInput,
-} from '@/shared/contracts'
-
+} from '../../shared/contracts'
 import type { PreparedPrint } from '../core/queue'
 import type { createIpcManager } from './ipc-manager'
 import type { createWindowManager } from './window-manager'

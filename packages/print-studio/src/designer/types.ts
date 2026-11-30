@@ -1,6 +1,5 @@
-import type { DesignerSettings } from '@/core/events'
-import type { Designer, DesignerOptions } from '@/designer-types'
-
+import type { DesignerSettings } from '../core/events'
+import type { Designer, DesignerOptions } from '../designer-types'
 import type { EditorContext } from './context/editor-context'
 import type { PluginInput } from './plugins/types'
 import type { DesignerPresets } from './presets'

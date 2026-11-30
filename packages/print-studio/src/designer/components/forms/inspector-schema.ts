@@ -1,15 +1,15 @@
 import { shallowReactive } from 'vue'
 
-import type { SFormSchemaItem } from '@/components/s-form'
-import type { ElementRegistry } from '@/core/element-registry'
+import type { SFormSchemaItem } from '../../../components/s-form'
+import type { ElementRegistry } from '../../../core/element-registry'
 import type {
   ElementNode,
   InspectorField,
   InspectorFieldType,
-} from '@/core/types'
+} from '../../../core/types'
 
-import { elementRegistry } from '@/core/element-registry'
-import { readInspectorValue, usesVariableText } from '@/core/inspector'
+import { elementRegistry } from '../../../core/element-registry'
+import { readInspectorValue, usesVariableText } from '../../../core/inspector'
 
 export type InspectorControlFactory = (
   field: InspectorField,

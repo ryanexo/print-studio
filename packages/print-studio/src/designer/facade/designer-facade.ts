@@ -1,9 +1,8 @@
 import { cloneDeep } from 'es-toolkit'
 import { markRaw } from 'vue'
 
-import type { FollowBlock, PageTemplate, RepeatGroup } from '@/core/types'
-import type { Designer, DesignerOptions } from '@/designer-types'
-
+import type { FollowBlock, PageTemplate, RepeatGroup } from '../../core/types'
+import type { Designer, DesignerOptions } from '../../designer-types'
 import type { EditorContext } from '../context/editor-context'
 import type { DesignerMountOptions, MountedDesigner } from '../types'
 import type { EntityReference } from './entities'

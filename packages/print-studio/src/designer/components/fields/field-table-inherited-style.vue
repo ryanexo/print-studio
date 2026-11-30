@@ -1,14 +1,13 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
-import type { ElementNode } from '@/core/types'
+import type { ElementNode } from '../../../core/types'
 
-import { usePopupLayer } from '@/components/popup-layer/use-popup-layer'
-import { useClassPrefix } from '@/composables/use-class-prefix'
-import { FONT_FAMILIES } from '@/core/render/text-layout'
-import { normalizeTableProps } from '@/elements/table/table-style'
-import { trans } from '@/locales/runtime'
-
+import { usePopupLayer } from '../../../components/popup-layer/use-popup-layer'
+import { useClassPrefix } from '../../../composables/use-class-prefix'
+import { FONT_FAMILIES } from '../../../core/render/text-layout'
+import { normalizeTableProps } from '../../../elements/table/table-style'
+import { trans } from '../../../locales/runtime'
 import FieldInheritanceMode from './field-inheritance-mode.vue'
 
 const bem = useClassPrefix()

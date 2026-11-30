@@ -1,5 +1,5 @@
-import { DesignerException } from '@/core/errors'
-import { trans } from '@/locales/runtime'
+import { trans } from '../../locales/runtime'
+import { DesignerException } from '../errors'
 
 /** 资源任务执行选项。 */
 export interface ResourceExecutionOptions {

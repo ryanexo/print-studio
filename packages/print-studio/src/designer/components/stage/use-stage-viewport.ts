@@ -3,13 +3,13 @@ import type { Ref } from 'vue'
 import { useResizeObserver } from '@vueuse/core'
 import { nextTick, onBeforeUnmount, onMounted, watch } from 'vue'
 
-import type { Point } from '@/core/geometry'
-import type { PageNode } from '@/core/types'
-import type { EditorStore } from '@/designer/stores/editor-store'
+import type { Point } from '../../../core/geometry'
+import type { PageNode } from '../../../core/types'
+import type { EditorStore } from '../../stores/editor-store'
 
-import { clamp, PX_PER_MM } from '@/core/units'
-import { getStageService } from '@/designer/services/stage-service'
-import { RULER_THICKNESS_PX, STAGE_PADDING_MM } from '@/designer/stores/types'
+import { clamp, PX_PER_MM } from '../../../core/units'
+import { getStageService } from '../../services/stage-service'
+import { RULER_THICKNESS_PX, STAGE_PADDING_MM } from '../../stores/types'
 
 export function useStageViewport(options: {
   bannerHeight: Ref<number>

@@ -1,12 +1,11 @@
 import { defineStore } from 'pinia'
 import { markRaw, shallowReactive } from 'vue'
 
-import type { ElementLayoutPatch } from '@/core/types'
-
-import { findElement } from '@/core/document-model'
-
+import type { ElementLayoutPatch } from '../../core/types'
 import type { createDocumentStore } from './document-store'
 import type { LayoutRule } from './types'
+
+import { findElement } from '../../core/document-model'
 
 /**
  * 布局领域 store：布局规则（LayoutRule）的注册与统一应用。

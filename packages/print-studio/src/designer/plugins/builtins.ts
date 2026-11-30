@@ -1,4 +1,4 @@
-import type { EditorContext } from '@/designer/context/editor-context'
+import type { EditorContext } from '../context/editor-context'
 /**
  * 内置插件：把设计器的基础能力本身实现为插件——既完成默认安装，
  * 也示范了插件的完整用法（监听事件 / 注册命令 / 返回清理函数）。
@@ -6,18 +6,17 @@ import type { EditorContext } from '@/designer/context/editor-context'
  * - builtinEventsPlugin：把 store 状态与 action 翻译为全局事件（零侵入 store）
  * - builtinCommandsPlugin：注册全部内置命令（快捷键 / 菜单的唯一数据源）
  */
-import type { DesignerPlugin } from '@/designer/plugins/types'
+import type { DesignerPlugin } from './types'
 
-import { installBuiltinCommands } from '@/designer/commands/builtins'
-import { builtinContextMenuGuardPlugin } from '@/designer/plugins/context-menu-guard'
-import { elementPreviewsPlugin } from '@/designer/plugins/element-previews'
-import { errorHandlingPlugin } from '@/designer/plugins/error-handling'
-import { panelsPlugin } from '@/designer/plugins/panels'
-import { tdesignFormsPlugin } from '@/designer/plugins/tdesign-forms'
-import { templateLibraryPlugin } from '@/designer/plugins/template-library'
-import { trans } from '@/locales/runtime'
-
+import { trans } from '../../locales/runtime'
+import { installBuiltinCommands } from '../commands/builtins'
+import { builtinContextMenuGuardPlugin } from './context-menu-guard'
 import { installDomainPlugins } from './domain-builtins'
+import { elementPreviewsPlugin } from './element-previews'
+import { errorHandlingPlugin } from './error-handling'
+import { panelsPlugin } from './panels'
+import { tdesignFormsPlugin } from './tdesign-forms'
+import { templateLibraryPlugin } from './template-library'
 import { tutorialsPlugin } from './tutorials'
 
 export { builtinEventsPlugin } from './domain-builtins'

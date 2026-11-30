@@ -10,16 +10,23 @@ import type {
   AlignOptions,
   DistributeSpacingOptions,
   SpacingDirection,
-} from '@/core/align'
+} from '../../core/align'
 import type {
   GroupMovePlacement,
   GroupReorderMode,
   GroupTreeKey,
   GroupTreeNode,
-} from '@/core/element-group'
-import type { ElementRegistry } from '@/core/element-registry'
-import type { NodeGeometry, Point, Rect } from '@/core/geometry'
-import type { ElementLayoutPatch, ElementNode, PageNode } from '@/core/types'
+} from '../../core/element-group'
+import type { ElementRegistry } from '../../core/element-registry'
+import type { NodeGeometry, Point, Rect } from '../../core/geometry'
+import type { ElementLayoutPatch, ElementNode, PageNode } from '../../core/types'
+import type { createDocumentStore } from './document-store'
+import type { createHistoryStore } from './history-store'
+import type { createLayoutStore } from './layout-store'
+import type { createScopeStore } from './scope-store'
+import type { createSelectionStore } from './selection-store'
+import type { ElementQueryOptions, MutationOptions } from './types'
+import type { createUiStore } from './ui-store'
 
 import {
   alignModeAxis,
@@ -27,7 +34,7 @@ import {
   computeDistributeOffsets,
   computeDistributeSpacingOffsets,
   spacingDirectionAxis,
-} from '@/core/align'
+} from '../../core/align'
 import {
   applyMeasureSize,
   cloneElement,
@@ -36,26 +43,26 @@ import {
   findElement,
   findElementContainer,
   iterateElementContainers,
-} from '@/core/document-model'
+} from '../../core/document-model'
 import {
   applyGroupTree,
   buildGroupTree,
   moveTreeNodes,
   pruneElementGroups,
   reorderTreeUnits,
-} from '@/core/element-group'
-import { elementRegistry } from '@/core/element-registry'
+} from '../../core/element-group'
+import { elementRegistry } from '../../core/element-registry'
 import {
   constrainElementSize,
   getElementMinSize,
-} from '@/core/element-transform'
-import { pruneFollowBlocks } from '@/core/follow-block'
-import { translateNodePatch } from '@/core/geometry'
-import { getElementLayoutBounds } from '@/core/layout-bounds'
+} from '../../core/element-transform'
+import { pruneFollowBlocks } from '../../core/follow-block'
+import { translateNodePatch } from '../../core/geometry'
+import { getElementLayoutBounds } from '../../core/layout-bounds'
 import {
   captureLayoutReferences,
   copyLayoutReferences,
-} from '@/core/layout-references'
+} from '../../core/layout-references'
 import {
   assertPageExtensionReferences,
   assertRequiredElementMutation,
@@ -63,17 +70,9 @@ import {
   prunePageExtensions,
   reconcilePageExtensions,
   resolvePageExtensionNode,
-} from '@/core/page-extensions'
-import { clamp, round } from '@/core/units'
-import { trans } from '@/locales/runtime'
-
-import type { createDocumentStore } from './document-store'
-import type { createHistoryStore } from './history-store'
-import type { createLayoutStore } from './layout-store'
-import type { createScopeStore } from './scope-store'
-import type { createSelectionStore } from './selection-store'
-import type { ElementQueryOptions, MutationOptions } from './types'
-import type { createUiStore } from './ui-store'
+} from '../../core/page-extensions'
+import { clamp, round } from '../../core/units'
+import { trans } from '../../locales/runtime'
 
 /**
  * 元素领域 store：元素（ElementNode）的增删改查、对齐与分布。

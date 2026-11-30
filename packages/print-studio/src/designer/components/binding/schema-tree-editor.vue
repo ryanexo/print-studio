@@ -2,14 +2,14 @@
 import { cloneDeep, isEqual } from 'es-toolkit'
 import { computed } from 'vue'
 
-import type { DataSourceField, SchemaFieldType } from '@/core/types'
+import type { DataSourceField, SchemaFieldType } from '../../../core/types'
 
-import { usePopupLayer } from '@/components/popup-layer/use-popup-layer'
-import { useClassPrefix } from '@/composables/use-class-prefix'
-import { hasSchemaFields } from '@/core/data-source'
-import { SCHEMA_FIELD_TYPES } from '@/core/types'
-import Icon from '@/designer/components/ui/icon.vue'
-import { trans } from '@/locales/runtime'
+import { usePopupLayer } from '../../../components/popup-layer/use-popup-layer'
+import { useClassPrefix } from '../../../composables/use-class-prefix'
+import { hasSchemaFields } from '../../../core/data-source'
+import { SCHEMA_FIELD_TYPES } from '../../../core/types'
+import { trans } from '../../../locales/runtime'
+import Icon from '../ui/icon.vue'
 
 interface SchemaTreeNode {
   children?: SchemaTreeNode[]

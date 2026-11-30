@@ -5,11 +5,11 @@ import type {
   DragSession,
   PointerDragHandle,
   PointerDragOptions,
-} from '@/core/pointer-drag'
-import type { EditorStore } from '@/designer/stores/editor-store'
+} from '../../core/pointer-drag'
+import type { EditorStore } from '../stores/editor-store'
 
-import { startPointerDrag } from '@/core/pointer-drag'
-import { getEditorErrors } from '@/designer/services/editor-resources'
+import { startPointerDrag } from '../../core/pointer-drag'
+import { getEditorErrors } from '../services/editor-resources'
 
 /**
  * 启动页面拖拽，按帧合并指针变化，并在视口变化时重新计算当前位置。

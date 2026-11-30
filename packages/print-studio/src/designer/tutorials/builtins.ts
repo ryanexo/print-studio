@@ -1,4 +1,5 @@
-import type { ElementNode, PrintDocument } from '@/core/types'
+import type { ElementNode, PrintDocument } from '../../core/types'
+import type { TutorialDefinition, TutorialEditor, TutorialStep } from './types'
 
 import {
   createBlankTemplate,
@@ -6,10 +7,8 @@ import {
   DOCUMENT_VERSION,
   getTemplatePages,
   NO_TEMPLATE_ID,
-} from '@/core/document-model'
-import { trans } from '@/locales/runtime'
-
-import type { TutorialDefinition, TutorialEditor, TutorialStep } from './types'
+} from '../../core/document-model'
+import { trans } from '../../locales/runtime'
 
 export const builtinTutorials: readonly TutorialDefinition[] = [
   { height: 297, id: 'delivery', itemCount: 40, width: 210 },

@@ -1,9 +1,9 @@
 import { computed, onScopeDispose, watch } from 'vue'
 
-import type { KeyboardShortcut } from '@/composables/use-keyboard-shortcuts'
-import type { EditorContext } from '@/designer/context/editor-context'
+import type { KeyboardShortcut } from '../../composables/use-keyboard-shortcuts'
+import type { EditorContext } from '../context/editor-context'
 
-import { useKeyboardShortcuts } from '@/composables/use-keyboard-shortcuts'
+import { useKeyboardShortcuts } from '../../composables/use-keyboard-shortcuts'
 
 /**
  * 全局命令快捷键适配：把命令注册表中声明 `shortcut` 的命令接入键盘监听，

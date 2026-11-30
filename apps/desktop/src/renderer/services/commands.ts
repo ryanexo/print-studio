@@ -1,4 +1,4 @@
-import type { MenuAction } from '@/shared/contracts'
+import type { MenuAction } from '../../shared/contracts'
 
 import { trans } from '../locales/runtime'
 

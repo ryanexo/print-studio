@@ -1,13 +1,12 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 
-import type { SFormSchema, SFormValues } from '@/components/s-form'
+import type { SFormSchema, SFormValues } from '../../../components/s-form'
 
-import { BaseDialog } from '@/components/base-dialog'
-import { FALLBACK_CANVAS_COLOR } from '@/designer/config/canvas-background'
-import { useEditorContext } from '@/designer/context/editor-context'
-import { trans } from '@/locales/runtime'
-
+import { BaseDialog } from '../../../components/base-dialog'
+import { trans } from '../../../locales/runtime'
+import { FALLBACK_CANVAS_COLOR } from '../../config/canvas-background'
+import { useEditorContext } from '../../context/editor-context'
 import DesignerForm from '../forms/designer-form.vue'
 
 const ctx = useEditorContext()

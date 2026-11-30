@@ -3,13 +3,13 @@ import type {
   ErrorEvent,
   ErrorRule,
   ErrorRuntime,
-} from '@/components/error-fallback/core'
-import type { EditorContext } from '@/designer/context/editor-context'
-import type { DesignerPlugin } from '@/designer/plugins/types'
+} from '../../components/error-fallback/core'
+import type { EditorContext } from '../context/editor-context'
+import type { DesignerPlugin } from './types'
 
-import { createErrorRuntime } from '@/components/error-fallback/core'
-import { isDesignerException } from '@/core/errors'
-import { trans } from '@/locales/runtime'
+import { createErrorRuntime } from '../../components/error-fallback/core'
+import { isDesignerException } from '../../core/errors'
+import { trans } from '../../locales/runtime'
 
 /** 同文案提示的最小间隔（ms）：拖拽 / 渲染等高频路径防 toast 风暴 */
 const TOAST_THROTTLE_MS = 2000

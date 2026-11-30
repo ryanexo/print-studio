@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
-import { useClassPrefix } from '@/composables/use-class-prefix'
+import { useClassPrefix } from '../../../composables/use-class-prefix'
 
 /** 统一提示样式，通过 variant 区分提示语义。 */
 const bem = useClassPrefix()

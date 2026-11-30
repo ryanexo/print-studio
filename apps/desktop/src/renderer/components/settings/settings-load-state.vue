@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import { trans } from '@/renderer/locales/runtime'
-
+import { trans } from '../../locales/runtime'
 import ClientHint from '../client-hint.vue'
 
 /** 有可用数据时显示正文，否则显示加载提示或发出重试请求。 */

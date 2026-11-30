@@ -1,16 +1,15 @@
 <script setup lang="ts">
-import type { FollowBlock, PageNode } from '@/core/types'
-import type { ContextMenuItem } from '@/designer/commands/menu-types'
+import type { FollowBlock, PageNode } from '../../../core/types'
+import type { ContextMenuItem } from '../../commands/menu-types'
 
-import { useClassPrefix } from '@/composables/use-class-prefix'
-import { resolveLayoutTarget } from '@/core/follow-block'
-import { getLayoutBounds } from '@/core/layout-bounds'
-import { commandMenuItems } from '@/designer/commands/menu-adapter'
-import { useEditorContext } from '@/designer/context/editor-context'
-import { useElementRegistryQuery } from '@/designer/context/use-element-definition'
-import { beginMoveDrag } from '@/designer/interactions/move'
-import { trans } from '@/locales/runtime'
-
+import { useClassPrefix } from '../../../composables/use-class-prefix'
+import { resolveLayoutTarget } from '../../../core/follow-block'
+import { getLayoutBounds } from '../../../core/layout-bounds'
+import { trans } from '../../../locales/runtime'
+import { commandMenuItems } from '../../commands/menu-adapter'
+import { useEditorContext } from '../../context/editor-context'
+import { useElementRegistryQuery } from '../../context/use-element-definition'
+import { beginMoveDrag } from '../../interactions/move'
 import Icon from '../ui/icon.vue'
 import { blockBadgeStyle } from './block-badge-style'
 

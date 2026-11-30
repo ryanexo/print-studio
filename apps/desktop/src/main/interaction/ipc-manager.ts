@@ -2,7 +2,7 @@ import type { BrowserWindow, IpcMainInvokeEvent } from 'electron'
 
 import { ipcMain } from 'electron'
 
-import type { DesktopIpcRequests } from '@/shared/ipc'
+import type { DesktopIpcRequests } from '../../shared/ipc'
 
 interface IpcScope {
   url: string

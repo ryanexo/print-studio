@@ -106,9 +106,9 @@ export interface SFormValidateResult {
  * 内置 10 个 TDesign 控件映射；业务扩展方式（与运行时 registerSFormComponent 成对使用）：
  *
  * ```ts
- * import type { DeclareSFormComponent } from '@/components/s-form/types'
+ * import type { DeclareSFormComponent } from './types'
  *
- * declare module '@/components/s-form/types' {
+ * declare module './types' {
  *   interface SFormComponentRegistry extends DeclareSFormComponent<'clickableTag', ClickableTagProps> {}
  * }
  * ```
@@ -305,7 +305,7 @@ export interface SFormFlexItemLayout {
  * 业务扩展方式（与运行时 registerSFormLayout 成对使用）：
  *
  * ```ts
- * declare module '@/components/s-form/types' {
+ * declare module './types' {
  *   interface SFormLayoutRegistry extends DeclareSFormLayout<'tabs', {
  *     container: { tabs: Array<{ label: string; value: string }>; defaultTab?: string }
  *     item: { tab: string }

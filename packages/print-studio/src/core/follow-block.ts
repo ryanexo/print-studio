@@ -1,7 +1,6 @@
-import { trans } from '@/locales/runtime'
-
 import type { FollowBlock, LayoutTarget, PrintDocument } from './types'
 
+import { trans } from '../locales/runtime'
 import { DesignerException } from './errors'
 
 /** 构造排布目标的唯一键（`kind:id`），用于跟随块挂接匹配。 */

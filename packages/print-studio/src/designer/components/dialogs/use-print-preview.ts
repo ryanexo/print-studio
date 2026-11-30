@@ -1,9 +1,8 @@
 import { onBeforeUnmount, ref, watch } from 'vue'
 
-import { useJsonObjectInput } from '@/composables/use-json-object-input'
-
 import type { PrintPreviewSource } from './print-preview-source'
 
+import { useJsonObjectInput } from '../../../composables/use-json-object-input'
 import { usePreviewRenderer } from './use-preview-renderer'
 
 export function usePrintPreview(

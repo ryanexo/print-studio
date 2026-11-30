@@ -1,11 +1,11 @@
-import type { AlignTarget } from '@/core/align'
-import type { DesignerDialogName } from '@/core/events'
+import type { AlignTarget } from '../../core/align'
+import type { DesignerDialogName } from '../../core/events'
 import type {
   DataSource,
   ElementLayoutPatch,
   PageNode,
   PrintDocument,
-} from '@/core/types'
+} from '../../core/types'
 
 /** 编辑器主题外观；`'system'` 跟随宿主系统。 */
 export type ThemeMode = 'dark' | 'light' | 'system'
@@ -200,7 +200,7 @@ export interface PanelDragState {
   y: number
 }
 
-export type { AlignMode } from '@/core/align'
+export type { AlignMode } from '../../core/align'
 
 /** 对齐面板选项；spacing 为 null 时自动计算间距，关键对象由选区提供。 */
 export interface AlignPanelState {

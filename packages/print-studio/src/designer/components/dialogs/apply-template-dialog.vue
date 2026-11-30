@@ -9,16 +9,15 @@ import { computed, h, ref, watch } from 'vue'
 import type {
   ActionProps,
   ButtonGroupClickContext,
-} from '@/components/button-group'
-import type { SFormSchema, SFormValues } from '@/components/s-form'
+} from '../../../components/button-group'
+import type { SFormSchema, SFormValues } from '../../../components/s-form'
 
-import { BaseDialog } from '@/components/base-dialog'
-import { ButtonGroup } from '@/components/button-group'
-import { BLANK_TEMPLATE_ID, NO_TEMPLATE_ID } from '@/core/document-model'
-import { useRestoredUiState } from '@/designer/composables/use-restored-ui-state'
-import { useEditorContext } from '@/designer/context/editor-context'
-import { trans } from '@/locales/runtime'
-
+import { BaseDialog } from '../../../components/base-dialog'
+import { ButtonGroup } from '../../../components/button-group'
+import { BLANK_TEMPLATE_ID, NO_TEMPLATE_ID } from '../../../core/document-model'
+import { trans } from '../../../locales/runtime'
+import { useRestoredUiState } from '../../composables/use-restored-ui-state'
+import { useEditorContext } from '../../context/editor-context'
 import DesignerForm from '../forms/designer-form.vue'
 import Icon from '../ui/icon.vue'
 

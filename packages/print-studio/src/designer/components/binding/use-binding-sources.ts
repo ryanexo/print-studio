@@ -1,11 +1,11 @@
 import { computed, ref, watch } from 'vue'
 
-import type { DataSource, DataSourceField } from '@/core/types'
+import type { DataSource, DataSourceField } from '../../../core/types'
 
 import {
   findSourceCollection,
   sourceContainsCollection,
-} from '@/core/data-source-path'
+} from '../../../core/data-source-path'
 
 export function useBindingSources(options: {
   mode?: 'collection' | 'field'

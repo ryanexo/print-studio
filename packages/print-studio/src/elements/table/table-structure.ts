@@ -1,6 +1,6 @@
-import { round } from '@/core/units'
-
 import type { TableCellMerge, TableColumn, TableProps } from './table-style'
+
+import { round } from '../../core/units'
 
 /** 表头行文本：headerRows 存在时直接返回，否则由列标题派生单行。 */
 export function tableHeaderRows(props: TableProps): string[][] {

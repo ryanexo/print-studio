@@ -1,9 +1,8 @@
-import { trans } from '@/locales/runtime'
-
 import type { DataContext, WarningCollector } from './data-context'
 import type { ElementOverflowResult } from './element-registry'
 import type { ElementNode, PageNode, PrintDocument } from './types'
 
+import { trans } from '../locales/runtime'
 import { resolveElementNode } from './data-context'
 import {
   cloneElement,

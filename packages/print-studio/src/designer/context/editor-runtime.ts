@@ -8,38 +8,36 @@ import {
 } from 'pinia'
 import { hasInjectionContext } from 'vue'
 
-import type { DesignerEventMap } from '@/core/events'
-import type { RuntimeConfigOptions } from '@/core/runtime-config'
-import type { PluginPolicy } from '@/designer/plugins/plugin-manager'
-import type { DocumentStoreOptions } from '@/designer/stores/document-store'
-import type { RegistryOptions } from '@/runtime/registries'
+import type { DesignerEventMap } from '../../core/events'
+import type { RuntimeConfigOptions } from '../../core/runtime-config'
+import type { RegistryOptions } from '../../runtime/registries'
+import type { PluginPolicy } from '../plugins/plugin-manager'
+import type { DocumentStoreOptions } from '../stores/document-store'
+import type { EditorContext } from './editor-context'
 
-import { createErrorRuntime } from '@/components/error-fallback/core'
-import { resolveClassPrefix } from '@/core/bem'
-import { TypedEventBus } from '@/core/events'
-import { CommandRegistry } from '@/designer/commands/command-registry'
-import { installDomainPlugins } from '@/designer/plugins/domain-builtins'
-import { ExtensionPointRegistry } from '@/designer/plugins/extension-points'
-import { PluginManager } from '@/designer/plugins/plugin-manager'
+import { createErrorRuntime } from '../../components/error-fallback/core'
+import { resolveClassPrefix } from '../../core/bem'
+import { TypedEventBus } from '../../core/events'
+import { builtinElements } from '../../elements'
+import { createBrowserOutput } from '../../runtime/browser-output'
+import { createRegistries } from '../../runtime/registries'
+import { CommandRegistry } from '../commands/command-registry'
+import { installDomainPlugins } from '../plugins/domain-builtins'
+import { ExtensionPointRegistry } from '../plugins/extension-points'
+import { PluginManager } from '../plugins/plugin-manager'
 import {
   bindEditorElements,
   bindEditorErrors,
-} from '@/designer/services/editor-resources'
+} from '../services/editor-resources'
 import {
   createLocalPreferenceStorage,
   PreferenceStorageRegistry,
-} from '@/designer/services/preference-storage'
-import { bindStageService } from '@/designer/services/stage-service'
-import { defineEditorStore } from '@/designer/stores/editor-store'
-import { TemplateLibraryRegistry } from '@/designer/template-library/registry'
-import { GuideRegistry } from '@/designer/tutorials/guide-registry'
-import { registerBuiltinGuideTargets } from '@/designer/tutorials/guide-targets'
-import { builtinElements } from '@/elements'
-import { createBrowserOutput } from '@/runtime/browser-output'
-import { createRegistries } from '@/runtime/registries'
-
-import type { EditorContext } from './editor-context'
-
+} from '../services/preference-storage'
+import { bindStageService } from '../services/stage-service'
+import { defineEditorStore } from '../stores/editor-store'
+import { TemplateLibraryRegistry } from '../template-library/registry'
+import { GuideRegistry } from '../tutorials/guide-registry'
+import { registerBuiltinGuideTargets } from '../tutorials/guide-targets'
 import { disposeEditorView } from './editor-view'
 
 /** 编辑器上下文的 provide / inject 键。 */

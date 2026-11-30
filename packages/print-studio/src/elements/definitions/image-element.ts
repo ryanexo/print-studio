@@ -1,13 +1,12 @@
-import type { InspectorSection } from '@/core/types'
+import type { InspectorSection } from '../../core/types'
 /**
  * 图片元素：src 支持 dataURL（推荐，可离线打印）或任意 URL。
  * PDF 端由解析器把 URL 转 dataURL（受 CORS 限制，失败时绘制占位）。
  */
 
-import { defineElement } from '@/core/element-registry'
-import { imageToDataUrl, loadImageElement } from '@/core/render/image'
-import { trans } from '@/locales/runtime'
-
+import { defineElement } from '../../core/element-registry'
+import { imageToDataUrl, loadImageElement } from '../../core/render/image'
+import { trans } from '../../locales/runtime'
 import { imageFileDrop } from '../shared/image-drop'
 
 const inspectorSections: InspectorSection[] = [

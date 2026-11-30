@@ -6,18 +6,18 @@ import type {
   Designer,
   PreviewDialogOptions,
   PreviewOptions,
-} from '@/designer-types'
-import type { DesignerFrameProps } from '@/designer/frame/view'
+} from '../../designer-types'
+import type { DesignerFrameProps } from '../frame/view'
 
-import { createDesigner } from '@/create-designer'
-import { attachPrintPreview } from '@/designer/attach-print-preview'
-import PrintPreviewDialog from '@/designer/components/dialogs/print-preview-dialog.vue'
-import { createDocumentPreviewSource } from '@/designer/components/dialogs/use-document-preview'
-import { usePrintPreview } from '@/designer/components/dialogs/use-print-preview'
-import { bindEditorView } from '@/designer/context/editor-view'
-import { getDesignerContext } from '@/designer/facade/bindings'
+import { createDesigner } from '../../create-designer'
 // @vitest-environment jsdom
-import { registerBuiltinElements } from '@/elements'
+import { registerBuiltinElements } from '../../elements'
+import { attachPrintPreview } from '../attach-print-preview'
+import PrintPreviewDialog from '../components/dialogs/print-preview-dialog.vue'
+import { createDocumentPreviewSource } from '../components/dialogs/use-document-preview'
+import { usePrintPreview } from '../components/dialogs/use-print-preview'
+import { bindEditorView } from '../context/editor-view'
+import { getDesignerContext } from '../facade/bindings'
 
 registerBuiltinElements()
 
@@ -25,7 +25,7 @@ const { frames } = vi.hoisted(() => {
   return { frames: [] as DesignerFrameProps[] }
 })
 
-vi.mock('@/core/render/frame', () => {
+vi.mock('../../core/render/frame', () => {
   return {
     async loadFrameHtml(frame: HTMLIFrameElement, html: string) {
       frame.srcdoc = html
@@ -33,7 +33,7 @@ vi.mock('@/core/render/frame', () => {
   }
 })
 
-vi.mock('@/designer/frame/host', () => {
+vi.mock('../frame/host', () => {
   return {
     createDesignerFrame(container: HTMLElement, props: DesignerFrameProps) {
       frames.push(props)

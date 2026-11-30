@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from 'vitest'
 
+import { rectElement } from '../../elements/definitions/rect-element'
 import {
   cloneElementDefinition,
   ElementRegistry,
-} from '@/core/element-registry'
-import { rectElement } from '@/elements/definitions/rect-element'
+} from '../element-registry'
 
 describe('element registry', () => {
   it('restores the original definition after scopes are released out of order', () => {

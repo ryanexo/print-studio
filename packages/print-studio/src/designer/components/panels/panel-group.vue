@@ -2,19 +2,17 @@
 import { useWindowSize } from '@vueuse/core'
 import { computed, ref } from 'vue'
 
-import type { PanelColumn, PanelGroup } from '@/designer/stores/types'
-
-import { ErrorBoundary } from '@/components/error-fallback'
-import { useClassPrefix } from '@/composables/use-class-prefix'
-import { useKeyboardShortcuts } from '@/composables/use-keyboard-shortcuts'
-import { describeError } from '@/core/errors'
-import Icon from '@/designer/components/ui/icon.vue'
-import { useEditorContext } from '@/designer/context/editor-context'
-import { trans } from '@/locales/runtime'
-
+import type { PanelColumn, PanelGroup } from '../../stores/types'
 import type { PanelInteractions } from './use-panel-interactions'
 
+import { ErrorBoundary } from '../../../components/error-fallback'
+import { useClassPrefix } from '../../../composables/use-class-prefix'
+import { useKeyboardShortcuts } from '../../../composables/use-keyboard-shortcuts'
+import { describeError } from '../../../core/errors'
+import { trans } from '../../../locales/runtime'
+import { useEditorContext } from '../../context/editor-context'
 import FallbackBlock from '../ui/fallback-block.vue'
+import Icon from '../ui/icon.vue'
 import InspectorButton from './inspector-button.vue'
 
 defineOptions({ inheritAttrs: false })

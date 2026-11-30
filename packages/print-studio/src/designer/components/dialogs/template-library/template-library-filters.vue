@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { useClassPrefix } from '@/composables/use-class-prefix'
-import { trans } from '@/locales/runtime'
+import { useClassPrefix } from '../../../../composables/use-class-prefix'
+import { trans } from '../../../../locales/runtime'
 
 defineProps<{
   categoryFilter: null | string

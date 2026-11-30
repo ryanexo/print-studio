@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 // @vitest-environment jsdom
-import { registerBuiltinElements } from '@/elements'
-
+import { registerBuiltinElements } from '../../elements'
 import {
   getTextInput,
   registerTextInput,

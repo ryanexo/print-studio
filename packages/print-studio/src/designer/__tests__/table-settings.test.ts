@@ -5,15 +5,14 @@ import { createPinia, disposePinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { nextTick, toRaw } from 'vue'
 
-import { readInspectorValue } from '@/core/inspector'
+import { readInspectorValue } from '../../core/inspector'
 // @vitest-environment jsdom
-import { registerBuiltinElements } from '@/elements'
-import { tableElement } from '@/elements/definitions/table-element'
+import { registerBuiltinElements } from '../../elements'
+import { tableElement } from '../../elements/definitions/table-element'
 import {
   resolveTableContinuation,
   updateTableContinuationPresentation,
-} from '@/elements/table/table-continuation'
-
+} from '../../elements/table/table-continuation'
 import ElementSettingsWorkspace from '../components/dialogs/element-settings-workspace.vue'
 import FieldInheritanceMode from '../components/fields/field-inheritance-mode.vue'
 import FieldTableDataSource from '../components/fields/field-table-data-source.vue'

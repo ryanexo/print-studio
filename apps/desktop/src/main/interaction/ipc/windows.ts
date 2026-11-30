@@ -1,6 +1,5 @@
-import type { WindowAction } from '@/shared/contracts'
-import type { WindowOpenRequest, WindowState } from '@/shared/interaction'
-
+import type { WindowAction } from '../../../shared/contracts'
+import type { WindowOpenRequest, WindowState } from '../../../shared/interaction'
 import type { createDesktopWindow } from '../desktop-window'
 import type { createIpcManager, DesktopIpcScope } from '../ipc-manager'
 import type { createWindowManager } from '../window-manager'

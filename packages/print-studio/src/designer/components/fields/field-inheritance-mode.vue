@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useId } from 'vue'
 
-import { trans } from '@/locales/runtime'
+import { trans } from '../../../locales/runtime'
 
 defineProps<{ inheritLabel: string }>()
 const model = defineModel<boolean>({ required: true })

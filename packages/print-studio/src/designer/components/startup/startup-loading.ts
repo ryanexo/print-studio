@@ -1,9 +1,8 @@
 import { watchEffect } from 'vue'
 
-import type { StartupStage } from '@/designer/types'
+import type { StartupStage } from '../../types'
 
-import { trans } from '@/locales/runtime'
-
+import { trans } from '../../../locales/runtime'
 import { playLoadingExit, waitForLoadingPaint } from './startup-loading-motion'
 import { mountLoadingView } from './startup-loading-view'
 

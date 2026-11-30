@@ -2,18 +2,18 @@
 import { Input as TInput } from 'tdesign-vue-next'
 import { computed, onMounted, reactive, ref, useId, watch } from 'vue'
 
-import type { useDesktopWorkspace } from '@/renderer/composables/use-desktop-workspace'
-import type { SilentPrinterPolicy } from '@/shared/preferences'
+import type { SilentPrinterPolicy } from '../../../shared/preferences'
+import type { useDesktopWorkspace } from '../../composables/use-desktop-workspace'
 
+import { isMilliseconds, isPrintWarningPolicy } from '../../../shared/preferences'
 import {
   SettingsItem,
   SettingsLoadState,
   SettingsSection,
-} from '@/renderer/components'
-import { vInputAttributes } from '@/renderer/components/control-accessibility'
-import { trans } from '@/renderer/locales/runtime'
-import { useInteraction } from '@/renderer/services/interaction'
-import { isMilliseconds, isPrintWarningPolicy } from '@/shared/preferences'
+} from '../../components'
+import { vInputAttributes } from '../../components/control-accessibility'
+import { trans } from '../../locales/runtime'
+import { useInteraction } from '../../services/interaction'
 
 /** 调整本次运行期间的打印执行偏好。 */
 const props = defineProps<{

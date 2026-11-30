@@ -1,11 +1,10 @@
 import { useEventListener } from '@vueuse/core'
 import { onBeforeUnmount } from 'vue'
 
-import type { EditorStore } from '@/designer/stores/editor-store'
-import type { PanelDragState } from '@/designer/stores/types'
+import type { EditorStore } from '../../stores/editor-store'
+import type { PanelDragState } from '../../stores/types'
 
-import { startPointerDrag } from '@/core/pointer-drag'
-
+import { startPointerDrag } from '../../../core/pointer-drag'
 import { usePanelDropTarget } from './use-panel-drop-target'
 
 export function usePanelInteractions(store: EditorStore) {

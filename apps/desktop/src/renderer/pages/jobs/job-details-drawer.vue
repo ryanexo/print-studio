@@ -7,10 +7,10 @@ import type {
   DesktopJobEvent,
   JobAction,
   PrinterInfo,
-} from '@/shared/contracts'
+} from '../../../shared/contracts'
 
-import { ClientEmptyValue } from '@/renderer/components'
-import ClientIcon from '@/renderer/components/client-icon.vue'
+import { ClientEmptyValue } from '../../components'
+import ClientIcon from '../../components/client-icon.vue'
 import {
   canActOnJob,
   canEditJob,
@@ -20,9 +20,8 @@ import {
   jobState,
   jobStatusTheme,
   printerState,
-} from '@/renderer/services/job-console'
-import { describePrintSettings } from '@/renderer/utils/print-settings-labels'
-
+} from '../../services/job-console'
+import { describePrintSettings } from '../../utils/print-settings-labels'
 import JobExecutionTimeline from './job-execution-timeline.vue'
 import { label } from './job-labels'
 

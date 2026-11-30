@@ -2,24 +2,23 @@
 import { isEqual } from 'es-toolkit'
 import { computed, nextTick, ref, shallowRef, watch } from 'vue'
 
-import type { SFormValues } from '@/components/s-form'
+import type { SFormValues } from '../../../components/s-form'
 import type {
   ElementNode,
   InspectorField,
   InspectorTextSelection,
-} from '@/core/types'
+} from '../../../core/types'
 
-import { useClassPrefix } from '@/composables/use-class-prefix'
+import { useClassPrefix } from '../../../composables/use-class-prefix'
 import {
   expressionBinding,
   readInspectorValue,
   usesVariableText,
   writePropsPatch,
-} from '@/core/inspector'
-import { useRestoredUiState } from '@/designer/composables/use-restored-ui-state'
-import { useEditorContext } from '@/designer/context/editor-context'
-import { trans } from '@/locales/runtime'
-
+} from '../../../core/inspector'
+import { trans } from '../../../locales/runtime'
+import { useRestoredUiState } from '../../composables/use-restored-ui-state'
+import { useEditorContext } from '../../context/editor-context'
 import BindingPicker from '../binding/binding-picker.vue'
 import DesignerFieldGroup from '../forms/designer-field-group.vue'
 import DesignerField from '../forms/designer-field.vue'

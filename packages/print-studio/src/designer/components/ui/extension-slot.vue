@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
-import type { PluginView } from '@/designer/plugins/plugin-context'
+import type { PluginView } from '../../plugins/plugin-context'
 
-import { ErrorBoundary } from '@/components/error-fallback'
-import { useEditorContext } from '@/designer/context/editor-context'
+import { ErrorBoundary } from '../../../components/error-fallback'
+import { useEditorContext } from '../../context/editor-context'
 
 const props = defineProps<{ name: string }>()
 const context = useEditorContext()

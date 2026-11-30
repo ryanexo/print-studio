@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
-import type { DesktopJobStatistics } from '@/shared/contracts'
+import type { DesktopJobStatistics } from '../../../shared/contracts'
 
 import { label } from './job-labels'
 

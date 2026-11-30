@@ -5,13 +5,12 @@ import { createPinia, disposePinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { nextTick } from 'vue'
 
-import type { ElementNode, InspectorField } from '@/core/types'
+import type { ElementNode, InspectorField } from '../../core/types'
 
-import { ZIndexKey } from '@/composables/use-z-index'
-import { expressionBinding, propertyBinding } from '@/core/inspector'
+import { ZIndexKey } from '../../composables/use-z-index'
+import { expressionBinding, propertyBinding } from '../../core/inspector'
 // @vitest-environment jsdom
-import { registerBuiltinElements } from '@/elements'
-
+import { registerBuiltinElements } from '../../elements'
 import BindingPicker from '../components/binding/binding-picker.vue'
 import InspectorFieldPanel from '../components/panels/inspector-field.vue'
 import { getEditorContext } from '../context/editor-context'

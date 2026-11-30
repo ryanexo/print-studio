@@ -5,21 +5,20 @@ import { createPinia, disposePinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, defineComponent, h, nextTick, toRaw } from 'vue'
 
-import type { ElementNode, InspectorField } from '@/core/types'
+import type { ElementNode, InspectorField } from '../../core/types'
 
 import {
   getSFormComponent,
   registerSFormComponent,
   unregisterSFormComponent,
-} from '@/components/s-form'
-import { ZIndexKey } from '@/composables/use-z-index'
-import { pointsSpanLength } from '@/core/geometry'
-import { propertyBinding } from '@/core/inspector'
+} from '../../components/s-form'
+import { ZIndexKey } from '../../composables/use-z-index'
+import { pointsSpanLength } from '../../core/geometry'
+import { propertyBinding } from '../../core/inspector'
 // @vitest-environment jsdom
-import { registerBuiltinElements } from '@/elements'
-import { rectElement } from '@/elements/definitions/rect-element'
-import { tableElement } from '@/elements/definitions/table-element'
-
+import { registerBuiltinElements } from '../../elements'
+import { rectElement } from '../../elements/definitions/rect-element'
+import { tableElement } from '../../elements/definitions/table-element'
 import { installBuiltinCommands } from '../commands/builtins'
 import { commandMenuItems, toMenuItems } from '../commands/menu-adapter'
 import ToolBar from '../components/bars/tool-bar.vue'
@@ -36,7 +35,7 @@ import { importElementFile } from '../services/element-drop'
 
 registerBuiltinElements()
 
-declare module '@/core/types' {
+declare module '../../core/types' {
   interface InspectorFieldTypeRegistry {
     customContract: true
   }

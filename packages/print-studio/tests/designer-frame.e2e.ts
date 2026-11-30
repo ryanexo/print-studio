@@ -364,14 +364,14 @@ test('shows a reload action when the standalone view module fails to load', asyn
   await expect(loading.getByRole('progressbar')).toBeHidden()
 })
 
-test('starts locally without API requests', async ({ page }) => {
+test('starts the standalone designer without API requests', async ({ page }) => {
   const apiRequests: string[] = []
   page.on('request', (request) => {
     if (new URL(request.url()).pathname.startsWith('/api/')) {
       apiRequests.push(request.url())
     }
   })
-  await page.goto('/')
+  await page.goto('/tests/standalone.html')
   const view = page.locator('[data-designer-shell]')
   await expect(view).toBeVisible({ timeout: 45000 })
   const logo = view.locator('img[data-brand-logo]')

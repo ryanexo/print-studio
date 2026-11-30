@@ -9,23 +9,22 @@
  * 避免手抖产生 1mm 级倾斜）；Shift 仍为精确 45° 倍数约束。
  */
 
-import type { Point } from '@/core/geometry'
-import type { DragSession, PointerDragOptions } from '@/core/pointer-drag'
-import type { PageNode } from '@/core/types'
-import type { EditorContext } from '@/designer/context/editor-context'
-import type { EditorStore } from '@/designer/stores/editor-store'
+import type { Point } from '../../core/geometry'
+import type { DragSession, PointerDragOptions } from '../../core/pointer-drag'
+import type { PageNode } from '../../core/types'
+import type { EditorContext } from '../context/editor-context'
+import type { EditorStore } from '../stores/editor-store'
 
-import { globalToLocal } from '@/core/coordinate-space'
+import { globalToLocal } from '../../core/coordinate-space'
 import {
   alignPointToAxis,
   constrainPointToAngle,
   pointsNodePatch,
-} from '@/core/geometry'
-import { clamp, round } from '@/core/units'
-import { getEditorElements } from '@/designer/services/editor-resources'
-import { getStageService } from '@/designer/services/stage-service'
-import { finishElementCreation } from '@/designer/tools'
-
+} from '../../core/geometry'
+import { clamp, round } from '../../core/units'
+import { getEditorElements } from '../services/editor-resources'
+import { getStageService } from '../services/stage-service'
+import { finishElementCreation } from '../tools'
 import { startStagePointerDrag } from './pointer-drag'
 import { computePointSnap, snapThresholdMm } from './snap'
 

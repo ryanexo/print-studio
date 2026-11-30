@@ -1,10 +1,9 @@
 import { cloneDeep } from 'es-toolkit'
 
-import type { EntityReference } from '@/designer-types'
-
+import type { EntityReference } from '../../designer-types'
 import type { EditorContext } from '../context/editor-context'
 
-export type { EntityReference } from '@/designer-types'
+export type { EntityReference } from '../../designer-types'
 
 /** 解包查询结果；实体不存在时抛出错误。 */
 export function requireResult<Result>(result: Result | undefined): Result {

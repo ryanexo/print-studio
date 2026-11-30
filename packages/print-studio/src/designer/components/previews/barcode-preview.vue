@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watchEffect } from 'vue'
 
-import type { BarcodeOptions } from '@/core/render/barcode'
-import type { ElementNode } from '@/core/types'
+import type { BarcodeOptions } from '../../../core/render/barcode'
+import type { ElementNode } from '../../../core/types'
 
-import { renderBarcodeCanvas } from '@/core/render/barcode'
-import { trans } from '@/locales/runtime'
+import { renderBarcodeCanvas } from '../../../core/render/barcode'
+import { trans } from '../../../locales/runtime'
 
 const props = defineProps<{
   node: ElementNode

@@ -1,21 +1,20 @@
 import { defineStore } from 'pinia'
 import { computed, onScopeDispose, ref, toRefs, watch } from 'vue'
 
-import type { ElementRegistry } from '@/core/element-registry'
-import type { Rect } from '@/core/geometry'
-import type { ElementNode } from '@/core/types'
-
-import {
-  findElementContainer,
-  iterateElementContainers,
-} from '@/core/document-model'
-import { elementRegistry } from '@/core/element-registry'
-import { getLayoutBounds } from '@/core/layout-bounds'
-
+import type { ElementRegistry } from '../../core/element-registry'
+import type { Rect } from '../../core/geometry'
+import type { ElementNode } from '../../core/types'
 import type { createDocumentStore } from './document-store'
 import type { createGuideStore } from './guide-store'
 import type { createScopeStore } from './scope-store'
 import type { ElementQueryOptions } from './types'
+
+import {
+  findElementContainer,
+  iterateElementContainers,
+} from '../../core/document-model'
+import { elementRegistry } from '../../core/element-registry'
+import { getLayoutBounds } from '../../core/layout-bounds'
 
 /** 两个 ID 序列是否逐项相同（含顺序与重复项） */
 function isSameIdSequence(firstIds: string[], secondIds: string[]): boolean {

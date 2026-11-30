@@ -1,5 +1,4 @@
-import { trans } from '@/locales/runtime'
-
+import { trans } from '../../locales/runtime'
 import { DEFAULT_IMAGE_LOAD_TIMEOUT_MS } from '../runtime-config'
 
 export { DEFAULT_IMAGE_LOAD_TIMEOUT_MS } from '../runtime-config'

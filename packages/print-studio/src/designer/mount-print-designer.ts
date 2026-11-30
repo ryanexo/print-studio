@@ -1,7 +1,6 @@
-import { createDesigner } from '@/create-designer'
-
 import type { MountDesignerOptions, MountedDesigner } from './types'
 
+import { createDesigner } from '../create-designer'
 import { mountDesignerHost } from './mount-designer-host'
 import { createPresetDocument } from './presets'
 

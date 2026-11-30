@@ -1,0 +1,14 @@
+{
+  "extends": "../../../tsconfig.json",
+  "compilerOptions": {
+    "paths": {
+      "/@sdk/*": ["../dist/*"],
+      "/@sdk/designer/template-library/builtin/*.json": [
+        "../src/designer/template-library/builtin/*.json"
+      ],
+      "/@sdk-release/*": ["../dist/*"],
+      "/tests/*": ["./*"]
+    }
+  },
+  "include": ["./**/*.ts", "./**/*.d.ts"]
+}

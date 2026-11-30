@@ -1,8 +1,8 @@
-import type { ElementDefinition } from '@/core/element-registry'
-import type { EditorStore } from '@/designer/stores/editor-store'
+import type { ElementDefinition } from '../core/element-registry'
+import type { EditorStore } from './stores/editor-store'
 
-import { elementRegistry } from '@/core/element-registry'
-import { trans } from '@/locales/runtime'
+import { elementRegistry } from '../core/element-registry'
+import { trans } from '../locales/runtime'
 
 /** 工具栏单个工具项：静态工具或元素创建工具。 */
 export interface ToolItem {

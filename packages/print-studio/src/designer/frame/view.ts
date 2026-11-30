@@ -1,7 +1,6 @@
 import { createApp, h } from 'vue'
 
-import type { Designer, PreviewDialogOptions } from '@/designer-types'
-
+import type { Designer, PreviewDialogOptions } from '../../designer-types'
 import type { PrintPreviewSource } from '../components/dialogs/print-preview-source'
 import type { StartupWorkspace } from '../startup/bootstrap'
 import type { ThemeMode } from '../stores/types'

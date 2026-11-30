@@ -3,11 +3,10 @@ import type { ComputedRef, Slots } from 'vue'
 
 import { computed, useSlots } from 'vue'
 
-import type { SFormSchema, SFormValues } from '@/components/s-form'
+import type { SFormSchema, SFormValues } from '../../../components/s-form'
 
-import { SForm } from '@/components/s-form'
-import { useClassPrefix } from '@/composables/use-class-prefix'
-
+import { SForm } from '../../../components/s-form'
+import { useClassPrefix } from '../../../composables/use-class-prefix'
 import { designerFormProps } from './form-presentation'
 import './form-presentation.css'
 

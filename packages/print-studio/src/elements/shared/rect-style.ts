@@ -1,6 +1,6 @@
-import { isNoColor } from '@/core/render/color'
-
 import type { ShapeProps } from './shape-props'
+
+import { isNoColor } from '../../core/render/color'
 
 export interface RectStyleProps extends ShapeProps {
   radius?: number

@@ -2,11 +2,10 @@
 import type {
   ContextMenuItem,
   MenuItemAction,
-} from '@/designer/commands/menu-types'
+} from '../../commands/menu-types'
 
-import { useClassPrefix } from '@/composables/use-class-prefix'
-import { trans } from '@/locales/runtime'
-
+import { useClassPrefix } from '../../../composables/use-class-prefix'
+import { trans } from '../../../locales/runtime'
 import Icon from './icon.vue'
 
 const bem = useClassPrefix()

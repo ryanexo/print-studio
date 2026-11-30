@@ -5,16 +5,15 @@ import { computed, ref } from 'vue'
 import type {
   ContextMenuItem,
   MenuItemAction,
-} from '@/designer/commands/menu-types'
+} from '../../commands/menu-types'
 
-import logoUrl from '@/assets/logo.png'
-import { useKeyboardShortcuts } from '@/composables/use-keyboard-shortcuts'
-import { useZIndex } from '@/composables/use-z-index'
-import { shouldKeepMenuOpen } from '@/designer/commands/menu-interaction'
-import { useRestoredUiState } from '@/designer/composables/use-restored-ui-state'
-import { useEditorContext } from '@/designer/context/editor-context'
-import { trans } from '@/locales/runtime'
-
+import logoUrl from '../../../assets/logo.png'
+import { useKeyboardShortcuts } from '../../../composables/use-keyboard-shortcuts'
+import { useZIndex } from '../../../composables/use-z-index'
+import { trans } from '../../../locales/runtime'
+import { shouldKeepMenuOpen } from '../../commands/menu-interaction'
+import { useRestoredUiState } from '../../composables/use-restored-ui-state'
+import { useEditorContext } from '../../context/editor-context'
 import Icon from '../ui/icon.vue'
 import MenuItems from '../ui/menu-items.vue'
 import ThemeSelector from './theme-selector.vue'

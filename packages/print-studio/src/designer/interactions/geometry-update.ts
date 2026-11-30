@@ -1,8 +1,8 @@
-import type { NodeGeometry } from '@/core/geometry'
-import type { ElementLayoutPatch, PageNode } from '@/core/types'
-import type { EditorStore } from '@/designer/stores/editor-store'
+import type { NodeGeometry } from '../../core/geometry'
+import type { ElementLayoutPatch, PageNode } from '../../core/types'
+import type { EditorStore } from '../stores/editor-store'
 
-import { nodeGeometrySnapshot } from '@/core/geometry'
+import { nodeGeometrySnapshot } from '../../core/geometry'
 
 export function createGeometryUpdater(
   store: EditorStore,

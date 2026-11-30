@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import { useEditorContext } from '@/designer/context/editor-context'
-
+import { useEditorContext } from '../../context/editor-context'
 import PrintPreviewDialog from './print-preview-dialog.vue'
 import { createDocumentPreviewSource } from './use-document-preview'
 

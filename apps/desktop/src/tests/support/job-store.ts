@@ -3,10 +3,10 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach } from 'vitest'
 
-import type { JobStore } from '@/main/core/job-model'
-import type { JobStoreOptions } from '@/main/infrastructure/storage/job-store'
+import type { JobStore } from '../../main/core/job-model'
+import type { JobStoreOptions } from '../../main/infrastructure/storage/job-store'
 
-import { openJobStore } from '@/main/infrastructure/storage/job-store'
+import { openJobStore } from '../../main/infrastructure/storage/job-store'
 
 const opened: { directory: string; store: JobStore }[] = []
 

@@ -1,6 +1,6 @@
 import { v7 as uuidv7 } from 'uuid'
 
-import type { PairingApproval } from '@/shared/contracts'
+import type { PairingApproval } from '../../shared/contracts'
 
 interface PendingApproval {
   abort: () => void

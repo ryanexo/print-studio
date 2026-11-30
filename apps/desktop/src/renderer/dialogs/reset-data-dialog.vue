@@ -2,12 +2,11 @@
 import { Input as TInput } from 'tdesign-vue-next'
 import { ref } from 'vue'
 
-import type { ResetDataRequest } from '@/shared/preferences'
+import type { ResetDataRequest } from '../../shared/preferences'
 
-import { vInputAttributes } from '@/renderer/components/control-accessibility'
-import { trans } from '@/renderer/locales/runtime'
-import { RESET_CONFIRMATION } from '@/shared/preferences'
-
+import { RESET_CONFIRMATION } from '../../shared/preferences'
+import { vInputAttributes } from '../components/control-accessibility'
+import { trans } from '../locales/runtime'
 import ClientDialog from './client-dialog.vue'
 
 /** 逐字确认数据重置，并选择是否重新启动。 */

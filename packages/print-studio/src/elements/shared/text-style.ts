@@ -6,8 +6,8 @@
  * 自动对应真实尺寸）。
  */
 
-import { isNoColor } from '@/core/render/color'
-import { ptToPx } from '@/core/units'
+import { isNoColor } from '../../core/render/color'
+import { ptToPx } from '../../core/units'
 
 /** 文本元素属性：内容与排版样式；fontSize / letterSpacing 单位 pt，padding 单位 mm。 */
 export interface TextProps {

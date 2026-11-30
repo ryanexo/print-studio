@@ -4,10 +4,9 @@ import { createPinia, setActivePinia } from 'pinia'
 import { describe, expect, it } from 'vitest'
 import { defineComponent, h, reactive, ref } from 'vue'
 
-import type { ZIndexOptions } from '@/core/z-index'
+import type { ZIndexOptions } from '../../core/z-index'
 
-import { createZIndexStore } from '@/designer/stores/z-index-store'
-
+import { createZIndexStore } from '../../designer/stores/z-index-store'
 import { useZIndex, ZIndexKey } from '../use-z-index'
 
 describe('useZIndex', () => {

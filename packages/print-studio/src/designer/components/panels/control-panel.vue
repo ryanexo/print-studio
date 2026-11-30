@@ -1,18 +1,17 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 
-import type { SFormSchema, SFormValues } from '@/components/s-form'
-import type { ElementNode } from '@/core/types'
+import type { SFormSchema, SFormValues } from '../../../components/s-form'
+import type { ElementNode } from '../../../core/types'
 
 import {
   getContextInspectorSections,
   getPanelInspectorSections,
-} from '@/core/inspector'
-import { resolvePageExtensionNode } from '@/core/page-extensions'
-import { useEditorContext } from '@/designer/context/editor-context'
-import { useElementDefinition } from '@/designer/context/use-element-definition'
-import { trans } from '@/locales/runtime'
-
+} from '../../../core/inspector'
+import { resolvePageExtensionNode } from '../../../core/page-extensions'
+import { trans } from '../../../locales/runtime'
+import { useEditorContext } from '../../context/editor-context'
+import { useElementDefinition } from '../../context/use-element-definition'
 import DesignerForm from '../forms/designer-form.vue'
 import AlignGrid from '../ui/align-grid.vue'
 import AlignTarget from '../ui/align-target.vue'

@@ -1,4 +1,4 @@
-import { PX_PER_MM } from '@/core/units'
+import { PX_PER_MM } from '../../../core/units'
 
 export function canvasControlStyle(
   pxPerMm: number,

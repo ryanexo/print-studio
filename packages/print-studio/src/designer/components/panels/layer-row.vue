@@ -1,12 +1,11 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
-import { useClassPrefix } from '@/composables/use-class-prefix'
-import { useEditorContext } from '@/designer/context/editor-context'
-import { trans } from '@/locales/runtime'
-
 import type { LayerRowApi, LayerRowData } from './layer-row-types'
 
+import { useClassPrefix } from '../../../composables/use-class-prefix'
+import { trans } from '../../../locales/runtime'
+import { useEditorContext } from '../../context/editor-context'
 import Icon from '../ui/icon.vue'
 import InspectorButton from './inspector-button.vue'
 

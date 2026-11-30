@@ -4,8 +4,8 @@ import { computed, shallowRef } from 'vue'
 import type {
   DesktopDialogRequest,
   DesktopDialogResult,
-} from '@/shared/contracts'
-import type { InteractionDialogApi } from '@/shared/interaction'
+} from '../../shared/contracts'
+import type { InteractionDialogApi } from '../../shared/interaction'
 
 import { trans } from '../locales/runtime'
 

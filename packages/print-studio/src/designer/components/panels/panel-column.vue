@@ -1,21 +1,19 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
-import type { PanelColumn, PanelGroup } from '@/designer/stores/types'
+import type { PanelColumn, PanelGroup } from '../../stores/types'
+import type { PanelInteractions } from './use-panel-interactions'
 
-import { useClassPrefix } from '@/composables/use-class-prefix'
-import { clamp } from '@/core/units'
-import Icon from '@/designer/components/ui/icon.vue'
-import { useEditorContext } from '@/designer/context/editor-context'
+import { useClassPrefix } from '../../../composables/use-class-prefix'
+import { clamp } from '../../../core/units'
+import { trans } from '../../../locales/runtime'
+import { useEditorContext } from '../../context/editor-context'
 import {
   PANEL_GROUP_HEIGHT_MIN,
   PANEL_RAIL_DEFAULT,
   PANEL_WIDTH_DEFAULT,
-} from '@/designer/stores/types'
-import { trans } from '@/locales/runtime'
-
-import type { PanelInteractions } from './use-panel-interactions'
-
+} from '../../stores/types'
+import Icon from '../ui/icon.vue'
 import InspectorButton from './inspector-button.vue'
 import PanelGroupView from './panel-group.vue'
 

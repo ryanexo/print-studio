@@ -1,14 +1,14 @@
-import type { Point, Rect } from '@/core/geometry'
-import type { ElementNode, PageNode } from '@/core/types'
-import type { PastePosition } from '@/designer-types'
+import type { Point, Rect } from '../../core/geometry'
+import type { ElementNode, PageNode } from '../../core/types'
+import type { PastePosition } from '../../designer-types'
 
-import { globalToLocal, localToGlobal } from '@/core/coordinate-space'
+import { globalToLocal, localToGlobal } from '../../core/coordinate-space'
 import {
   isPointNode,
   pointsAabb,
   rotatedAabb,
   unionRects,
-} from '@/core/geometry'
+} from '../../core/geometry'
 
 const FIT_TOLERANCE_MM = 1e-9
 const ZERO = { x: 0, y: 0 }

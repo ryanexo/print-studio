@@ -1,4 +1,4 @@
-import '@/styles/design-system.css'
+import '../../styles/design-system.css'
 
 import type { DesignerFrameBridge } from './host'
 

@@ -1,14 +1,13 @@
 import { defineStore } from 'pinia'
 import { computed, toRefs } from 'vue'
 
-import type { Guide, PageNode } from '@/core/types'
-
-import { createId } from '@/core/document-model'
-import { round } from '@/core/units'
-
+import type { Guide, PageNode } from '../../core/types'
 import type { createHistoryStore } from './history-store'
 import type { createScopeStore } from './scope-store'
 import type { MutationOptions } from './types'
+
+import { createId } from '../../core/document-model'
+import { round } from '../../core/units'
 
 /**
  * 参考线领域 store：页面编辑参考线（Guide）的增删改查。

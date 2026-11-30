@@ -1,4 +1,4 @@
-import type { PreferenceStorage } from '@/designer-types'
+import type { PreferenceStorage } from '../../designer-types'
 
 export function createLocalPreferenceStorage(
   storage?: Storage,

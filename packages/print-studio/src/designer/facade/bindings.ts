@@ -1,5 +1,4 @@
-import type { Designer } from '@/designer-types'
-
+import type { Designer } from '../../designer-types'
 import type { EditorContext } from '../context/editor-context'
 
 /** 设计器门面与其编辑器上下文的关联记录。 */

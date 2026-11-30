@@ -1,15 +1,14 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 
+import type { ElementNode, PrintDocument, RepeatGroup } from '../types'
+
 import {
   createBuiltinElementRegistry,
   registerBuiltinElements,
-} from '@/elements'
-import { rectElement } from '@/elements/definitions/rect-element'
-import { tableElement } from '@/elements/definitions/table-element'
-import { createAnchor } from '@/elements/pen/geometry'
-
-import type { ElementNode, PrintDocument, RepeatGroup } from '../types'
-
+} from '../../elements'
+import { rectElement } from '../../elements/definitions/rect-element'
+import { tableElement } from '../../elements/definitions/table-element'
+import { createAnchor } from '../../elements/pen/geometry'
 import { expandDocument } from '../document-expand'
 import {
   createElement,

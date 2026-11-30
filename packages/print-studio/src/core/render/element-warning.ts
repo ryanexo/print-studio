@@ -1,7 +1,6 @@
-import { trans } from '@/locales/runtime'
-
 import type { ElementNode } from '../types'
 
+import { trans } from '../../locales/runtime'
 import { describeError } from '../errors'
 
 /** 生成元素渲染失败的告警文案：包含元素名称与错误描述。 */

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useClassPrefix } from '@/composables/use-class-prefix'
+import { useClassPrefix } from '../../../composables/use-class-prefix'
 
 const bem = useClassPrefix()
 

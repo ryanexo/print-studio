@@ -5,10 +5,9 @@
  */
 import { computed } from 'vue'
 
-import { usePopupLayer } from '@/components/popup-layer/use-popup-layer'
-import { useEditorContext } from '@/designer/context/editor-context'
-import { trans } from '@/locales/runtime'
-
+import { usePopupLayer } from '../../../components/popup-layer/use-popup-layer'
+import { trans } from '../../../locales/runtime'
+import { useEditorContext } from '../../context/editor-context'
 import IconButton from './icon-button.vue'
 
 const ctx = useEditorContext()

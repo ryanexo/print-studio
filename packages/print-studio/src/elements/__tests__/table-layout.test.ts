@@ -1,12 +1,10 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import type { PdfElementContext } from '@/core/element-registry'
-import type { ElementNode } from '@/core/types'
-
-import { ptToMm, ptToPx, PX_PER_MM } from '@/core/units'
-
+import type { PdfElementContext } from '../../core/element-registry'
+import type { ElementNode } from '../../core/types'
 import type { TableProps } from '../table/table-style'
 
+import { ptToMm, ptToPx, PX_PER_MM } from '../../core/units'
 import { tableElement } from '../definitions/table-element'
 import {
   resolveTableCellStyle,

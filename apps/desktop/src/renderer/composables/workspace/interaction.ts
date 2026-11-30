@@ -1,4 +1,4 @@
-import type { createMessageManager } from '@/renderer/services/interaction'
+import type { createMessageManager } from '../../services/interaction'
 
 /** 工作区操作所需的消息反馈能力。 */
 export type WorkspaceMessages = ReturnType<typeof createMessageManager>

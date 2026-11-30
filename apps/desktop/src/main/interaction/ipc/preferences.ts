@@ -1,6 +1,5 @@
-import type { createGeneralPreferences } from '@/main/services/general-preferences'
-import type { createPreferenceService } from '@/main/services/preferences'
-
+import type { createGeneralPreferences } from '../../services/general-preferences'
+import type { createPreferenceService } from '../../services/preferences'
 import type { createIpcManager, DesktopIpcScope } from '../ipc-manager'
 import type { createWindowManager } from '../window-manager'
 

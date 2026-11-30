@@ -1,14 +1,14 @@
-import type { InspectorSection } from '@/core/types'
+import type { InspectorSection } from '../../core/types'
 /**
  * 条形码元素：值 + 码制 + 外观。HTML 端输出内联 SVG（矢量），
  * PDF 端经 Canvas 光栅化，两端同参渲染，视觉一致。
  */
 
-import { defineElement } from '@/core/element-registry'
-import { renderBarcodeCanvas, renderBarcodeSvg } from '@/core/render/barcode'
-import { escapeHtml } from '@/core/render/html'
-import { pxToMm } from '@/core/units'
-import { trans } from '@/locales/runtime'
+import { defineElement } from '../../core/element-registry'
+import { renderBarcodeCanvas, renderBarcodeSvg } from '../../core/render/barcode'
+import { escapeHtml } from '../../core/render/html'
+import { pxToMm } from '../../core/units'
+import { trans } from '../../locales/runtime'
 
 /** 条形码元素属性：内容值、码制、配色与值文本样式。 */
 interface BarcodeProps {

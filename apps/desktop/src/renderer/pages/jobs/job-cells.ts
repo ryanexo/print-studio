@@ -3,21 +3,20 @@ import type { VNode } from 'vue'
 import { Button, Tag } from 'tdesign-vue-next'
 import { h } from 'vue'
 
-import type { DesktopJob } from '@/shared/contracts'
+import type { DesktopJob } from '../../../shared/contracts'
 
 import {
   ClientEmptyValue,
   ClientTableEmpty,
   ClientTooltip,
-} from '@/renderer/components'
-import { trans } from '@/renderer/locales/runtime'
+} from '../../components'
+import { trans } from '../../locales/runtime'
 import {
   executionSeconds,
   isRunning,
   jobOverviewState,
   jobStatusTheme,
-} from '@/renderer/services/job-console'
-
+} from '../../services/job-console'
 import { jobTitle, label } from './job-labels'
 import JobProgress from './job-progress.vue'
 

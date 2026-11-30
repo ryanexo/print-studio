@@ -8,8 +8,6 @@
  * 任何需要「把元素组织到一起」的功能（如图层面板）复用这里的树操作。
  */
 
-import { trans } from '@/locales/runtime'
-
 import type {
   ElementGroup,
   ElementNode,
@@ -17,6 +15,7 @@ import type {
   PrintDocument,
 } from './types'
 
+import { trans } from '../locales/runtime'
 import { iterateElementContainers } from './document-model'
 
 /** 分组树节点：元素叶子或组节点。 */

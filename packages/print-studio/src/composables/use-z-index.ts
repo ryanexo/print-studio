@@ -2,7 +2,7 @@ import type { InjectionKey, MaybeRefOrGetter } from 'vue'
 
 import { computed, inject, onScopeDispose, ref, toValue, watch } from 'vue'
 
-import type { ZIndexOptions, ZIndexService } from '@/core/z-index'
+import type { ZIndexOptions, ZIndexService } from '../core/z-index'
 
 /** 弹层层级服务的注入键，宿主通过 `provide(ZIndexKey, ...)` 提供 {@link ZIndexService}。 */
 export const ZIndexKey: InjectionKey<ZIndexService> = Symbol('z-index-manager')

@@ -2,9 +2,14 @@ import { cloneDeep } from 'es-toolkit'
 import { defineStore } from 'pinia'
 import { computed, ref, toRefs } from 'vue'
 
-import type { ElementRegistry } from '@/core/element-registry'
-import type { PageLayout } from '@/core/page-layout'
-import type { PageNode, PageTemplate, PrintDocument } from '@/core/types'
+import type { ElementRegistry } from '../../core/element-registry'
+import type { PageLayout } from '../../core/page-layout'
+import type { PageNode, PageTemplate, PrintDocument } from '../../core/types'
+import type { createDocumentStore } from './document-store'
+import type { createHistoryStore } from './history-store'
+import type { createPageStore } from './page-store'
+import type { EditingPagePatch, MutationOptions } from './types'
+import type { createUiStore } from './ui-store'
 
 import {
   BLANK_TEMPLATE_ID,
@@ -18,23 +23,17 @@ import {
   resolveDocumentTemplate,
   resolveTemplateBackground,
   resolveTemplateInheritance,
-} from '@/core/document-model'
-import { pruneElementGroups } from '@/core/element-group'
-import { elementRegistry } from '@/core/element-registry'
-import { DesignerException } from '@/core/errors'
+} from '../../core/document-model'
+import { pruneElementGroups } from '../../core/element-group'
+import { elementRegistry } from '../../core/element-registry'
+import { DesignerException } from '../../core/errors'
 import {
   copyPageExtensions,
   prunePageExtensions,
   validateTemplateDependencies,
-} from '@/core/page-extensions'
-import { resolvePageLayout } from '@/core/page-layout'
-import { trans } from '@/locales/runtime'
-
-import type { createDocumentStore } from './document-store'
-import type { createHistoryStore } from './history-store'
-import type { createPageStore } from './page-store'
-import type { EditingPagePatch, MutationOptions } from './types'
-import type { createUiStore } from './ui-store'
+} from '../../core/page-extensions'
+import { resolvePageLayout } from '../../core/page-layout'
+import { trans } from '../../locales/runtime'
 
 /**
  * 页面模板 store（作用同 InDesign 主页）：页面实时引用模板的元素 / 背景，编辑模板即统一所有应用页。

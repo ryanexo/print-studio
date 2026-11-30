@@ -1,9 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 
-import { registerBuiltinElements } from '@/elements'
-
 import type { PrintDocument } from '../types'
 
+import { registerBuiltinElements } from '../../elements'
 import { expandDocument } from '../document-expand'
 import {
   BLANK_TEMPLATE_ID,

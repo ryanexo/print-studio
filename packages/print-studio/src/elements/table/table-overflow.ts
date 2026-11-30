@@ -1,14 +1,12 @@
 import type {
   ElementOverflowContext,
   ElementOverflowResult,
-} from '@/core/element-registry'
-
-import { DesignerException } from '@/core/errors'
-import { getPageContentRect } from '@/core/page-layout'
-import { trans } from '@/locales/runtime'
-
+} from '../../core/element-registry'
 import type { TableCellOverride, TableProps } from './table-style'
 
+import { DesignerException } from '../../core/errors'
+import { getPageContentRect } from '../../core/page-layout'
+import { trans } from '../../locales/runtime'
 import { buildTableLayout, resolveSummaryValues } from './table-layout'
 import { resolveTableMerges, sliceTableMerges } from './table-merges'
 import {

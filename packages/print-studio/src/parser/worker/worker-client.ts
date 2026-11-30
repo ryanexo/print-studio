@@ -1,8 +1,4 @@
-import type { Translations } from '@/locales/types'
-
-import { DesignerException } from '@/core/errors'
-import { DEFAULT_LOCALE, i18n, trans } from '@/locales/runtime'
-
+import type { Translations } from '../../locales/types'
 import type { RenderExecutionOptions } from '../render-runtime'
 import type {
   RenderWorkerCheckpoint,
@@ -11,6 +7,8 @@ import type {
   RenderWorkerResponse,
 } from './worker-protocol'
 
+import { DesignerException } from '../../core/errors'
+import { DEFAULT_LOCALE, i18n, trans } from '../../locales/runtime'
 import { restoreRenderError } from './worker-protocol'
 
 /** 渲染 worker 工厂：创建一个新的 Worker 实例，便于宿主或测试替换创建方式。 */

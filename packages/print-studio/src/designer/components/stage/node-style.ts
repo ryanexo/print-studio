@@ -1,4 +1,4 @@
-import type { Rect } from '@/core/geometry'
+import type { Rect } from '../../../core/geometry'
 
 /** 元素毫米几何 → 页面像素定位样式（选中框 / 成员高亮等覆盖层共用） */
 export function nodeBoxStyle(

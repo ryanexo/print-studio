@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import { createPage } from '@/core/document-model'
-import { registerBuiltinElements } from '@/elements'
-
+import { createPage } from '../../core/document-model'
+import { registerBuiltinElements } from '../../elements'
 import {
   computeEdgeSnap,
   computePointSnap,

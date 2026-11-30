@@ -2,12 +2,12 @@ import { cloneDeep } from 'es-toolkit'
 import { createPinia, disposePinia } from 'pinia'
 import { createApp } from 'vue'
 
-import type { PrintDocument } from '@/core/types'
-import type { EditorContext } from '@/designer/context/editor-context'
+import type { PrintDocument } from '../../core/types'
+import type { EditorContext } from '../context/editor-context'
 
-import { createElement, createPage } from '@/core/document-model'
-import { installDesigner } from '@/designer/context/editor-context'
-import { createRenderRuntime, renderPrintTemplate } from '@/parser'
+import { createElement, createPage } from '../../core/document-model'
+import { createRenderRuntime, renderPrintTemplate } from '../../parser'
+import { installDesigner } from '../context/editor-context'
 
 const output = document.getElementById('results')
 const preview = document.getElementById('preview') as HTMLIFrameElement

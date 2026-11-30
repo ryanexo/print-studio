@@ -1,9 +1,9 @@
 import QRCode from 'qrcode'
 
-import type { ElementNode } from '@/core/types'
+import type { ElementNode } from '../../core/types'
 
-import { containsExpression } from '@/core/data-context'
-import { trans } from '@/locales/runtime'
+import { containsExpression } from '../../core/data-context'
+import { trans } from '../../locales/runtime'
 
 /**
  * 写入二维码内容或纠错级别：手动版本（version）小于当前内容所需的

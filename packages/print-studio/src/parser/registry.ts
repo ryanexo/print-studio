@@ -1,7 +1,6 @@
-import type { ElementRegistry } from '@/core/element-registry'
+import type { ElementRegistry } from '../core/element-registry'
 
-import { createBuiltinElementRegistry } from '@/elements'
-
+import { createBuiltinElementRegistry } from '../elements'
 import { HtmlParser } from './html/html-parser'
 import { PdfParser } from './pdf/pdf-parser'
 import { ParserRegistry } from './types'

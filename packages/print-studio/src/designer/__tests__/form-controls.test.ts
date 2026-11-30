@@ -6,11 +6,10 @@ import { Alert, ColorPicker, RadioGroup, Select } from 'tdesign-vue-next'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { h, nextTick } from 'vue'
 
-import { ErrorBoundary } from '@/components/error-fallback'
+import { ErrorBoundary } from '../../components/error-fallback'
 // @vitest-environment jsdom
-import { registerBuiltinElements } from '@/elements'
-import { tableElement } from '@/elements/definitions/table-element'
-
+import { registerBuiltinElements } from '../../elements'
+import { tableElement } from '../../elements/definitions/table-element'
 import FieldBoolean from '../components/fields/field-boolean.vue'
 import FieldColor from '../components/fields/field-color.vue'
 import FieldImage from '../components/fields/field-image.vue'

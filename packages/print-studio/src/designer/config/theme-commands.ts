@@ -1,4 +1,4 @@
-import type { ThemeMode } from '@/designer/stores/types'
+import type { ThemeMode } from '../stores/types'
 
 export function themeCommandId(mode: ThemeMode): `view.theme.${ThemeMode}` {
   return `view.theme.${mode}`

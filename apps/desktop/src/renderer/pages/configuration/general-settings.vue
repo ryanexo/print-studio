@@ -2,24 +2,23 @@
 import { Input as TInput } from 'tdesign-vue-next'
 import { computed, onMounted, reactive, ref } from 'vue'
 
-import type { useDesktopWorkspace } from '@/renderer/composables/use-desktop-workspace'
-import type { GeneralPreferenceChange } from '@/shared/preferences'
+import type { GeneralPreferenceChange } from '../../../shared/preferences'
+import type { useDesktopWorkspace } from '../../composables/use-desktop-workspace'
 
+import { isCloseBehavior, isDesktopThemeMode } from '../../../shared/preferences'
 import {
   ButtonGroup,
   SettingsItem,
   SettingsLoadState,
   SettingsSection,
-} from '@/renderer/components'
+} from '../../components'
 import {
   activateSwitch,
   switchAttributes,
   vInputAttributes,
-} from '@/renderer/components/control-accessibility'
-import { trans } from '@/renderer/locales/runtime'
-import { useInteraction } from '@/renderer/services/interaction'
-import { isCloseBehavior, isDesktopThemeMode } from '@/shared/preferences'
-
+} from '../../components/control-accessibility'
+import { trans } from '../../locales/runtime'
+import { useInteraction } from '../../services/interaction'
 import RetentionSetting from './retention-setting.vue'
 
 /** 编辑桌面行为、主题及诊断日志。 */

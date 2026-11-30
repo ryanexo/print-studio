@@ -3,12 +3,12 @@ import type { PrinterInfo, PrintSettings } from '@printstack/bridge'
 
 import { computed } from 'vue'
 
-import { trans } from '@/renderer/locales/runtime'
-import { printerState } from '@/renderer/services/job-console'
+import { trans } from '../../locales/runtime'
+import { printerState } from '../../services/job-console'
 import {
   describePrintSettings,
   settingLabel,
-} from '@/renderer/utils/print-settings-labels'
+} from '../../utils/print-settings-labels'
 
 /** 打印设置和预览共用的任务信息及参数摘要。 */
 const props = defineProps<{

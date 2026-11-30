@@ -1,5 +1,5 @@
-import type { RenderProgress } from '@/core/render/render-task'
-import type { PrintDocument } from '@/core/types'
+import type { RenderProgress } from '../core/render/render-task'
+import type { PrintDocument } from '../core/types'
 /**
  * 解析器抽象：任何解析器（HTML / PDF / 图片 / 未来的打印机直连协议……）
  * 都实现同一接口并注册到注册表，调用方按 id 取用，可整体替换。
@@ -8,8 +8,8 @@ import type { PrintDocument } from '@/core/types'
 import {
   INITIAL_PARSER_VERSION,
   resolveParserVersion,
-} from '@/core/parser-version'
-import { trans } from '@/locales/runtime'
+} from '../core/parser-version'
+import { trans } from '../locales/runtime'
 
 /**
  * 解析器契约：将打印文档转换为某种输出（HTML、PDF 等）的可替换实现。

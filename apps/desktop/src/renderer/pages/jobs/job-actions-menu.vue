@@ -7,17 +7,16 @@ import type {
   DesktopJob,
   JobAction,
   JobReorderTarget,
-} from '@/shared/contracts'
+} from '../../../shared/contracts'
 
-import ClientIcon from '@/renderer/components/client-icon.vue'
+import ClientIcon from '../../components/client-icon.vue'
 import {
   canActOnJob,
   canEditJob,
   canPreviewJob,
   canReorderJob,
   jobActions,
-} from '@/renderer/services/job-console'
-
+} from '../../services/job-console'
 import { useJobActions } from './job-actions-context'
 import { label } from './job-labels'
 

@@ -2,10 +2,10 @@
 import { Input as TInput } from 'tdesign-vue-next'
 import { ref, watch } from 'vue'
 
-import { vInputAttributes } from '@/renderer/components/control-accessibility'
-import { trans } from '@/renderer/locales/runtime'
-import { useInteraction } from '@/renderer/services/interaction'
-import { isRetentionDays, MAX_RETENTION_DAYS } from '@/shared/preferences'
+import { isRetentionDays, MAX_RETENTION_DAYS } from '../../../shared/preferences'
+import { vInputAttributes } from '../../components/control-accessibility'
+import { trans } from '../../locales/runtime'
+import { useInteraction } from '../../services/interaction'
 
 /** 选择预设或在自定义输入失焦时提交保留天数。 */
 const props = defineProps<{

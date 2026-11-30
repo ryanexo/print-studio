@@ -1,16 +1,16 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { SilentException } from '@/components/error-fallback/exceptions/SilentException'
-import { createEditorContext } from '@/designer/context/editor-context'
-import { useDocumentActions } from '@/designer/services/document-actions'
-import { downloadBlob, downloadText } from '@/designer/services/file-service'
+import { SilentException } from '../../components/error-fallback/exceptions/SilentException'
 // @vitest-environment jsdom
-import { registerBuiltinElements } from '@/elements'
-import { HtmlParser } from '@/parser/html/html-parser'
+import { registerBuiltinElements } from '../../elements'
+import { HtmlParser } from '../../parser/html/html-parser'
+import { createEditorContext } from '../context/editor-context'
+import { useDocumentActions } from '../services/document-actions'
+import { downloadBlob, downloadText } from '../services/file-service'
 
 registerBuiltinElements()
 
-vi.mock('@/designer/services/file-service', () => {
+vi.mock('../services/file-service', () => {
   return { downloadBlob: vi.fn(), downloadText: vi.fn(), printHtml: vi.fn() }
 })
 

@@ -9,9 +9,7 @@ export default defineConfig(({ mode }) => ({
     emptyOutDir: true,
     outDir: fileURLToPath(
       new URL(
-        mode === 'development'
-          ? '../public/playground'
-          : '../../dist/docs/playground',
+        mode === 'development' ? '../public/playground' : '../dist/playground',
         import.meta.url,
       ),
     ),

@@ -5,12 +5,12 @@ import type { WebSocket } from 'ws'
 import { createServer as createHttpServer } from 'node:http'
 import { WebSocketServer as WsServer } from 'ws'
 
-import type { Server } from '@/server/server'
+import type { Server } from '../../server/server'
 import type {
   TextTransport,
   TransportCloseReason,
   TransportListener,
-} from '@/transport/types'
+} from '../../transport/types'
 
 import { fromCloseCode, toCloseCode } from '../close-codes'
 import { isOriginAllowed, readRequestOrigin } from './origin'

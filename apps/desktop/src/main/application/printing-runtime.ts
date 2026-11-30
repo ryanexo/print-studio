@@ -1,7 +1,5 @@
 import { join } from 'node:path'
 
-import { DAY_MS } from '@/shared/preferences'
-
 import type { ElectronPreparedPrint } from '../infrastructure/executor/electron-executor'
 import type {
   ClientRuntimeOptions,
@@ -11,6 +9,7 @@ import type {
 } from './runtime-services'
 import type { ServiceContainer } from './service-container'
 
+import { DAY_MS } from '../../shared/preferences'
 import { createJobQueue } from '../core/queue'
 import { createElectronExecutor } from '../infrastructure/executor/electron-executor'
 import { storageNames } from '../infrastructure/storage/data-layout'

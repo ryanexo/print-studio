@@ -3,10 +3,9 @@ import { createPinia, disposePinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 
-import { getEventBus } from '@/core/events'
+import { getEventBus } from '../../core/events'
 // @vitest-environment jsdom
-import { registerBuiltinElements } from '@/elements'
-
+import { registerBuiltinElements } from '../../elements'
 import CanvasStage from '../components/stage/canvas-stage.vue'
 import { useEditorStore } from '../stores/editor-store'
 

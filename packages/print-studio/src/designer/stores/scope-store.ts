@@ -1,8 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed } from 'vue'
 
-import type { PageNode } from '@/core/types'
-
+import type { PageNode } from '../../core/types'
 import type { EditingPagePatch, EditingScopeProvider } from './types'
 
 /** 编辑作用域契约的重导出，供装配方声明依赖时使用。 */

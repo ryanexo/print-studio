@@ -1,10 +1,8 @@
-import type { EditorContext } from '@/designer/context/editor-context'
-
-import { buildSampleInput } from '@/core/data-source'
-import { useDocumentActions } from '@/designer/services/document-actions'
-
+import type { EditorContext } from '../../context/editor-context'
 import type { PrintPreviewSource } from './print-preview-source'
 
+import { buildSampleInput } from '../../../core/data-source'
+import { useDocumentActions } from '../../services/document-actions'
 import { usePrintPreview } from './use-print-preview'
 
 /** 将设计器的文档和弹窗状态适配到共用打印预览。 */

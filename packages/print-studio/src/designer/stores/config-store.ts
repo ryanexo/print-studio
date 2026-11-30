@@ -1,9 +1,9 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 
-import type { RuntimeConfigOptions } from '@/core/runtime-config'
+import type { RuntimeConfigOptions } from '../../core/runtime-config'
 
-import { createRuntimeConfig } from '@/core/runtime-config'
+import { createRuntimeConfig } from '../../core/runtime-config'
 
 /**
  * 运行时配置 store：渲染配置（worker 开关、超时、自定义字体）的唯一来源。

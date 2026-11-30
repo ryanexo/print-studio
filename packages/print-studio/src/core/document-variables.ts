@@ -1,6 +1,6 @@
-import { trans } from '@/locales/runtime'
-
 import type { DataSourceField } from './types'
+
+import { trans } from '../locales/runtime'
 
 /** 求值文档变量所需的上下文：文档与页面信息，解析时逐页构建。 */
 export interface DocumentVariableContext {

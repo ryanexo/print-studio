@@ -3,8 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 
 // @vitest-environment jsdom
-import { registerBuiltinElements } from '@/elements'
-
+import { registerBuiltinElements } from '../../elements'
 import InfoBar from '../components/panels/info-bar.vue'
 import CanvasStage from '../components/stage/canvas-stage.vue'
 import {

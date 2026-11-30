@@ -1,4 +1,4 @@
-import type { HtmlPrintArtifact } from '@/shared/contracts'
+import type { HtmlPrintArtifact } from '../../shared/contracts'
 
 /** 渲染产物中的 HTML 版面或 PDF 数据。 */
 export type JobArtifact =

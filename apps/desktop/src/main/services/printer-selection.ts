@@ -1,6 +1,6 @@
 import { v7 as uuidv7 } from 'uuid'
 
-import type { PrinterInfo, PrinterSelection } from '@/shared/contracts'
+import type { PrinterInfo, PrinterSelection } from '../../shared/contracts'
 
 /** 一项等待工作区确认或通信会话取消的选择。 */
 interface PendingSelection {

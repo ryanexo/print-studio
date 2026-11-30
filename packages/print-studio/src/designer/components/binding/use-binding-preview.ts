@@ -2,7 +2,7 @@ import type { Ref } from 'vue'
 
 import { computed } from 'vue'
 
-import type { DataSource, DataSourceField } from '@/core/types'
+import type { DataSource, DataSourceField } from '../../../core/types'
 
 import {
   createChildContext,
@@ -10,8 +10,8 @@ import {
   resolvePath,
   resolveTemplateString,
   WarningCollector,
-} from '@/core/data-context'
-import { createSamplePreview } from '@/designer/services/sample-preview'
+} from '../../../core/data-context'
+import { createSamplePreview } from '../../services/sample-preview'
 
 export function useBindingPreview(options: {
   expression: Ref<string>

@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
-import { useClassPrefix } from '@/composables/use-class-prefix'
-
+import { useClassPrefix } from '../../../composables/use-class-prefix'
 import { designerFormProps } from './form-presentation'
 import './form-presentation.css'
 

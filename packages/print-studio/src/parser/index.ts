@@ -1,5 +1,4 @@
-import type { PrintDocument } from '@/core/types'
-
+import type { PrintDocument } from '../core/types'
 /**
  * 解析器入口：
  *  - 确保内置元素已注册（解析结果取决于元素注册表内容）
@@ -16,11 +15,11 @@ import type { DocumentParser } from './types'
 import { createRenderRuntime } from './render-runtime'
 
 export type { DocumentParser, HtmlParseOptions, PdfParseOptions }
+export { buildSampleInput } from '../core/data-source'
+export { expandDocument } from '../core/document-expand'
 export { createBuiltinParserRegistry, parserRegistry } from './registry'
 export { createRenderRuntime } from './render-runtime'
 export type { RenderExecutionOptions, RenderRuntime } from './render-runtime'
-export { buildSampleInput } from '@/core/data-source'
-export { expandDocument } from '@/core/document-expand'
 
 /**
  * 文档 → 可直接 `window.print()` 的完整 HTML 字符串。

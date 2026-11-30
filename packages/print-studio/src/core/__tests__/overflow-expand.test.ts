@@ -1,19 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { PdfElementContext } from '@/core/element-registry'
-import type { TableProps } from '@/elements/table/table-style'
-
-import { registerBuiltinElements } from '@/elements'
-import { rectElement } from '@/elements/definitions/rect-element'
-import { tableElement } from '@/elements/definitions/table-element'
-import { resolveTableCellStyle } from '@/elements/table/table-cell-style'
-import { buildTableLayout } from '@/elements/table/table-layout'
-import { renderTableHtml } from '@/elements/table/table-render'
-import { normalizeTableProps } from '@/elements/table/table-style'
-import { HtmlParser } from '@/parser/html/html-parser'
-
+import type { TableProps } from '../../elements/table/table-style'
+import type { PdfElementContext } from '../element-registry'
 import type { PrintDocument } from '../types'
 
+import { registerBuiltinElements } from '../../elements'
+import { rectElement } from '../../elements/definitions/rect-element'
+import { tableElement } from '../../elements/definitions/table-element'
+import { resolveTableCellStyle } from '../../elements/table/table-cell-style'
+import { buildTableLayout } from '../../elements/table/table-layout'
+import { renderTableHtml } from '../../elements/table/table-render'
+import { normalizeTableProps } from '../../elements/table/table-style'
+import { HtmlParser } from '../../parser/html/html-parser'
 import { expandDocument } from '../document-expand'
 import {
   createElement,

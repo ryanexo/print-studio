@@ -5,14 +5,13 @@ import { createPinia, disposePinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h } from 'vue'
 
-// @vitest-environment jsdom
-import { createWelcomeDocument } from '@/designer/template-library/builtin-templates'
-import { registerBuiltinElements } from '@/elements'
-
+import { registerBuiltinElements } from '../../elements'
 import TemplateLibraryDialog from '../components/dialogs/template-library-dialog.vue'
 import { getEditorContext } from '../context/editor-context'
 import { builtinEventsPlugin } from '../plugins/domain-builtins'
 import { templateLibraryPlugin } from '../plugins/template-library'
+// @vitest-environment jsdom
+import { createWelcomeDocument } from '../template-library/builtin-templates'
 
 registerBuiltinElements()
 
@@ -20,7 +19,7 @@ const { loadFrame } = vi.hoisted(() => {
   return { loadFrame: vi.fn() }
 })
 
-vi.mock('@/core/render/frame', () => {
+vi.mock('../../core/render/frame', () => {
   return {
     loadFrameHtml: loadFrame,
   }

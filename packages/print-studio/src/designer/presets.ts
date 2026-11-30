@@ -1,16 +1,15 @@
 import { cloneDeep } from 'es-toolkit'
 
-import type { DataSource, PageTemplate, PrintDocument } from '@/core/types'
+import type { DataSource, PageTemplate, PrintDocument } from '../core/types'
+import type { CommandDefinition } from './commands/types'
+import type { DesignerPlugin } from './plugins/types'
 
 import {
   createBlankTemplate,
   createPage,
   DOCUMENT_VERSION,
-} from '@/core/document-model'
-import { trans } from '@/locales/runtime'
-
-import type { CommandDefinition } from './commands/types'
-import type { DesignerPlugin } from './plugins/types'
+} from '../core/document-model'
+import { trans } from '../locales/runtime'
 
 /** 宿主预置项：启动时可注入的数据源与页面模板。 */
 export interface DesignerPresets {

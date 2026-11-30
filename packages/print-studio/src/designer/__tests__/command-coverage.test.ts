@@ -1,10 +1,9 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { NO_TEMPLATE_ID } from '@/core/document-model'
+import { NO_TEMPLATE_ID } from '../../core/document-model'
 // @vitest-environment jsdom
-import { registerBuiltinElements } from '@/elements'
-
+import { registerBuiltinElements } from '../../elements'
 import InfoBar from '../components/panels/info-bar.vue'
 import LayersPanel from '../components/panels/layers-panel.vue'
 import PagesPanel from '../components/panels/pages-panel.vue'

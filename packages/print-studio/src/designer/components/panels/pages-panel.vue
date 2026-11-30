@@ -1,14 +1,13 @@
 <script setup lang="ts">
 import { computed, ref, useId } from 'vue'
 
-import type { PagesPanelView } from '@/designer/stores/types'
+import type { PagesPanelView } from '../../stores/types'
 
-import { useClassPrefix } from '@/composables/use-class-prefix'
-import { useKeyboardShortcuts } from '@/composables/use-keyboard-shortcuts'
-import { commandMenuItems } from '@/designer/commands/menu-adapter'
-import { useEditorContext } from '@/designer/context/editor-context'
-import { trans } from '@/locales/runtime'
-
+import { useClassPrefix } from '../../../composables/use-class-prefix'
+import { useKeyboardShortcuts } from '../../../composables/use-keyboard-shortcuts'
+import { trans } from '../../../locales/runtime'
+import { commandMenuItems } from '../../commands/menu-adapter'
+import { useEditorContext } from '../../context/editor-context'
 import Icon from '../ui/icon.vue'
 import PanelFrame from '../ui/panel-frame.vue'
 import InspectorButton from './inspector-button.vue'

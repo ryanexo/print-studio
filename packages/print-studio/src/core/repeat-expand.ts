@@ -1,11 +1,10 @@
-import { trans } from '@/locales/runtime'
-
 import type { DataContext, WarningCollector } from './data-context'
 import type { Rect } from './geometry'
 import type { PageLayout } from './page-layout'
 import type { RepeatLayoutCursor } from './repeat-layout'
 import type { ElementNode, RepeatGroup } from './types'
 
+import { trans } from '../locales/runtime'
 import {
   createChildContext,
   resolveElementNode,

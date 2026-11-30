@@ -9,13 +9,12 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, it, vi } from 'vitest'
 
-import { RESET_CONFIRMATION } from '@/shared/preferences'
-
 import { createDiagnosticLog } from '../main/infrastructure/diagnostics/log'
 import { migratePortableData } from '../main/infrastructure/storage/portable-data'
 import { removeClientData } from '../main/infrastructure/storage/reset-data'
 import { openSettingsStore } from '../main/infrastructure/storage/settings'
 import { createClientDataActions } from '../main/services/client-data'
+import { RESET_CONFIRMATION } from '../shared/preferences'
 
 it('validates the confirmation and refuses to reset with unfinished jobs', () => {
   const reset = vi.fn()

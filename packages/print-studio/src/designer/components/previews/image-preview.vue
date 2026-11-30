@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 
-import type { ElementNode } from '@/core/types'
+import type { ElementNode } from '../../../core/types'
 
-import { trans } from '@/locales/runtime'
+import { trans } from '../../../locales/runtime'
 
 const props = defineProps<{
   node: ElementNode

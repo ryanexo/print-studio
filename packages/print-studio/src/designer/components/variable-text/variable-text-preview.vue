@@ -1,9 +1,8 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
-import { useClassPrefix } from '@/composables/use-class-prefix'
-import { parseTemplateSegments } from '@/core/binding-expression'
-
+import { useClassPrefix } from '../../../composables/use-class-prefix'
+import { parseTemplateSegments } from '../../../core/binding-expression'
 import { useVariableTextBindings } from './use-variable-text-bindings'
 
 const bem = useClassPrefix()

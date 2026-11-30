@@ -1,21 +1,19 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import type { PrintDocument } from '@/core/types'
-
-import { createElement, createPage } from '@/core/document-model'
-import { documentVariableRegistry } from '@/core/document-variables'
-import { elementRegistry } from '@/core/element-registry'
-import { DesignerException } from '@/core/errors'
-import { createRuntimeConfig } from '@/core/runtime-config'
-import { registerBuiltinElements } from '@/elements'
-import { rectElement } from '@/elements/definitions/rect-element'
-import { DEFAULT_LOCALE, i18n } from '@/locales/runtime'
-
+import type { PrintDocument } from '../../core/types'
 import type {
   RenderWorkerRequest,
   RenderWorkerResponse,
 } from '../worker/worker-protocol'
 
+import { createElement, createPage } from '../../core/document-model'
+import { documentVariableRegistry } from '../../core/document-variables'
+import { elementRegistry } from '../../core/element-registry'
+import { DesignerException } from '../../core/errors'
+import { createRuntimeConfig } from '../../core/runtime-config'
+import { registerBuiltinElements } from '../../elements'
+import { rectElement } from '../../elements/definitions/rect-element'
+import { DEFAULT_LOCALE, i18n } from '../../locales/runtime'
 import { renderPrintTemplate } from '../index'
 import {
   builtinHtmlParser,

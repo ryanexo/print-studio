@@ -4,13 +4,13 @@ import type { PopupInstanceFunctions, PopupProps } from 'tdesign-vue-next'
 import { useElementBounding, useWindowSize } from '@vueuse/core'
 import { computed, inject, nextTick, ref, watch } from 'vue'
 
-import { BaseDialog } from '@/components/base-dialog'
-import { PopupContainerKey } from '@/components/popup-layer/container'
-import { useClassPrefix } from '@/composables/use-class-prefix'
-import { useEditorContext } from '@/designer/context/editor-context'
-import { tutorialCourseLabel } from '@/designer/tutorials/builtins'
-import { useTutorialPlayback } from '@/designer/tutorials/use-tutorial-playback'
-import { trans } from '@/locales/runtime'
+import { BaseDialog } from '../../../components/base-dialog'
+import { PopupContainerKey } from '../../../components/popup-layer/container'
+import { useClassPrefix } from '../../../composables/use-class-prefix'
+import { trans } from '../../../locales/runtime'
+import { useEditorContext } from '../../context/editor-context'
+import { tutorialCourseLabel } from '../../tutorials/builtins'
+import { useTutorialPlayback } from '../../tutorials/use-tutorial-playback'
 
 const bem = useClassPrefix()
 const popupContainer = inject(PopupContainerKey, undefined)

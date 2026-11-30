@@ -9,12 +9,13 @@
   "scripts": {
     "build": "pnpm build:app && electron-builder",
     "build:app": "vue-tsc --noEmit && node scripts/build.mjs",
+    "e2e": "playwright test --config tests/playwright.config.ts",
     "dev": "pnpm build:app && node scripts/dev.mjs",
     "dist": "pnpm build",
     "dist:portable": "pnpm build:app && electron-builder --win portable",
     "smoke": "pnpm build:app && node scripts/smoke.mjs",
     "start": "electron .",
-    "typecheck": "vue-tsc --noEmit"
+    "typecheck": "vue-tsc --noEmit && vue-tsc --noEmit -p tests/tsconfig.json"
   },
   "build": {
     "appId": "org.printstack.studio.client",
@@ -22,7 +23,7 @@
     "icon": "assets/icon.png",
     "npmRebuild": false,
     "directories": {
-      "output": "../../dist/desktop-release"
+      "output": "release"
     },
     "files": [
       "dist/**/*",
@@ -70,6 +71,7 @@
     "ws": "^8.23.1"
   },
   "devDependencies": {
+    "@playwright/test": "1.65.0",
     "@tailwindcss/vite": "^4.3.5",
     "@tdesign-vue-next/auto-import-resolver": "^0.1.8",
     "@types/better-sqlite3": "^9.6.0",

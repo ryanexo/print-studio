@@ -4,18 +4,17 @@ import { computed, ref, shallowRef, useTemplateRef } from 'vue'
 import type {
   DesktopDialogRequest,
   QuickPrintTemplateRef,
-} from '@/shared/contracts'
+} from '../../shared/contracts'
 
-import { vInputAttributes } from '@/renderer/components/control-accessibility'
-import { trans } from '@/renderer/locales/runtime'
+import { vInputAttributes } from '../components/control-accessibility'
+import { trans } from '../locales/runtime'
 import {
   parseQuickPrintInput,
   quickPrintRequest,
   QuickPrintRequestTooLargeError,
   QuickPrintTemplateError,
   readQuickPrintTemplate,
-} from '@/renderer/services/quick-print'
-
+} from '../services/quick-print'
 import ClientDialog from './client-dialog.vue'
 
 /** 准备本地模板和数据，再打开通用打印窗口。 */

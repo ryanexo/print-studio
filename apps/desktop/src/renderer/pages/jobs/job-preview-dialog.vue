@@ -1,17 +1,16 @@
 <script setup lang="ts">
 import { defineAsyncComponent, ref, watch } from 'vue'
 
-import type { HtmlPrintArtifact } from '@/shared/contracts'
+import type { HtmlPrintArtifact } from '../../../shared/contracts'
 
-import ClientIcon from '@/renderer/components/client-icon.vue'
-import PrintHtmlPreview from '@/renderer/components/printing/print-html-preview.vue'
-import { decodeJobArtifact } from '@/renderer/services/job-artifact'
-
+import ClientIcon from '../../components/client-icon.vue'
+import PrintHtmlPreview from '../../components/printing/print-html-preview.vue'
+import { decodeJobArtifact } from '../../services/job-artifact'
 import { label } from './job-labels'
 
 const PrintSheetPreview = defineAsyncComponent(async () => {
   const module =
-    await import('@/renderer/components/printing/print-sheet-preview.vue')
+    await import('../../components/printing/print-sheet-preview.vue')
   return module.default
 })
 

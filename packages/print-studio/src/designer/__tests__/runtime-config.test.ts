@@ -2,12 +2,11 @@
 import { createPinia, disposePinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { DesignerEventMap } from '@/core/events'
+import type { DesignerEventMap } from '../../core/events'
 
-import { TypedEventBus } from '@/core/events'
-import { createRuntimeConfig } from '@/core/runtime-config'
-import { registerBuiltinElements } from '@/elements'
-
+import { TypedEventBus } from '../../core/events'
+import { createRuntimeConfig } from '../../core/runtime-config'
+import { registerBuiltinElements } from '../../elements'
 import { bindStoreEvents } from '../events/store-event-bindings'
 import { useEditorStore } from '../stores/editor-store'
 

@@ -4,9 +4,8 @@ import { Dropdown, Select } from 'tdesign-vue-next'
 import { describe, expect, it, vi } from 'vitest'
 import { nextTick, reactive } from 'vue'
 
-import { ZIndexKey } from '@/composables/use-z-index'
-import { createZIndexState, ZIndexManager } from '@/core/z-index'
-
+import { ZIndexKey } from '../../../composables/use-z-index'
+import { createZIndexState, ZIndexManager } from '../../../core/z-index'
 import { withPopupLayer } from '../with-popup-layer'
 
 describe('withPopupLayer', () => {

@@ -4,14 +4,12 @@ import { createPinia, disposePinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { defineComponent, h, nextTick } from 'vue'
 
-import type { InspectorSection } from '@/core/types'
-
-import { createElement } from '@/core/document-model'
-import { getPanelInspectorSections } from '@/core/inspector'
-import { elementRegistry, registerBuiltinElements } from '@/elements'
-
+import type { InspectorSection } from '../../core/types'
 import type { DialogSession } from '../stores/types'
 
+import { createElement } from '../../core/document-model'
+import { getPanelInspectorSections } from '../../core/inspector'
+import { elementRegistry, registerBuiltinElements } from '../../elements'
 import { installDomainCommands } from '../commands/domain-commands'
 import DialogSessionHost from '../components/dialogs/dialog-session-host.vue'
 import ElementDialog from '../components/dialogs/element-dialog.vue'

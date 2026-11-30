@@ -2,13 +2,13 @@ import type { Ref } from 'vue'
 
 import { useEventListener } from '@vueuse/core'
 
-import type { BindingVariable } from '@/core/binding-expression'
+import type { BindingVariable } from '../../../core/binding-expression'
 
-import { useClassPrefix } from '@/composables/use-class-prefix'
+import { useClassPrefix } from '../../../composables/use-class-prefix'
 import {
   parseBindingVariable,
   parseTemplateSegments,
-} from '@/core/binding-expression'
+} from '../../../core/binding-expression'
 
 /** 光标落脚用的零宽字符：仅作为节点边界占位，序列化时剔除 */
 const CARET_GUARD = String.fromCodePoint(0x200b)

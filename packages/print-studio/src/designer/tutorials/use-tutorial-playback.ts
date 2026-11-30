@@ -1,11 +1,10 @@
 import { useRafFn } from '@vueuse/core'
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 
-import { DesignerException } from '@/core/errors'
-import { trans } from '@/locales/runtime'
-
 import type { EditorContext } from '../context/editor-context'
 
+import { DesignerException } from '../../core/errors'
+import { trans } from '../../locales/runtime'
 import {
   findTarget,
   performTutorialOperation,

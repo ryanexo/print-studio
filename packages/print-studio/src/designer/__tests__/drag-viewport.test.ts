@@ -3,10 +3,9 @@ import { createPinia, disposePinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 
-import { createErrorRuntime } from '@/components/error-fallback/core'
-import { PX_PER_MM } from '@/core/units'
-import { registerBuiltinElements } from '@/elements'
-
+import { createErrorRuntime } from '../../components/error-fallback/core'
+import { PX_PER_MM } from '../../core/units'
+import { registerBuiltinElements } from '../../elements'
 import { getEditorContext } from '../context/editor-context'
 import { beginCreateDrag } from '../interactions/create'
 import { beginGuideDrag } from '../interactions/guides'

@@ -2,12 +2,11 @@ import { createPinia, disposePinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 
-import type { PointerDragHandle } from '@/core/pointer-drag'
+import type { PointerDragHandle } from '../../core/pointer-drag'
 
-import { createErrorRuntime } from '@/components/error-fallback/core'
+import { createErrorRuntime } from '../../components/error-fallback/core'
 // @vitest-environment jsdom
-import { registerBuiltinElements } from '@/elements'
-
+import { registerBuiltinElements } from '../../elements'
 import { startStagePointerDrag } from '../interactions/pointer-drag'
 import { bindEditorErrors } from '../services/editor-resources'
 import { useEditorStore } from '../stores/editor-store'

@@ -2,12 +2,11 @@
 import { mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
 
-import type { HtmlElementContext } from '@/core/element-registry'
-import type { ElementNode } from '@/core/types'
+import type { HtmlElementContext } from '../../core/element-registry'
+import type { ElementNode } from '../../core/types'
 
-import EllipsePreview from '@/designer/components/previews/ellipse-preview.vue'
-import LinePreview from '@/designer/components/previews/line-preview.vue'
-
+import EllipsePreview from '../../designer/components/previews/ellipse-preview.vue'
+import LinePreview from '../../designer/components/previews/line-preview.vue'
 import { ellipseElement } from '../definitions/ellipse-element'
 import { lineElement } from '../definitions/line-element'
 import { lineGeometryStyle } from '../shared/line-style'

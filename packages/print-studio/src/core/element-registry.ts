@@ -10,8 +10,6 @@ import type { PDFDocument, PDFPage } from 'pdf-lib'
  * 驱动：注册新定义即可获得全部能力，删除定义即从整个系统消失。
  */
 
-import { trans } from '@/locales/runtime'
-
 import type { DataContext, WarningCollector } from './data-context'
 import type { Point, Rect } from './geometry'
 import type { PageLayout } from './page-layout'
@@ -25,6 +23,7 @@ import type {
   PrintDocument,
 } from './types'
 
+import { trans } from '../locales/runtime'
 import { rectContainsPoint, rotatedAabb } from './geometry'
 import { elementFailureWarning } from './render/element-warning'
 import { renderUnit } from './render/render-unit'

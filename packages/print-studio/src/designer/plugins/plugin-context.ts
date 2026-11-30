@@ -2,31 +2,29 @@ import type { Component } from 'vue'
 
 import { cloneDeep } from 'es-toolkit'
 
-import type { DesignerEventMap, TypedEventBus } from '@/core/events'
-import type { PrintDocument } from '@/core/types'
-import type { PreferenceStorage } from '@/designer-types'
-import type { CommandDefinition } from '@/designer/commands/types'
-import type { EditorContext } from '@/designer/context/editor-context'
-import type { PanelDefinition } from '@/designer/stores/panel-store'
-import type { TemplateLibraryProvider } from '@/designer/template-library/types'
-import type { PluginGuideTarget } from '@/designer/tutorials/guide-registry'
-import type { PluginLocale } from '@/locales/plugin-locales'
-import type { PrintTarget } from '@/runtime/print-target'
-
-import { deserializeDocument } from '@/core/document-model'
-import { downloadBlob } from '@/designer/services/file-service'
-import { registerPluginLocale } from '@/locales/plugin-locales'
-import {
-  isPrintTarget,
-  PRINT_TARGET_POINT,
-  validatePrintTargets,
-} from '@/runtime/print-target'
-
+import type { DesignerEventMap, TypedEventBus } from '../../core/events'
+import type { PrintDocument } from '../../core/types'
+import type { PreferenceStorage } from '../../designer-types'
+import type { PluginLocale } from '../../locales/plugin-locales'
+import type { PrintTarget } from '../../runtime/print-target'
+import type { CommandDefinition } from '../commands/types'
+import type { EditorContext } from '../context/editor-context'
+import type { PanelDefinition } from '../stores/panel-store'
+import type { TemplateLibraryProvider } from '../template-library/types'
+import type { PluginGuideTarget } from '../tutorials/guide-registry'
 import type { ExtensionContribution, ExtensionKind } from './extension-points'
 import type { PluginCanvas } from './plugin-canvas'
 import type { PluginScope } from './plugin-scope'
 import type { PluginDisposer, PluginManifest, PluginPermission } from './types'
 
+import { deserializeDocument } from '../../core/document-model'
+import { registerPluginLocale } from '../../locales/plugin-locales'
+import {
+  isPrintTarget,
+  PRINT_TARGET_POINT,
+  validatePrintTargets,
+} from '../../runtime/print-target'
+import { downloadBlob } from '../services/file-service'
 import { createPluginCanvas } from './plugin-canvas'
 
 /** 插件命令定义：与宿主命令一致，`run` 首参接收 {@link PluginContext}。 */

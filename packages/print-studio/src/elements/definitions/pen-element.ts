@@ -1,14 +1,14 @@
-import type { ElementDefinition } from '@/core/element-registry'
+import type { ElementDefinition } from '../../core/element-registry'
 
-import { isNoColor } from '@/core/render/color'
-import { escapeHtml } from '@/core/render/html'
+import { isNoColor } from '../../core/render/color'
+import { escapeHtml } from '../../core/render/html'
+import { trans } from '../../locales/runtime'
 import {
   getPenLayoutBounds,
   penPathData,
   penStrokeWidth,
   readPenPath,
-} from '@/elements/pen/geometry'
-import { trans } from '@/locales/runtime'
+} from '../pen/geometry'
 
 /** 钢笔路径元素类型标识（type `pen-path`）。 */
 export const PEN_ELEMENT_TYPE = 'pen-path'

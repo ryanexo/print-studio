@@ -4,16 +4,15 @@ import { computed } from 'vue'
 import type {
   TableBorders,
   TableBorderStyle,
-} from '@/elements/table/table-style'
+} from '../../../elements/table/table-style'
 
-import { useClassPrefix } from '@/composables/use-class-prefix'
-import { isPlainObject } from '@/core/data-context'
-import DesignerField from '@/designer/components/forms/designer-field.vue'
-import FormBlock from '@/designer/components/ui/form-block.vue'
-import { useInspectorLayout } from '@/designer/context/inspector-layout'
-import { defaultTableBorderStyle } from '@/elements/table/table-style'
-import { trans } from '@/locales/runtime'
-
+import { useClassPrefix } from '../../../composables/use-class-prefix'
+import { isPlainObject } from '../../../core/data-context'
+import { defaultTableBorderStyle } from '../../../elements/table/table-style'
+import { trans } from '../../../locales/runtime'
+import { useInspectorLayout } from '../../context/inspector-layout'
+import DesignerField from '../forms/designer-field.vue'
+import FormBlock from '../ui/form-block.vue'
 import FieldColor from './field-color.vue'
 import FieldInheritanceMode from './field-inheritance-mode.vue'
 

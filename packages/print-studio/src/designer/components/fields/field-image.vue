@@ -1,14 +1,14 @@
 <script setup lang="ts">
 import { computed, h, ref } from 'vue'
 
-import type { ActionProps } from '@/components/button-group'
+import type { ActionProps } from '../../../components/button-group'
 
-import { ButtonGroup } from '@/components/button-group'
-import { useClassPrefix } from '@/composables/use-class-prefix'
-import { DesignerException } from '@/core/errors'
-import Icon from '@/designer/components/ui/icon.vue'
-import { readFile } from '@/designer/services/file-reader'
-import { trans } from '@/locales/runtime'
+import { ButtonGroup } from '../../../components/button-group'
+import { useClassPrefix } from '../../../composables/use-class-prefix'
+import { DesignerException } from '../../../core/errors'
+import { trans } from '../../../locales/runtime'
+import { readFile } from '../../services/file-reader'
+import Icon from '../ui/icon.vue'
 
 defineProps<{ compact?: boolean }>()
 

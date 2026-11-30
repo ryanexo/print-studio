@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { createBem, DEFAULT_CLASS_PREFIX } from '@/core/bem'
+import { createBem, DEFAULT_CLASS_PREFIX } from '../bem'
 
 describe('BEM class names', () => {
   it('generates blocks, elements and modifiers with the configured prefix', () => {

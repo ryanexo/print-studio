@@ -1,10 +1,9 @@
-import type { RenderProgress } from '@/core/render/render-task'
-import type { PrintDocument } from '@/core/types'
-import type { Translations } from '@/locales/types'
-
-import { DesignerException } from '@/core/errors'
-
+import type { RenderProgress } from '../../core/render/render-task'
+import type { PrintDocument } from '../../core/types'
+import type { Translations } from '../../locales/types'
 import type { HtmlParseOptions } from '../html/html-parser'
+
+import { DesignerException } from '../../core/errors'
 
 /** 主线程 → worker 的渲染请求。 */
 export interface RenderWorkerRequest {

@@ -6,13 +6,13 @@
  *   供拖动选择框 / 定界框手柄时使用。
  */
 
-import type { ElementRegistry } from '@/core/element-registry'
-import type { Rect } from '@/core/geometry'
-import type { PageNode } from '@/core/types'
+import type { ElementRegistry } from '../../core/element-registry'
+import type { Rect } from '../../core/geometry'
+import type { PageNode } from '../../core/types'
 
-import { getElementLayoutBounds } from '@/core/layout-bounds'
-import { getPageContentRect } from '@/core/page-layout'
-import { round } from '@/core/units'
+import { getElementLayoutBounds } from '../../core/layout-bounds'
+import { getPageContentRect } from '../../core/page-layout'
+import { round } from '../../core/units'
 
 export interface SnapOptions {
   elements?: ElementRegistry

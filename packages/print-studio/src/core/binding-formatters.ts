@@ -1,6 +1,6 @@
-import { trans } from '@/locales/runtime'
-
 import type { SchemaFieldType } from './types'
+
+import { trans } from '../locales/runtime'
 
 /** 格式化器参数的下拉选项。 */
 export interface FormatterParamOption {

@@ -6,8 +6,6 @@
  * 设计模板时没有真实订单数据，设计器依然知道有哪些字段可供绑定。
  */
 
-import { trans } from '@/locales/runtime'
-
 import type {
   DataSource,
   DataSourceField,
@@ -15,6 +13,7 @@ import type {
   SchemaFieldType,
 } from './types'
 
+import { trans } from '../locales/runtime'
 import { SCHEMA_FIELD_TYPES } from './types'
 
 /** 判断 schema 字段类型是否含下级字段（object / array）。 */

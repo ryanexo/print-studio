@@ -1,5 +1,4 @@
-import { trans } from '@/locales/runtime'
-
+import { trans } from '../../locales/runtime'
 import { createRenderCanvas, getRenderContext } from './canvas'
 /**
  * 文本排版：字体样式构建、测量、换行。

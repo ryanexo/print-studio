@@ -1,11 +1,10 @@
-import { deserializeDocument } from '@/core/document-model'
-import { DesignerException } from '@/core/errors'
-import { pickFile, readFile } from '@/designer/services/file-reader'
-import { trans } from '@/locales/runtime'
-
 import type { TemplateLibraryEntry } from '../template-library/types'
 import type { DesignerPlugin } from './types'
 
+import { deserializeDocument } from '../../core/document-model'
+import { DesignerException } from '../../core/errors'
+import { trans } from '../../locales/runtime'
+import { pickFile, readFile } from '../services/file-reader'
 import { createBuiltinTemplateProvider } from '../template-library/builtin-templates'
 
 /**

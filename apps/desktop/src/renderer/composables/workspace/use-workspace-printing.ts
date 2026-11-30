@@ -10,11 +10,10 @@ import {
 import { v7 as uuidv7 } from 'uuid'
 import { onBeforeUnmount, ref } from 'vue'
 
-import type { DesktopApi } from '@/shared/contracts'
-
-import { trans } from '@/renderer/locales/runtime'
-
+import type { DesktopApi } from '../../../shared/contracts'
 import type { useWorkspacePrinters } from './use-workspace-printers'
+
+import { trans } from '../../locales/runtime'
 
 /** 创建系统打印测试页。 */
 function createTestDocument() {

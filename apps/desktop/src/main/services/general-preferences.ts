@@ -2,9 +2,9 @@ import type {
   CloseBehavior,
   GeneralPreferences,
   LoggingPreferences,
-} from '@/shared/preferences'
+} from '../../shared/preferences'
 
-import { isCloseBehavior, isRetentionDays } from '@/shared/preferences'
+import { isCloseBehavior, isRetentionDays } from '../../shared/preferences'
 
 /** 应用常规偏好，并将持久化与系统状态保持一致。 */
 export function createGeneralPreferences(options: {

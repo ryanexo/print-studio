@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 
-import { useClassPrefix } from '@/composables/use-class-prefix'
-
+import { useClassPrefix } from '../../../composables/use-class-prefix'
 import VariableTextField from '../variable-text/variable-text-field.vue'
 import { canvasControlStyle } from './canvas-control-style'
 

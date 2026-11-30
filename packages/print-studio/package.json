@@ -10,7 +10,8 @@
   ],
   "scripts": {
     "build": "vue-tsc --noEmit && vite build",
-    "typecheck": "vue-tsc --noEmit"
+    "e2e": "playwright test --config tests/playwright.config.ts",
+    "typecheck": "vue-tsc --noEmit && vue-tsc --noEmit -p tests/tsconfig.json"
   },
   "exports": {
     ".": {
@@ -53,6 +54,8 @@
     "vue-i18n": "^11.4.24"
   },
   "devDependencies": {
+    "@playwright/test": "1.65.0",
+    "@printstack/vite-plugins": "workspace:*",
     "@tailwindcss/vite": "^4.3.5",
     "@tdesign-vue-next/auto-import-resolver": "^0.1.8",
     "@types/jsbarcode": "^3.11.4",

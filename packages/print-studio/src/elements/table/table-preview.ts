@@ -1,10 +1,8 @@
-import type { PageLayout } from '@/core/page-layout'
-
-import { mapBindingProps, stripTemplateExpressions } from '@/core/data-context'
-import { getPageContentRect } from '@/core/page-layout'
-
+import type { PageLayout } from '../../core/page-layout'
 import type { TableProps } from './table-style'
 
+import { mapBindingProps, stripTemplateExpressions } from '../../core/data-context'
+import { getPageContentRect } from '../../core/page-layout'
 import { buildTableLayout, resolveSummaryValues } from './table-layout'
 import { resolveTableMerges } from './table-merges'
 import { resolveRowHeightMm } from './table-style'

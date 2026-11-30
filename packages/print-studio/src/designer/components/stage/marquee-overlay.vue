@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
-import type { Rect } from '@/core/geometry'
-import type { PageNode } from '@/core/types'
+import type { Rect } from '../../../core/geometry'
+import type { PageNode } from '../../../core/types'
 
-import { useEditorContext } from '@/designer/context/editor-context'
+import { useEditorContext } from '../../context/editor-context'
 
 const props = defineProps<{ page: PageNode; pxPerMm: number }>()
 

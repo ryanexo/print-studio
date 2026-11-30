@@ -1,9 +1,9 @@
-import type { ElementPaginateChunk } from '@/core/element-registry'
+import type { ElementPaginateChunk } from '../../core/element-registry'
 import type {
   InspectorField,
   InspectorSection,
   InspectorValueAccessor,
-} from '@/core/types'
+} from '../../core/types'
 /**
  * 表格元素：数据来源（行绑定 → 列字段）+ 列定义 + 表头 + 样式继承 + 打印排版。
  *
@@ -11,19 +11,6 @@ import type {
  * 画布使用独立静态预览属性，HTML / PDF 使用实际数据；打印跨页通过 paginate
  * 能力在文档展开阶段切块，续页自动重复表头、可空白补行、可挂汇总行。
  */
-
-import {
-  createChildContext,
-  guessColumnBind,
-  isPlainObject,
-  resolvePath,
-} from '@/core/data-context'
-import { defineElement } from '@/core/element-registry'
-import { readInspectorValue, writePropsPatch } from '@/core/inspector'
-import { getPageContentRect } from '@/core/page-layout'
-import { FONT_FAMILIES } from '@/core/render/text-layout'
-import { trans } from '@/locales/runtime'
-
 import type {
   TableColumn,
   TablePagination,
@@ -31,6 +18,17 @@ import type {
   TableSummary,
 } from '../table/table-style'
 
+import {
+  createChildContext,
+  guessColumnBind,
+  isPlainObject,
+  resolvePath,
+} from '../../core/data-context'
+import { defineElement } from '../../core/element-registry'
+import { readInspectorValue, writePropsPatch } from '../../core/inspector'
+import { getPageContentRect } from '../../core/page-layout'
+import { FONT_FAMILIES } from '../../core/render/text-layout'
+import { trans } from '../../locales/runtime'
 import { resolveTableCellStyle } from '../table/table-cell-style'
 import {
   CONTINUATION_PRESENTATION_KEYS,

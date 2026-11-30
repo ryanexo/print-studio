@@ -1,12 +1,11 @@
 import { defineStore } from 'pinia'
 import { onScopeDispose, ref, watch } from 'vue'
 
-import { getErrorRuntime } from '@/designer/plugins/error-handling'
-import { createTutorialDocument } from '@/designer/tutorials/builtins'
-import { trans } from '@/locales/runtime'
-
 import type { DocumentStoreOptions } from './document-store'
 
+import { trans } from '../../locales/runtime'
+import { getErrorRuntime } from '../plugins/error-handling'
+import { createTutorialDocument } from '../tutorials/builtins'
 import { createCanvasStore } from './canvas-store'
 import { createClipboardStore } from './clipboard-store'
 import { createConfigStore } from './config-store'

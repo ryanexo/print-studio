@@ -1,12 +1,11 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { createElement, createPage } from '@/core/document-model'
-import { ElementRegistry } from '@/core/element-registry'
-import { registerBuiltinElements } from '@/elements'
-import { rectElement } from '@/elements/definitions/rect-element'
-import { createAnchor } from '@/elements/pen/geometry'
-
+import { createElement, createPage } from '../../core/document-model'
+import { ElementRegistry } from '../../core/element-registry'
+import { registerBuiltinElements } from '../../elements'
+import { rectElement } from '../../elements/definitions/rect-element'
+import { createAnchor } from '../../elements/pen/geometry'
 import { HtmlParser } from '../html/html-parser'
 import { PdfParser } from '../pdf/pdf-parser'
 

@@ -1,12 +1,11 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
-import type { ElementNode } from '@/core/types'
-import type { TextProps } from '@/elements/shared/text-style'
+import type { ElementNode } from '../../../core/types'
+import type { TextProps } from '../../../elements/shared/text-style'
 
-import { useEditorContext } from '@/designer/context/editor-context'
-import { buildTextStyle } from '@/elements/shared/text-style'
-
+import { buildTextStyle } from '../../../elements/shared/text-style'
+import { useEditorContext } from '../../context/editor-context'
 import VariableTextPreview from '../variable-text/variable-text-preview.vue'
 
 const props = defineProps<{

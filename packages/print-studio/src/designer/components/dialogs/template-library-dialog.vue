@@ -5,15 +5,14 @@ import { computed, h, onScopeDispose, ref, watch } from 'vue'
 import type {
   ActionProps,
   ButtonGroupClickContext,
-} from '@/components/button-group'
-import type { TemplateLibraryEntry } from '@/designer/template-library/types'
+} from '../../../components/button-group'
+import type { TemplateLibraryEntry } from '../../template-library/types'
 
-import { BaseDialog } from '@/components/base-dialog'
-import { ButtonGroup } from '@/components/button-group'
-import { useClassPrefix } from '@/composables/use-class-prefix'
-import { useEditorContext } from '@/designer/context/editor-context'
-import { i18n, trans } from '@/locales/runtime'
-
+import { BaseDialog } from '../../../components/base-dialog'
+import { ButtonGroup } from '../../../components/button-group'
+import { useClassPrefix } from '../../../composables/use-class-prefix'
+import { i18n, trans } from '../../../locales/runtime'
+import { useEditorContext } from '../../context/editor-context'
 import Icon from '../ui/icon.vue'
 import TemplateLibraryFilters from './template-library/template-library-filters.vue'
 import TemplateLibraryResults from './template-library/template-library-results.vue'

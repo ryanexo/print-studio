@@ -7,17 +7,16 @@ import type {
   TableColumn,
   TableColumnStyle,
   TableProps,
-} from '@/elements/table/table-style'
+} from '../../../../elements/table/table-style'
 
-import { usePopupLayer } from '@/components/popup-layer/use-popup-layer'
-import { useClassPrefix } from '@/composables/use-class-prefix'
-import { FONT_FAMILIES } from '@/core/render/text-layout'
+import { usePopupLayer } from '../../../../components/popup-layer/use-popup-layer'
+import { useClassPrefix } from '../../../../composables/use-class-prefix'
+import { FONT_FAMILIES } from '../../../../core/render/text-layout'
 import {
   resolveTableBodyStyle,
   resolveTableHeaderStyle,
-} from '@/elements/table/table-cell-style'
-import { trans } from '@/locales/runtime'
-
+} from '../../../../elements/table/table-cell-style'
+import { trans } from '../../../../locales/runtime'
 import DesignerFieldGroup from '../../forms/designer-field-group.vue'
 import DesignerField from '../../forms/designer-field.vue'
 import FieldBoolean from '../field-boolean.vue'

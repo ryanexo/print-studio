@@ -1,12 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import type { DesignerFrameBridge } from '@/designer/frame/host'
-import type { DesignerFrameProps } from '@/designer/frame/view'
+import type { DesignerFrameBridge } from '../frame/host'
+import type { DesignerFrameProps } from '../frame/view'
 
-import { createEditorContext } from '@/designer/context/editor-context'
-import { createDesignerFrame } from '@/designer/frame/host'
 // @vitest-environment jsdom
-import { registerBuiltinElements } from '@/elements'
+import { registerBuiltinElements } from '../../elements'
+import { createEditorContext } from '../context/editor-context'
+import { createDesignerFrame } from '../frame/host'
 
 registerBuiltinElements()
 

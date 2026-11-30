@@ -2,14 +2,13 @@ import type { Ref } from 'vue'
 
 import { nextTick, ref } from 'vue'
 
-import type { WorkspaceCommandId } from '@/renderer/services/commands'
-import type { WorkspaceSearchTarget } from '@/renderer/services/search'
-import type { DesktopDialogRequest } from '@/shared/contracts'
-
-import { workspaceCommands } from '@/renderer/services/commands'
-import { jobCategory } from '@/renderer/services/job-console'
-
+import type { DesktopDialogRequest } from '../../../shared/contracts'
+import type { WorkspaceCommandId } from '../../services/commands'
+import type { WorkspaceSearchTarget } from '../../services/search'
 import type { useDesktopWorkspace } from '../use-desktop-workspace'
+
+import { workspaceCommands } from '../../services/commands'
+import { jobCategory } from '../../services/job-console'
 
 /** 管理命令面板的显示、焦点恢复及搜索结果跳转。 */
 export function useWorkspaceCommandPalette(options: {

@@ -5,14 +5,13 @@ import { createPinia, disposePinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { nextTick } from 'vue'
 
-import type { BindingVariable } from '@/core/binding-expression'
-import type { SchemaFieldType } from '@/core/types'
+import type { BindingVariable } from '../../core/binding-expression'
+import type { SchemaFieldType } from '../../core/types'
 
-import { ZIndexKey } from '@/composables/use-z-index'
+import { ZIndexKey } from '../../composables/use-z-index'
 // @vitest-environment jsdom
-import { registerBuiltinElements } from '@/elements'
-import { i18n } from '@/locales/runtime'
-
+import { registerBuiltinElements } from '../../elements'
+import { i18n } from '../../locales/runtime'
 import VariableFormatterEditor from '../components/variable-text/variable-formatter-editor.vue'
 import VariableTextField from '../components/variable-text/variable-text-field.vue'
 import { getEditorContext } from '../context/editor-context'

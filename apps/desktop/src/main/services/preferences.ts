@@ -3,16 +3,15 @@ import type {
   DesktopThemeMode,
   LoggingPreferences,
   PrintPreferences,
-} from '@/shared/preferences'
+} from '../../shared/preferences'
+import type { PreferenceRepository } from '../core/settings'
 
 import {
   DEFAULT_JOB_RETENTION_DAYS,
   DEFAULT_PRINT_PREFERENCES,
   isDesktopThemeMode,
   isPrintPreferences,
-} from '@/shared/preferences'
-
-import type { PreferenceRepository } from '../core/settings'
+} from '../../shared/preferences'
 
 /** 管理持久化的桌面偏好并发布已提交的主题更改。 */
 export function createPreferenceService(options: {

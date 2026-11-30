@@ -1,4 +1,4 @@
-import { DAY_MS, RESET_CONFIRMATION } from '@/shared/preferences'
+import { DAY_MS, RESET_CONFIRMATION } from '../../shared/preferences'
 
 const historyRanges = new Map<unknown, number>([
   ['all', Infinity],

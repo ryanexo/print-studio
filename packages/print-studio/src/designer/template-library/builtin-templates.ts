@@ -1,10 +1,8 @@
-import type { PrintDocument } from '@/core/types'
-
-import { DesignerException } from '@/core/errors'
-import { trans } from '@/locales/runtime'
-
+import type { PrintDocument } from '../../core/types'
 import type { TemplateLibraryProvider } from './types'
 
+import { DesignerException } from '../../core/errors'
+import { trans } from '../../locales/runtime'
 import welcomeDocumentJson from './builtin/welcome.json'
 
 const documents = {

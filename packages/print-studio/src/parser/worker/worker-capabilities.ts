@@ -1,13 +1,13 @@
-import type { ElementRegistry } from '@/core/element-registry'
-import type { PrintDocument } from '@/core/types'
+import type { ElementRegistry } from '../../core/element-registry'
+import type { PrintDocument } from '../../core/types'
 
-import { iterateElementContainers } from '@/core/document-model'
+import { iterateElementContainers } from '../../core/document-model'
 import {
   builtinDocumentVariables,
   documentVariableRegistry,
-} from '@/core/document-variables'
-import { elementRegistry } from '@/core/element-registry'
-import { builtinElements } from '@/elements'
+} from '../../core/document-variables'
+import { elementRegistry } from '../../core/element-registry'
+import { builtinElements } from '../../elements'
 
 /** 内置元素定义的能力清单快照，用于比对当前注册表中的定义是否与内置实现一致。 */
 const elementManifest = new Map(

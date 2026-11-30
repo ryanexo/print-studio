@@ -4,13 +4,12 @@ import { createPinia, disposePinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { nextTick } from 'vue'
 
-import type { PageNode } from '@/core/types'
+import type { PageNode } from '../../core/types'
 
-import { translateNodePatch } from '@/core/geometry'
-import { getElementLayoutBounds } from '@/core/layout-bounds'
-import { registerBuiltinElements } from '@/elements'
-import { createAnchor } from '@/elements/pen/geometry'
-
+import { translateNodePatch } from '../../core/geometry'
+import { getElementLayoutBounds } from '../../core/layout-bounds'
+import { registerBuiltinElements } from '../../elements'
+import { createAnchor } from '../../elements/pen/geometry'
 import PageView from '../components/stage/page-view.vue'
 import SelectionOverlay from '../components/stage/selection-overlay.vue'
 import { getEditorElements } from '../services/editor-resources'

@@ -1,6 +1,6 @@
 {
   "$schema": "https://turborepo.com/schema.json",
-  "globalDependencies": ["tsconfig.json", "vite-plugins/**"],
+  "globalDependencies": ["tsconfig.json", "packages/vite-plugins/**"],
   "tasks": {
     "build": {
       "dependsOn": ["^build"],
@@ -8,17 +8,17 @@
     },
     "@printstack/desktop#build": {
       "dependsOn": ["^build"],
-      "outputs": ["dist/**", "$TURBO_ROOT$/dist/desktop-release/**"]
+      "outputs": ["dist/**", "release/**"]
     },
     "@printstack/designer-web#build": {
       "dependsOn": ["^build"],
       "inputs": ["$TURBO_DEFAULT$", "!auto-imports.d.ts", "!components.d.ts"],
-      "outputs": ["$TURBO_ROOT$/dist/web/**"]
+      "outputs": ["dist/**"]
     },
     "@printstack/docs#build": {
       "dependsOn": ["^build"],
       "env": ["DOCS_BASE"],
-      "outputs": ["$TURBO_ROOT$/dist/docs/**"]
+      "outputs": ["dist/**"]
     },
     "typecheck": {
       "dependsOn": ["^build"]

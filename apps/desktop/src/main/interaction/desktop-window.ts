@@ -4,10 +4,9 @@ import { app, dialog, Menu, session } from 'electron'
 import { resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import type { DesktopShellState, WindowAction } from '@/shared/contracts'
-import type { DesktopIpcEvents } from '@/shared/ipc'
-import type { CloseBehavior } from '@/shared/preferences'
-
+import type { DesktopShellState, WindowAction } from '../../shared/contracts'
+import type { DesktopIpcEvents } from '../../shared/ipc'
+import type { CloseBehavior } from '../../shared/preferences'
 import type { createWindowManager } from './window-manager'
 
 import { canReceiveWindowEvent } from './window-registry'

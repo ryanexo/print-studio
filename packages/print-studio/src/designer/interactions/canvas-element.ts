@@ -1,10 +1,10 @@
 import { cloneDeep } from 'es-toolkit'
 
-import type { ElementNode } from '@/core/types'
-import type { ElementPatch } from '@/designer-types'
-import type { EditorStore } from '@/designer/stores/editor-store'
+import type { ElementNode } from '../../core/types'
+import type { ElementPatch } from '../../designer-types'
+import type { EditorStore } from '../stores/editor-store'
 
-import { finishElementCreation } from '@/designer/tools'
+import { finishElementCreation } from '../tools'
 
 export interface CanvasElementEdit {
   cancel(): void

@@ -1,17 +1,16 @@
-import type { Point } from '@/core/geometry'
+import type { Point } from '../../core/geometry'
 /**
  * 线条元素：点驱动图形（ElementDefinition.pointBased）。
  * 线的几何真身是两个端点 node.points（页面坐标 mm），任意方向直接由端点表达，
  * x/y/width/height 为端点的派生包围盒，节点 rotation 恒为 0。
  */
-import type { ElementNode, InspectorSection } from '@/core/types'
+import type { ElementNode, InspectorSection } from '../../core/types'
 
-import { defineElement } from '@/core/element-registry'
-import { distancePointToSegment } from '@/core/geometry'
-import { dashArrayFor } from '@/core/render/dash'
-import { styleToString } from '@/core/render/html'
-import { trans } from '@/locales/runtime'
-
+import { defineElement } from '../../core/element-registry'
+import { distancePointToSegment } from '../../core/geometry'
+import { dashArrayFor } from '../../core/render/dash'
+import { styleToString } from '../../core/render/html'
+import { trans } from '../../locales/runtime'
 import { lineBorderStyle, lineGeometryStyle } from '../shared/line-style'
 
 /** 线条元素属性：颜色、线型与线宽。 */

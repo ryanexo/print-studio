@@ -1,6 +1,6 @@
 import { ref } from 'vue'
 
-import type { PanelDropTarget } from '@/designer/stores/types'
+import type { PanelDropTarget } from '../../stores/types'
 
 export interface DropPreview {
   height: number

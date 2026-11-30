@@ -6,10 +6,6 @@
  * 样式三级继承在此落地：单元格覆盖 > 列样式 > 表格默认。
  */
 
-import { escapeHtml, styleToString } from '@/core/render/html'
-import { renderUnit } from '@/core/render/render-unit'
-import { ptToPx, PX_PER_MM } from '@/core/units'
-
 import type {
   TableLayout,
   TableLayoutCell,
@@ -18,6 +14,9 @@ import type {
 } from './table-layout'
 import type { TableBorderStyle, TableProps } from './table-style'
 
+import { escapeHtml, styleToString } from '../../core/render/html'
+import { renderUnit } from '../../core/render/render-unit'
+import { ptToPx, PX_PER_MM } from '../../core/units'
 import {
   resolveTableCellStyle,
   TABLE_BLANK_CELL_FONT_SIZE_PT,

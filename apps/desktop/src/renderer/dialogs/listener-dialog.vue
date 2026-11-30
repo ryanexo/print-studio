@@ -3,16 +3,15 @@ import type { SFormSchema, SFormValues } from '@printstack/print-studio/ui'
 
 import { computed, onBeforeUnmount, ref } from 'vue'
 
-import type { ListenerAddress } from '@/shared/contracts'
+import type { ListenerAddress } from '../../shared/contracts'
 
-import { ClientForm, ClientHint } from '@/renderer/components'
-import { trans } from '@/renderer/locales/runtime'
-import { useInteraction } from '@/renderer/services/interaction'
 import {
   isListenAddress,
   parseListenPort,
-} from '@/shared/connection-validation'
-
+} from '../../shared/connection-validation'
+import { ClientForm, ClientHint } from '../components'
+import { trans } from '../locales/runtime'
+import { useInteraction } from '../services/interaction'
 import ClientDialog from './client-dialog.vue'
 
 /** 校验并编辑一个监听端点，不直接提交连接配置。 */

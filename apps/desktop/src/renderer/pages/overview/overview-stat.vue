@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import ClientEmptyValue from '@/renderer/components/client-empty-value.vue'
+import ClientEmptyValue from '../../components/client-empty-value.vue'
 
 /** 首页指标数值块：标签、大号数值与可选口径说明，数值变化时淡入更新。 */
 defineProps<{ hint?: string; label: string; value?: string }>()

@@ -1,4 +1,4 @@
-import { trans } from '@/locales/runtime'
+import { trans } from '../../locales/runtime'
 /**
  * 画布（页面外虚无区域）背景预设：Photoshop pasteboard 同款右键菜单数据源。
  * 预设表是唯一数据源——命令注册（builtins 的 canvas.background.*）、store 解析色、

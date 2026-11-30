@@ -1,17 +1,16 @@
 import { cloneDeep } from 'es-toolkit'
 
-import type { ElementDefinition } from '@/core/element-registry'
-import type { ElementNode, PageNode } from '@/core/types'
-import type { EditorContext } from '@/designer/context/editor-context'
-import type { CanvasElementEdit } from '@/designer/interactions/canvas-element'
+import type { ElementDefinition } from '../../core/element-registry'
+import type { ElementNode, PageNode } from '../../core/types'
+import type { EditorContext } from '../context/editor-context'
+import type { CanvasElementEdit } from '../interactions/canvas-element'
+import type { PluginScope } from './plugin-scope'
+import type { PluginPermission } from './types'
 
 import {
   addCanvasElement,
   beginCanvasElementEdit,
-} from '@/designer/interactions/canvas-element'
-
-import type { PluginScope } from './plugin-scope'
-import type { PluginPermission } from './types'
+} from '../interactions/canvas-element'
 
 /** 插件经 `canvas.beginEdit` 取得的画布元素编辑会话。 */
 export type PluginElementEdit = CanvasElementEdit

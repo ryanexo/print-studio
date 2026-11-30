@@ -2,11 +2,11 @@
 import { afterEach, describe, expect, expectTypeOf, it, vi } from 'vitest'
 import { watchEffect } from 'vue'
 
-import type { Designer } from '@/index'
+import type { Designer } from '../..'
 
-import { createSeedDocument } from '@/core/document-model'
-import { getDesignerContext } from '@/designer/facade/bindings'
-import { createDesigner, createErrorRuntime } from '@/index'
+import { createDesigner, createErrorRuntime } from '../..'
+import { createSeedDocument } from '../../core/document-model'
+import { getDesignerContext } from '../../designer/facade/bindings'
 
 const studios: Designer[] = []
 

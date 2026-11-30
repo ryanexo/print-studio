@@ -1,19 +1,19 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
-import type { ElementNode } from '@/core/types'
-import type { TableColumn } from '@/elements/table/table-style'
+import type { ElementNode } from '../../../core/types'
+import type { TableColumn } from '../../../elements/table/table-style'
 
-import { useClassPrefix } from '@/composables/use-class-prefix'
+import { useClassPrefix } from '../../../composables/use-class-prefix'
 import {
   createChildContext,
   createDataContext,
   resolvePath,
-} from '@/core/data-context'
-import { buildSampleInput } from '@/core/data-source'
-import HintText from '@/designer/components/ui/hint-text.vue'
-import { useEditorContext } from '@/designer/context/editor-context'
-import { trans } from '@/locales/runtime'
+} from '../../../core/data-context'
+import { buildSampleInput } from '../../../core/data-source'
+import { trans } from '../../../locales/runtime'
+import { useEditorContext } from '../../context/editor-context'
+import HintText from '../ui/hint-text.vue'
 
 /** 数据预览行数上限：面板内示意前几行即可 */
 const bem = useClassPrefix()

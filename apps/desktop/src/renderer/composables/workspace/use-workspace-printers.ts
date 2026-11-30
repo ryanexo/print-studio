@@ -4,16 +4,14 @@ import type {
   DesktopApi,
   PrinterInfo,
   PrinterSelection,
-} from '@/shared/contracts'
+} from '../../../shared/contracts'
 import type {
   PrinterSettings,
   PrinterSettingsChange,
-} from '@/shared/preferences'
-
-import { isListedPrinter } from '@/renderer/services/job-console'
-
+} from '../../../shared/preferences'
 import type { WorkspaceFeedback } from './interaction'
 
+import { isListedPrinter } from '../../services/job-console'
 import { useHostSnapshot } from './use-host-snapshot'
 
 /** 管理系统打印机快照与宿主发起的打印机选择。 */

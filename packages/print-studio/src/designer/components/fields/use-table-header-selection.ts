@@ -1,6 +1,6 @@
 import type { Ref } from 'vue'
 
-import type { TableCellMerge } from '@/elements/table/table-style'
+import type { TableCellMerge } from '../../../elements/table/table-style'
 
 import { useTableSelection } from './use-table-selection'
 

@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watchEffect } from 'vue'
 
-import type { ElementNode } from '@/core/types'
+import type { ElementNode } from '../../../core/types'
 
-import { renderQrCanvas } from '@/core/render/qrcode'
-import { trans } from '@/locales/runtime'
+import { renderQrCanvas } from '../../../core/render/qrcode'
+import { trans } from '../../../locales/runtime'
 
 const props = defineProps<{
   node: ElementNode

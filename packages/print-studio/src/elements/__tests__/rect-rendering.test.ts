@@ -2,11 +2,10 @@
 import { mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
 
-import type { HtmlElementContext } from '@/core/element-registry'
-import type { ElementNode } from '@/core/types'
+import type { HtmlElementContext } from '../../core/element-registry'
+import type { ElementNode } from '../../core/types'
 
-import RectPreview from '@/designer/components/previews/rect-preview.vue'
-
+import RectPreview from '../../designer/components/previews/rect-preview.vue'
 import { rectElement } from '../definitions/rect-element'
 
 describe('rectangle rendering', () => {

@@ -3,12 +3,11 @@ import { createPinia, disposePinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, h, nextTick } from 'vue'
 
-import { ErrorBoundary } from '@/components/error-fallback'
-import { ZIndexKey } from '@/composables/use-z-index'
+import { ErrorBoundary } from '../../components/error-fallback'
+import { ZIndexKey } from '../../composables/use-z-index'
 // @vitest-environment jsdom
-import { registerBuiltinElements } from '@/elements'
-import { i18n, trans } from '@/locales/runtime'
-
+import { registerBuiltinElements } from '../../elements'
+import { i18n, trans } from '../../locales/runtime'
 import { installBuiltinCommands } from '../commands/builtins'
 import {
   buildCommandMenuItems,

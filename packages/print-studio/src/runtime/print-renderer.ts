@@ -1,19 +1,13 @@
 import { cloneDeep } from 'es-toolkit'
 
-import type { ErrorRuntime } from '@/components/error-fallback/core'
-import type { RuntimeConfigOptions } from '@/core/runtime-config'
-import type { PrintDocument } from '@/core/types'
+import type { ErrorRuntime } from '../components/error-fallback/core'
+import type { RuntimeConfigOptions } from '../core/runtime-config'
+import type { PrintDocument } from '../core/types'
 import type {
   HtmlParseOptions,
   PdfParseOptions,
   RenderExecutionOptions,
-} from '@/parser'
-
-import { createErrorRuntime } from '@/components/error-fallback/core'
-import { createRuntimeConfig } from '@/core/runtime-config'
-import { builtinElements } from '@/elements'
-import { createRenderRuntime } from '@/parser'
-
+} from '../parser'
 import type { BrowserOutputOptions } from './browser-output'
 import type {
   PrintTarget,
@@ -22,6 +16,10 @@ import type {
 } from './print-target'
 import type { RegistryOptions } from './registries'
 
+import { createErrorRuntime } from '../components/error-fallback/core'
+import { createRuntimeConfig } from '../core/runtime-config'
+import { builtinElements } from '../elements'
+import { createRenderRuntime } from '../parser'
 import { createBrowserOutput } from './browser-output'
 import { createDocumentOutput } from './document-output'
 import { routePrint, validatePrintTargets } from './print-target'

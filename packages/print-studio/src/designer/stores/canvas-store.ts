@@ -3,29 +3,28 @@ import type { ComputedRef } from 'vue'
 import { defineStore } from 'pinia'
 import { computed, onScopeDispose, ref } from 'vue'
 
-import type { DataContext } from '@/core/data-context'
-import type { ElementRegistry } from '@/core/element-registry'
-import type { ElementNode, PageNode, RepeatGroup } from '@/core/types'
+import type { DataContext } from '../../core/data-context'
+import type { ElementRegistry } from '../../core/element-registry'
+import type { ElementNode, PageNode, RepeatGroup } from '../../core/types'
+import type { createDocumentStore } from './document-store'
+import type { createRepeatGroupStore } from './repeat-group-store'
+import type { createScopeStore } from './scope-store'
+import type { createTemplateStore } from './template-store'
+import type { createViewStore } from './view-store'
 
 import {
   createChildContext,
   resolveElementNode,
   resolvePath,
   WarningCollector,
-} from '@/core/data-context'
-import { buildSampleInput } from '@/core/data-source'
+} from '../../core/data-context'
+import { buildSampleInput } from '../../core/data-source'
 import {
   createDocumentDataContext,
   resolveDocumentVariableNode,
-} from '@/core/document-variable-resolver'
-import { elementRegistry } from '@/core/element-registry'
-import { resolvePageExtensionNode } from '@/core/page-extensions'
-
-import type { createDocumentStore } from './document-store'
-import type { createRepeatGroupStore } from './repeat-group-store'
-import type { createScopeStore } from './scope-store'
-import type { createTemplateStore } from './template-store'
-import type { createViewStore } from './view-store'
+} from '../../core/document-variable-resolver'
+import { elementRegistry } from '../../core/element-registry'
+import { resolvePageExtensionNode } from '../../core/page-extensions'
 
 /**
  * 画布渲染数据 store：把编辑作用域中的页面解析为可直接绘制的显示副本。

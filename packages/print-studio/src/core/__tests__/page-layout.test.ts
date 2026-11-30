@@ -1,8 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { registerBuiltinElements } from '@/elements'
-import { renderPrintTemplate, renderPrintTemplatePdf } from '@/parser'
-
+import { registerBuiltinElements } from '../../elements'
+import { renderPrintTemplate, renderPrintTemplatePdf } from '../../parser'
 import { expandDocument } from '../document-expand'
 import {
   createElement,

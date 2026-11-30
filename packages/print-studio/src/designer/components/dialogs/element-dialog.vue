@@ -5,24 +5,23 @@
 import { isEqual } from 'es-toolkit'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 
-import type { SFormSchema, SFormValues } from '@/components/s-form'
-import type { ElementNode, InspectorSection } from '@/core/types'
-import type { DialogSession } from '@/designer/stores/types'
+import type { SFormSchema, SFormValues } from '../../../components/s-form'
+import type { ElementNode, InspectorSection } from '../../../core/types'
+import type { DialogSession } from '../../stores/types'
 
-import { BaseDialog } from '@/components/base-dialog'
+import { BaseDialog } from '../../../components/base-dialog'
 import {
   getBatchInspectorSections,
   getContextInspectorSections,
   getVisibleInspectorSections,
-} from '@/core/inspector'
-import { resolvePageExtensionNode } from '@/core/page-extensions'
-import { useDialogSession } from '@/designer/composables/use-dialog-session'
-import { useRestoredUiState } from '@/designer/composables/use-restored-ui-state'
-import { useEditorContext } from '@/designer/context/editor-context'
-import { provideInspectorLayout } from '@/designer/context/inspector-layout'
-import { useElementDefinition } from '@/designer/context/use-element-definition'
-import { trans } from '@/locales/runtime'
-
+} from '../../../core/inspector'
+import { resolvePageExtensionNode } from '../../../core/page-extensions'
+import { trans } from '../../../locales/runtime'
+import { useDialogSession } from '../../composables/use-dialog-session'
+import { useRestoredUiState } from '../../composables/use-restored-ui-state'
+import { useEditorContext } from '../../context/editor-context'
+import { provideInspectorLayout } from '../../context/inspector-layout'
+import { useElementDefinition } from '../../context/use-element-definition'
 import DesignerForm from '../forms/designer-form.vue'
 import InspectorFieldPanel from '../panels/inspector-field.vue'
 import { transformFieldsFor } from '../panels/transform-fields'

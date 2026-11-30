@@ -1,7 +1,7 @@
 import { onScopeDispose, ref } from 'vue'
 
-import type { EditorContext } from '@/designer/context/editor-context'
-import type { TemplateLibraryCatalog } from '@/designer/template-library/types'
+import type { EditorContext } from '../../context/editor-context'
+import type { TemplateLibraryCatalog } from '../../template-library/types'
 
 /**
  * 模板库目录加载：聚合所有来源，单个来源失败不影响其他来源。

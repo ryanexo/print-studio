@@ -10,8 +10,8 @@ import {
   watch,
 } from 'vue'
 
-import { trans } from '@/renderer/locales/runtime'
-import { openPreviewPdf } from '@/renderer/services/preview-pdf'
+import { trans } from '../../locales/runtime'
+import { openPreviewPdf } from '../../services/preview-pdf'
 
 /** 绘制一份已排版的 PDF，不嵌入查看器或暴露文档操作。数据变化时由调用方重新挂载。 */
 const props = defineProps<{

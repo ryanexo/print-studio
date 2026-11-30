@@ -1,12 +1,10 @@
-import type { ElementNode, PrintDocument } from '@/core/types'
-
-import { isPlainObject } from '@/core/data-context'
-import { cloneElement, createId, createTemplate } from '@/core/document-model'
-import { getPropsPath, writePropsPatch } from '@/core/inspector'
-import { trans } from '@/locales/runtime'
-
+import type { ElementNode, PrintDocument } from '../../core/types'
 import type { TableProps } from './table-style'
 
+import { isPlainObject } from '../../core/data-context'
+import { cloneElement, createId, createTemplate } from '../../core/document-model'
+import { getPropsPath, writePropsPatch } from '../../core/inspector'
+import { trans } from '../../locales/runtime'
 import { defaultTablePagination, normalizeTableProps } from './table-style'
 
 /**

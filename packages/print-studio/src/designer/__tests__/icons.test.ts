@@ -3,8 +3,7 @@ import { CloseIcon, LockOffIcon, LockOnIcon } from 'tdesign-icons-vue-next'
 import { describe, expect, it } from 'vitest'
 
 // @vitest-environment jsdom
-import { registerBuiltinElements } from '@/elements'
-
+import { registerBuiltinElements } from '../../elements'
 import Icon from '../components/ui/icon.vue'
 import { ICON_COMPONENTS } from '../components/ui/icons'
 

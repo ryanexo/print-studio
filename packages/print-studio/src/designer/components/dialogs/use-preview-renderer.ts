@@ -2,11 +2,10 @@ import type { Ref } from 'vue'
 
 import { nextTick, onBeforeUnmount, ref } from 'vue'
 
-import type { FrameResourceProgress } from '@/core/render/frame'
-
-import { loadFrameHtml } from '@/core/render/frame'
-
+import type { FrameResourceProgress } from '../../../core/render/frame'
 import type { PrintPreviewSource } from './print-preview-source'
+
+import { loadFrameHtml } from '../../../core/render/frame'
 
 export function usePreviewRenderer(options: {
   capture: (error: unknown) => unknown

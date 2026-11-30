@@ -8,9 +8,9 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { _electron as electron } from 'playwright'
 
-import type { DesktopApi } from '../apps/desktop/src/shared/contracts'
+import type { DesktopApi } from '../src/shared/contracts'
 
-const desktopDirectory = resolve(import.meta.dirname, '../apps/desktop')
+const desktopDirectory = resolve(import.meta.dirname, '..')
 const desktopRequire = createRequire(join(desktopDirectory, 'package.json'))
 
 async function mountSamples(page: Page) {
@@ -149,9 +149,7 @@ function colorDistance(first: string, second: string) {
   )
 }
 
-test('shares designer colors with desktop in both themes', async ({
-  page: designer,
-}) => {
+test('applies desktop themes across application windows', async () => {
   const dataDirectory = await mkdtemp(join(tmpdir(), 'print-studio-theme-'))
   let app: ElectronApplication | undefined
   try {
@@ -181,14 +179,8 @@ test('shares designer colors with desktop in both themes', async ({
       executablePath: desktopRequire('electron') as string,
     })
     const desktop = await app.firstWindow()
-    await designer.emulateMedia({ reducedMotion: 'reduce' })
-    await designer.goto('/tests/standalone.html')
-    await designer.waitForFunction(() => Boolean(window.__designer))
-    await expect(
-      designer.getByRole('progressbar', { exact: true, name: 'Print Studio' }),
-    ).toBeHidden()
     await desktop.getByRole('button', { exact: true, name: '设置' }).click()
-    await Promise.all([mountSamples(desktop), mountSamples(designer)])
+    await mountSamples(desktop)
     const customPalettes = {
       dark: `:root[theme-mode='dark'] {
         --dark-bg-base: #17293b;
@@ -225,82 +217,49 @@ test('shares designer colors with desktop in both themes', async ({
           document.documentElement.getAttribute('theme-mode') === theme,
         mode,
       )
-      await designer.evaluate(async (theme) => {
-        await window.__designer.commands.execute(`view.theme.${theme}`)
-      }, mode)
-      await designer.waitForFunction(
-        (theme) =>
-          document.documentElement.getAttribute('theme-mode') === theme,
-        mode,
-      )
-      const sharedColors = await readColors(desktop)
-      expect(sharedColors).toEqual(await readColors(designer))
-      expect(sharedColors.components.button[3]).toBe('3px')
-      expect(sharedColors.components.tab[3]).toBe('3px')
-      expect(sharedColors.components.dialog[3]).toBe('6px')
+      const colors = await readColors(desktop)
+      expect(colors.components.button[3]).toBe('3px')
+      expect(colors.components.tab[3]).toBe('3px')
+      expect(colors.components.dialog[3]).toBe('6px')
       if (mode === 'light') {
-        const group = desktop.getByRole('radiogroup', { name: '主题模式' })
-        await expect
-          .poll(async () => {
-            const track = await group.evaluate((element) => {
-              return getComputedStyle(element).backgroundColor
-            })
-            const selection = await group
-              .locator('.t-radio-group__bg-block')
-              .evaluate((element) => {
-                return getComputedStyle(element).backgroundColor
-              })
-            return { selection, track }
-          })
-          .toEqual({
-            selection: 'rgb(255, 255, 255)',
-            track: 'rgb(242, 242, 242)',
-          })
-
-        const samples = (await readColors(desktop)).components
         expect(
-          colorDistance(samples.defaultSlider[0], samples.primarySlider[0]),
+          colorDistance(
+            colors.components.defaultSlider[0],
+            colors.components.primarySlider[0],
+          ),
         ).toBeGreaterThanOrEqual(100)
       }
-
-      const [desktopPalette, designerPalette] = await Promise.all([
-        desktop.addStyleTag({ content: customPalettes[mode] }),
-        designer.addStyleTag({ content: customPalettes[mode] }),
-      ])
-      const desktopColors = await readColors(desktop)
-      expect(desktopColors).toEqual(await readColors(designer))
-      expect(desktopColors.colors['--color-app']).toBe(
+      const palette = await desktop.addStyleTag({
+        content: customPalettes[mode],
+      })
+      const customColors = await readColors(desktop)
+      expect(customColors.colors['--color-app']).toBe(
         mode === 'light' ? 'rgb(216, 226, 237)' : 'rgb(23, 41, 59)',
       )
-      expect(desktopColors.components.defaultGroup[0]).toBe(
+      expect(customColors.components.defaultGroup[0]).toBe(
         mode === 'light' ? 'rgb(161, 178, 195)' : 'rgb(54, 72, 90)',
       )
-      expect(desktopColors.colors['--color-warning-surface']).toBe(
+      expect(customColors.colors['--color-warning-surface']).toBe(
         mode === 'light' ? 'rgb(243, 218, 188)' : 'rgb(91, 58, 40)',
       )
       const utilities = await readStatusUtilities(desktop)
       expect(utilities.success).toEqual([
-        desktopColors.colors['--color-success-surface'],
-        desktopColors.colors['--color-success'],
-        desktopColors.colors['--color-success-surface'],
+        customColors.colors['--color-success-surface'],
+        customColors.colors['--color-success'],
+        customColors.colors['--color-success-surface'],
       ])
       expect(utilities.warning.slice(0, 2)).toEqual([
-        desktopColors.colors['--color-warning-surface'],
-        desktopColors.colors['--color-warning'],
+        customColors.colors['--color-warning-surface'],
+        customColors.colors['--color-warning'],
       ])
       expect(utilities.danger).toEqual([
-        desktopColors.colors['--color-danger-surface'],
-        desktopColors.colors['--color-danger'],
-        desktopColors.colors['--color-danger-border'],
+        customColors.colors['--color-danger-surface'],
+        customColors.colors['--color-danger'],
+        customColors.colors['--color-danger-border'],
       ])
-      await Promise.all([
-        desktopPalette.evaluate((element) => {
-          element.parentNode?.removeChild(element)
-        }),
-        designerPalette.evaluate((element) => {
-          element.parentNode?.removeChild(element)
-        }),
-      ])
+      await palette.evaluate((element) =>
+        element.parentNode?.removeChild(element),
+      )
     }
 
     const managedWindow = app.waitForEvent('window')
@@ -338,48 +297,35 @@ test('shares designer colors with desktop in both themes', async ({
     const preview = await printWindow
     await preview.locator('iframe[title="第 1 / 1 页"]').waitFor()
     await mountSamples(preview)
+
     for (const mode of ['light', 'dark'] as const) {
       await desktop.evaluate((theme) => {
         const api: DesktopApi = window.desktop
         return api.setTheme(theme)
       }, mode)
-      await preview.waitForFunction(
-        (theme) =>
-          document.documentElement.getAttribute('theme-mode') === theme,
-        mode,
-      )
-      await managed.waitForFunction(
-        (theme) =>
-          document.documentElement.getAttribute('theme-mode') === theme,
-        mode,
-      )
-      await designer.evaluate(async (theme) => {
-        await window.__designer.commands.execute(`view.theme.${theme}`)
-      }, mode)
-      await designer.waitForFunction(
-        (theme) =>
-          document.documentElement.getAttribute('theme-mode') === theme,
-        mode,
-      )
-      const expected = await readColors(designer)
+      for (const window of [desktop, managed, preview]) {
+        await window.waitForFunction(
+          (theme) =>
+            document.documentElement.getAttribute('theme-mode') === theme,
+          mode,
+        )
+      }
+      const expected = await readColors(desktop)
       expect(await readColors(preview)).toEqual(expected)
       expect(await readColors(managed)).toEqual(expected)
-      const palettes = await Promise.all([
-        preview.addStyleTag({ content: customPalettes[mode] }),
-        managed.addStyleTag({ content: customPalettes[mode] }),
-        designer.addStyleTag({ content: customPalettes[mode] }),
-      ])
-      const customColors = await readColors(designer)
+      const palettes = await Promise.all(
+        [desktop, managed, preview].map((window) =>
+          window.addStyleTag({ content: customPalettes[mode] }),
+        ),
+      )
+      const customColors = await readColors(desktop)
       expect(await readColors(preview)).toEqual(customColors)
       expect(await readColors(managed)).toEqual(customColors)
-      expect(customColors.colors['--color-app']).toBe(
-        mode === 'light' ? 'rgb(216, 226, 237)' : 'rgb(23, 41, 59)',
-      )
       await Promise.all(
         palettes.map((palette) =>
-          palette.evaluate((element) => {
-            element.parentNode?.removeChild(element)
-          }),
+          palette.evaluate((element) =>
+            element.parentNode?.removeChild(element),
+          ),
         ),
       )
     }

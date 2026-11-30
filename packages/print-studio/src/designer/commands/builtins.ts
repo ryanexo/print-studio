@@ -1,28 +1,27 @@
 import { nextTick } from 'vue'
 
-import type { AlignMode, AlignOptions, SpacingDirection } from '@/core/align'
+import type { AlignMode, AlignOptions, SpacingDirection } from '../../core/align'
 /**
  * 设计器内置命令全集：文件、编辑、视图、页面、数据、导出、层级与对齐等
  * 开箱即用的命令定义，经 {@link installBuiltinCommands} 安装到命令注册表，
  * 由快捷键、菜单与右键菜单统一分发。扩展注册同 id 命令可整条替换内置行为。
  */
-import type { ElementDefinition } from '@/core/element-registry'
-import type { CommandDefinition } from '@/designer/commands/types'
-import type { EditorContext } from '@/designer/context/editor-context'
-import type { DialogName, DialogState } from '@/designer/stores/types'
+import type { ElementDefinition } from '../../core/element-registry'
+import type { EditorContext } from '../context/editor-context'
+import type { DialogName, DialogState } from '../stores/types'
+import type { CommandDefinition } from './types'
 
-import { iterateElementContainers } from '@/core/document-model'
-import { pxToMm } from '@/core/units'
-import { CANVAS_BACKGROUND_PRESETS } from '@/designer/config/canvas-background'
+import { iterateElementContainers } from '../../core/document-model'
+import { pxToMm } from '../../core/units'
+import { trans } from '../../locales/runtime'
+import { CANVAS_BACKGROUND_PRESETS } from '../config/canvas-background'
 import {
   THEME_COMMANDS,
   themeCommandId,
-} from '@/designer/config/theme-commands'
-import { useDocumentActions } from '@/designer/services/document-actions'
-import { getStageService } from '@/designer/services/stage-service'
-import { buildToolList } from '@/designer/tools'
-import { trans } from '@/locales/runtime'
-
+} from '../config/theme-commands'
+import { useDocumentActions } from '../services/document-actions'
+import { getStageService } from '../services/stage-service'
+import { buildToolList } from '../tools'
 import { installDomainCommands } from './domain-commands'
 import { createPasteVariantCommands, runPaste } from './paste-commands'
 

@@ -10,13 +10,13 @@ import { validate as validateByRules } from 'tdesign-vue-next/es/form/utils/form
 import zhCnLocale from 'tdesign-vue-next/es/locale/zh_CN'
 import { h } from 'vue'
 
-import { trans } from '@/locales/runtime'
-
 import type {
   SFormFieldMessages,
   SFormValidateStatus,
   SFormValues,
 } from './types'
+
+import { trans } from '../../locales/runtime'
 
 /**
  * 单条规则的校验结果（adapter 中立契约，UI 库差异收敛在 validateField 内）

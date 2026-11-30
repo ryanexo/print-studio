@@ -1,12 +1,11 @@
-import { createBuiltinElementRegistry } from '@/elements'
-import { i18n } from '@/locales/runtime'
-
 import type { RenderExecutionOptions } from '../render-runtime'
 import type {
   RenderWorkerRequest,
   RenderWorkerResponse,
 } from './worker-protocol'
 
+import { createBuiltinElementRegistry } from '../../elements'
+import { i18n } from '../../locales/runtime'
 import { HtmlParser } from '../html/html-parser'
 import { prepareDocument } from '../prepare-document'
 import { serializeRenderError } from './worker-protocol'

@@ -1,4 +1,4 @@
-import type { PrintDocument } from '@/core/types'
+import type { PrintDocument } from '../../core/types'
 
 /** 模板库条目：列表阶段只暴露元信息，文档在选用时才惰性加载（便于远程按需拉取） */
 export interface TemplateLibraryEntry {

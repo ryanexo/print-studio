@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
-import type { PluginToolHint } from '@/designer/plugins/plugin-context'
+import type { PluginToolHint } from '../../plugins/plugin-context'
 
-import { isPointNode } from '@/core/geometry'
-import { useEditorContext } from '@/designer/context/editor-context'
-import { findToolById } from '@/designer/tools'
-import { trans } from '@/locales/runtime'
+import { isPointNode } from '../../../core/geometry'
+import { trans } from '../../../locales/runtime'
+import { useEditorContext } from '../../context/editor-context'
+import { findToolById } from '../../tools'
 
 const context = useEditorContext()
 const store = context.store()

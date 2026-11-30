@@ -1,8 +1,8 @@
 import { ref } from 'vue'
 
-import type { TableColumn, TableProps } from '@/elements/table/table-style'
+import type { TableColumn, TableProps } from '../../../elements/table/table-style'
 
-import { reindexTableColumns } from '@/elements/table/table-structure'
+import { reindexTableColumns } from '../../../elements/table/table-structure'
 
 interface TableColumnEditingOptions {
   createColumn: (number: number) => TableColumn

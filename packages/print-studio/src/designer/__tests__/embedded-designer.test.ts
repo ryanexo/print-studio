@@ -3,12 +3,12 @@ import { createPinia, disposePinia, setActivePinia } from 'pinia'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 
-import { getSFormComponent } from '@/components/s-form'
-import { createPage } from '@/core/document-model'
-import { createEditorContext } from '@/designer/context/editor-context'
-import { createPresetsPlugin } from '@/designer/presets'
-import { getStageService } from '@/designer/services/stage-service'
-import { registerBuiltinElements } from '@/elements'
+import { getSFormComponent } from '../../components/s-form'
+import { createPage } from '../../core/document-model'
+import { registerBuiltinElements } from '../../elements'
+import { createEditorContext } from '../context/editor-context'
+import { createPresetsPlugin } from '../presets'
+import { getStageService } from '../services/stage-service'
 
 registerBuiltinElements()
 
@@ -62,7 +62,7 @@ describe('embedded designer', () => {
   it('saves an immutable snapshot and retains edits made while saving', async () => {
     let finish!: () => void
     const save = vi.fn(
-      (_document: import('@/core/types').PrintDocument) =>
+      (_document: import('../../core/types').PrintDocument) =>
         new Promise<void>((resolve) => {
           finish = resolve
         }),

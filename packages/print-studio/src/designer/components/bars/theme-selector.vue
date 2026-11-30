@@ -2,18 +2,17 @@
 import { useEventListener } from '@vueuse/core'
 import { computed, nextTick, ref } from 'vue'
 
-import type { MenuItemAction } from '@/designer/commands/menu-types'
+import type { MenuItemAction } from '../../commands/menu-types'
 
-import { useKeyboardShortcuts } from '@/composables/use-keyboard-shortcuts'
-import { useZIndex } from '@/composables/use-z-index'
-import { toMenuItem } from '@/designer/commands/menu-adapter'
+import { useKeyboardShortcuts } from '../../../composables/use-keyboard-shortcuts'
+import { useZIndex } from '../../../composables/use-z-index'
+import { trans } from '../../../locales/runtime'
+import { toMenuItem } from '../../commands/menu-adapter'
 import {
   THEME_COMMANDS,
   themeCommandId,
-} from '@/designer/config/theme-commands'
-import { useEditorContext } from '@/designer/context/editor-context'
-import { trans } from '@/locales/runtime'
-
+} from '../../config/theme-commands'
+import { useEditorContext } from '../../context/editor-context'
 import Icon from '../ui/icon.vue'
 
 const ctx = useEditorContext()

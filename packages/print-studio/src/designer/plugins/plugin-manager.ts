@@ -1,5 +1,4 @@
-import type { EditorContext } from '@/designer/context/editor-context'
-
+import type { EditorContext } from '../context/editor-context'
 import type {
   DesignerPlugin,
   DesignerPluginFactory,

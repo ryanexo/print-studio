@@ -1,12 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { PrintDocument } from '@/core/types'
+import type { PrintDocument } from '../../core/types'
 
-import { createElement, createPage } from '@/core/document-model'
-import { PdfDraw } from '@/core/render/pdf-draw'
-import { registerBuiltinElements } from '@/elements'
-import { textElement } from '@/elements/definitions/text-element'
-
+import { createElement, createPage } from '../../core/document-model'
+import { PdfDraw } from '../../core/render/pdf-draw'
+import { registerBuiltinElements } from '../../elements'
+import { textElement } from '../../elements/definitions/text-element'
 import { renderPrintTemplate, renderPrintTemplatePdf } from '../index'
 
 registerBuiltinElements()

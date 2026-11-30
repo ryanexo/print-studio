@@ -4,7 +4,7 @@ import { ChevronDownIcon } from 'tdesign-icons-vue-next'
 import { Button as TButton } from 'tdesign-vue-next'
 import { defineComponent } from 'vue'
 
-import { trans } from '@/locales/runtime'
+import { trans } from '../../../locales/runtime'
 
 /**
  * 内置布局共用的「展开/收起」切换按钮

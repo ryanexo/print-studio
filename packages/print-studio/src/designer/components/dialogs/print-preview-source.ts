@@ -1,5 +1,5 @@
-import type { PrintDocument } from '@/core/types'
-import type { RenderExecutionOptions } from '@/parser'
+import type { PrintDocument } from '../../../core/types'
+import type { RenderExecutionOptions } from '../../../parser'
 
 /** 独立预览使用的文档和打印数据快照。 */
 export interface PrintPreviewSnapshot {

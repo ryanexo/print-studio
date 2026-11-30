@@ -7,8 +7,7 @@ import {
   cloneElementDefinition,
   ElementRegistry,
   elementRegistry,
-} from '@/core/element-registry'
-
+} from '../core/element-registry'
 import { barcodeElement } from './definitions/barcode-element'
 import { ellipseElement } from './definitions/ellipse-element'
 import { imageElement } from './definitions/image-element'
@@ -39,7 +38,7 @@ export const builtinElements = [
  *
  * @example
  * ```ts
- * import { registerBuiltinElements } from '@/elements'
+ * import { registerBuiltinElements } from './index'
  *
  * registerBuiltinElements()
  * ```
@@ -72,5 +71,5 @@ export function createBuiltinElementRegistry(): ElementRegistry {
   return registry
 }
 
+export { elementRegistry } from '../core/element-registry'
 export type { TableMergeRule } from './table/table-style'
-export { elementRegistry } from '@/core/element-registry'

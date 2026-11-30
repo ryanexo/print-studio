@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import type { Guide, PageNode } from '@/core/types'
+import type { Guide, PageNode } from '../../../core/types'
 
-import { commandMenuItems } from '@/designer/commands/menu-adapter'
-import { useEditorContext } from '@/designer/context/editor-context'
-import { beginGuideDrag } from '@/designer/interactions/guides'
-import { trans } from '@/locales/runtime'
+import { trans } from '../../../locales/runtime'
+import { commandMenuItems } from '../../commands/menu-adapter'
+import { useEditorContext } from '../../context/editor-context'
+import { beginGuideDrag } from '../../interactions/guides'
 
 const props = defineProps<{
   page: PageNode

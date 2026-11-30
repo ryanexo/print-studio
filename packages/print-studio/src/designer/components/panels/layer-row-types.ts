@@ -1,4 +1,4 @@
-import type { ElementGroup, ElementNode, RepeatGroup } from '@/core/types'
+import type { ElementGroup, ElementNode, RepeatGroup } from '../../../core/types'
 
 /** 图层面板行数据：图层组行或元素行（与 layers-panel 的 displayList 条目一致） */
 export type LayerRowData =

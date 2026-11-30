@@ -1,6 +1,6 @@
-import { computeFollowLayout } from '@/core/follow-layout'
-
 import type { DesignerPlugin } from './types'
+
+import { computeFollowLayout } from '../../core/follow-layout'
 
 /** 跟随块布局插件：注册 `follow` 布局策略，元素移动或变形后同步跟随块间隙并重排布局。 */
 export const followLayoutPlugin: DesignerPlugin = {

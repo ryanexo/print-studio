@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { registerBuiltinElements } from '@/elements'
-
+import { registerBuiltinElements } from '../../elements'
 import {
   createSamplePreview,
   SAMPLE_PREVIEW_FORMAT_LIMIT,

@@ -7,7 +7,7 @@ import type {
   JobAction,
   JobOverrides,
   JobReorderTarget,
-} from '@/shared/contracts'
+} from '../../../shared/contracts'
 
 /** 任务面板后代可用的只读操作状态和单任务入口。 */
 interface JobActionsContext {

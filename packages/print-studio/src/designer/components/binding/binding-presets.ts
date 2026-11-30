@@ -1,4 +1,4 @@
-import type { SchemaFieldType } from '@/core/types'
+import type { SchemaFieldType } from '../../../core/types'
 
 export interface BindingPreset {
   expression: string

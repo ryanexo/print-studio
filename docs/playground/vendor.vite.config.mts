@@ -20,7 +20,7 @@ export default defineConfig(({ mode }) => ({
       new URL(
         mode === 'development'
           ? '../public/playground/vendor'
-          : '../../dist/docs/playground/vendor',
+          : '../dist/playground/vendor',
         import.meta.url,
       ),
     ),

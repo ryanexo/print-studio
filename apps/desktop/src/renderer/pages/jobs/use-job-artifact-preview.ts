@@ -1,6 +1,6 @@
 import { nextTick, shallowRef } from 'vue'
 
-import type { DesktopJob } from '@/shared/contracts'
+import type { DesktopJob } from '../../../shared/contracts'
 
 import { jobTitle, label } from './job-labels'
 

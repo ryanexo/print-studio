@@ -1,6 +1,6 @@
 import { computed, onScopeDispose, ref } from 'vue'
 
-import type { ElementRegistry } from '@/core/element-registry'
+import type { ElementRegistry } from '../../core/element-registry'
 
 import { useEditorContext } from './editor-context'
 

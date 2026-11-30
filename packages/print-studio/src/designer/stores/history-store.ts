@@ -8,8 +8,7 @@ import type {
   PageNode,
   PageTemplate,
   RepeatGroup,
-} from '@/core/types'
-
+} from '../../core/types'
 import type { createDocumentStore } from './document-store'
 
 const HISTORY_LIMIT = 100

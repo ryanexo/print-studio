@@ -2,8 +2,6 @@ import type { VNodeChild } from 'vue'
 
 import { computed, h, nextTick, ref } from 'vue'
 
-import { trans } from '@/locales/runtime'
-
 import type {
   SFormGroupSchema,
   SFormLayoutConfig,
@@ -15,6 +13,7 @@ import type {
   SFormValidateResult,
 } from './types'
 
+import { trans } from '../../locales/runtime'
 import FieldRenderer from './FieldRenderer'
 import { getSFormLayout } from './registry'
 import { resolveNodeId } from './schema'

@@ -2,12 +2,11 @@ import type { PropType } from 'vue'
 
 import { computed, defineComponent, h, inject, provide } from 'vue'
 
-import { trans } from '@/locales/runtime'
-
 import type { SFormItemBindingInput } from './adapter'
 import type { SFormContext } from './context'
 import type { SFormSchemaItem, SFormSlotConfig } from './types'
 
+import { trans } from '../../locales/runtime'
 import { SFormContextKey } from './context'
 import { reportWarning } from './diagnostics'
 import { SFormFieldContextKey } from './field-status'

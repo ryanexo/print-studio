@@ -1,11 +1,11 @@
-import type { ConnectionConfig } from '@/shared/contracts'
+import type { ConnectionConfig } from '../../shared/contracts'
 import type {
   CloseBehavior,
   DesktopThemeMode,
   LoggingPreferences,
   PrintPreferences,
   SilentPrinterPolicy,
-} from '@/shared/preferences'
+} from '../../shared/preferences'
 
 /** 桌面客户端保存的通用偏好。 */
 export interface StoredPreferences {

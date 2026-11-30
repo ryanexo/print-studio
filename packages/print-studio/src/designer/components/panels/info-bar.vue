@@ -1,14 +1,14 @@
 <script setup lang="ts">
 import { computed, h } from 'vue'
 
-import type { ActionProps } from '@/components/button-group'
+import type { ActionProps } from '../../../components/button-group'
 
-import { ButtonGroup } from '@/components/button-group'
-import { usePopupLayer } from '@/components/popup-layer/use-popup-layer'
-import { isPointNode, pointsSpanLength } from '@/core/geometry'
-import Icon from '@/designer/components/ui/icon.vue'
-import { useEditorContext } from '@/designer/context/editor-context'
-import { trans } from '@/locales/runtime'
+import { ButtonGroup } from '../../../components/button-group'
+import { usePopupLayer } from '../../../components/popup-layer/use-popup-layer'
+import { isPointNode, pointsSpanLength } from '../../../core/geometry'
+import { trans } from '../../../locales/runtime'
+import { useEditorContext } from '../../context/editor-context'
+import Icon from '../ui/icon.vue'
 
 const emit = defineEmits<{
   fit: []

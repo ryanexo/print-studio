@@ -1,10 +1,9 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 
-import type { Point } from '@/core/geometry'
+import type { Point } from '../../core/geometry'
 
-import { elementRegistry, registerBuiltinElements } from '@/elements'
-import { rectElement } from '@/elements/definitions/rect-element'
-
+import { elementRegistry, registerBuiltinElements } from '../../elements'
+import { rectElement } from '../../elements/definitions/rect-element'
 import { transformFieldsFor } from '../components/panels/transform-fields'
 
 beforeEach(() => {

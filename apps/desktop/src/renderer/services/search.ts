@@ -1,4 +1,4 @@
-import type { DesktopJob, PrinterInfo, ServerInfo } from '@/shared/contracts'
+import type { DesktopJob, PrinterInfo, ServerInfo } from '../../shared/contracts'
 
 /** 搜索结果所定位的工作区对象。 */
 export type WorkspaceSearchTarget =

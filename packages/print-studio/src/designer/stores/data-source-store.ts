@@ -1,13 +1,12 @@
 import { defineStore } from 'pinia'
 import { computed, toRefs } from 'vue'
 
-import type { DataSource } from '@/core/types'
-
-import { DesignerException } from '@/core/errors'
-import { trans } from '@/locales/runtime'
-
+import type { DataSource } from '../../core/types'
 import type { createDocumentStore } from './document-store'
 import type { createHistoryStore } from './history-store'
+
+import { DesignerException } from '../../core/errors'
+import { trans } from '../../locales/runtime'
 
 export function createDataSourceStore(deps: {
   document: Pick<ReturnType<typeof createDocumentStore>, 'data'>

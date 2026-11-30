@@ -1,7 +1,6 @@
-import { DesignerException } from '@/core/errors'
-import { DEFAULT_IMAGE_LOAD_TIMEOUT_MS } from '@/core/runtime-config'
-import { trans } from '@/locales/runtime'
-
+import { trans } from '../../locales/runtime'
+import { DesignerException } from '../errors'
+import { DEFAULT_IMAGE_LOAD_TIMEOUT_MS } from '../runtime-config'
 import { copyLoadedFonts } from './fonts'
 
 /** 页面框架内资源的加载进度：已成功加载的图片数与图片总数。 */

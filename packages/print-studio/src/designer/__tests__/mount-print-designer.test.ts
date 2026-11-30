@@ -2,16 +2,16 @@ import { mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { h } from 'vue'
 
-import type { Designer } from '@/designer-types'
-import type { MountedDesigner } from '@/designer/types'
+import type { Designer } from '../../designer-types'
+import type { MountedDesigner } from '../types'
 
-import { createPage } from '@/core/document-model'
-import { getDesignerContext } from '@/designer/facade/bindings'
-import PrintDesignerFrame from '@/designer/frame/print-designer-frame.vue'
-import { attachDesigner } from '@/designer/mount-print-designer'
+import { createDesigner, createErrorRuntime, trans } from '../..'
+import { createPage } from '../../core/document-model'
 // @vitest-environment jsdom
-import { registerBuiltinElements } from '@/elements'
-import { createDesigner, createErrorRuntime, trans } from '@/index'
+import { registerBuiltinElements } from '../../elements'
+import { getDesignerContext } from '../facade/bindings'
+import PrintDesignerFrame from '../frame/print-designer-frame.vue'
+import { attachDesigner } from '../mount-print-designer'
 
 registerBuiltinElements()
 
@@ -19,8 +19,8 @@ vi.mock('virtual:print-studio-frame', () => {
   return { default: { css: '', script: '' } }
 })
 
-vi.mock('@/designer/frame/host', async () => {
-  const { mountDesignerView } = await import('@/designer/frame/view')
+vi.mock('../frame/host', async () => {
+  const { mountDesignerView } = await import('../frame/view')
   return {
     createDesignerFrame(
       container: HTMLElement,
@@ -45,7 +45,7 @@ const shell = vi.hoisted(() => {
   return { error: undefined as string | undefined }
 })
 
-vi.mock('@/designer/components/designer-shell.vue', () => {
+vi.mock('../components/designer-shell.vue', () => {
   return {
     default: {
       render() {

@@ -7,13 +7,13 @@ import type { StoreGeneric } from 'pinia'
 
 import { watch } from 'vue'
 
-import type { ElementRegistry } from '@/core/element-registry'
-import type { DesignerEventMap, TypedEventBus } from '@/core/events'
-import type { FollowBlock, RepeatGroup } from '@/core/types'
-import type { EditorStore } from '@/designer/stores/editor-store'
-import type { MutationOptions } from '@/designer/stores/types'
+import type { ElementRegistry } from '../../core/element-registry'
+import type { DesignerEventMap, TypedEventBus } from '../../core/events'
+import type { FollowBlock, RepeatGroup } from '../../core/types'
+import type { EditorStore } from '../stores/editor-store'
+import type { MutationOptions } from '../stores/types'
 
-import { getEventBus } from '@/core/events'
+import { getEventBus } from '../../core/events'
 
 type EventBus = TypedEventBus<DesignerEventMap>
 /** 仅依赖 `$onAction` 的结构化子 store 类型：按实际所需能力收窄。 */

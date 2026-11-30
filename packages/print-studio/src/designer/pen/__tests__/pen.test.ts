@@ -2,20 +2,20 @@ import * as pdfLib from 'pdf-lib'
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest'
 
-import { createElement, createSeedDocument } from '@/core/document-model'
-import { ElementRegistry } from '@/core/element-registry'
-import { PdfDraw } from '@/core/render/pdf-draw'
-import { installBuiltinCommands } from '@/designer/commands/builtins'
-import { createEditorRuntime } from '@/designer/context/editor-runtime'
-import { elementPreviewsPlugin } from '@/designer/plugins/element-previews'
-import { registerBuiltinElements } from '@/elements'
-import { createPenElement } from '@/elements/definitions/pen-element'
+import { createElement, createSeedDocument } from '../../../core/document-model'
+import { ElementRegistry } from '../../../core/element-registry'
+import { PdfDraw } from '../../../core/render/pdf-draw'
+import { registerBuiltinElements } from '../../../elements'
+import { createPenElement } from '../../../elements/definitions/pen-element'
 import {
   createAnchor,
   createPenPatch,
   penPathData,
   readPenPath,
-} from '@/elements/pen/geometry'
+} from '../../../elements/pen/geometry'
+import { installBuiltinCommands } from '../../commands/builtins'
+import { createEditorRuntime } from '../../context/editor-runtime'
+import { elementPreviewsPlugin } from '../../plugins/element-previews'
 
 registerBuiltinElements()
 
@@ -133,8 +133,8 @@ describe('built-in pen path', () => {
     const draw = new PdfDraw(pdf, pdfPage, pdfLib)
     const document = {
       pages: [],
-    } as unknown as import('@/core/types').PrintDocument
-    const page = {} as import('@/core/types').PageNode
+    } as unknown as import('../../../core/types').PrintDocument
+    const page = {} as import('../../../core/types').PageNode
     await definition.toPdf({
       document,
       draw,

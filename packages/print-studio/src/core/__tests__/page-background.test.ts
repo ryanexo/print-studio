@@ -1,9 +1,8 @@
 import * as pdfLib from 'pdf-lib'
 import { describe, expect, it, vi } from 'vitest'
 
-import { HtmlParser } from '@/parser/html/html-parser'
-import { PdfParser } from '@/parser/pdf/pdf-parser'
-
+import { HtmlParser } from '../../parser/html/html-parser'
+import { PdfParser } from '../../parser/pdf/pdf-parser'
 import {
   createPage,
   deserializeDocument,

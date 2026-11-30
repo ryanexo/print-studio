@@ -2,17 +2,16 @@
 import stringify from 'fast-json-stable-stringify'
 import { computed, ref, watch } from 'vue'
 
-import type { DesktopJob, JobEditInput, PrinterInfo } from '@/shared/contracts'
+import type { DesktopJob, JobEditInput, PrinterInfo } from '../../../shared/contracts'
 
 import {
   copiesValid,
   forPrintDevice,
   printFormValues,
   readPrintForm,
-} from '@/renderer/components/printing/print-parameters'
-import PrintParametersForm from '@/renderer/components/printing/print-parameters-form.vue'
-import { isListedPrinter, printerState } from '@/renderer/services/job-console'
-
+} from '../../components/printing/print-parameters'
+import PrintParametersForm from '../../components/printing/print-parameters-form.vue'
+import { isListedPrinter, printerState } from '../../services/job-console'
 import { label } from './job-labels'
 
 /** 编辑等待中任务的打印参数；模板与数据保持只读。 */

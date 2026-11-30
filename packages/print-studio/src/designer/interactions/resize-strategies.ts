@@ -1,12 +1,13 @@
-import type { ElementRegistry } from '@/core/element-registry'
-import type { HandleId, Point, Rect } from '@/core/geometry'
-import type { ElementNode, PageNode } from '@/core/types'
+import type { ElementRegistry } from '../../core/element-registry'
+import type { HandleId, Point, Rect } from '../../core/geometry'
+import type { ElementNode, PageNode } from '../../core/types'
+import type { SnapOptions } from './snap'
 
-import { elementRegistry } from '@/core/element-registry'
+import { elementRegistry } from '../../core/element-registry'
 import {
   constrainElementSize,
   getElementMinSize,
-} from '@/core/element-transform'
+} from '../../core/element-transform'
 import {
   HANDLE_DIRS,
   nodeGeometrySnapshot,
@@ -14,12 +15,9 @@ import {
   resizeRectByHandle,
   rotateVector,
   scaleNodePatch,
-} from '@/core/geometry'
-import { getElementSelectionBox, getLayoutBounds } from '@/core/layout-bounds'
-import { round } from '@/core/units'
-
-import type { SnapOptions } from './snap'
-
+} from '../../core/geometry'
+import { getElementSelectionBox, getLayoutBounds } from '../../core/layout-bounds'
+import { round } from '../../core/units'
 import { computeEdgeSnap } from './snap'
 
 interface ResizeOptions {

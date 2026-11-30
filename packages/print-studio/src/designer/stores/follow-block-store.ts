@@ -1,23 +1,22 @@
 import { defineStore } from 'pinia'
 import { computed } from 'vue'
 
-import type { ElementRegistry } from '@/core/element-registry'
-import type { FollowBlock, LayoutTarget } from '@/core/types'
-
-import { createId } from '@/core/document-model'
-import {
-  getFollowBlockIssue,
-  pruneFollowBlocks,
-  resolveLayoutTarget,
-} from '@/core/follow-block'
-import { computeFollowGapUpdates } from '@/core/follow-layout'
-import { getLayoutBounds } from '@/core/layout-bounds'
-import { trans } from '@/locales/runtime'
-
+import type { ElementRegistry } from '../../core/element-registry'
+import type { FollowBlock, LayoutTarget } from '../../core/types'
 import type { createDocumentStore } from './document-store'
 import type { createHistoryStore } from './history-store'
 import type { createSelectionStore } from './selection-store'
 import type { createUiStore } from './ui-store'
+
+import { createId } from '../../core/document-model'
+import {
+  getFollowBlockIssue,
+  pruneFollowBlocks,
+  resolveLayoutTarget,
+} from '../../core/follow-block'
+import { computeFollowGapUpdates } from '../../core/follow-layout'
+import { getLayoutBounds } from '../../core/layout-bounds'
+import { trans } from '../../locales/runtime'
 
 /**
  * 跟随块（FollowBlock）领域 store：成员元素排布在目标下方并保持固定垂直间距。

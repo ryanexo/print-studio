@@ -1,17 +1,17 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from 'vitest'
 
-import type { ElementNode, PrintDocument } from '@/core/types'
-import type { TableProps } from '@/elements/table/table-style'
+import type { ElementNode, PrintDocument } from '../../core/types'
+import type { TableProps } from '../../elements/table/table-style'
 
-import { buildSampleInput } from '@/core/data-source'
-import { findBindingField } from '@/core/data-source-path'
-import { expandDocument } from '@/core/document-expand'
-import { deserializeDocument } from '@/core/document-model'
-import { createBuiltinTemplateProvider } from '@/designer/template-library/builtin-templates'
-import { registerBuiltinElements } from '@/elements'
-import { resolveTableMerges } from '@/elements/table/table-merges'
-import { trans } from '@/locales/runtime'
+import { buildSampleInput } from '../../core/data-source'
+import { findBindingField } from '../../core/data-source-path'
+import { expandDocument } from '../../core/document-expand'
+import { deserializeDocument } from '../../core/document-model'
+import { registerBuiltinElements } from '../../elements'
+import { resolveTableMerges } from '../../elements/table/table-merges'
+import { trans } from '../../locales/runtime'
+import { createBuiltinTemplateProvider } from '../template-library/builtin-templates'
 
 beforeEach(() => {
   registerBuiltinElements()

@@ -1,20 +1,19 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 
+import type { TableProps } from '../table/table-style'
+
+import { registerBuiltinElements } from '..'
 import {
   createDataContext,
   resolveElementNode,
   WarningCollector,
-} from '@/core/data-context'
-import { expandDocument } from '@/core/document-expand'
+} from '../../core/data-context'
+import { expandDocument } from '../../core/document-expand'
 import {
   createElement,
   createPage,
   createTemplate,
-} from '@/core/document-model'
-import { registerBuiltinElements } from '@/elements'
-
-import type { TableProps } from '../table/table-style'
-
+} from '../../core/document-model'
 import { tableElement } from '../definitions/table-element'
 import { buildTableLayout, splitTableChunks } from '../table/table-layout'
 import { resolveTableMerges } from '../table/table-merges'

@@ -1,32 +1,31 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 
-import type { SchemaFieldType } from '@/core/types'
+import type { SchemaFieldType } from '../../../core/types'
 import type {
   TableCellFormatType,
   TableColumn,
   TableSummary,
-} from '@/elements/table/table-style'
+} from '../../../elements/table/table-style'
 
-import { usePopupLayer } from '@/components/popup-layer/use-popup-layer'
-import { useClassPrefix } from '@/composables/use-class-prefix'
-import { isFormatterCompatible } from '@/core/binding-formatters'
+import { usePopupLayer } from '../../../components/popup-layer/use-popup-layer'
+import { useClassPrefix } from '../../../composables/use-class-prefix'
+import { isFormatterCompatible } from '../../../core/binding-formatters'
 import {
   createChildContext,
   createDataContext,
   guessColumnBind,
   resolvePath,
-} from '@/core/data-context'
-import { buildSampleInput, inferSourceSchema } from '@/core/data-source'
-import { findBindingField } from '@/core/data-source-path'
-import HintText from '@/designer/components/ui/hint-text.vue'
-import Icon from '@/designer/components/ui/icon.vue'
-import { useEditorContext } from '@/designer/context/editor-context'
-import { useInspectorLayout } from '@/designer/context/inspector-layout'
-import { trans } from '@/locales/runtime'
-
+} from '../../../core/data-context'
+import { buildSampleInput, inferSourceSchema } from '../../../core/data-source'
+import { findBindingField } from '../../../core/data-source-path'
+import { trans } from '../../../locales/runtime'
+import { useEditorContext } from '../../context/editor-context'
+import { useInspectorLayout } from '../../context/inspector-layout'
 import BindingPicker from '../binding/binding-picker.vue'
 import DesignerField from '../forms/designer-field.vue'
+import HintText from '../ui/hint-text.vue'
+import Icon from '../ui/icon.vue'
 import VariableTextField from '../variable-text/variable-text-field.vue'
 import FieldBoolean from './field-boolean.vue'
 import FieldTableColumnStyle from './field-table/field-table-column-style.vue'

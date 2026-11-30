@@ -1,4 +1,4 @@
-import type { DesignerPlugin } from '@/designer/plugins/types'
+import type { DesignerPlugin } from './types'
 /**
  * 右键守卫插件：设计器整体屏蔽浏览器原生右键菜单。
  *
@@ -13,7 +13,7 @@ import type { DesignerPlugin } from '@/designer/plugins/types'
  * 卸载时移除监听，保证可 dispose / 热替换。
  */
 
-import { trans } from '@/locales/runtime'
+import { trans } from '../../locales/runtime'
 
 /** 右键守卫插件：设计器整体屏蔽浏览器原生右键菜单，行为详见模块头注释。 */
 export const builtinContextMenuGuardPlugin: DesignerPlugin = {

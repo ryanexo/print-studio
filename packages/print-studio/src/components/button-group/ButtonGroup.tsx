@@ -5,15 +5,15 @@ import { omit } from 'es-toolkit'
 import { Button, Dropdown } from 'tdesign-vue-next'
 import { defineComponent } from 'vue'
 
-import { withPopupLayer } from '@/components/popup-layer/with-popup-layer'
-import { useClassPrefix } from '@/composables/use-class-prefix'
-
 import type {
   ActionProps,
   ButtonGroupActionClickContext,
   ButtonGroupClickContext,
   ButtonGroupProps,
 } from './types/button-group'
+
+import { useClassPrefix } from '../../composables/use-class-prefix'
+import { withPopupLayer } from '../popup-layer/with-popup-layer'
 
 /**
  * gap 单位的换算系数：1 单位 = 0.25rem（TDesign 4px 栅格）
