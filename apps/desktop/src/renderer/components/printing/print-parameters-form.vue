@@ -1,11 +1,8 @@
 <script setup lang="ts">
-import type { PrinterInfo } from '@printstack/print-client/contracts'
+import type { PrinterInfo } from '@printstack/bridge'
 import type { CheckboxProps, SelectValue } from 'tdesign-vue-next'
 
-import {
-  DEFAULT_PRINT_LIMITS,
-  paperNames,
-} from '@printstack/print-client/contracts'
+import { DEFAULT_PRINT_LIMITS, paperNames } from '@printstack/bridge'
 import { computed, useId } from 'vue'
 
 import ClientIcon from '@/renderer/components/client-icon.vue'

@@ -1,6 +1,6 @@
 # 12. 高级功能与业务集成
 
-本课汇总业务集成常用能力：挂载设计器、事件驱动、错误处理、插件与自定义元素、SaaS 集成与 Worker 渲染。
+本课汇总业务集成常用能力：挂载设计器、事件驱动、错误处理、插件与自定义元素、Worker 渲染。
 
 前置：第 1 课创建的 `Designer` 实例；第 8 课的预览概念。
 
@@ -123,17 +123,6 @@ await studio.use(stampPlugin)
 ```
 
 扩展点总览见 [插件与扩展](../reference/plugins)。
-
-## SaaS 后端集成
-
-```ts
-import { createSaasClient, createSaasPlugin } from '@printstack/saas'
-
-const client = createSaasClient({ baseUrl: '/api' })
-await studio.use(createSaasPlugin(client, { templates: true }))
-```
-
-单独安装 `@printstack/saas`；认证凭据和登录流程由宿主管理。SaaS 插件提供模板云存储、保存同步等能力；远程模板库可经 `createSaasTemplateProvider` 或 `createRemoteTemplateProvider`（`@printstack/print-studio/designer`）构建。
 
 ## Worker 渲染
 

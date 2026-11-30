@@ -38,9 +38,9 @@ if (mode === 'vue') {
   app.mount(container)
   designer = { ready, unmount: () => app.unmount() }
 } else {
-  const { attachDesigner }: typeof import('@printstack/print-studio/designer') =
+  const { attachDesigner }: typeof import('@printstack/print-studio') =
     await import(
-      /* @vite-ignore */ `${entry}designer.${parameters.has('release') ? 'js' : 'ts'}`
+      /* @vite-ignore */ `${entry}index.${parameters.has('release') ? 'js' : 'ts'}`
     )
   designer = attachDesigner(container, options)
 }

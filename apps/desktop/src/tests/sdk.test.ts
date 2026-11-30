@@ -1,4 +1,4 @@
-import { createPrintClient } from '@printstack/print-client'
+import { createPrintClient } from '@printstack/bridge'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'

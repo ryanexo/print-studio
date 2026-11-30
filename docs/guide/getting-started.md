@@ -137,7 +137,7 @@ const studio = createDesigner({ initialDocument: myTemplate })
 
 ```ts
 import { createDesigner, definePlugin } from '@printstack/print-studio'
-import { createRemoteTemplateProvider } from '@printstack/print-studio/designer'
+import { createRemoteTemplateProvider } from '@printstack/print-studio'
 
 const myTemplateLibrary = definePlugin({
   manifest: {

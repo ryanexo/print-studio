@@ -176,7 +176,7 @@ export default defineConfig(
       'packages/print-studio/src/**/*.{ts,tsx,vue}',
       'apps/designer-web/src/**/*.{ts,tsx,vue}',
       'apps/desktop/src/**/*.{ts,tsx,vue}',
-      'packages/print-client/src/**/*.ts',
+      'packages/bridge/src/**/*.ts',
     ],
     rules: {
       curly: ['error', 'all'],

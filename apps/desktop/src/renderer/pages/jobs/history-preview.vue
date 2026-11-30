@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { attachPrintPreview } from '@printstack/print-studio/designer'
+import { attachPrintPreview } from '@printstack/print-studio'
 import { onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue'
 
 import { decodeJobArtifact } from '@/renderer/services/job-artifact'

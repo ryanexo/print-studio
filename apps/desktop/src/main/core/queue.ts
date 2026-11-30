@@ -1,9 +1,6 @@
-import type { PrintLimits } from '@printstack/print-client/contracts'
+import type { PrintLimits } from '@printstack/bridge'
 
-import {
-  parsePrintRequest,
-  resolvePrintLimits,
-} from '@printstack/print-client/contracts'
+import { parsePrintRequest, resolvePrintLimits } from '@printstack/bridge'
 import { ProtocolError } from '@printstack/protocol'
 import stringify from 'fast-json-stable-stringify'
 import { createHash } from 'node:crypto'

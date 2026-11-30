@@ -251,7 +251,7 @@ try {
 ### 在代码中转换
 
 ```ts
-import { convertHiprintTemplate } from '@printstack/print-studio/hiprint'
+import { convertHiprintTemplate } from '@printstack/print-studio'
 
 const { document, warnings } = convertHiprintTemplate(hiprintJson, {
   name: '迁移模板',

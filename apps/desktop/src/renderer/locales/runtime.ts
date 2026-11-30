@@ -1,6 +1,6 @@
 import { createI18n } from 'vue-i18n'
 
-type LocaleMessage = Record<string, string | Record<string, unknown>>
+type LocaleMessage = Record<string, Record<string, unknown> | string>
 type LocaleMessages = Record<string, Record<string, unknown>>
 
 const localeFiles = import.meta.glob<LocaleMessage>('./*/**/*.json', {
@@ -11,7 +11,9 @@ const localeFiles = import.meta.glob<LocaleMessage>('./*/**/*.json', {
 const messages = Object.entries(localeFiles).reduce<LocaleMessages>(
   (locales, [filePath, message]) => {
     const match = filePath.match(/^\.\/([^/]+)\/([^/]+)\.json$/)
-    if (!match) return locales
+    if (!match) {
+      return locales
+    }
     const [, locale, pathNamespace] = match
     const localeMessages = (locales[locale] ??= {})
     localeMessages[pathNamespace] = message

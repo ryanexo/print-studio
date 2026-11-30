@@ -2,12 +2,9 @@ import type {
   PrinterInfo,
   PrintPageRange,
   PrintSettings,
-} from '@printstack/print-client/contracts'
+} from '@printstack/bridge'
 
-import {
-  DEFAULT_PRINT_LIMITS,
-  parsePrintSettings,
-} from '@printstack/print-client/contracts'
+import { DEFAULT_PRINT_LIMITS, parsePrintSettings } from '@printstack/bridge'
 
 import { formatPageRanges } from '@/renderer/utils/print-settings-labels'
 

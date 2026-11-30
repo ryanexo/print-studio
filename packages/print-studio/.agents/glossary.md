@@ -114,7 +114,7 @@
 
 | 标准术语 | 英文 / 代码映射 | 含义与边界 |
 | --- | --- | --- |
-| 插件包 | Plugin Package / `../saas/` | 独立发布的可选业务能力与外部服务集成，不等同于设计器内置插件目录。 |
+| 插件包 | Plugin Package | 独立发布的可选业务能力与外部服务集成，不等同于设计器内置插件目录。 |
 | 注册表 | Registry / `elementRegistry`、`parserRegistry` | 按标识注册和查找能力，不通过硬编码类型分支扩展。 |
 | 插件 | Plugin / `PluginDefinition`、`DesignerPlugin` | 安装一组相关能力并负责卸载清理；业务集成使用 `PluginDefinition` 与受权限约束的 `PluginContext`，内置插件使用 `DesignerPlugin`。 |
 | 命令 | Command / `CommandRegistry` | 菜单、快捷键等动作的统一执行入口，ID 如 `edit.undo`。 |

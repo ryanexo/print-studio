@@ -1,7 +1,6 @@
 export type * from './designer-types'
 export type { EditorContext } from './designer/context/editor-context'
 export { installDesigner } from './designer/context/editor-context'
-export { createEditorRuntime as createEditorContext } from './designer/context/editor-runtime'
 export { useDesigner } from './designer/facade/use-designer'
 export type { UseDesignerOptions } from './designer/facade/use-designer'
 export { default as PrintDesigner } from './designer/frame/print-designer-frame.vue'

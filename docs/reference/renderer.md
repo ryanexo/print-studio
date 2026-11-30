@@ -133,4 +133,16 @@ const { warnings } = await renderer.print(template, input, {
 
 `createPrinter({ printTargets })` 可注册外部目标，目标选择与返回值规则同 [`studio.print()`](./output#print)。
 
+目标提供者可通过声明合并扩展目标选项和返回类型：
+
+```ts
+declare module '@printstack/print-studio/printer' {
+  interface PrintTargetTypes {
+    custom: { options: { copies?: number }; result: { id: string } }
+  }
+}
+```
+
+将声明放在模块文件中（例如包含 `import` 或 `export` 的文件），并注册对应的 `custom` 打印目标。`@printstack/bridge/studio` 提供 `desktop` 目标的类型声明。
+
 浏览器目标的 `print()` resolve 后即可 `dispose()`（打印对话框已调起）；预览窗口打开期间 `dispose()` 会关闭预览。`print()` 返回成功不代表设备出纸。

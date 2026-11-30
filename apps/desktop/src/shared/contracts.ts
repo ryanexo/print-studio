@@ -3,7 +3,7 @@ import type {
   PrintJob,
   PrintRequest,
   PrintSettings,
-} from '@printstack/print-client/contracts'
+} from '@printstack/bridge'
 
 import type { DailyLogSnapshot } from './diagnostics'
 import type { InteractionApi, InteractionPageApi } from './interaction'
@@ -25,7 +25,7 @@ export type {
   PrintJob,
   PrintRequest,
   PrintSettings,
-} from '@printstack/print-client/contracts'
+} from '@printstack/bridge'
 
 /** 预览窗口读取的独立打印产物及参数，不包含原始输入。 */
 export interface PrintPreviewData {

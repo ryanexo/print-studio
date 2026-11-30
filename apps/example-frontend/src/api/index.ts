@@ -1,5 +1,0 @@
-export { componentApi } from './component'
-export { designerConfigApi } from './designer-config'
-export { orderApi } from './order'
-export type { ApiTemplate, ApiTemplateSummary } from './template'
-export { templateApi } from './template'

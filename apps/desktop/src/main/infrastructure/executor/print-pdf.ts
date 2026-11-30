@@ -1,7 +1,7 @@
-import type { PrintSettings } from '@printstack/print-client/contracts'
+import type { PrintSettings } from '@printstack/bridge'
 import type { PDFPage } from 'pdf-lib'
 
-import { selectPrintPages } from '@printstack/print-client/contracts'
+import { selectPrintPages } from '@printstack/bridge'
 import { degrees, PageSizes, PDFDocument } from 'pdf-lib'
 
 import {

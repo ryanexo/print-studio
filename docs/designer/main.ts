@@ -1,9 +1,8 @@
 /**
  * 独立 Web 版设计器（不依赖 Playground 外壳）。
- * 仅从 `@printstack/print-studio/designer` 子路径导入，避免与主入口产生重复模块实例
- * （elementRegistry 等全局单例必须唯一）；attachDesigner 未传 studio 时自建实例。
+ * attachDesigner 未传 studio 时自建设计器实例。
  */
-import { attachDesigner } from '@printstack/print-studio/designer'
+import { attachDesigner } from '@printstack/print-studio'
 
 import './styles.css'
 

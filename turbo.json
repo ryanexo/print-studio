@@ -14,39 +14,27 @@
     "@printstack/protocol#build": {
       "outputs": ["dist/**", "$TURBO_ROOT$/dist/protocol/**"]
     },
-    "@printstack/print-client#build": {
+    "@printstack/bridge#build": {
       "dependsOn": ["^build"],
-      "outputs": ["dist/**", "$TURBO_ROOT$/dist/print-client/**"]
+      "outputs": ["dist/**", "$TURBO_ROOT$/dist/bridge/**"]
     },
     "@printstack/print-studio#build": {
       "dependsOn": ["^build"],
       "outputs": ["dist/**", "$TURBO_ROOT$/dist/print-studio/**"]
     },
-    "@printstack/saas#build": {
-      "dependsOn": ["^build"],
-      "outputs": ["dist/**", "$TURBO_ROOT$/dist/saas/**"]
-    },
     "@printstack/desktop#build": {
       "dependsOn": ["^build"],
-      "outputs": ["dist/**", "$TURBO_ROOT$/dist/desktop/**"]
+      "outputs": ["dist/**", "$TURBO_ROOT$/dist/desktop-release/**"]
     },
     "@printstack/designer-web#build": {
       "dependsOn": ["^build"],
       "inputs": ["$TURBO_DEFAULT$", "!auto-imports.d.ts", "!components.d.ts"],
       "outputs": ["$TURBO_ROOT$/dist/web/**"]
     },
-    "@printstack/saas-server#build": {
-      "dependsOn": ["^build"],
-      "outputs": ["$TURBO_ROOT$/dist/server-render/**"]
-    },
     "@printstack/docs#build": {
       "dependsOn": ["^build"],
       "env": ["DOCS_BASE"],
       "outputs": ["$TURBO_ROOT$/dist/docs/**"]
-    },
-    "@printstack/example-frontend#build": {
-      "dependsOn": ["^build"],
-      "outputs": ["$TURBO_ROOT$/dist/example/**"]
     },
     "typecheck": { "dependsOn": ["^build"] },
     "dev": { "cache": false, "persistent": true }

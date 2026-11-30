@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import type { PrintDocument } from '@printstack/print-studio'
-import type { HiprintConversionWarning } from '@printstack/print-studio/hiprint'
+import type {
+  HiprintConversionWarning,
+  PrintDocument,
+} from '@printstack/print-studio'
 
-import { trans } from '@printstack/print-studio'
-import { convertHiprintTemplate } from '@printstack/print-studio/hiprint'
+import { convertHiprintTemplate, trans } from '@printstack/print-studio'
 import { computed, nextTick, ref } from 'vue'
 
 type ConverterStatus = 'converting' | 'error' | 'idle' | 'success'

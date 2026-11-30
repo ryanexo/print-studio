@@ -104,10 +104,7 @@ let singleton: EditorContext | null = null
  *
  * @example
  * ```ts
- * import { createEditorContext, useDesigner } from '@printstack/print-studio/vue'
- *
  * const context = createEditorContext({ storage: false })
- * const studio = useDesigner({ context })
  * ```
  */
 export function createEditorContext(

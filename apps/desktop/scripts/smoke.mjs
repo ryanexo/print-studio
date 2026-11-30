@@ -1,4 +1,4 @@
-import { createPrintClient } from '@printstack/print-client'
+import { createPrintClient } from '@printstack/bridge'
 import { execFile } from 'node:child_process'
 import {
   lstat,

@@ -1,6 +1,6 @@
 import type { SQL } from 'drizzle-orm'
 
-import { parsePrintRequest } from '@printstack/print-client/contracts'
+import { parsePrintRequest } from '@printstack/bridge'
 import {
   and,
   asc,

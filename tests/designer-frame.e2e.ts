@@ -119,8 +119,8 @@ for (const mode of ['iframe', 'standalone'] as const) {
           window.addEventListener('DOMContentLoaded', async () => {
             const path =
               entry === 'source'
-                ? '/@sdk/designer.ts'
-                : '/dist/print-studio/designer.js'
+                ? '/@sdk/index.ts'
+                : '/dist/print-studio/index.js'
             const { attachDesigner } = await import(path)
             const container = document.querySelector<HTMLElement>('#preview')
             if (!container) {
@@ -264,7 +264,7 @@ test('styles custom prefixes in standalone development views', async ({
 }) => {
   await page.goto('/tests/standalone-print-preview.html')
   await page.evaluate(async () => {
-    const { attachDesigner } = await import('/@sdk/designer.ts')
+    const { attachDesigner } = await import('/@sdk/index.ts')
     const container = document.querySelector<HTMLElement>('#preview')
     if (!container) {
       throw new Error('Missing designer container')
@@ -366,7 +366,7 @@ test('shows a reload action when the standalone view module fails to load', asyn
   await expect(loading.getByRole('progressbar')).toBeHidden()
 })
 
-test('starts locally without SaaS API requests', async ({ page }) => {
+test('starts locally without API requests', async ({ page }) => {
   const apiRequests: string[] = []
   page.on('request', (request) => {
     if (new URL(request.url()).pathname.startsWith('/api/')) {
@@ -388,58 +388,6 @@ test('starts locally without SaaS API requests', async ({ page }) => {
     page.getByRole('progressbar', { exact: true, name: 'Print Studio' }),
   ).toBeHidden()
   expect(apiRequests).toEqual([])
-})
-
-test('installs prepared SaaS services in an embedded designer', async ({
-  page,
-}) => {
-  await page.goto('/tests/standalone.html')
-  await expect(page.locator('[data-designer-shell]')).toBeVisible()
-  const result = await page.evaluate(async () => {
-    const designerModule = await import('/@sdk/create-designer.ts')
-    const saasModule = await import('/@saas/index.ts')
-    const modelModule = await import('/@sdk/core/document-model.ts')
-    const workspace = modelModule.createSeedDocument()
-    workspace.name = 'Embedded SaaS'
-    const saveCalls: number[] = []
-    const client = saasModule.createSaasClient({
-      api: {
-        async getWorkspace() {
-          return { document: workspace, revision: 5, updatedAt: 1 }
-        },
-        async saveWorkspace(revision) {
-          saveCalls.push(revision)
-          return { revision: revision + 1, updatedAt: 2 }
-        },
-      },
-    })
-    const prepared = await client.prepare({
-      authenticate: false,
-      exports: false,
-      logout: false,
-      preferences: false,
-      saveDelayMs: 20,
-      templates: false,
-      workspace: true,
-    })
-    const studio = designerModule.createDesigner(prepared.designerOptions)
-    const container = document.createElement('div')
-    container.style.cssText = 'width: 1024px; height: 640px'
-    document.body.append(container)
-    try {
-      await studio.mount({ el: container, plugins: [prepared.plugin] })
-      const initialName = studio.document.data.name
-      studio.document.rename('Changed in embedded SaaS')
-      await new Promise((resolve) => setTimeout(resolve, 200))
-      studio.unmount()
-      prepared.dispose()
-      return { initialName, saveCalls }
-    } finally {
-      studio.dispose()
-      container.remove()
-    }
-  })
-  expect(result).toEqual({ initialName: 'Embedded SaaS', saveCalls: [5] })
 })
 
 test('themes the iframe print preview and follows host theme changes', async ({
@@ -470,112 +418,6 @@ test('themes the iframe print preview and follows host theme changes', async ({
   expect(colors.dark).toBe('rgb(16, 17, 20)')
   expect(colors.light).toBe('rgb(232, 232, 232)')
   expect(colors.paper).toBe(colors.lightPaper)
-})
-
-test('remounts a prepared SaaS plugin after an unsaved edit without overwriting it', async ({
-  page,
-}) => {
-  await page.goto('/tests/standalone-print-preview.html')
-  const result = await page.evaluate(async () => {
-    const { createDesigner } = await import('/@sdk/create-designer.ts')
-    const { createSaasClient } = await import('/@saas/index.ts')
-    const { createSeedDocument } = await import('/@sdk/core/document-model.ts')
-    let remote = { document: createSeedDocument(), revision: 3, updatedAt: 1 }
-    const revisions: number[] = []
-    const client = createSaasClient({
-      api: {
-        async getWorkspace() {
-          return structuredClone(remote)
-        },
-        async saveWorkspace(revision, document) {
-          revisions.push(revision)
-          remote = {
-            document: structuredClone(document),
-            revision: revision + 1,
-            updatedAt: 2,
-          }
-          return { revision: remote.revision, updatedAt: remote.updatedAt }
-        },
-      },
-    })
-    const prepared = await client.prepare({
-      exports: false,
-      preferences: false,
-      saveDelayMs: 10000,
-      templates: false,
-    })
-    const studio = createDesigner(prepared.designerOptions)
-    const container = document.createElement('div')
-    container.style.cssText = 'width:1024px;height:640px'
-    document.body.append(container)
-    try {
-      await studio.mount({
-        el: container,
-        plugins: [prepared.plugin],
-        startup: { showLoading: false },
-      })
-      studio.document.rename('Unsaved edit')
-      studio.unmount()
-      let failed = false
-      try {
-        await studio.mount({
-          el: container,
-          plugins: [prepared.plugin],
-          startup: { showLoading: false },
-        })
-      } catch {
-        failed = true
-      }
-      return { failed, name: studio.document.data.name, revisions }
-    } finally {
-      studio.dispose()
-      prepared.dispose()
-      container.remove()
-    }
-  })
-  expect(result).toEqual({ failed: true, name: 'Unsaved edit', revisions: [] })
-})
-
-test('keeps the plugin workspace and export lifecycle on the designer event bus', async ({
-  page,
-}) => {
-  await page.goto('/tests/standalone.html')
-  await expect(page.locator('[data-designer-shell]')).toBeVisible()
-  const result = await page.evaluate(async () => {
-    const { createSaasClient } = await import('/@saas/index.ts')
-    const ctx = window.__designer
-    const events: string[] = []
-    const log = ctx.events.on('*', console.log)
-    const off = ctx.events.on('*', (name) => events.push(String(name)))
-    const current = ctx.store().document.getPersistentDocument()
-    const client = createSaasClient({
-      api: {
-        async saveWorkspace(revision) {
-          return { revision: revision + 1, updatedAt: 1 }
-        },
-      },
-    })
-    try {
-      ctx.plugins.use(client, {
-        initialRevision: 2,
-        initialSnapshot: current,
-        logout: false,
-        preferences: false,
-        saveDelayMs: 20,
-        workspace: true,
-      })
-      ctx.store().document.rename('Event test')
-      await new Promise((resolve) => setTimeout(resolve, 80))
-      ctx.plugins.dispose('saas:services')
-      return events
-    } finally {
-      off()
-      log()
-    }
-  })
-  expect(result).toContain('plugin:registered')
-  expect(result).toContain('document:changed')
-  expect(result).toContain('plugin:disposed')
 })
 
 test('covers the entire minimum workspace when scrolling a small viewport', async ({

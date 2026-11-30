@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { DEFAULT_PRINT_LIMITS } from '@printstack/print-client/contracts'
+import { DEFAULT_PRINT_LIMITS } from '@printstack/bridge'
 import { computed, ref, watch } from 'vue'
 
 import type { DesktopDialogRequest, PrinterInfo } from '@/shared/contracts'

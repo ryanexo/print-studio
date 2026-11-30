@@ -10,7 +10,7 @@ import type {
 import type { DesignerFrameProps } from '@/designer/frame/view'
 
 import { createDesigner } from '@/create-designer'
-import { attachPrintPreview } from '@/designer'
+import { attachPrintPreview } from '@/designer/attach-print-preview'
 import PrintPreviewDialog from '@/designer/components/dialogs/print-preview-dialog.vue'
 import { createDocumentPreviewSource } from '@/designer/components/dialogs/use-document-preview'
 import { usePrintPreview } from '@/designer/components/dialogs/use-print-preview'

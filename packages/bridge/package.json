@@ -1,0 +1,31 @@
+{
+  "name": "@printstack/bridge",
+  "version": "0.1.0",
+  "type": "module",
+  "files": [
+    "dist"
+  ],
+  "exports": {
+    ".": "./dist/index.js",
+    "./studio": "./dist/studio.js"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json && node ../../scripts/stage-build.mjs bridge",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@printstack/protocol": "workspace:*"
+  },
+  "peerDependencies": {
+    "@printstack/print-studio": "workspace:*"
+  },
+  "peerDependenciesMeta": {
+    "@printstack/print-studio": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@printstack/print-studio": "workspace:*",
+    "typescript": "~5.9.3"
+  }
+}

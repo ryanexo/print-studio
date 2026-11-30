@@ -1,0 +1,298 @@
+# @printstack/bridge
+
+网页与桌面打印桥接包，提供浏览器 SDK、跨端打印契约、宿主注册和 Print Studio 集成。网页可提交 HTML、PDF 或模板打印任务并查询状态；桌面客户端负责授权、渲染和提交系统打印队列。
+
+## 安装与准备
+
+```bash
+npm install @printstack/bridge
+```
+
+`@printstack/bridge` 和 `@printstack/protocol` 是分别发布的 npm 包。协议包是客户端的依赖，安装客户端时由包管理器自动安装；一般使用打印 SDK 无需直接引入协议包。使用 Studio 插件时还需安装 `@printstack/print-studio`。
+
+在运行网页的电脑上启动 Print Studio 桌面客户端。默认连接地址为 `ws://127.0.0.1:17890/v2`；首次连接时按照桌面提示授权。桌面启用配对码模式时，先在桌面「连接与配对」生成一次性配对码，参见[连接与配对](#连接与配对)。
+
+## 快速开始
+
+```ts
+import { createPrintClient } from '@printstack/bridge'
+
+const client = createPrintClient({ account: '订单工作台' })
+
+try {
+  // 首次调用会自动连接并请求授权。
+  const job = await client.printHTML('<h1>订单 #1001</h1><p>打印测试</p>')
+  console.log('已入队', job.id, job.status)
+
+  const result = await client.jobs.wait(job.id, { timeoutMs: 60_000 })
+  console.log('最终状态', result.status, result.error, result.warnings)
+} finally {
+  client.dispose()
+}
+```
+
+提交返回的是**已入队时的任务快照**。`submitted` 表示系统打印队列已接收，不代表纸张已打印。默认显示桌面预览并等待确认；关闭预览和选择打印机等操作见下文。
+
+## 常见场景
+
+以下示例使用已创建的 `client`。应用应在不再需要客户端时调用 `client.dispose()`。
+
+### 打印 HTML 或 PDF
+
+```ts
+const htmlJob = await client.printHTML('<h1>发货单</h1>', {
+  copies: 2,
+  options: { paperName: 'A4', orientation: 'portrait' },
+})
+
+const response = await fetch('/invoice.pdf')
+if (!response.ok) throw new Error('PDF 下载失败')
+const pdfJob = await client.printPDF(await response.blob(), {
+  options: { mode: 'silent', scaling: { mode: 'fit' } },
+})
+```
+
+`printHTML` 接收 HTML 字符串；`printPDF` 接收 `Blob`、`ArrayBuffer` 或 `Uint8Array`。也可以分别使用 `client.print({ html, ... })` 和 `client.print({ pdf, ... })`。
+
+### 选择打印机和打印页面
+
+```ts
+const printers = await client.printers.list()
+const printer = printers.find((item) => item.isDefault)
+if (!printer) throw new Error('请选择打印机')
+
+const job = await client.printPDF(pdf, {
+  printerId: printer.id,
+  copies: 2,
+  options: {
+    mode: 'silent',
+    paperName: 'A4',
+    duplex: 'long-edge',
+    pageRanges: [{ from: 1, to: 5 }],
+    pageParity: 'odd',
+  },
+})
+```
+
+示例中的 `pdf` 是至少五页的 PDF。`printers.list()` 返回的设备包含 `id`、`displayName`、`description`、`isDefault` 和可选的 `options`。省略 `printerId` 时，桌面使用唯一默认打印机；无法确定时由桌面发起选择。页码从 1 开始，示例选中原始文档的第 1、3、5 页；范围和筛选结果须与实际页数相符。设备是否支持纸型、双面等设置取决于打印机驱动。
+
+### 打印模板
+
+```ts
+// template 是由 Print Studio 创建或保存的模板文档。
+const job = await client.print({
+  document: template,
+  input: { orderNo: '1001', customer: '示例客户' },
+  options: { mode: 'preview' },
+})
+```
+
+模板由桌面端渲染。协议要求 `document.pages` 是至少包含一个页面对象的数组；页面内容和其他模板字段由宿主渲染器解释。`document`、`html` 和 `pdf` 必须且只能提供一种，模板必须提供 `input`，没有数据时传入 `{}`。
+
+### 查询、等待或取消任务
+
+```ts
+const job = await client.printHTML('<p>测试</p>')
+const current = await client.jobs.get(job.id)
+const recent = await client.jobs.list({ status: 'queued', limit: 20 })
+
+const controller = new AbortController()
+const result = await client.jobs.wait(job.id, {
+  intervalMs: 500,
+  timeoutMs: 60_000,
+  signal: controller.signal,
+})
+
+// 需要请求取消任务时使用：await client.jobs.cancel(job.id)
+```
+
+`wait` 在 `canceled`、`failed`、`submitted` 或 `unknown` 时返回；默认轮询间隔为 500 毫秒，超时为 60 秒。中止 `signal` 或等待超时只停止等待，不会取消桌面任务；取消任务需调用 `jobs.cancel()`。`jobs.list()` 查询当前授权主体的任务。
+
+### 连接与配对
+
+```ts
+import { createPrintClient, PrintClientError } from '@printstack/bridge'
+
+const client = createPrintClient({
+  account: '订单工作台',
+  // url: 'ws://127.0.0.1:17890/v2',
+  // storage: null, // 凭据只保存在实例内
+})
+
+const unsubscribe = client.subscribe((state) => console.log('连接状态', state))
+
+try {
+  await client.connect()
+} catch (error) {
+  if (
+    error instanceof PrintClientError &&
+    error.code === 'PAIRING_CODE_REQUIRED'
+  ) {
+    // 从桌面客户端获取六位一次性配对码，并由用户输入。
+    const code = prompt('请输入桌面客户端的配对码')
+    if (code === null) throw error
+    await client.pair(code)
+  } else {
+    throw error
+  }
+}
+
+console.log(client.state) // ready
+// 不再需要时调用 unsubscribe() 和 client.dispose()。
+```
+
+`connect()` 可提前请求连接，业务方法也会按需连接。连接成功后，凭据默认按网页来源、服务地址和账号保存在浏览器 `localStorage`；存储不可用时只保存在实例内。配对码格式错误、过期、已使用或尝试次数超限时返回 `PAIRING_INVALID`，可在桌面重新生成。连接中断后 SDK 会尝试恢复会话。
+
+### 恢复提交结果
+
+提交时 SDK 默认生成幂等键。若超时或断线，桌面可能已接收任务：使用错误对象的 `idempotencyKey`，以**相同内容和参数**再次提交，可恢复原任务结果；不要用新键重试同一次提交。
+
+```ts
+import { PrintClientError } from '@printstack/bridge'
+
+const html = '<h1>订单 #1001</h1>'
+const options = { copies: 1 }
+let retryKey: string | undefined
+
+try {
+  await client.printHTML(html, options)
+} catch (error) {
+  if (error instanceof PrintClientError && error.idempotencyKey) {
+    // 保存该键；在连接恢复后由业务决定何时重试。
+    retryKey = error.idempotencyKey
+    console.log('待恢复的提交', retryKey, html, options)
+  } else {
+    throw error
+  }
+}
+
+// 连接恢复后：
+// if (retryKey) await client.printHTML(html, { ...options, idempotencyKey: retryKey })
+```
+
+同一授权主体下，同键同请求返回原任务或收据；同键不同请求返回 `IDEMPOTENCY_CONFLICT`。新的打印任务应使用新键。重连只恢复会话，不会自动重发提交。
+
+## API
+
+### 创建客户端
+
+```ts
+createPrintClient(options?: PrintClientOptions): PrintClient
+```
+
+| 参数 | 类型 | 说明 |
+| --- | --- | --- |
+| `account` | `string` | 授权账号名称，默认 `Web Print`。 |
+| `url` | `string` | 桌面服务 WebSocket 地址，默认 `ws://127.0.0.1:17890/v2`。 |
+| `storage` | `Pick<Storage, 'getItem' \| 'setItem' \| 'removeItem'> \| null` | 自定义凭据存储；省略使用 `localStorage`，`null` 仅在实例内保存。 |
+| `open` | `OpenTransport` | 自定义协议传输连接，类型由 `@printstack/protocol` 提供。 |
+
+### 客户端方法
+
+| 方法或属性 | 签名或类型 | 说明 |
+| --- | --- | --- |
+| `connect` | `(): Promise<void>` | 连接并完成授权。 |
+| `pair` | `(code: string): Promise<void>` | 使用六位配对码授权；已就绪时直接返回。 |
+| `state` | `PrintClientState` | 当前状态：`disconnected`、`connecting`、`authorization-required`、`ready`、`reconnecting`。 |
+| `subscribe` | `(listener: (state: PrintClientState) => void): () => void` | 订阅之后的状态变化，返回取消订阅函数。 |
+| `disconnect` | `(): void` | 断开连接；之后可重新连接。 |
+| `dispose` | `(): void` | 断开并释放实例；释放后不可再使用。 |
+| `print` | `(input: PrintInput): Promise<PrintJob>` | 提交模板、HTML 或 PDF。 |
+| `printHTML` | `(html: string, options?: SubmitOptions): Promise<PrintJob>` | 提交 HTML。 |
+| `printPDF` | `(pdf: Blob \| ArrayBuffer \| Uint8Array, options?: SubmitOptions): Promise<PrintJob>` | 提交 PDF。 |
+| `printers.list` | `(): Promise<Printer[]>` | 列出可用打印机。 |
+| `jobs.get` | `(id: string): Promise<PrintJob>` | 获取任务快照。 |
+| `jobs.list` | `(options?: ListJobsOptions): Promise<PrintJob[]>` | 按可选 `status` 和 `limit` 筛选；`limit` 为 1–1000 的整数。 |
+| `jobs.cancel` | `(id: string): Promise<PrintJob>` | 请求取消任务，返回任务快照。 |
+| `jobs.wait` | `(id: string, options?: { intervalMs?: number; timeoutMs?: number; signal?: AbortSignal }): Promise<PrintJob>` | 轮询至终态；间隔和超时为正整数毫秒。 |
+
+### 提交参数
+
+`print` 的内容为 `{ document, input }`、`{ html }` 或 `{ pdf }` 三选一；三种形式及 `printHTML`、`printPDF` 都支持以下 `SubmitOptions`：
+
+| 参数 | 类型 | 说明 |
+| --- | --- | --- |
+| `copies` | `number` | 正整数，默认 1；实际上限由桌面宿主配置。 |
+| `printerId` | `string` | `printers.list()` 返回的设备 `id`；省略时由桌面确定。 |
+| `idempotencyKey` | `string` | 1–128 字符；省略时自动生成。 |
+| `options` | `PrintSettings` | 可选打印设置，见下表。 |
+
+`PrintSettings` 字段均可省略：
+
+| 参数 | 可选值或类型 | 说明 |
+| --- | --- | --- |
+| `mode` | `'preview' \| 'silent'` | 默认预览并等待确认；`silent` 不显示预览。 |
+| `paperName` | `'A0'`–`'A6'`、`'Legal'`、`'Letter'`、`'Tabloid'` | 标准纸张名称。 |
+| `orientation` | `'portrait' \| 'landscape'` | 省略时沿用源页面方向。 |
+| `duplex` | `'none' \| 'long-edge' \| 'short-edge'` | 单面、长边翻转或短边翻转。 |
+| `grayscale` | `boolean` | 是否灰度打印。 |
+| `pageRanges` | `{ from: number; to: number }[]` | 从 1 开始的闭区间；指定时不能为空，省略选择所有页。 |
+| `pageParity` | `'all' \| 'odd' \| 'even'` | 按原始页码筛选奇偶页。 |
+| `scaling` | `{ mode: 'fit' \| 'actual' \| 'shrink' } \| { mode: 'custom'; percent: number }` | 省略时按实际大小；自定义百分比为 10–200 的整数。 |
+
+默认协议消息上限为 5 MiB。提交请求需要预留 RPC 信封空间，HTML 和 PDF 编码为 Base64 后计入请求大小，超限会返回 `MESSAGE_TOO_LARGE`。
+
+### 任务结果与错误
+
+`PrintJob` 包含 `id`、`status`、`printerName`、`sequence`、`source`、`createdAt`、`updatedAt`、`warnings` 和可选的 `error`。时间为 Unix 毫秒时间戳，`id` 用于后续查询、等待和取消。
+
+```ts
+// 返回快照示例；实际 ID、来源和状态由桌面宿主决定。
+const job = {
+  id: 'job-1001',
+  status: 'queued',
+  printerName: 'Office Printer',
+  sequence: 1,
+  source: 'web',
+  createdAt: 1730000000000,
+  updatedAt: 1730000000000,
+  warnings: [],
+}
+```
+
+| 状态         | 含义                                     |
+| ------------ | ---------------------------------------- |
+| `queued`     | 等待处理。                               |
+| `rendering`  | 正在渲染。                               |
+| `previewing` | 等待预览确认。                           |
+| `submitting` | 正在提交给系统。                         |
+| `submitted`  | 系统已接收。                             |
+| `canceled`   | 提交前或由系统取消。                     |
+| `failed`     | 处理失败，可查看 `error` 和 `warnings`。 |
+| `unknown`    | 无法确认提交结果。                       |
+
+SDK 错误为 `PrintClientError`，包含 `code`、`message`、可选的 `idempotencyKey` 和 `cause`。常见代码包括 `PAIRING_CODE_REQUIRED`、`PAIRING_INVALID`、`INVALID_PARAMS`、`MESSAGE_TOO_LARGE`、`REQUEST_TIMEOUT`、`REQUEST_CANCELLED`、`IDEMPOTENCY_CONFLICT` 和 `CLOSED`。
+
+## Print Studio 集成
+
+安装 `@printstack/print-studio` 后，可注册插件，将当前设计器模板交给桌面打印：
+
+```ts
+import { createDesigner } from '@printstack/print-studio'
+import { createPrintClient } from '@printstack/bridge'
+import { createPrintPlugin } from '@printstack/bridge/studio'
+
+const client = createPrintClient({ account: '订单工作台' })
+const studio = createDesigner()
+await studio.plugins.use(createPrintPlugin({ client }))
+
+// 先在设计器中加载业务模板，再传入模板数据。
+const job = await studio.print(
+  { orderNo: '1001' },
+  {
+    target: 'desktop',
+    options: { mode: 'silent' },
+  },
+)
+console.log(job.id)
+
+// 不再需要时释放：studio.dispose(); client.dispose()
+```
+
+`createPrintPlugin({ client, defaultTarget: 'desktop' })` 可将桌面设为默认输出目标；显式指定的 `target` 优先。无界面打印器可使用 `createPrintTarget({ client })` 注册桌面目标。卸载插件会注销目标，客户端仍由调用方管理。
+
+## 契约与发布
+
+根入口提供网页 SDK、跨端打印类型与校验、`printClientContract` 和宿主注册函数 `registerPrintClient`。从 `@printstack/bridge/studio` 导入 `createPrintPlugin` 和 `createPrintTarget` 接入 Studio。
+
+在仓库根目录运行 `pnpm bridge:build` 构建，`pnpm bridge:pack` 打包，`pnpm bridge:publish:dry-run` 预检，或 `pnpm bridge:publish` 发布到 npm。协议包单独构建和发布；发布客户端前应确保其依赖版本可从目标 npm registry 获取。

@@ -1,6 +1,6 @@
-import type { PrintRequest } from '@printstack/print-client/contracts'
+import type { PrintRequest } from '@printstack/bridge'
 
-import { parsePrintRequest } from '@printstack/print-client/contracts'
+import { parsePrintRequest } from '@printstack/bridge'
 import {
   createBuiltinElementRegistry,
   createElement,

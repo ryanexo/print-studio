@@ -1,6 +1,6 @@
-import type { PrintSettings } from '@printstack/print-client/contracts'
+import type { PrintSettings } from '@printstack/bridge'
 
-import { selectPrintPages } from '@printstack/print-client/contracts'
+import { selectPrintPages } from '@printstack/bridge'
 import { PageSizes } from 'pdf-lib'
 
 /** HTML 排版后的纸张尺寸，单位为 PDF 点。 */

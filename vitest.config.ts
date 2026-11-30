@@ -12,8 +12,8 @@ export default mergeConfig(
       alias: [
         ...(
           [
-            ['print-client', ['contracts', 'server', 'studio']],
-            ['protocol', ['server', 'web', 'print']],
+            ['protocol', ['node']],
+            ['bridge', ['studio']],
           ] as const
         ).flatMap(([name, entries]) => [
           {
@@ -53,15 +53,15 @@ export default mergeConfig(
           ),
         },
         {
-          find: /^@printstack\/print-studio\/designer$/,
-          replacement: fileURLToPath(
-            new URL('./packages/print-studio/src/designer.ts', import.meta.url),
-          ),
-        },
-        {
           find: /^@printstack\/print-studio\/ui$/,
           replacement: fileURLToPath(
             new URL('./packages/print-studio/src/ui.ts', import.meta.url),
+          ),
+        },
+        {
+          find: /^@printstack\/print-studio\/vue$/,
+          replacement: fileURLToPath(
+            new URL('./packages/print-studio/src/vue.ts', import.meta.url),
           ),
         },
         {

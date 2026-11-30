@@ -16,7 +16,7 @@ import { createPresetDocument } from './presets'
  *
  * @example
  * ```ts
- * import { attachDesigner } from '@printstack/print-studio/designer'
+ * import { attachDesigner } from '@printstack/print-studio'
  *
  * const mounted = attachDesigner(document.getElementById('designer')!, {
  *   onError: (error) => console.error(error),

@@ -9,17 +9,18 @@ const libReadmeUrl = new URL('../README.md', import.meta.url)
 export function packagePlugin(): Plugin {
   return {
     generateBundle() {
-      const { version } = JSON.parse(
-        readFileSync(new URL('../package.json', import.meta.url), 'utf8'),
-      )
+      const manifest = createLibManifest()
 
-      if (typeof version !== 'string' || version.trim() === '') {
+      if (
+        typeof manifest.version !== 'string' ||
+        manifest.version.trim() === ''
+      ) {
         throw new Error('SDK package.json must declare a library version')
       }
 
       this.emitFile({
         fileName: 'package.json',
-        source: `${JSON.stringify(createLibManifest(version), null, 2)}\n`,
+        source: `${JSON.stringify(manifest, null, 2)}\n`,
         type: 'asset',
       })
       this.emitFile({

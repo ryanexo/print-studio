@@ -1,10 +1,7 @@
-import type { PrintSettings } from '@printstack/print-client/contracts'
+import type { PrintSettings } from '@printstack/bridge'
 import type { BrowserWindow } from 'electron'
 
-import {
-  DEFAULT_PRINT_LIMITS,
-  isRecord,
-} from '@printstack/print-client/contracts'
+import { DEFAULT_PRINT_LIMITS, isRecord } from '@printstack/bridge'
 import { session } from 'electron'
 import { once } from 'node:events'
 import { dirname, isAbsolute, relative, resolve, sep } from 'node:path'
