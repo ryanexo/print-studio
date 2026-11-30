@@ -57,7 +57,7 @@ const baseResult = {
   extensions: { demo: 1 },
   heartbeat: { intervalMs: 1000, timeoutMs: 1000 },
   limits: { maxInFlightRequests: 8, maxMessageBytes: 65536 },
-  protocol: 3,
+  protocol: 1,
 }
 
 const makeExt = (id: string, methodCount = 1): ExtensionContract => ({
@@ -209,6 +209,56 @@ describe('client construction boundaries', () => {
 })
 
 describe('connection lifecycle', () => {
+  it('notifies all close listeners even if a listener closes again', async () => {
+    const server = new Server({ allowUnauthenticated: true })
+    const pair = pairTo(server)
+    const client = new Client({ open: async () => pair.client })
+    const observed = vi.fn()
+    client.subscribeState((state) => {
+      if (state === 'closed') client.close()
+    })
+    client.subscribeState(observed)
+    await client.connect()
+
+    client.close()
+
+    expect(observed.mock.calls.map(([state]) => state)).toEqual([
+      'connecting',
+      'ready',
+      'closed',
+    ])
+  })
+
+  it('limits the preparation authentication callback to preparation', async () => {
+    const authenticate = vi.fn(() => ({ id: 'principal' }))
+    const server = new Server({ authenticate })
+    const pair = pairTo(server)
+    const client = new Client({
+      open: async () => pair.client,
+      prepareSession: (preparation) => {
+        expect(client.state).toBe('connecting')
+        prepared.resolve(preparation.authenticate)
+      },
+    })
+    const prepared = deferred<(credentials: unknown) => Promise<void>>()
+    try {
+      await client.connect()
+      const authenticateDuringPreparation = await prepared.promise
+
+      await expect(authenticateDuringPreparation('late')).rejects.toMatchObject(
+        {
+          code: 'CLOSED',
+        },
+      )
+      expect(authenticate).not.toHaveBeenCalled()
+      await expect(client.authenticate('current')).resolves.toEqual({
+        principal: { id: 'principal' },
+      })
+    } finally {
+      client.close()
+    }
+  })
+
   it('releases the subscription when the transport reports an already closed connection', async () => {
     const send = vi.fn()
     const unsubscribe = vi.fn()
@@ -392,7 +442,8 @@ describe('connection lifecycle', () => {
   })
 
   it.each([
-    ['wrong protocol', { protocol: 2 }, 'PROTOCOL_MISMATCH'],
+    ['protocol v2', { protocol: 2 }, 'PROTOCOL_MISMATCH'],
+    ['protocol v3', { protocol: 3 }, 'PROTOCOL_MISMATCH'],
     ['missing extensions', { extensions: undefined }, 'PROTOCOL_MISMATCH'],
     ['missing capabilities', { capabilities: undefined }, 'PROTOCOL_MISMATCH'],
     [
@@ -464,7 +515,7 @@ describe('connection lifecycle', () => {
           methods: ['demo.echo', 'demo.slow'],
         },
         extensions: { demo: 1 },
-        protocol: [3],
+        protocol: [1],
       },
     })
     client.close()

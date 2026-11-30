@@ -71,7 +71,7 @@ describe('Node WebSocket boundary', () => {
       JSON.stringify({
         id: '1',
         method: 'handshake',
-        params: { extensions: {}, protocol: [3] },
+        params: { extensions: {}, protocol: [1] },
       }),
     )
     const [response] = await responses

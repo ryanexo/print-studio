@@ -1,6 +1,6 @@
 # 协议与扩展
 
-线上版本为 `3`。消息使用 JSON 文本：请求 `{id, method, params}`，响应 `{id, ok, result}` 或 `{id, ok, error}`，事件 `{event, params}`，控制帧使用 `ctl`（`ping`、`pong`、`cancel-req`）。请求 ID 在连接内不得重复。
+仅支持线上版本 `1`。消息使用 JSON 文本：请求 `{id, method, params}`，响应 `{id, ok, result}` 或 `{id, ok, error}`，事件 `{event, params}`，控制帧使用 `ctl`（`ping`、`pong`、`cancel-req`）。请求 ID 在连接内不得重复。
 
 握手请求包含 `protocol` 版本数组、`extensions`（扩展 ID 到版本）及 `capabilities`（方法和事件名数组）。服务端返回相同版本且双方均声明的扩展、方法和事件，以及消息和在途请求限制、心跳参数。
 

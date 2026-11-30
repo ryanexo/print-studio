@@ -1,12 +1,13 @@
 import { createLoopbackPair, ProtocolError, Server } from '@printstack/protocol'
 import { describe, expect, it, vi } from 'vitest'
 
-import type { PrintClientHandlers } from '../src/index'
+import type { PrintClientHandlers, PrintClientOptions } from '../src/index'
 
 import {
   createPrintClient,
   DEFAULT_URL,
   MAX_DIRECT_BYTES,
+  pairingContract,
   printClientContract,
   registerPrintClient,
 } from '../src/index'
@@ -22,40 +23,50 @@ const job = {
   warnings: [],
 } as const
 
-function setup(overrides: Partial<PrintClientHandlers> = {}) {
+function setup(
+  overrides: Partial<PrintClientHandlers> = {},
+  options: Omit<PrintClientOptions, 'open'> = {},
+) {
+  let available = true
+  let valid = true
+  let opens = 0
   const server = new Server({
     async authenticate(credentials) {
       expect(credentials).toEqual({ token: 'secret' })
+      if (!valid) throw new ProtocolError('AUTHENTICATION_FAILED')
       return { id: 'principal' }
     },
   })
   let pair = createLoopbackPair()
-  const submit = vi.fn<PrintClientHandlers['client.submit']>(() => ({
+  const submit = vi.fn<PrintClientHandlers['print.jobs.submit']>(() => ({
     ...job,
     warnings: [],
   }))
-  const cancel = vi.fn<PrintClientHandlers['client.cancel']>(() => ({
+  const cancel = vi.fn<PrintClientHandlers['print.jobs.cancel']>(() => ({
     ...job,
     status: 'canceled',
     warnings: [],
   }))
   registerPrintClient(server, {
-    'client.cancel': cancel,
-    'client.get': () => ({ ...job, warnings: [] }),
-    'client.list': () => [],
-    'client.pair': () => ({ token: 'secret' }),
-    'client.printers': () => [],
-    'client.submit': submit,
+    'pairing.pair': () => ({ token: 'secret' }),
+    'print.jobs.cancel': cancel,
+    'print.jobs.get': () => ({ ...job, warnings: [] }),
+    'print.jobs.list': () => [],
+    'print.jobs.submit': submit,
+    'print.printers.list': () => [],
     ...overrides,
   })
   const client = createPrintClient({
     async open() {
+      opens++
+      if (!available) throw new Error('Test service unavailable')
       // 回环传输一次性使用，断开后由下一次建连创建新 pair。
       pair = createLoopbackPair()
       server.acceptConnection(pair.server)
       return pair.client
     },
     storage: null,
+    ...options,
   })
   return {
     cancel,
@@ -64,10 +75,19 @@ function setup(overrides: Partial<PrintClientHandlers> = {}) {
       client.dispose()
       server.close()
     },
+    get opens() {
+      return opens
+    },
     get pair() {
       return pair
     },
     server,
+    setAvailable(value: boolean) {
+      available = value
+    },
+    setValid(value: boolean) {
+      valid = value
+    },
     submit,
   }
 }
@@ -97,22 +117,22 @@ describe('print client SDK', () => {
   })
 
   it('declares the client extension and its wire methods', () => {
-    expect(DEFAULT_URL).toBe('ws://127.0.0.1:17890/v3')
-    expect(printClientContract.id).toBe('client')
-    expect(printClientContract.version).toBe(3)
+    expect(DEFAULT_URL).toBe('ws://127.0.0.1:17890/v1')
+    expect(printClientContract.id).toBe('print')
+    expect(Object.keys(pairingContract.methods)).toEqual(['pairing.pair'])
+    expect(printClientContract.version).toBe(1)
     expect(Object.keys(printClientContract.methods)).toEqual([
-      'client.cancel',
-      'client.get',
-      'client.list',
-      'client.pair',
-      'client.printers',
-      'client.submit',
+      'print.jobs.cancel',
+      'print.jobs.get',
+      'print.jobs.list',
+      'print.jobs.submit',
+      'print.printers.list',
     ])
   })
 
   it('stops before pairing when disposed by a connecting subscriber', async () => {
     const pair = vi.fn(() => ({ token: 'secret' }))
-    const fixture = setup({ 'client.pair': pair })
+    const fixture = setup({ 'pairing.pair': pair })
     try {
       fixture.client.subscribe((state) => {
         if (state === 'connecting') fixture.client.dispose()
@@ -179,7 +199,7 @@ describe('print client SDK', () => {
 
   it('exposes an unknown submission key after a disconnect without retransmission', async () => {
     const fixture = setup({
-      'client.submit'() {
+      'print.jobs.submit'() {
         fixture.pair.disconnect()
         return { ...job, warnings: [] }
       },
@@ -198,7 +218,7 @@ describe('print client SDK', () => {
 
   it('surfaces invalid handler results as errors', async () => {
     const fixture = setup({
-      'client.get': () => ({ ...job, id: '', warnings: [] }),
+      'print.jobs.get': () => ({ ...job, id: '', warnings: [] }),
     })
     try {
       await expect(fixture.client.jobs.get(job.id)).rejects.toMatchObject({
@@ -211,7 +231,7 @@ describe('print client SDK', () => {
 
   it('pairs explicitly with a one-time code when the desktop requires it', async () => {
     const fixture = setup({
-      'client.pair'({ code }) {
+      'pairing.pair'({ code }) {
         if (code === undefined) {
           throw new ProtocolError('PAIRING_CODE_REQUIRED')
         }
@@ -240,6 +260,166 @@ describe('print client SDK', () => {
       })
     } finally {
       fixture.close()
+    }
+  })
+})
+
+describe('print session recovery', () => {
+  it('does not reconnect to submit when PDF encoding completes after disconnect', async () => {
+    const fixture = setup()
+    const bytes = Promise.withResolvers<ArrayBuffer>()
+    const pdf = new Blob(['PDF'])
+    const read = vi.spyOn(pdf, 'arrayBuffer').mockReturnValue(bytes.promise)
+    try {
+      const pending = expect(
+        fixture.client.printPDF(pdf, { idempotencyKey: 'pending-pdf' }),
+      ).rejects.toMatchObject({
+        code: 'CLOSED',
+        idempotencyKey: 'pending-pdf',
+      })
+      expect(read).toHaveBeenCalledOnce()
+      fixture.client.disconnect()
+      bytes.resolve(new TextEncoder().encode('PDF').buffer)
+      await pending
+      expect(fixture.opens).toBe(0)
+    } finally {
+      fixture.close()
+    }
+  })
+
+  it('delivers the explicit code after the pending implicit attempt fails', async () => {
+    const entered = Promise.withResolvers<void>()
+    const release = Promise.withResolvers<void>()
+    const handled = vi.fn<PrintClientHandlers['pairing.pair']>(
+      async ({ code }) => {
+        if (!code) {
+          entered.resolve()
+          await release.promise
+          throw new ProtocolError('PAIRING_CODE_REQUIRED')
+        }
+        expect(code).toBe('135790')
+        return { token: 'secret' }
+      },
+    )
+    const fixture = setup({ 'pairing.pair': handled })
+    const { client } = fixture
+    try {
+      const connect = expect(client.connect()).rejects.toMatchObject({
+        code: 'PAIRING_CODE_REQUIRED',
+      })
+      await entered.promise
+      const pair = client.pair('135790')
+      const sameCode = client.pair('135790')
+      await expect(client.pair('123456')).rejects.toMatchObject({
+        code: 'PAIRING_IN_PROGRESS',
+      })
+      expect(handled).toHaveBeenCalledTimes(1)
+      release.resolve()
+      await Promise.all([connect, pair, sameCode])
+      expect(handled.mock.calls.map(([request]) => request.code)).toEqual([
+        undefined,
+        '135790',
+      ])
+      expect(client.state).toBe('ready')
+      expect(fixture.opens).toBe(1)
+    } finally {
+      release.resolve()
+      fixture.close()
+    }
+  })
+
+  it('prioritizes explicit pairing during the shared handshake', async () => {
+    const handled = vi.fn<PrintClientHandlers['pairing.pair']>(({ code }) => {
+      expect(code).toBe('135790')
+      return { token: 'secret' }
+    })
+    const fixture = setup({ 'pairing.pair': handled })
+    try {
+      await Promise.all([
+        fixture.client.connect(),
+        fixture.client.pair('135790'),
+        fixture.client.printers.list(),
+      ])
+      expect(handled).toHaveBeenCalledOnce()
+      expect(fixture.opens).toBe(1)
+    } finally {
+      fixture.close()
+    }
+  })
+
+  it('does not dispatch a queued code after an explicit disconnect', async () => {
+    const handled = vi.fn(() => ({ token: 'secret' }))
+    const fixture = setup({ 'pairing.pair': handled })
+    try {
+      const pending = expect(
+        fixture.client.pair('135790'),
+      ).rejects.toMatchObject({ code: 'CLOSED' })
+      fixture.client.disconnect()
+      await pending
+      expect(handled).not.toHaveBeenCalled()
+      expect(fixture.opens).toBe(0)
+      await fixture.client.pair('135790')
+      expect(handled).toHaveBeenCalledOnce()
+    } finally {
+      fixture.close()
+    }
+  })
+
+  it('preserves retry after an immediate business call fails and stops on manual disconnect', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    const approval = vi.fn(() => ({ token: 'secret' }))
+    const fixture = setup({ 'pairing.pair': approval })
+    try {
+      await fixture.client.connect()
+      fixture.setAvailable(false)
+      fixture.pair.disconnect()
+      expect(fixture.client.state).toBe('reconnecting')
+      await expect(fixture.client.printers.list()).rejects.toThrow(
+        'Test service unavailable',
+      )
+      expect(fixture.client.state).toBe('reconnecting')
+      fixture.setAvailable(true)
+      await vi.advanceTimersByTimeAsync(2000)
+      expect(fixture.client.state).toBe('ready')
+      expect(fixture.opens).toBe(3)
+      expect(approval).toHaveBeenCalledOnce()
+      fixture.pair.disconnect()
+      fixture.client.disconnect()
+      await vi.advanceTimersByTimeAsync(60_000)
+      expect(fixture.client.state).toBe('disconnected')
+      expect(fixture.opens).toBe(3)
+    } finally {
+      fixture.close()
+      vi.useRealTimers()
+    }
+  })
+
+  it('clears rejected credentials without prompting on reconnect', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    const approval = vi.fn(() => ({ token: 'secret' }))
+    const storage = {
+      getItem: vi.fn(() => null),
+      removeItem: vi.fn(),
+      setItem: vi.fn(),
+    }
+    const fixture = setup({ 'pairing.pair': approval }, { storage })
+    try {
+      await fixture.client.connect()
+      fixture.setValid(false)
+      fixture.pair.disconnect()
+      await vi.advanceTimersByTimeAsync(1000)
+      expect(fixture.client.state).toBe('authorization-required')
+      expect(storage.removeItem).toHaveBeenCalledOnce()
+      expect(approval).toHaveBeenCalledOnce()
+      await vi.advanceTimersByTimeAsync(60_000)
+      expect(fixture.opens).toBe(2)
+      fixture.setValid(true)
+      await fixture.client.pair('135790')
+      expect(approval).toHaveBeenCalledTimes(2)
+      expect(fixture.client.state).toBe('ready')
+    } finally {
+      fixture.close()
+      vi.useRealTimers()
     }
   })
 })

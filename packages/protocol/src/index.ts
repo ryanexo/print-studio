@@ -1,9 +1,11 @@
 export { createWebSocketOpener } from './adapters/browser/websocket'
 export { Client } from './client/client'
-export type { ClientOptions, ClientState } from './client/client'
+export type {
+  ClientOptions,
+  ClientState,
+  SessionPreparation,
+} from './client/client'
 export { ClientError } from './client/errors'
-export { createPrintContract, printSubmitContract } from './print/contract'
-export type { PrintSubmitParams } from './print/contract'
 export type {
   Decoder,
   EventContract,
@@ -32,6 +34,7 @@ export {
   PROTOCOL_VERSION,
   SUPPORTED_PROTOCOL_VERSIONS,
 } from './protocol/version'
+export type { Timers } from './runtime/timers'
 export { Server } from './server/server'
 export type { ServerOptions } from './server/server'
 export type {

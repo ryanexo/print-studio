@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 
 import type { ExtensionContract } from '../src/protocol/contract'
 
-import { createPrintContract, printSubmitContract } from '../src/print/contract'
 import {
   identityDecoder,
   jsonPayload,
@@ -411,127 +410,8 @@ describe('wire limits', () => {
 
 describe('protocol version constants', () => {
   it('pins the wire version', () => {
-    expect(PROTOCOL_VERSION).toBe(3)
-    expect(SUPPORTED_PROTOCOL_VERSIONS).toEqual([3])
+    expect(PROTOCOL_VERSION).toBe(1)
+    expect(SUPPORTED_PROTOCOL_VERSIONS).toEqual([1])
     expect(Object.isFrozen(SUPPORTED_PROTOCOL_VERSIONS)).toBe(true)
-  })
-})
-
-describe('print contract', () => {
-  const submitParams =
-    printSubmitContract.methods['print.jobs.submit'].params.decode
-
-  it('passes its own contract validation and composes capability sets', () => {
-    expect(() => validateExtensionContract(printSubmitContract)).not.toThrow()
-    const full = createPrintContract({
-      events: true,
-      jobs: true,
-      printers: true,
-    })
-    expect(() => validateExtensionContract(full)).not.toThrow()
-    expect(Object.keys(full.methods).sort()).toEqual([
-      'print.jobs.cancel',
-      'print.jobs.get',
-      'print.jobs.list',
-      'print.jobs.submit',
-      'print.printers.get',
-      'print.printers.list',
-    ])
-    expect(Object.keys(full.events)).toEqual(['print.jobs.changed'])
-    expect(Object.keys(createPrintContract().methods)).toEqual([
-      'print.jobs.submit',
-    ])
-    expect(
-      Object.keys(createPrintContract({ printers: true }).methods).sort(),
-    ).toEqual([
-      'print.jobs.submit',
-      'print.printers.get',
-      'print.printers.list',
-    ])
-    expect(
-      Object.keys(createPrintContract({ jobs: true }).methods).sort(),
-    ).toEqual([
-      'print.jobs.cancel',
-      'print.jobs.get',
-      'print.jobs.list',
-      'print.jobs.submit',
-    ])
-    expect(Object.keys(createPrintContract({ events: true }).events)).toEqual([
-      'print.jobs.changed',
-    ])
-  })
-
-  it.each([
-    ['missing content', {}],
-    ['non-object content', { content: 'pdf' }],
-    ['empty content type', { content: { data: 'AQID', type: '' } }],
-    [
-      'overlong content type',
-      { content: { data: 'AQID', type: 't'.repeat(129) } },
-    ],
-    ['non-string content data', { content: { data: 42, type: 'pdf' } }],
-    [
-      'empty printer id',
-      { content: { data: 'AQID', type: 'pdf' }, printerId: '' },
-    ],
-    [
-      'overlong printer id',
-      { content: { data: 'AQID', type: 'pdf' }, printerId: 'p'.repeat(129) },
-    ],
-    [
-      'non-string printer id',
-      { content: { data: 'AQID', type: 'pdf' }, printerId: 7 },
-    ],
-    [
-      'non-string idempotency key',
-      { content: { data: 'AQID', type: 'pdf' }, idempotencyKey: 7 },
-    ],
-    ['array options', { content: { data: 'AQID', type: 'pdf' }, options: [] }],
-    ['null options', { content: { data: 'AQID', type: 'pdf' }, options: null }],
-  ])('rejects submit params with %s', (_label, params) => {
-    expect(() => submitParams(params)).toThrow(RangeError)
-  })
-
-  it('accepts submit params at boundary lengths', () => {
-    const minimal = { content: { data: '', type: 't'.repeat(128) } }
-    expect(submitParams(minimal)).toEqual(minimal)
-    const full = {
-      content: { data: 'AQID', type: 'pdf' },
-      idempotencyKey: 'k'.repeat(128),
-      options: { copies: 2 },
-      printerId: 'p'.repeat(128),
-    }
-    expect(submitParams(full)).toEqual(full)
-  })
-
-  it('validates ids, results and change payloads', () => {
-    const full = createPrintContract({
-      events: true,
-      jobs: true,
-      printers: true,
-    })
-    const requiredId = full.methods['print.jobs.get'].params.decode
-    expect(() => requiredId({ id: '' })).toThrow(RangeError)
-    expect(() => requiredId({ id: 'j'.repeat(129) })).toThrow(RangeError)
-    expect(() => requiredId({ id: 5 })).toThrow(RangeError)
-    expect(requiredId({ id: 'j'.repeat(128) })).toEqual({ id: 'j'.repeat(128) })
-
-    const jobResult = full.methods['print.jobs.get'].result.decode
-    expect(() => jobResult({ job: {} })).toThrow(RangeError)
-    expect(() => jobResult({})).toThrow(RangeError)
-    expect(jobResult({ extra: true, job: { id: 'j1' } })).toEqual({
-      extra: true,
-      job: { id: 'j1' },
-    })
-
-    const printersResult = full.methods['print.printers.list'].result.decode
-    expect(() => printersResult({ printers: 'none' })).toThrow(RangeError)
-    expect(() => printersResult({ printers: [{}] })).toThrow(RangeError)
-    expect(printersResult({ printers: [] })).toEqual({ printers: [] })
-
-    const changed = full.events['print.jobs.changed'].params.decode
-    expect(() => changed({ jobId: '' })).toThrow(RangeError)
-    expect(() => changed({ jobId: 'j'.repeat(129) })).toThrow(RangeError)
-    expect(changed({ jobId: 'j1' })).toEqual({ jobId: 'j1' })
   })
 })

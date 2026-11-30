@@ -1,4 +1,4 @@
-# Print Protocol v3
+# Print Protocol v1
 
 传输无关的双向打印通信基础设施。协议管理连接、会话、请求关联、消息校验和有界通信资源；打印机、业务任务、队列、历史、幂等和持久化由宿主实现。
 
@@ -12,23 +12,24 @@
 
 ## 入口
 
-| 入口                        | 内容                                           |
-| --------------------------- | ---------------------------------------------- |
-| `@printstack/protocol`      | 协议契约、客户端、服务端、浏览器传输及打印契约 |
-| `@printstack/protocol/node` | Node WebSocket 接入                            |
+| 入口                        | 内容                                 |
+| --------------------------- | ------------------------------------ |
+| `@printstack/protocol`      | 扩展机制、客户端、服务端和浏览器传输 |
+| `@printstack/protocol/node` | Node WebSocket 接入                  |
 
 ## 宿主注册
 
 ```ts
-import { Server, printSubmitContract } from '@printstack/protocol'
+import { Server } from '@printstack/protocol'
 import { createWebSocketServer } from '@printstack/protocol/node'
+import { demoContract } from './demo-contract.js'
 
 const server = new Server({
   authenticate: (credentials, context) =>
     host.authenticate(credentials, context),
 })
-server.registerExtension(printSubmitContract, {
-  'print.jobs.submit': (params, context) => host.submit(params, context),
+server.registerExtension(demoContract, {
+  'demo.echo': (params) => params,
 })
 createWebSocketServer(server, {
   port: 8722,
@@ -39,22 +40,17 @@ createWebSocketServer(server, {
 客户端注册相同契约，调用宿主能力：
 
 ```ts
-import {
-  Client,
-  createWebSocketOpener,
-  printSubmitContract,
-} from '@printstack/protocol'
+import { Client, createWebSocketOpener } from '@printstack/protocol'
+import { demoContract } from './demo-contract.js'
 
 const client = new Client({
   open: createWebSocketOpener('ws://127.0.0.1:8722/print'),
-  extensions: [printSubmitContract],
+  extensions: [demoContract],
   credentials: () => host.getCredentials(),
   autoReconnect: true,
 })
 await client.connect()
-const result = await client.request('print.jobs.submit', {
-  content: { type: 'pdf', data: base64 },
-})
+const result = await client.request('demo.echo', { text: 'hello' })
 ```
 
 默认拒绝未允许的 Origin；没有认证钩子时必须显式设置 `allowUnauthenticated: true`。断线和请求超时不代表业务未执行，自动重连不会重放业务请求。宿主可通过 `ProtocolError` 的 `retryable` 和 `retryAfterMs` 向调用方提供重试建议。
@@ -66,3 +62,5 @@ const result = await client.request('print.jobs.submit', {
 完整契约及限制见 [docs/README.md](docs/README.md)。
 
 自定义扩展的 `params`、`result` 和事件负载使用 `PayloadCodec`：发送端调用 `encode`，接收端调用 `decode`。线上与运行时形状相同的负载可使用 `jsonPayload(validate)`。
+
+桌面打印与配对契约由 `@printstack/bridge` 提供，不从 Protocol 导入。

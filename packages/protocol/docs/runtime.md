@@ -8,6 +8,8 @@
 
 自定义传输在订阅返回后交付消息；若连接已终止，可在订阅时同步通知关闭，运行时会立即解除订阅。服务端首次心跳在半个至一个探测间隔内随机发出，后续按配置间隔探测。
 
+客户端可用 `subscribeState(listener)` 订阅后续连接状态变化，返回函数可解除订阅。需要按协商结果决定是否认证时，可用 `prepareSession({ authenticate, extensionVersions, signal })` 在握手成功后、进入 `ready` 之前准备会话。准备阶段受同一个连接超时和中止信号约束；钩子提供的认证操作只能在该阶段调用，就绪后请用 `Client.authenticate()`。其与 `credentials` 同时配置时先处理 `credentials`，通常只用其一。
+
 取消或断线触发处理器 `AbortSignal`。宿主忽略中止时，该处理器仍占用全局预算直到结束；单连接方法并发默认最多占用该连接请求预算减一（最少为一）；方法容量满时仅该方法返回 `SERVER_BUSY`；全局容量满时所有扩展方法返回 `SERVER_BUSY`，握手和认证仍可进行，通信连接保持。请求超时、取消或断线不能证明宿主未执行操作。
 
 Node 适配器默认拒绝所有未在 `allowedOrigins` 中列出的来源，也拒绝缺失 Origin 的请求；`allowNoOrigin` 必须显式开启。Origin 不替代认证。跨网络部署由宿主配置 TLS。

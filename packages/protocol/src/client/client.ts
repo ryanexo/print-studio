@@ -48,7 +48,7 @@ import { RequestChannel } from './request-channel'
 export interface ClientOptions {
   /** 断线后自动重连；重连只恢复会话，不会重发业务请求。 */
   autoReconnect?: boolean
-  /** 打开传输、握手及自动认证的总超时毫秒数。 */
+  /** 打开传输、握手及准备会话的总超时毫秒数。 */
   connectTimeoutMs?: number
   /**
    * 凭据提供函数；握手成功后自动调用并完成认证。
@@ -67,6 +67,8 @@ export interface ClientOptions {
   maxSendBufferBytes?: number
   /** 传输打开器；每次建连调用一次，须响应中止信号。 */
   open: TransportOpener
+  /** 握手后、发布就绪前准备会话；断线会中止等待。 */
+  prepareSession?: (session: SessionPreparation) => Promise<void> | void
   /** 发送窗口的本地排队容量；满载或超时时请求本地失败。 */
   queueCapacity?: number
   /** 请求在本地队列中等待的最长毫秒数。 */
@@ -82,6 +84,17 @@ export interface ClientOptions {
 /** 客户端的连接状态。 */
 export type ClientState =
   'closed' | 'connecting' | 'idle' | 'ready' | 'reconnecting'
+
+/** 握手后的会话信息及仅作用于本次建连的认证操作。 */
+export interface SessionPreparation {
+  /** 在准备阶段使用给定凭据认证；准备完成后请使用 `Client.authenticate`。 */
+  authenticate(credentials: unknown): Promise<void>
+  /** 已协商扩展的版本快照。 */
+  extensionVersions: Readonly<Record<string, number>>
+  /** 准备期间建连失败或关闭时中止。 */
+  signal: AbortSignal
+}
+
 /**
  * 通用通信客户端；负责建连、握手协商、认证、请求分派与有界的本地排队。
  *
@@ -131,6 +144,8 @@ export class Client {
   private readonly options: Readonly<ClientOptions>
   private reconnectTimer?: CancelableTimer
   private requests?: RequestChannel
+  private readonly stateListeners = new Set<(state: ClientState) => void>()
+  private stateRevision = 0
 
   private readonly timers: Timers
   private transport?: TextTransport
@@ -184,6 +199,7 @@ export class Client {
     this.backoff.reset()
     this.reconnectTimer?.cancel()
     this.reconnectTimer = undefined
+    if (this.connectionState === 'closed') return
     this.disconnect(this.connectionGeneration)
   }
 
@@ -209,8 +225,6 @@ export class Client {
     this.reconnectTimer = undefined
     this.manualClose = false
     const connectionGeneration = ++this.connectionGeneration
-    if (this.connectionState !== 'reconnecting')
-      this.connectionState = 'connecting'
     const controller = new AbortController()
     this.connectController = controller
     this.connectTimer = new CancelableTimer(
@@ -234,6 +248,7 @@ export class Client {
         this.connectPromise = undefined
       })
     this.connectPromise = operation
+    if (this.connectionState !== 'reconnecting') this.setState('connecting')
     return operation
   }
 
@@ -309,8 +324,10 @@ export class Client {
     let input: unknown
     try {
       input = definition.params.encode(params)
-    } catch {
-      throw new ProtocolError('INVALID_PARAMS')
+    } catch (error) {
+      throw error instanceof ProtocolError
+        ? error
+        : new ProtocolError('INVALID_PARAMS')
     }
     const value = await requests.send(
       method,
@@ -323,6 +340,20 @@ export class Client {
     } catch {
       throw new ProtocolError('INVALID_REQUEST', 'Invalid response payload')
     }
+  }
+
+  /**
+   * 订阅后续连接状态变化。返回函数解除订阅，监听器异常经诊断回调报告。
+   * @example
+   * ```ts
+   * const unsubscribe = client.subscribeState((state) => console.log(state))
+   * await client.connect()
+   * unsubscribe()
+   * ```
+   */
+  subscribeState(listener: (state: ClientState) => void): () => void {
+    this.stateListeners.add(listener)
+    return () => this.stateListeners.delete(listener)
   }
 
   private assertCurrentConnection(connectionGeneration: number): void {
@@ -405,6 +436,7 @@ export class Client {
     connectionGeneration: number,
     signal: AbortSignal,
   ): Promise<void> {
+    this.assertCurrentConnection(connectionGeneration)
     const transport = await awaitAbortable(
       signal,
       () => this.options.open(signal),
@@ -421,14 +453,19 @@ export class Client {
       const value = await awaitAbortable(signal, credentials)
       await this.authenticateSession(value, requests)
     }
+    const prepare = this.options.prepareSession
+    if (prepare)
+      await this.prepareSession(prepare, connectionGeneration, requests, signal)
     this.assertCurrentConnection(connectionGeneration)
     this.backoff.reset()
-    this.connectionState = 'ready'
+    this.setState('ready')
+    this.assertCurrentConnection(connectionGeneration)
   }
 
   private handleClose(connectionGeneration: number): void {
     if (connectionGeneration !== this.connectionGeneration) return
     this.connectionGeneration++
+    const previous = this.connectionState
     this.connectionState = 'closed'
     const connectController = this.connectController
     this.connectController = undefined
@@ -447,8 +484,13 @@ export class Client {
     unsubscribe?.()
     requests?.close()
     connectController?.abort()
-    if (this.connectionState === 'closed') this.scheduleReconnect()
+    if (this.connectionGeneration !== connectionGeneration + 1) return
+    this.setState(
+      this.scheduleReconnect() ? 'reconnecting' : 'closed',
+      previous,
+    )
   }
+
   private async handshake(
     requests: RequestChannel,
     connectionGeneration: number,
@@ -479,20 +521,45 @@ export class Client {
       (id) => this.contracts.get(id)?.contract,
     )
   }
+
+  private async prepareSession(
+    prepare: NonNullable<ClientOptions['prepareSession']>,
+    connectionGeneration: number,
+    requests: RequestChannel,
+    signal: AbortSignal,
+  ): Promise<void> {
+    let preparing = true
+    try {
+      await awaitAbortable(signal, () =>
+        prepare({
+          authenticate: async (credentials) => {
+            this.assertCurrentConnection(connectionGeneration)
+            if (!preparing)
+              throw new ClientError('CLOSED', 'Session preparation ended')
+            await this.authenticateSession(credentials, requests)
+          },
+          extensionVersions: this.extensionVersions,
+          signal,
+        }),
+      )
+    } finally {
+      preparing = false
+    }
+  }
   private receive(text: string, connectionGeneration: number): void {
     if (connectionGeneration !== this.connectionGeneration || !this.transport)
       return
     if (this.connectionState === 'ready')
       this.scheduleWatchdog(connectionGeneration)
     if (exceedsByteLimit(text, this.negotiatedMessageLimit)) {
-      this.close()
+      this.disconnect(connectionGeneration)
       return
     }
     let value: unknown
     try {
       value = JSON.parse(text)
     } catch {
-      this.close()
+      this.disconnect(connectionGeneration)
       return
     }
     const msg = classifyFrame(value)
@@ -503,7 +570,8 @@ export class Client {
           JSON.stringify({ ctl: 'pong', t: msg.frame.t }),
         )
       } catch {
-        if (connectionGeneration === this.connectionGeneration) this.close()
+        if (connectionGeneration === this.connectionGeneration)
+          this.disconnect(connectionGeneration)
       }
       return
     }
@@ -533,11 +601,9 @@ export class Client {
     if (!this.requests) throw new ClientError('CLOSED', 'Connection closed')
     return this.requests
   }
-
-  private scheduleReconnect(): void {
+  private scheduleReconnect(): boolean {
     if (!this.options.autoReconnect || this.manualClose || this.reconnectTimer)
-      return
-    this.connectionState = 'reconnecting'
+      return false
     const delay = this.backoff.next()
     this.reconnectTimer = new CancelableTimer(this.timers, delay, () => {
       this.reconnectTimer = undefined
@@ -545,7 +611,9 @@ export class Client {
         this.diagnose('reconnect failed', error),
       )
     })
+    return true
   }
+
   private scheduleWatchdog(connectionGeneration: number): void {
     this.heartbeatWatchdog?.cancel()
     this.heartbeatWatchdog = new CancelableTimer(
@@ -569,6 +637,21 @@ export class Client {
       if (error instanceof SendBufferError)
         this.disconnect(connectionGeneration, error.reason)
       throw error
+    }
+  }
+  private setState(next: ClientState, previous = this.connectionState): void {
+    this.connectionState = next
+    if (next === previous) return
+    const revision = ++this.stateRevision
+    for (const listener of Array.from(this.stateListeners)) {
+      if (this.connectionState !== next || revision !== this.stateRevision)
+        break
+      if (!this.stateListeners.has(listener)) continue
+      try {
+        listener(next)
+      } catch (error) {
+        this.diagnose('state listener failed', error)
+      }
     }
   }
 }
