@@ -1,14 +1,14 @@
-import type { Timers } from '../runtime/timers.ts'
+import type { Timers } from '../runtime/timers'
 
-import { ProtocolError } from '../protocol/errors.ts'
-import { Cancellable } from '../runtime/timers.ts'
-import { DesktopClientError } from './errors.ts'
+import { ProtocolError } from '../protocol/errors'
+import { CancelableTimer } from '../runtime/timers'
+import { ClientError } from './errors'
 
 interface Waiter {
   cleanup(): void
   reject(error: Error): void
   resolve(): void
-  timer?: Cancellable
+  timer?: CancelableTimer
 }
 
 /**
@@ -72,7 +72,7 @@ export class SendWindow {
     }
     if (this.queue.length >= this.options.capacity) {
       return Promise.reject(
-        new DesktopClientError(
+        new ClientError(
           'CLIENT_OVERLOADED',
           `Local queue is full (${this.options.capacity})`,
         ),
@@ -90,14 +90,14 @@ export class SendWindow {
         reject,
         resolve,
       }
-      waiter.timer = new Cancellable(
+      waiter.timer = new CancelableTimer(
         this.options.timers,
         this.options.timeoutMs,
         () => {
           this.remove(waiter)
           waiter.cleanup()
           reject(
-            new DesktopClientError(
+            new ClientError(
               'CLIENT_OVERLOADED',
               `Queued for more than ${this.options.timeoutMs}ms`,
             ),
@@ -117,7 +117,7 @@ export class SendWindow {
     for (const waiter of waiting) {
       waiter.timer?.cancel()
       waiter.cleanup()
-      waiter.reject(new DesktopClientError('CLOSED', 'Connection closed'))
+      waiter.reject(new ClientError('CLOSED', 'Connection closed'))
     }
   }
 
@@ -129,11 +129,6 @@ export class SendWindow {
       this.holders -= 1
       this.pump()
     }
-  }
-
-  /** 重置到连接建立前的单请求窗口。 */
-  reset(): void {
-    this.max = 1
   }
 
   /**

@@ -1,4 +1,4 @@
-import { ProtocolError } from './errors.ts'
+import { ProtocolError } from './errors'
 
 /**
  * 判断值是否为普通对象（非数组、非 null）。

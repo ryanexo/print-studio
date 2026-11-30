@@ -1,45 +1,51 @@
-export { createWebSocketOpen } from './adapters/browser/websocket.ts'
-export { DesktopClientError } from './client/errors.ts'
-export { ProtocolClient } from './client/runtime.ts'
-export type { ClientOptions } from './client/runtime.ts'
-export { createPrintContract, printSubmitContract } from './print/contract.ts'
-export type { PrintSubmitParams } from './print/contract.ts'
+export { createWebSocketOpener } from './adapters/browser/websocket'
+export { Client } from './client/client'
+export type { ClientOptions, ClientState } from './client/client'
+export { ClientError } from './client/errors'
+export { createPrintContract, printSubmitContract } from './print/contract'
+export type { PrintSubmitParams } from './print/contract'
 export type {
   Decoder,
   EventContract,
   ExtensionContract,
-  MethodAccess,
+  MemberAccess,
   MethodContract,
-} from './protocol/contract.ts'
-export { unknownValue, validateExtension } from './protocol/contract.ts'
+  PayloadCodec,
+} from './protocol/contract'
 export {
-  classifyMessage,
+  identityDecoder,
+  jsonPayload,
+  validateExtensionContract,
+} from './protocol/contract'
+export {
+  classifyFrame,
   parseControl,
   parseEvent,
   parseRequest,
   parseResponse,
-} from './protocol/envelope.ts'
-export { ProtocolError } from './protocol/errors.ts'
-export type { ProtocolErrorCode } from './protocol/errors.ts'
-export { decodeWireLimits, DEFAULT_SERVICE_LIMITS } from './protocol/limits.ts'
-export type { ServiceLimits, WireLimits } from './protocol/limits.ts'
+} from './protocol/envelope'
+export { ProtocolError } from './protocol/errors'
+export type { ProtocolErrorCode } from './protocol/errors'
+export { decodeHandshakeLimits, DEFAULT_SERVER_LIMITS } from './protocol/limits'
+export type { HandshakeLimits, ServerLimits } from './protocol/limits'
 export {
   PROTOCOL_VERSION,
   SUPPORTED_PROTOCOL_VERSIONS,
-} from './protocol/version.ts'
-export { ProtocolServer } from './server/service.ts'
-export type { ProtocolServerOptions } from './server/service.ts'
+} from './protocol/version'
+export { Server } from './server/server'
+export type { ServerOptions } from './server/server'
 export type {
   Authenticate,
+  ConnectionHandle,
   ExtensionHandlers,
   HandlerContext,
   Principal,
   SessionInfo,
-} from './server/types.ts'
-export { createLoopbackPair } from './transport/loopback.ts'
+} from './server/types'
+export { createLoopbackPair } from './transport/loopback'
 export type {
-  OpenTransport,
   TextTransport,
-  TransportClose,
+  TransportCloseReason,
   TransportListener,
-} from './transport/types.ts'
+  TransportOpener,
+} from './transport/types'

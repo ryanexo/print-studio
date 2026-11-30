@@ -1,6 +1,6 @@
-import type { PrintLimits } from './limits.js'
+import type { PrintLimits } from './limits'
 
-import { array, integer, invalid, isRecord, record, text } from './decode.js'
+import { array, integer, invalid, isRecord, record, text } from './decode'
 
 /** 系统打印队列的基本信息。 */
 export interface PrinterInfo {

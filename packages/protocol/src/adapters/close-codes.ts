@@ -1,14 +1,14 @@
-import type { TransportClose } from '../transport/types.ts'
+import type { TransportCloseReason } from '../transport/types'
 
 /** 协议关闭类别 → WebSocket close code。 */
-const CODE_BY_KIND: Record<TransportClose['kind'], number> = {
+const CODE_BY_KIND: Record<TransportCloseReason['kind'], number> = {
   internal: 1011,
   policy: 1008,
   protocol: 1002,
 }
 
 /** WebSocket close code → 协议关闭类别。 */
-const KIND_BY_CODE: Record<number, TransportClose['kind']> = {
+const KIND_BY_CODE: Record<number, TransportCloseReason['kind']> = {
   1002: 'protocol',
   1008: 'policy',
   1011: 'internal',
@@ -20,7 +20,7 @@ const KIND_BY_CODE: Record<number, TransportClose['kind']> = {
  * @param reason - 协议关闭原因。
  * @returns close code 与 reason 文本。
  */
-export function toCloseCode(reason?: TransportClose): {
+export function toCloseCode(reason?: TransportCloseReason): {
   code: number
   reasonText: string
 } {
@@ -43,7 +43,7 @@ export function toCloseCode(reason?: TransportClose): {
 export function fromCloseCode(
   code: number,
   reasonText: string,
-): TransportClose | undefined {
+): TransportCloseReason | undefined {
   const kind = KIND_BY_CODE[code]
   if (!kind) {
     return undefined

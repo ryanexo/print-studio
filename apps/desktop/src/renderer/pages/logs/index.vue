@@ -2,6 +2,9 @@
 import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
+import type { useDesktopWorkspace } from '@/renderer/composables/use-desktop-workspace'
+import type { DiagnosticFilters } from '@/renderer/utils/diagnostic-view'
+
 import {
   ButtonGroup,
   ClientCard,
@@ -14,16 +17,12 @@ import ClientIcon from '@/renderer/components/client-icon.vue'
 import { vInputAttributes } from '@/renderer/components/control-accessibility'
 import { commonTableConfig } from '@/renderer/components/table-config'
 import { trans } from '@/renderer/locales/runtime'
-import { localLogDate } from '@/shared/diagnostics'
-
-import type { useDesktopWorkspace } from '../../composables/use-desktop-workspace'
-import type { DiagnosticFilters } from '../../utils/diagnostic-view'
-
 import {
   diagnosticKinds,
   diagnosticRow,
   readDiagnosticFilters,
-} from '../../utils/diagnostic-view'
+} from '@/renderer/utils/diagnostic-view'
+import { localLogDate } from '@/shared/diagnostics'
 
 /** 展示当前诊断快照，用路由条件驱动筛选与导出。 */
 const props = defineProps<{

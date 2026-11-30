@@ -1,78 +1,101 @@
-import type { TextTransport, TransportClose } from '../transport/types.ts'
-import type { ProtocolServer } from './service.ts'
-import type { Principal, SessionInfo } from './types.ts'
+import type { RequestFrame } from '../protocol/envelope'
+import type { HandshakeLimits } from '../protocol/limits'
+import type { NegotiatedExtensions } from '../protocol/session'
+import type { Timers } from '../runtime/timers'
+import type { TextTransport, TransportCloseReason } from '../transport/types'
+import type {
+  Authenticate,
+  ConnectionHandle,
+  ExtensionHandlers,
+  Principal,
+  RegisteredExtension,
+  SessionInfo,
+} from './types'
 
-import { isRecord } from '../protocol/decode.ts'
-import { classifyMessage, requestId } from '../protocol/envelope.ts'
-import { ProtocolError } from '../protocol/errors.ts'
-import { PROTOCOL_VERSION } from '../protocol/version.ts'
-import { HeartbeatMonitor } from '../runtime/heartbeat.ts'
-import { exceedsByteLimit } from '../transport/utf8.ts'
+import { classifyFrame, readCorrelationId } from '../protocol/envelope'
+import { ProtocolError } from '../protocol/errors'
+import {
+  decodeAuthenticationParams,
+  decodeHandshakeOffer,
+  decodePrincipal,
+  negotiateExtensions,
+} from '../protocol/session'
+import { PROTOCOL_VERSION } from '../protocol/version'
+import { HeartbeatMonitor } from '../runtime/heartbeat'
+import { InFlightRegistry } from '../runtime/in-flight'
+import { SendBufferError, sendWithBudget } from '../runtime/send-budget'
+import { subscribeToTransport } from '../transport/subscription'
+import { exceedsByteLimit } from '../transport/utf8'
 
-/** 单连接分派与会话；业务数据由宿主拥有。 */
-export class ServerConnection {
+type ConnectionOptions = Readonly<{
+  authenticate?: Authenticate
+  diagnostics?: (message: string, error?: unknown) => void
+  findExtension(id: string): RegisteredExtension | undefined
+  heartbeat: Readonly<{ intervalMs: number; timeoutMs: number }>
+  limits: Readonly<HandshakeLimits>
+  maxMethodInFlightRequests: number
+  maxSendBufferBytes: number
+  onClose(connection: ServerConnection): void
+  reserve(method: string, core: boolean): (() => void) | undefined
+  timers: Timers
+}>
+
+type ExtensionHandler = ExtensionHandlers[string]
+
+/** 单连接分派与会话；不持有服务本身或业务数据。 */
+export class ServerConnection implements ConnectionHandle {
   get session(): Readonly<SessionInfo> {
     return {
-      ...this.meta,
+      ...this.sessionMeta,
       principal: this.principal ? { ...this.principal } : undefined,
     }
   }
+
+  private readonly activeHandlersByMethod = new Map<string, number>()
   private authenticating = false
   private closed = false
   private readonly heartbeat: HeartbeatMonitor
-  private readonly methodCounts = new Map<string, number>()
-  private readonly negotiated = new Map<string, number>()
-  private readonly negotiatedEvents = new Set<string>()
-  private readonly negotiatedMethods = new Set<string>()
-  private readonly pending = new Map<string, AbortController>()
+  private readonly inFlight: InFlightRegistry<AbortController>
+  private negotiated?: NegotiatedExtensions
+  private readonly perMethodLimit: number
   private principal?: Principal
-  private ready = false
-
-  private unsubscribe: () => void
+  private unsubscribe?: () => void
 
   constructor(
-    private readonly server: ProtocolServer,
     private readonly transport: TextTransport,
-    private readonly meta: SessionInfo,
+    private readonly sessionMeta: SessionInfo,
+    private readonly options: ConnectionOptions,
   ) {
-    this.heartbeat = new HeartbeatMonitor(
-      server.options.heartbeat ?? { intervalMs: 15000, timeoutMs: 10000 },
-      server.timers,
-      {
-        onTimeout: () =>
-          this.close({ kind: 'policy', message: 'heartbeat timeout' }),
-        ping: () => {
-          try {
-            this.send({ ctl: 'ping' })
-          } catch {
-            this.close({ kind: 'internal', message: 'send failed' })
-          }
-        },
-      },
+    this.inFlight = new InFlightRegistry(options.limits.maxInFlightRequests)
+    this.perMethodLimit = Math.min(
+      options.maxMethodInFlightRequests,
+      Math.max(1, this.inFlight.max - 1),
     )
-    this.unsubscribe = transport.subscribe({
-      close: () => this.cleanup(),
-      message: (text) => this.receive(text),
+    this.heartbeat = new HeartbeatMonitor(options.heartbeat, options.timers, {
+      onTimeout: () =>
+        this.close({ kind: 'policy', message: 'heartbeat timeout' }),
+      ping: () => this.sendOrClose({ ctl: 'ping' }),
     })
   }
-  close(reason?: TransportClose): void {
+
+  close(reason?: TransportCloseReason): void {
     if (this.closed) return
     this.cleanup()
-    this.transport.close(reason)
+    try {
+      this.transport.close(reason)
+    } catch (error) {
+      this.diagnose('transport close failed', error)
+    }
   }
-  /** 向当前会话发布已协商、已授权的扩展事件。 */
+
   emit(event: string, params: unknown): void {
-    const id = event.split('.')[0]
-    const ext = this.server.extension(id)
-    const definition = ext?.contract.events[event]
+    const definition = this.negotiated?.events.get(event)
     if (
       !definition ||
-      !this.negotiatedEvents.has(event) ||
-      this.negotiated.get(id) !== ext?.contract.version ||
       (definition.access === 'authenticated' && !this.principal)
     )
       throw new ProtocolError('METHOD_NOT_FOUND')
-    const payload = definition.params(params)
+    const payload = definition.params.encode(params)
     try {
       this.send({ event, params: payload })
     } catch (error) {
@@ -80,155 +103,123 @@ export class ServerConnection {
       throw error
     }
   }
+
+  start(): void {
+    this.unsubscribe = subscribeToTransport(
+      this.transport,
+      {
+        close: () => this.cleanup(),
+        message: (text) => this.receive(text),
+      },
+      () => !this.closed,
+      (error) => this.diagnose('transport unsubscribe failed', error),
+    )
+  }
+
+  private async authenticate(params: unknown, signal: AbortSignal) {
+    const authenticate = this.options.authenticate
+    if (!authenticate) throw new ProtocolError('METHOD_NOT_FOUND')
+    const { credentials } = decodeAuthenticationParams(params)
+    this.authenticating = true
+    try {
+      const result = await authenticate(credentials, {
+        origin: this.sessionMeta.origin,
+        signal,
+      })
+      if (signal.aborted) throw new ProtocolError('REQUEST_CANCELLED')
+      const principal = decodePrincipal(result)
+      if (signal.aborted) throw new ProtocolError('REQUEST_CANCELLED')
+      this.principal = principal
+      return { principal }
+    } catch {
+      throw new ProtocolError(
+        signal.aborted ? 'REQUEST_CANCELLED' : 'AUTHENTICATION_FAILED',
+      )
+    } finally {
+      this.authenticating = false
+    }
+  }
+
   private cleanup(): void {
     if (this.closed) return
     this.closed = true
+    this.negotiated = undefined
+    this.principal = undefined
     this.heartbeat.stop()
-    this.unsubscribe?.()
-    for (const controller of this.pending.values()) controller.abort()
-    this.pending.clear()
-    this.server.removeConnection(this)
+    const unsubscribe = this.unsubscribe
+    this.unsubscribe = undefined
+    unsubscribe?.()
+    this.options.onClose(this)
+    this.inFlight.clear((_id, controller) => controller.abort())
   }
-  private async dispatch(
-    method: string,
-    params: unknown,
+
+  private diagnose(message: string, error: unknown): void {
+    try {
+      this.options.diagnostics?.(message, error)
+    } catch {
+      return
+    }
+  }
+
+  private async dispatchRequest(
+    frame: RequestFrame,
+    handler: ExtensionHandler | undefined,
     signal: AbortSignal,
   ): Promise<unknown> {
-    if (method === 'handshake') {
-      if (this.ready) throw new ProtocolError('INVALID_REQUEST')
-      if (
-        !isRecord(params) ||
-        !Array.isArray(params.protocol) ||
-        !params.protocol.includes(PROTOCOL_VERSION) ||
-        !isRecord(params.extensions)
-      )
-        throw new ProtocolError('PROTOCOL_MISMATCH')
-      const capabilities = isRecord(params.capabilities)
-        ? params.capabilities
-        : {}
-      const offeredMethods = Array.isArray(capabilities.methods)
-        ? capabilities.methods
-        : []
-      const offeredEvents = Array.isArray(capabilities.events)
-        ? capabilities.events
-        : []
-      if (
-        Object.keys(params.extensions).length > 64 ||
-        offeredMethods.length > 16384 ||
-        offeredEvents.length > 16384
-      )
-        throw new ProtocolError('INVALID_PARAMS')
-      for (const [id, version] of Object.entries(params.extensions)) {
-        const extension = this.server.extension(id)
-        if (!extension || extension.contract.version !== version) continue
-        this.negotiated.set(id, version as number)
-        for (const name of offeredMethods)
-          if (
-            typeof name === 'string' &&
-            Object.hasOwn(extension.contract.methods, name)
-          )
-            this.negotiatedMethods.add(name)
-        for (const name of offeredEvents)
-          if (
-            typeof name === 'string' &&
-            Object.hasOwn(extension.contract.events, name)
-          )
-            this.negotiatedEvents.add(name)
-      }
-      this.ready = true
-      if (
-        !this.server.options.authenticate &&
-        this.server.options.allowUnauthenticated
-      )
-        this.principal = { id: 'local' }
-      return {
-        capabilities: {
-          events: [...this.negotiatedEvents],
-          methods: [...this.negotiatedMethods],
-        },
-        extensions: Object.fromEntries(this.negotiated),
-        heartbeat: this.server.options.heartbeat ?? {
-          intervalMs: 15000,
-          timeoutMs: 10000,
-        },
-        limits: this.server.limitsSnapshot,
-        protocol: PROTOCOL_VERSION,
-      }
-    }
-    if (!this.ready) throw new ProtocolError('HANDSHAKE_REQUIRED')
-    if (method === 'session.authenticate') {
-      if (!this.server.options.authenticate)
-        throw new ProtocolError('METHOD_NOT_FOUND')
-      if (this.principal || this.authenticating)
-        throw new ProtocolError('ALREADY_AUTHENTICATED')
-      if (!isRecord(params) || !Object.hasOwn(params, 'credentials'))
-        throw new ProtocolError('INVALID_PARAMS')
-      this.authenticating = true
-      try {
-        let principal: Principal
-        try {
-          principal = await this.server.options.authenticate(
-            params.credentials,
-            { origin: this.meta.origin, signal },
-          )
-        } catch {
-          throw new ProtocolError(
-            signal.aborted ? 'REQUEST_CANCELLED' : 'AUTHENTICATION_FAILED',
-          )
-        }
-        if (signal.aborted || this.closed)
-          throw new ProtocolError('REQUEST_CANCELLED')
-        if (
-          !principal ||
-          typeof principal.id !== 'string' ||
-          principal.id.length < 1 ||
-          principal.id.length > 128 ||
-          (principal.name !== undefined && typeof principal.name !== 'string')
-        )
-          throw new ProtocolError('AUTHENTICATION_FAILED')
-        this.principal = { id: principal.id, name: principal.name }
-        return { principal: this.principal }
-      } finally {
-        this.authenticating = false
-      }
-    }
-    const id = method.split('.')[0]
-    const ext = this.server.extension(id)
-    const definition = ext?.contract.methods[method]
-    const handler = ext?.handlers[method]
-    if (
-      !definition ||
-      !handler ||
-      !this.negotiatedMethods.has(method) ||
-      this.negotiated.get(id) !== ext?.contract.version
-    )
-      throw new ProtocolError('METHOD_NOT_FOUND')
+    if (frame.method === 'handshake') return this.handshake(frame.params)
+    if (!this.negotiated) throw new ProtocolError('HANDSHAKE_REQUIRED')
+    if (frame.method === 'session.authenticate')
+      return this.authenticate(frame.params, signal)
+
+    const definition = this.negotiated.methods.get(frame.method)
+    if (!definition || !handler) throw new ProtocolError('METHOD_NOT_FOUND')
     if (definition.access === 'authenticated' && !this.principal)
       throw new ProtocolError('AUTHENTICATION_REQUIRED')
     let input: unknown
     try {
-      input = definition.params(params)
+      input = definition.params.decode(frame.params)
     } catch (error) {
       throw error instanceof ProtocolError
         ? error
         : new ProtocolError('INVALID_PARAMS')
     }
+    if (signal.aborted) throw new ProtocolError('REQUEST_CANCELLED')
     const result = await handler(input, {
       emit: (event, payload) => this.emit(event, payload),
       session: this.session,
       signal,
     })
+    if (signal.aborted) throw new ProtocolError('REQUEST_CANCELLED')
     try {
-      return definition.result(result)
+      return definition.result.encode(result)
     } catch {
       throw new Error('Invalid handler result')
+    }
+  }
+
+  private handshake(params: unknown) {
+    const negotiated = negotiateExtensions(
+      decodeHandshakeOffer(params),
+      (id) => this.options.findExtension(id)?.contract,
+    )
+    this.negotiated = negotiated
+    if (!this.options.authenticate) this.principal = { id: 'local' }
+    return {
+      capabilities: {
+        events: [...negotiated.events.keys()],
+        methods: [...negotiated.methods.keys()],
+      },
+      extensions: Object.fromEntries(negotiated.extensions),
+      heartbeat: this.options.heartbeat,
+      limits: this.options.limits,
+      protocol: PROTOCOL_VERSION,
     }
   }
 
   private receive(text: string): void {
     if (this.closed) return
     this.heartbeat.onFrame()
-    if (exceedsByteLimit(text, this.server.limits.maxMessageBytes)) {
+    if (exceedsByteLimit(text, this.options.limits.maxMessageBytes)) {
       this.close({ kind: 'policy', message: 'message too large' })
       return
     }
@@ -239,158 +230,119 @@ export class ServerConnection {
       this.close({ kind: 'protocol', message: 'invalid JSON' })
       return
     }
-    const message = classifyMessage(value)
-    if (message.kind === 'control') {
-      if (message.frame.ctl === 'ping') {
-        try {
-          this.send({ ctl: 'pong', t: message.frame.t })
-        } catch {
-          this.close({ kind: 'internal', message: 'send failed' })
-        }
-      }
+    const message = classifyFrame(value)
+    if (message.kind === 'request') void this.request(message.frame)
+    else if (message.kind === 'control') {
+      if (message.frame.ctl === 'ping')
+        this.sendOrClose({ ctl: 'pong', t: message.frame.t })
       if (message.frame.ctl === 'cancel-req' && message.frame.id)
-        this.pending.get(message.frame.id)?.abort()
-    } else if (message.kind === 'request') void this.request(message.frame)
-    else if (message.kind === 'unknown') {
-      const id = requestId(value)
-      if (id) {
-        try {
-          this.send({
-            error: new ProtocolError('INVALID_REQUEST').toWire(),
-            id,
-            ok: false,
-          })
-        } catch {
-          this.close({ kind: 'internal', message: 'send failed' })
-        }
-      }
+        this.inFlight.get(message.frame.id)?.abort()
+    } else if (message.kind === 'unknown') {
+      const id = readCorrelationId(value)
+      if (id) this.sendErrorResponse(id, new ProtocolError('INVALID_REQUEST'))
     }
   }
 
-  private async request(frame: {
-    id: string
-    method: string
-    params: unknown
-  }): Promise<void> {
-    if (this.pending.has(frame.id)) {
+  private async request(frame: RequestFrame): Promise<void> {
+    const { id, method } = frame
+    if (this.inFlight.get(id)) {
       this.close({ kind: 'protocol', message: 'duplicate request id' })
       return
     }
-    const core =
-      frame.method === 'handshake' || frame.method === 'session.authenticate'
+    if (method === 'handshake' && this.negotiated)
+      return this.sendErrorResponse(id, new ProtocolError('INVALID_REQUEST'))
     if (
-      !core &&
-      (this.methodCounts.get(frame.method) ?? 0) >=
-        Math.min(
-          this.server.limits.maxMethodInFlightRequests,
-          Math.max(1, this.server.limits.maxInFlightRequests - 1),
-        )
-    ) {
-      try {
-        this.send({
-          error: new ProtocolError('SERVER_BUSY').toWire(),
-          id: frame.id,
-          ok: false,
-        })
-      } catch {
-        this.close({ kind: 'internal', message: 'send failed' })
-      }
-      return
-    }
-    if (frame.method === 'handshake' && this.ready) {
-      try {
-        this.send({
-          error: new ProtocolError('INVALID_REQUEST').toWire(),
-          id: frame.id,
-          ok: false,
-        })
-      } catch {
-        this.close({ kind: 'internal', message: 'send failed' })
-      }
-      return
-    }
-    if (
-      frame.method === 'session.authenticate' &&
+      method === 'session.authenticate' &&
       (this.principal || this.authenticating)
-    ) {
-      try {
-        this.send({
-          error: new ProtocolError('ALREADY_AUTHENTICATED').toWire(),
-          id: frame.id,
-          ok: false,
-        })
-      } catch {
-        this.close({ kind: 'internal', message: 'send failed' })
-      }
-      return
-    }
-    const reservation =
-      this.pending.size >= this.server.limits.maxInFlightRequests
-        ? 'full'
-        : this.server.acquire(frame.method, core)
-    if (reservation === 'full') {
-      try {
-        this.send({
-          error: new ProtocolError('SERVER_BUSY').toWire(),
-          id: frame.id,
-          ok: false,
-        })
-      } catch {
-        this.close({ kind: 'internal', message: 'send failed' })
-      }
-      return
-    }
-    const controller = new AbortController()
-    this.pending.set(frame.id, controller)
-    if (reservation === 'acquired')
-      this.methodCounts.set(
-        frame.method,
-        (this.methodCounts.get(frame.method) ?? 0) + 1,
+    )
+      return this.sendErrorResponse(
+        id,
+        new ProtocolError('ALREADY_AUTHENTICATED'),
       )
+
+    const core = method === 'handshake' || method === 'session.authenticate'
+    const handler = core
+      ? undefined
+      : this.options.findExtension(method.split('.')[0])?.handlers[method]
+    const running = this.tryReserveRequest(
+      id,
+      method,
+      core,
+      handler !== undefined,
+    )
+    if (!running)
+      return this.sendErrorResponse(id, new ProtocolError('SERVER_BUSY'))
     try {
-      const result = await this.dispatch(
-        frame.method,
-        frame.params,
-        controller.signal,
-      )
-      if (controller.signal.aborted)
-        throw new ProtocolError('REQUEST_CANCELLED')
-      if (!this.closed) this.send({ id: frame.id, ok: true, result })
+      const result = await this.dispatchRequest(frame, handler, running.signal)
+      if (running.signal.aborted) throw new ProtocolError('REQUEST_CANCELLED')
+      if (!this.closed) this.send({ id, ok: true, result })
     } catch (error) {
-      if (!this.closed) {
-        const wire =
-          error instanceof ProtocolError
-            ? error
-            : new ProtocolError('INTERNAL_ERROR')
-        if (!(error instanceof ProtocolError)) {
-          try {
-            this.server.options.diagnostics?.('handler failed', error)
-          } catch {
-            /* 宿主诊断失败不影响协议响应。 */
-          }
-        }
-        try {
-          this.send({ error: wire.toWire(), id: frame.id, ok: false })
-        } catch {
-          this.close({ kind: 'internal', message: 'send failed' })
-        }
-      }
+      if (!this.closed) this.sendErrorResponse(id, error)
     } finally {
-      this.pending.delete(frame.id)
-      if (reservation === 'acquired') {
-        const count = this.methodCounts.get(frame.method) ?? 0
-        if (count <= 1) this.methodCounts.delete(frame.method)
-        else this.methodCounts.set(frame.method, count - 1)
-        this.server.release(frame.method)
-      } else if (reservation === 'core') this.server.release(frame.method, true)
+      running.release()
     }
   }
 
   private send(frame: unknown): void {
     if (this.closed) throw new Error('Connection closed')
     const text = JSON.stringify(frame)
-    if (exceedsByteLimit(text, this.server.limits.maxMessageBytes))
+    if (exceedsByteLimit(text, this.options.limits.maxMessageBytes))
       throw new Error('Outbound message too large')
-    this.transport.send(text)
+    try {
+      sendWithBudget(this.transport, text, this.options.maxSendBufferBytes)
+    } catch (error) {
+      if (error instanceof SendBufferError) this.close(error.reason)
+      throw error
+    }
+  }
+
+  private sendErrorResponse(id: string, error: unknown): void {
+    const wire =
+      error instanceof ProtocolError
+        ? error
+        : new ProtocolError('INTERNAL_ERROR')
+    if (!(error instanceof ProtocolError))
+      this.diagnose('handler failed', error)
+    this.sendOrClose({ error: wire.toWire(), id, ok: false })
+  }
+
+  private sendOrClose(frame: unknown): void {
+    if (this.closed) return
+    try {
+      this.send(frame)
+    } catch {
+      this.close({ kind: 'internal', message: 'send failed' })
+    }
+  }
+
+  private tryReserveRequest(
+    id: string,
+    method: string,
+    core: boolean,
+    registered: boolean,
+  ) {
+    const count = this.activeHandlersByMethod.get(method) ?? 0
+    if (!core && count >= this.perMethodLimit) return
+    const controller = new AbortController()
+    if (!this.inFlight.add(id, controller)) return
+    const release =
+      core || registered ? this.options.reserve(method, core) : undefined
+    if ((core || registered) && !release) {
+      this.inFlight.remove(id)
+      return
+    }
+    if (registered) this.activeHandlersByMethod.set(method, count + 1)
+    return {
+      release: () => {
+        this.inFlight.remove(id)
+        if (registered) {
+          const remaining = (this.activeHandlersByMethod.get(method) ?? 1) - 1
+          if (remaining === 0) this.activeHandlersByMethod.delete(method)
+          else this.activeHandlersByMethod.set(method, remaining)
+        }
+        release?.()
+      },
+      signal: controller.signal,
+    }
   }
 }

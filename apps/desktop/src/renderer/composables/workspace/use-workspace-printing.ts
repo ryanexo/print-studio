@@ -12,9 +12,9 @@ import { onBeforeUnmount, ref } from 'vue'
 
 import type { DesktopApi } from '@/shared/contracts'
 
-import type { useWorkspacePrinters } from './use-workspace-printers'
+import { trans } from '@/renderer/locales/runtime'
 
-import { trans } from '../../locales/runtime'
+import type { useWorkspacePrinters } from './use-workspace-printers'
 
 /** 创建系统打印测试页。 */
 function createTestDocument() {

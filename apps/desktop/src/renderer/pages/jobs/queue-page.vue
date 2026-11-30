@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
+import type { useDesktopWorkspace } from '@/renderer/composables/use-desktop-workspace'
 import type {
   DesktopJob,
   JobAction,
@@ -9,12 +10,12 @@ import type {
   JobReorderTarget,
 } from '@/shared/contracts'
 
-import type { useDesktopWorkspace } from '../../composables/use-desktop-workspace'
+import { ButtonGroup, ClientHeading } from '@/renderer/components'
+import ClientIcon from '@/renderer/components/client-icon.vue'
+import { printerState } from '@/renderer/services/job-console'
+
 import type { JobEmptyContent } from './job-cells'
 
-import { ButtonGroup, ClientHeading } from '../../components'
-import ClientIcon from '../../components/client-icon.vue'
-import { printerState } from '../../services/job-console'
 import { provideJobActions } from './job-actions-context'
 import { waitingOrExecutionSeconds as queueSeconds } from './job-cells'
 import JobDetailsDrawer from './job-details-drawer.vue'

@@ -10,8 +10,8 @@ import { ClientEmptyValue } from '@/renderer/components'
 import ClientIcon from '@/renderer/components/client-icon.vue'
 import { commonTableConfig } from '@/renderer/components/table-config'
 import { trans } from '@/renderer/locales/runtime'
+import { jobState, jobStatusTheme } from '@/renderer/services/job-console'
 
-import { jobState, jobStatusTheme } from '../../services/job-console'
 import { renderJobEmpty } from '../jobs/job-cells'
 import { jobSourceLabel, jobTitle, label } from '../jobs/job-labels'
 

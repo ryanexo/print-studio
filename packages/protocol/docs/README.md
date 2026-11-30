@@ -1,4 +1,4 @@
-# Print Protocol v2 文档
+# Print Protocol v3 文档
 
 - [协议与扩展](protocol.md)：消息、能力协商、认证、事件和错误。
 - [运行与资源限制](runtime.md)：装配、连接、超时、资源预算和安全边界。

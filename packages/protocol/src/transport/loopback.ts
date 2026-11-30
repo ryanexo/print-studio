@@ -1,32 +1,35 @@
 import type {
   TextTransport,
-  TransportClose,
+  TransportCloseReason,
   TransportListener,
-} from './types.ts'
+} from './types'
 
-interface Side {
+interface Endpoint {
   closed: boolean
   listener?: TransportListener
-  peer?: Side
+  peer?: Endpoint
 }
 
-function sendFrom(side: Side, text: string): void {
-  const peer = side.peer
-  if (!peer || side.closed || peer.closed) {
+function deliverToPeer(endpoint: Endpoint, text: string): void {
+  const peer = endpoint.peer
+  if (!peer || endpoint.closed || peer.closed) {
     throw new Error('Transport closed')
   }
   peer.listener?.message(text)
 }
 
-function closeSide(side: Side, reason?: TransportClose): void {
-  if (side.closed) {
+function closeEndpoint(
+  endpoint: Endpoint,
+  reason?: TransportCloseReason,
+): void {
+  if (endpoint.closed) {
     return
   }
-  side.closed = true
-  side.listener?.close(reason)
-  if (side.peer && !side.peer.closed) {
-    side.peer.closed = true
-    side.peer.listener?.close(reason)
+  endpoint.closed = true
+  endpoint.listener?.close(reason)
+  if (endpoint.peer && !endpoint.peer.closed) {
+    endpoint.peer.closed = true
+    endpoint.peer.listener?.close(reason)
   }
 }
 
@@ -45,45 +48,38 @@ export function createLoopbackPair(): {
   /** 客户端侧传输；交给客户端运行时订阅与发送。 */
   client: TextTransport
   /** 断开整对连接；原因同时通知两侧监听器。 */
-  disconnect(reason?: TransportClose): void
+  disconnect(reason?: TransportCloseReason): void
   /** 服务端侧传输；接入服务端运行时。 */
   server: TextTransport
 } {
-  const clientSide: Side = { closed: false }
-  const serverSide: Side = { closed: false }
-  clientSide.peer = serverSide
-  serverSide.peer = clientSide
-
-  const client: TextTransport = {
-    close: (reason?: TransportClose) => closeSide(clientSide, reason),
-    send: (text: string) => sendFrom(clientSide, text),
-    subscribe(listener: TransportListener) {
-      clientSide.listener = listener
-      return () => {
-        if (clientSide.listener === listener) {
-          clientSide.listener = undefined
-        }
-      }
-    },
-  }
-  const server: TextTransport = {
-    close: (reason?: TransportClose) => closeSide(serverSide, reason),
-    send: (text: string) => sendFrom(serverSide, text),
-    subscribe(listener: TransportListener) {
-      serverSide.listener = listener
-      return () => {
-        if (serverSide.listener === listener) {
-          serverSide.listener = undefined
-        }
-      }
-    },
-  }
+  const clientEndpoint: Endpoint = { closed: false }
+  const serverEndpoint: Endpoint = { closed: false }
+  clientEndpoint.peer = serverEndpoint
+  serverEndpoint.peer = clientEndpoint
 
   return {
-    client,
-    disconnect(reason?: TransportClose) {
-      closeSide(clientSide, reason)
+    client: createEndpointTransport(clientEndpoint),
+    disconnect(reason?: TransportCloseReason) {
+      closeEndpoint(clientEndpoint, reason)
     },
-    server,
+    server: createEndpointTransport(serverEndpoint),
+  }
+}
+
+function createEndpointTransport(endpoint: Endpoint): TextTransport {
+  return {
+    bufferedBytes: () => 0,
+    close: (reason) => closeEndpoint(endpoint, reason),
+    send: (text) => deliverToPeer(endpoint, text),
+    subscribe(listener) {
+      if (endpoint.closed) {
+        listener.close()
+        return () => undefined
+      }
+      endpoint.listener = listener
+      return () => {
+        if (endpoint.listener === listener) endpoint.listener = undefined
+      }
+    },
   }
 }

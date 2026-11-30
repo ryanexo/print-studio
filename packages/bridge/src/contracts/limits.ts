@@ -1,4 +1,4 @@
-import { integer, record } from './decode.js'
+import { integer, record } from './decode'
 
 /** 宿主打印队列执行的资源限制。 */
 export interface PrintLimits {

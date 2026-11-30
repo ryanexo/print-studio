@@ -1,8 +1,8 @@
 # 桌面打印连接
 
-使用 `@printstack/bridge` 连接桌面端。第一次提交前会在桌面弹出授权确认。之后 SDK 自动使用当前网页来源保存的凭据。默认地址为 `ws://127.0.0.1:17890/v2`。
+使用 `@printstack/bridge` 连接桌面端。第一次提交前会在桌面弹出授权确认。之后 SDK 自动使用当前网页来源保存的凭据。默认地址为 `ws://127.0.0.1:17890/v3`。
 
-网页 SDK 和桌面端都须支持 `client` 版本 3 打印扩展；从 `@printstack/print-client` 迁移时请同时更新两端。
+网页 SDK 和桌面端使用 `client` 版本 3 打印扩展。
 
 ```ts
 import { createPrintClient } from '@printstack/bridge'

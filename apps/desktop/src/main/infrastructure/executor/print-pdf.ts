@@ -7,7 +7,8 @@ import { degrees, PageSizes, PDFDocument } from 'pdf-lib'
 import {
   PrintPageSelectionError,
   PrintPreparationError,
-} from '../../core/queue'
+} from '@/main/core/queue'
+
 import { preparePrintAnnotations } from './print-pdf-annotations'
 
 /** PDF 和物理纸张共用的点尺寸（72 点等于 1 英寸）。 */

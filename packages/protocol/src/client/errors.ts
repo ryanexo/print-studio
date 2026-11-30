@@ -29,13 +29,13 @@ export type ClientErrorCode =
  * try {
  *   const result = await client.request('demo.echo', {})
  * } catch (error) {
- *   if (error instanceof DesktopClientError && error.code === 'REQUEST_TIMEOUT') {
+ *   if (error instanceof ClientError && error.code === 'REQUEST_TIMEOUT') {
  *     // 本地超时；对端可能仍在处理，不要盲目重试业务操作
  *   }
  * }
  * ```
  */
-export class DesktopClientError extends Error {
+export class ClientError extends Error {
   /**
    * 创建客户端错误。
    *

@@ -1,5 +1,5 @@
-import { isRecord } from './decode.ts'
-import { ProtocolError } from './errors.ts'
+import { isRecord } from './decode'
+import { ProtocolError } from './errors'
 
 /**
  * 从已解码的消息提取关联 ID。即使其他字段无效，也可用此 ID 返回关联的错误响应。
@@ -7,7 +7,7 @@ import { ProtocolError } from './errors.ts'
  * @param value - 待检查的消息。
  * @returns 长度为 1–128 的字符串 ID；缺失或无效时返回 `undefined`。
  */
-export function requestId(value: unknown): string | undefined {
+export function readCorrelationId(value: unknown): string | undefined {
   if (
     isRecord(value) &&
     typeof value.id === 'string' &&
@@ -43,7 +43,7 @@ export interface RequestFrame {
  * ```
  */
 export function parseRequest(value: unknown): RequestFrame {
-  const id = requestId(value)
+  const id = readCorrelationId(value)
   if (
     !id ||
     !isRecord(value) ||
@@ -89,7 +89,7 @@ export type ResponseFrame =
  * ```
  */
 export function parseResponse(value: unknown): ResponseFrame {
-  const id = requestId(value)
+  const id = readCorrelationId(value)
   if (id && isRecord(value)) {
     if (
       value.ok === true &&
@@ -193,7 +193,7 @@ export function parseControl(value: unknown): ControlFrame {
   ) {
     const frame: ControlFrame = { ctl: value.ctl }
     if (frame.ctl === 'cancel-req') {
-      const id = requestId(value)
+      const id = readCorrelationId(value)
       if (!id) {
         throw new ProtocolError('INVALID_REQUEST', 'Invalid control frame')
       }
@@ -228,7 +228,7 @@ export function cancelRequestFrame(id: string): ControlFrame {
  * @param value - JSON 解码后的值。
  * @returns 帧类别与对应帧；无法识别时类别为 `unknown`。
  */
-export type MessageFrame =
+export type ClassifiedFrame =
   | { frame: ControlFrame; kind: 'control' }
   | { frame: EventFrame; kind: 'event' }
   | { frame: RequestFrame; kind: 'request' }
@@ -242,7 +242,7 @@ export type MessageFrame =
  * @returns 帧类别；控制帧优先于响应，请求优先于事件。
  * @example
  * ```ts
- * const message = classifyMessage(JSON.parse(text))
+ * const message = classifyFrame(JSON.parse(text))
  * switch (message.kind) {
  *   case 'request':
  *     void dispatch(message.frame)
@@ -261,7 +261,7 @@ export type MessageFrame =
  * }
  * ```
  */
-export function classifyMessage(value: unknown): MessageFrame {
+export function classifyFrame(value: unknown): ClassifiedFrame {
   if (isRecord(value)) {
     if (typeof value.ctl === 'string') {
       try {

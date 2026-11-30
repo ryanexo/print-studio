@@ -1,3 +1,5 @@
+import type { StoredPreferences } from '@/main/core/settings'
+
 import {
   DEFAULT_LOG_RETENTION_DAYS,
   isCloseBehavior,
@@ -6,8 +8,6 @@ import {
   isPrintPreferences,
   isRetentionDays,
 } from '@/shared/preferences'
-
-import type { StoredPreferences } from '../../core/settings'
 
 /** 校验数据库或旧设置文件中的通用偏好。 */
 export function parseStoredPreferences(value: unknown): StoredPreferences {

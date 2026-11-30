@@ -1,16 +1,19 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import type { ExtensionContract } from '../src/protocol/contract.ts'
-import type { TextTransport, TransportClose } from '../src/transport/types.ts'
+import type { ExtensionContract } from '../src/protocol/contract'
+import type {
+  TextTransport,
+  TransportCloseReason,
+} from '../src/transport/types'
 
-import { DesktopClientError } from '../src/client/errors.ts'
-import { ProtocolClient } from '../src/client/runtime.ts'
-import { unknownValue } from '../src/protocol/contract.ts'
-import { isRecord } from '../src/protocol/decode.ts'
-import { ProtocolError } from '../src/protocol/errors.ts'
-import { ProtocolServer } from '../src/server/service.ts'
-import { createLoopbackPair } from '../src/transport/loopback.ts'
-import { deferred } from './deferred.ts'
+import { Client } from '../src/client/client'
+import { ClientError } from '../src/client/errors'
+import { identityDecoder, jsonPayload } from '../src/protocol/contract'
+import { isRecord } from '../src/protocol/decode'
+import { ProtocolError } from '../src/protocol/errors'
+import { Server } from '../src/server/server'
+import { createLoopbackPair } from '../src/transport/loopback'
+import { deferred } from './deferred'
 
 afterEach(() => {
   vi.useRealTimers()
@@ -22,11 +25,21 @@ const record = (value: unknown): Record<string, unknown> => {
 }
 
 const ext: ExtensionContract = {
-  events: { 'demo.changed': { access: 'authenticated', params: record } },
+  events: {
+    'demo.changed': { access: 'authenticated', params: jsonPayload(record) },
+  },
   id: 'demo',
   methods: {
-    'demo.echo': { access: 'negotiated', params: record, result: record },
-    'demo.slow': { access: 'authenticated', params: record, result: record },
+    'demo.echo': {
+      access: 'negotiated',
+      params: jsonPayload(record),
+      result: jsonPayload(record),
+    },
+    'demo.slow': {
+      access: 'authenticated',
+      params: jsonPayload(record),
+      result: jsonPayload(record),
+    },
   },
   version: 1,
 }
@@ -44,7 +57,7 @@ const baseResult = {
   extensions: { demo: 1 },
   heartbeat: { intervalMs: 1000, timeoutMs: 1000 },
   limits: { maxInFlightRequests: 8, maxMessageBytes: 65536 },
-  protocol: 2,
+  protocol: 3,
 }
 
 const makeExt = (id: string, methodCount = 1): ExtensionContract => ({
@@ -53,7 +66,11 @@ const makeExt = (id: string, methodCount = 1): ExtensionContract => ({
   methods: Object.fromEntries(
     Array.from({ length: methodCount }, (_, i) => [
       `${id}.m${i}`,
-      { access: 'negotiated', params: unknownValue, result: unknownValue },
+      {
+        access: 'negotiated',
+        params: jsonPayload(identityDecoder),
+        result: jsonPayload(identityDecoder),
+      },
     ]),
   ),
   version: 1,
@@ -63,9 +80,9 @@ const unusedOpen = async (): Promise<TextTransport> => {
   throw new Error('unused')
 }
 
-function pairTo(server: ProtocolServer, origin?: string) {
+function pairTo(server: Server, origin?: string) {
   const pair = createLoopbackPair()
-  server.handleConnection(pair.server, origin ? { origin } : {})
+  server.acceptConnection(pair.server, origin ? { origin } : {})
   return pair
 }
 
@@ -83,9 +100,9 @@ function wireServer(
       result: baseResult,
     }))
   const pair = createLoopbackPair()
-  const closed: (TransportClose | undefined)[] = []
+  const closed: (TransportCloseReason | undefined)[] = []
   pair.server.subscribe({
-    close: (reason?: TransportClose) => closed.push(reason),
+    close: (reason?: TransportCloseReason) => closed.push(reason),
     message: (text: string) => {
       const frame = JSON.parse(text) as Record<string, unknown>
       if (frame.method === 'handshake') {
@@ -101,10 +118,10 @@ function wireServer(
 
 function spyingClient(
   pair: ReturnType<typeof createLoopbackPair>,
-  options: Partial<ConstructorParameters<typeof ProtocolClient>[0]> = {},
+  options: Partial<ConstructorParameters<typeof Client>[0]> = {},
 ) {
   const sent: Record<string, unknown>[] = []
-  const client = new ProtocolClient({
+  const client = new Client({
     ...options,
     open: async () => ({
       ...pair.client,
@@ -133,7 +150,7 @@ describe('client construction boundaries', () => {
       { maxReconnectDelayMs: 999 },
     ],
   ])('rejects %s', (_label, options) => {
-    expect(() => new ProtocolClient({ open: unusedOpen, ...options })).toThrow(
+    expect(() => new Client({ open: unusedOpen, ...options })).toThrow(
       RangeError,
     )
   })
@@ -141,34 +158,33 @@ describe('client construction boundaries', () => {
   it('enforces extension registry caps', () => {
     const many = Array.from({ length: 64 }, (_, i) => makeExt(`e${i}`))
     expect(
-      () => new ProtocolClient({ extensions: many, open: unusedOpen }),
+      () => new Client({ extensions: many, open: unusedOpen }),
     ).not.toThrow()
     expect(
       () =>
-        new ProtocolClient({
+        new Client({
           extensions: [...many, makeExt('e64')],
           open: unusedOpen,
         }),
     ).toThrow('Too many extensions')
     expect(
-      () =>
-        new ProtocolClient({ extensions: [ext, { ...ext }], open: unusedOpen }),
+      () => new Client({ extensions: [ext, { ...ext }], open: unusedOpen }),
     ).toThrow('Duplicate extension')
     const half = makeExt('big', 200)
     const fill = makeExt('fill', 56)
     expect(
-      () => new ProtocolClient({ extensions: [half, fill], open: unusedOpen }),
+      () => new Client({ extensions: [half, fill], open: unusedOpen }),
     ).not.toThrow()
     expect(
       () =>
-        new ProtocolClient({
+        new Client({
           extensions: [half, fill, makeExt('over', 1)],
           open: unusedOpen,
         }),
     ).toThrow('Too many capabilities')
     expect(
       () =>
-        new ProtocolClient({
+        new Client({
           extensions: [{ ...ext, id: 'BAD' }],
           open: unusedOpen,
         }),
@@ -176,10 +192,10 @@ describe('client construction boundaries', () => {
   })
 
   it('starts idle with empty snapshots and refuses requests', async () => {
-    const client = new ProtocolClient({ open: unusedOpen })
-    expect(client.currentState).toBe('idle')
-    expect(client.capabilities).toEqual({})
-    expect(client.supported).toEqual({ events: [], methods: [] })
+    const client = new Client({ open: unusedOpen })
+    expect(client.state).toBe('idle')
+    expect(client.extensionVersions).toEqual({})
+    expect(client.supportedMembers).toEqual({ events: [], methods: [] })
     await expect(client.request('demo.echo', {})).rejects.toMatchObject({
       code: 'NOT_CONNECTED',
     })
@@ -188,13 +204,34 @@ describe('client construction boundaries', () => {
     })
     client.close()
     client.close()
-    expect(client.currentState).toBe('closed')
+    expect(client.state).toBe('closed')
   })
 })
 
 describe('connection lifecycle', () => {
+  it('releases the subscription when the transport reports an already closed connection', async () => {
+    const send = vi.fn()
+    const unsubscribe = vi.fn()
+    const client = new Client({
+      open: async () => ({
+        bufferedBytes: () => 0,
+        close() {},
+        send,
+        subscribe(listener) {
+          listener.close()
+          return unsubscribe
+        },
+      }),
+    })
+
+    await expect(client.connect()).rejects.toMatchObject({ code: 'CLOSED' })
+    expect(client.state).toBe('closed')
+    expect(unsubscribe).toHaveBeenCalledTimes(1)
+    expect(send).not.toHaveBeenCalled()
+  })
+
   it('dedupes concurrent connect calls and resolves repeated ones', async () => {
-    const server = new ProtocolServer({ allowUnauthenticated: true })
+    const server = new Server({ allowUnauthenticated: true })
     server.registerExtension(ext, baseHandlers)
     const pair = pairTo(server)
     const { client } = spyingClient(pair, { extensions: [ext] })
@@ -202,24 +239,24 @@ describe('connection lifecycle', () => {
     const second = client.connect()
     expect(second).toBe(first)
     await first
-    expect(client.currentState).toBe('ready')
+    expect(client.state).toBe('ready')
     await expect(client.connect()).resolves.toBeUndefined()
     client.close()
     server.close()
   })
 
   it('reopens after an explicit close', async () => {
-    const server = new ProtocolServer({ allowUnauthenticated: true })
+    const server = new Server({ allowUnauthenticated: true })
     server.registerExtension(ext, baseHandlers)
-    const client = new ProtocolClient({
+    const client = new Client({
       extensions: [ext],
       open: async () => pairTo(server).client,
     })
     await client.connect()
     client.close()
-    expect(client.currentState).toBe('closed')
+    expect(client.state).toBe('closed')
     await client.connect()
-    expect(client.currentState).toBe('ready')
+    expect(client.state).toBe('ready')
     expect(await client.request('demo.echo', { again: true })).toEqual({
       again: true,
     })
@@ -229,30 +266,31 @@ describe('connection lifecycle', () => {
 
   it('rejects when the opener settles after close and closes the transport', async () => {
     const opening = deferred<TextTransport>()
-    const client = new ProtocolClient({ open: () => opening.promise })
+    const client = new Client({ open: () => opening.promise })
     const connecting = client.connect()
+    await Promise.resolve()
     client.close()
     const pair = createLoopbackPair()
-    const serverClosed: (TransportClose | undefined)[] = []
+    const serverClosed: (TransportCloseReason | undefined)[] = []
     pair.server.subscribe({
-      close: (reason?: TransportClose) => serverClosed.push(reason),
+      close: (reason?: TransportCloseReason) => serverClosed.push(reason),
       message: () => {},
     })
     opening.resolve(pair.client)
     await expect(connecting).rejects.toMatchObject({ code: 'CLOSED' })
     expect(serverClosed).toHaveLength(1)
-    expect(client.currentState).toBe('closed')
+    expect(client.state).toBe('closed')
   })
 
   it('fails closed when credentials are rejected', async () => {
-    const server = new ProtocolServer({
+    const server = new Server({
       authenticate: async (value) => {
         if (value !== 'good') throw new Error('denied')
         return { id: 'u1' }
       },
     })
     server.registerExtension(ext, baseHandlers)
-    const client = new ProtocolClient({
+    const client = new Client({
       credentials: () => 'bad',
       extensions: [ext],
       open: async () => pairTo(server).client,
@@ -260,12 +298,101 @@ describe('connection lifecycle', () => {
     await expect(client.connect()).rejects.toMatchObject({
       code: 'AUTHENTICATION_FAILED',
     })
-    expect(client.currentState).toBe('closed')
+    expect(client.state).toBe('closed')
     server.close()
   })
 
+  it('reopens immediately while the old opener is still pending', async () => {
+    const opening = deferred<TextTransport>()
+    const oldPair = createLoopbackPair()
+    const lateClose = vi.spyOn(oldPair.client, 'close')
+    const server = new Server({ allowUnauthenticated: true })
+    server.registerExtension(ext, baseHandlers)
+    const open = vi.fn(async () => pairTo(server).client)
+    open.mockImplementationOnce(() => opening.promise)
+    const client = new Client({ extensions: [ext], open })
+    try {
+      const old = client.connect()
+      const rejected = expect(old).rejects.toMatchObject({ code: 'CLOSED' })
+      await Promise.resolve()
+      client.close()
+      const fresh = client.connect()
+      expect(fresh).not.toBe(old)
+      await Promise.all([rejected, fresh])
+      opening.resolve(oldPair.client)
+      await Promise.resolve()
+      expect(lateClose).toHaveBeenCalledTimes(1)
+      expect(client.state).toBe('ready')
+      await expect(client.request('demo.echo', {})).resolves.toEqual({})
+    } finally {
+      client.close()
+      server.close()
+    }
+  })
+
+  it('stops waiting for credentials when the transport closes during setup', async () => {
+    const started = deferred<void>()
+    const credential = deferred<string>()
+    const authenticate = vi.fn<
+      NonNullable<ConstructorParameters<typeof Server>[0]['authenticate']>
+    >(async () => ({ id: 'user' }))
+    const server = new Server({ authenticate })
+    const oldPair = pairTo(server)
+    const credentials = vi
+      .fn<() => Promise<string> | string>(() => 'fresh')
+      .mockImplementationOnce(() => {
+        started.resolve()
+        return credential.promise
+      })
+    const open = vi
+      .fn(async () => pairTo(server).client)
+      .mockResolvedValueOnce(oldPair.client)
+    const client = new Client({ credentials, open })
+    try {
+      const old = client.connect()
+      const rejected = expect(old).rejects.toMatchObject({ code: 'CLOSED' })
+      await started.promise
+      oldPair.disconnect()
+      await rejected
+      await client.connect()
+      credential.resolve('stale')
+      await Promise.resolve()
+      expect(authenticate).toHaveBeenCalledTimes(1)
+      expect(authenticate.mock.calls[0]?.[0]).toBe('fresh')
+    } finally {
+      client.close()
+      server.close()
+    }
+  })
+
+  it('rejects malformed authentication success payloads for explicit and automatic auth', async () => {
+    for (const automatic of [false, true]) {
+      const wire = wireServer({
+        respond: (frame) => ({
+          id: frame.id,
+          ok: true,
+          result: { principal: { id: '' } },
+        }),
+      })
+      const { client } = spyingClient(
+        wire.pair,
+        automatic ? { credentials: () => 'token' } : {},
+      )
+      try {
+        if (!automatic) await client.connect()
+        const result = automatic
+          ? client.connect()
+          : client.authenticate('token')
+        await expect(result).rejects.toMatchObject({ code: 'INVALID_REQUEST' })
+        expect(client.state).toBe(automatic ? 'closed' : 'ready')
+      } finally {
+        client.close()
+      }
+    }
+  })
+
   it.each([
-    ['wrong protocol', { protocol: 1 }, 'PROTOCOL_MISMATCH'],
+    ['wrong protocol', { protocol: 2 }, 'PROTOCOL_MISMATCH'],
     ['missing extensions', { extensions: undefined }, 'PROTOCOL_MISMATCH'],
     ['missing capabilities', { capabilities: undefined }, 'PROTOCOL_MISMATCH'],
     [
@@ -282,12 +409,12 @@ describe('connection lifecycle', () => {
         result: { ...baseResult, ...patch },
       }),
     })
-    const client = new ProtocolClient({
+    const client = new Client({
       extensions: [ext],
       open: async () => wire.pair.client,
     })
     await expect(client.connect()).rejects.toMatchObject({ code })
-    expect(client.currentState).toBe('closed')
+    expect(client.state).toBe('closed')
     expect(wire.closed).toHaveLength(1)
   })
 
@@ -313,12 +440,14 @@ describe('connection lifecycle', () => {
         result: { ...baseResult, ...patch },
       }),
     })
-    const client = new ProtocolClient({
+    const client = new Client({
       extensions: [ext],
       open: async () => wire.pair.client,
     })
-    await expect(client.connect()).rejects.toBeInstanceOf(RangeError)
-    expect(client.currentState).toBe('closed')
+    await expect(client.connect()).rejects.toMatchObject({
+      code: 'INVALID_REQUEST',
+    })
+    expect(client.state).toBe('closed')
     expect(wire.closed).toHaveLength(1)
   })
 
@@ -335,7 +464,7 @@ describe('connection lifecycle', () => {
           methods: ['demo.echo', 'demo.slow'],
         },
         extensions: { demo: 1 },
-        protocol: [2],
+        protocol: [3],
       },
     })
     client.close()
@@ -355,20 +484,59 @@ describe('connection lifecycle', () => {
     })
     const { client } = spyingClient(wire.pair, { extensions: [ext] })
     await client.connect()
-    expect(client.capabilities).toEqual({})
-    expect(client.supported).toEqual({ events: [], methods: [] })
-    const snapshot = client.supported
-    expect(client.supported.events).not.toBe(snapshot.events)
-    expect(client.supported.methods).not.toBe(snapshot.methods)
-    const capabilities = client.capabilities
-    expect(client.capabilities).not.toBe(capabilities)
+    expect(client.extensionVersions).toEqual({})
+    expect(client.supportedMembers).toEqual({ events: [], methods: [] })
+    const snapshot = client.supportedMembers
+    expect(client.supportedMembers.events).not.toBe(snapshot.events)
+    expect(client.supportedMembers.methods).not.toBe(snapshot.methods)
+    const capabilities = client.extensionVersions
+    expect(client.extensionVersions).not.toBe(capabilities)
     client.close()
   })
 })
 
 describe('request boundaries', () => {
+  it('settles only once when send throws after synchronously delivering a response', async () => {
+    const wire = wireServer({
+      handshake: (frame) => ({
+        id: frame.id,
+        ok: true,
+        result: {
+          ...baseResult,
+          limits: { ...baseResult.limits, maxInFlightRequests: 1 },
+        },
+      }),
+      respond: (frame) => ({ id: frame.id, ok: true, result: frame.params }),
+    })
+    const client = new Client({
+      extensions: [ext],
+      open: async () => ({
+        ...wire.pair.client,
+        send(text) {
+          const frame = JSON.parse(text)
+          if (frame.params?.fail) throw new Error('not sent')
+          wire.pair.client.send(text)
+          if (frame.method === 'demo.echo') throw new Error('already delivered')
+        },
+      }),
+    })
+    try {
+      await client.connect()
+      await expect(client.request('demo.echo', { fail: true })).rejects.toThrow(
+        'not sent',
+      )
+      await expect(
+        Promise.all([
+          client.request('demo.echo', { one: true }),
+          client.request('demo.echo', { two: true }),
+        ]),
+      ).resolves.toEqual([{ one: true }, { two: true }])
+    } finally {
+      client.close()
+    }
+  })
   it('rejects unknown methods without touching the transport', async () => {
-    const server = new ProtocolServer({ allowUnauthenticated: true })
+    const server = new Server({ allowUnauthenticated: true })
     server.registerExtension(ext, baseHandlers)
     const pair = pairTo(server)
     const { client, sent } = spyingClient(pair, { extensions: [ext] })
@@ -442,7 +610,7 @@ describe('request boundaries', () => {
   })
 
   it('fails oversized requests under the negotiated and local limits', async () => {
-    const server = new ProtocolServer({
+    const server = new Server({
       allowUnauthenticated: true,
       limits: { maxMessageBytes: 512 },
     })
@@ -455,12 +623,12 @@ describe('request boundaries', () => {
     ).rejects.toMatchObject({ code: 'MESSAGE_TOO_LARGE' })
     await expect(
       first.client.request('demo.echo', { pad: 'x'.repeat(1000) }),
-    ).rejects.toBeInstanceOf(DesktopClientError)
+    ).rejects.toBeInstanceOf(ClientError)
     expect(first.sent).toHaveLength(1)
     first.client.close()
     server.close()
 
-    const localServer = new ProtocolServer({ allowUnauthenticated: true })
+    const localServer = new Server({ allowUnauthenticated: true })
     localServer.registerExtension(ext, baseHandlers)
     const local = pairTo(localServer)
     const second = spyingClient(local, {
@@ -479,7 +647,7 @@ describe('request boundaries', () => {
   it('rejects queued requests when the local window overflows', async () => {
     const started = deferred<void>()
     const held = deferred<object>()
-    const server = new ProtocolServer({
+    const server = new Server({
       allowUnauthenticated: true,
       limits: { maxInFlightRequests: 1 },
     })
@@ -502,7 +670,7 @@ describe('request boundaries', () => {
     const overflow = await client
       .request('demo.echo', { slot: 3 })
       .catch((error: unknown) => error)
-    expect(overflow).toBeInstanceOf(DesktopClientError)
+    expect(overflow).toBeInstanceOf(ClientError)
     expect(overflow).toMatchObject({ code: 'CLIENT_OVERLOADED' })
     held.resolve({})
     await first
@@ -516,7 +684,7 @@ describe('request boundaries', () => {
     const started = deferred<void>()
     const held = deferred<object>()
     let handlerSignal: AbortSignal | undefined
-    const server = new ProtocolServer({ allowUnauthenticated: true })
+    const server = new Server({ allowUnauthenticated: true })
     server.registerExtension(ext, {
       'demo.echo': async (value: unknown) => value,
       'demo.slow': async (_value: unknown, context) => {
@@ -541,7 +709,7 @@ describe('request boundaries', () => {
     expect(handlerSignal?.aborted).toBe(true)
     held.resolve({})
     await vi.advanceTimersByTimeAsync(0)
-    expect(client.currentState).toBe('ready')
+    expect(client.state).toBe('ready')
     await expect(client.request('demo.echo', { after: true })).resolves.toEqual(
       { after: true },
     )
@@ -551,7 +719,7 @@ describe('request boundaries', () => {
   })
 
   it('multiplexes concurrent requests by id', async () => {
-    const server = new ProtocolServer({
+    const server = new Server({
       allowUnauthenticated: true,
       limits: { maxInFlightRequests: 64, maxMethodInFlightRequests: 64 },
     })
@@ -573,7 +741,7 @@ describe('request boundaries', () => {
     const { client } = spyingClient(wire.pair, { extensions: [ext] })
     await client.connect()
     wire.pair.server.send(JSON.stringify({ id: 'ghost', ok: true, result: 1 }))
-    expect(client.currentState).toBe('ready')
+    expect(client.state).toBe('ready')
     client.close()
   })
 
@@ -592,7 +760,7 @@ describe('request boundaries', () => {
 
 describe('event boundaries', () => {
   it('throws for events outside the registered contract', () => {
-    const client = new ProtocolClient({ extensions: [ext], open: unusedOpen })
+    const client = new Client({ extensions: [ext], open: unusedOpen })
     expect(() => client.onEvent('ghost.changed', () => {})).toThrow(
       ProtocolError,
     )
@@ -662,7 +830,7 @@ describe('transport failures', () => {
     const { client } = spyingClient(wire.pair, { extensions: [ext] })
     await client.connect()
     wire.pair.server.send('{oops')
-    expect(client.currentState).toBe('closed')
+    expect(client.state).toBe('closed')
   })
 })
 
@@ -670,7 +838,7 @@ describe('reconnect and send window', () => {
   it('renegotiates the send window after a reconnect', async () => {
     vi.useFakeTimers()
     const helds: Array<ReturnType<typeof deferred<object>>> = []
-    const server = new ProtocolServer({
+    const server = new Server({
       allowUnauthenticated: true,
       limits: { maxInFlightRequests: 4, maxMethodInFlightRequests: 4 },
     })
@@ -683,21 +851,21 @@ describe('reconnect and send window', () => {
       },
     })
     let current: ReturnType<typeof createLoopbackPair> | undefined
-    const client = new ProtocolClient({
+    const client = new Client({
       autoReconnect: true,
       extensions: [ext],
       open: async () => {
         current = createLoopbackPair()
-        server.handleConnection(current.server)
+        server.acceptConnection(current.server)
         return current.client
       },
       reconnectDelayMs: 5,
     })
     await client.connect()
     current?.disconnect()
-    expect(client.currentState).toBe('reconnecting')
+    expect(client.state).toBe('reconnecting')
     await vi.advanceTimersByTimeAsync(5)
-    expect(client.currentState).toBe('ready')
+    expect(client.state).toBe('ready')
     const first = client.request('demo.slow', {})
     const second = client.request('demo.slow', {})
     const third = client.request('demo.slow', {})
@@ -714,17 +882,17 @@ describe('reconnect and send window', () => {
     vi.useFakeTimers()
     vi.setSystemTime(0)
     const opens: number[] = []
-    const server = new ProtocolServer({ allowUnauthenticated: true })
+    const server = new Server({ allowUnauthenticated: true })
     server.registerExtension(ext, baseHandlers)
     let current: ReturnType<typeof createLoopbackPair> | undefined
-    const client = new ProtocolClient({
+    const client = new Client({
       autoReconnect: true,
       extensions: [ext],
       maxReconnectDelayMs: 12,
       open: async () => {
         opens.push(Date.now())
         current = createLoopbackPair()
-        server.handleConnection(current.server)
+        server.acceptConnection(current.server)
         return current.client
       },
       reconnectDelayMs: 5,
@@ -733,14 +901,14 @@ describe('reconnect and send window', () => {
     expect(opens).toEqual([0])
     current?.disconnect()
     await vi.advanceTimersByTimeAsync(4)
-    expect(client.currentState).toBe('reconnecting')
+    expect(client.state).toBe('reconnecting')
     await vi.advanceTimersByTimeAsync(1)
-    expect(client.currentState).toBe('ready')
+    expect(client.state).toBe('ready')
     current?.disconnect()
     await vi.advanceTimersByTimeAsync(4)
-    expect(client.currentState).toBe('reconnecting')
+    expect(client.state).toBe('reconnecting')
     await vi.advanceTimersByTimeAsync(1)
-    expect(client.currentState).toBe('ready')
+    expect(client.state).toBe('ready')
     expect(opens).toEqual([0, 5, 10])
     client.close()
     server.close()
@@ -750,7 +918,7 @@ describe('reconnect and send window', () => {
   it('fails pending requests when the server closes', async () => {
     const started = deferred<void>()
     const held = deferred<object>()
-    const server = new ProtocolServer({ allowUnauthenticated: true })
+    const server = new Server({ allowUnauthenticated: true })
     server.registerExtension(ext, {
       'demo.echo': async (value: unknown) => value,
       'demo.slow': async () => {
@@ -758,7 +926,7 @@ describe('reconnect and send window', () => {
         return held.promise
       },
     })
-    const client = new ProtocolClient({
+    const client = new Client({
       extensions: [ext],
       open: async () => pairTo(server).client,
     })
@@ -768,18 +936,18 @@ describe('reconnect and send window', () => {
     const expectation = expect(pending).rejects.toMatchObject({
       code: 'CLOSED',
     })
-    const instance = expect(pending).rejects.toBeInstanceOf(DesktopClientError)
+    const instance = expect(pending).rejects.toBeInstanceOf(ClientError)
     server.close()
     await expectation
     await instance
-    expect(client.currentState).toBe('closed')
-    expect(client.capabilities).toEqual({})
+    expect(client.state).toBe('closed')
+    expect(client.extensionVersions).toEqual({})
     held.resolve({})
   })
 
   it('keeps the session alive by answering server pings', async () => {
     vi.useFakeTimers()
-    const server = new ProtocolServer({
+    const server = new Server({
       allowUnauthenticated: true,
       heartbeat: { intervalMs: 10, timeoutMs: 20 },
     })
@@ -788,7 +956,7 @@ describe('reconnect and send window', () => {
     const { client } = spyingClient(pair, { extensions: [ext] })
     await client.connect()
     await vi.advanceTimersByTimeAsync(400)
-    expect(client.currentState).toBe('ready')
+    expect(client.state).toBe('ready')
     expect(server.connectionCount).toBe(1)
     client.close()
     server.close()

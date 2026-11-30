@@ -1,6 +1,7 @@
-import type { createDiagnosticLog } from '../../infrastructure/diagnostics/log'
-import type { manageConnection } from '../../services/connection'
-import type { createPairingApproval } from '../../services/pairing-approval'
+import type { createDiagnosticLog } from '@/main/infrastructure/diagnostics/log'
+import type { manageConnection } from '@/main/services/connection'
+import type { createPairingApproval } from '@/main/services/pairing-approval'
+
 import type { createDesktopWindow } from '../desktop-window'
 import type { DesktopIpcScope } from '../ipc-manager'
 

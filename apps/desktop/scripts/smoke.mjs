@@ -1,4 +1,4 @@
-import { createPrintClient } from '@printstack/bridge'
+import { createPrintClient, PRINT_CLIENT_PATH } from '@printstack/bridge'
 import { execFile } from 'node:child_process'
 import {
   lstat,
@@ -2483,7 +2483,7 @@ try {
   const connectionsCard = window.getByRole('region', {
     name: '已授权在线连接',
   })
-  const serviceUrl = `ws://127.0.0.1:${port}/v2`
+  const serviceUrl = `ws://127.0.0.1:${port}${PRINT_CLIENT_PATH}`
   await addressCard.getByText(serviceUrl, { exact: true }).waitFor()
   await connectionsCard.getByText('0', { exact: true }).waitFor()
   const alignedCards = await addressCard.evaluate((card) => {
@@ -2585,7 +2585,7 @@ try {
   )
   const info = await window.evaluate(() => window.desktop.serverInfo())
   const printers = await window.evaluate(() => window.desktop.listPrinters())
-  if (info.url !== `ws://127.0.0.1:${port}/v2`) {
+  if (info.url !== serviceUrl) {
     throw new Error(`Unexpected service address: ${info.url}`)
   }
   globalThis.WebSocket = class BrowserSocket extends WebSocket {

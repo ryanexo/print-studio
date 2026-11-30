@@ -20,6 +20,12 @@ import { createHash } from 'node:crypto'
 import { dirname, join } from 'node:path'
 
 import type {
+  AttemptChange,
+  JobEventInput,
+  JobRecord,
+  JobStore,
+} from '@/main/core/job-model'
+import type {
   DesktopJobAttempt,
   DesktopJobEvent,
   DesktopJobStatistics,
@@ -27,15 +33,10 @@ import type {
   JobStatisticsGroup,
 } from '@/shared/contracts'
 
-import type {
-  AttemptChange,
-  JobEventInput,
-  JobRecord,
-  JobStore,
-} from '../../core/job-model'
+import { isTerminalJobStatus } from '@/main/core/job-model'
+
 import type { JobDatabase, SnapshotKind } from './job-database'
 
-import { isTerminalJobStatus } from '../../core/job-model'
 import { artifactPaths, createArtifactStore } from './artifact-store'
 import { storageNames } from './data-layout'
 import {

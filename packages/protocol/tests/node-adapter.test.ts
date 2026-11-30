@@ -1,23 +1,26 @@
 import type { AddressInfo } from 'node:net'
 
 import { once } from 'node:events'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import WebSocket from 'ws'
 
-import { isOriginAllowed } from '../src/adapters/node/origin.ts'
-import { createConnectionServer } from '../src/adapters/node/server.ts'
-import { ProtocolServer } from '../src/server/service.ts'
+import { isOriginAllowed } from '../src/adapters/node/origin'
+import { createWebSocketServer } from '../src/adapters/node/websocket-server'
+import { Server } from '../src/server/server'
 
-async function start(maxMessageBytes = 512) {
-  const service = new ProtocolServer({
+async function start(maxMessageBytes = 512, maxSendBufferBytes?: number) {
+  const service = new Server({
     allowUnauthenticated: true,
-    limits: { maxMessageBytes },
+    limits: {
+      maxMessageBytes,
+      ...(maxSendBufferBytes === undefined ? {} : { maxSendBufferBytes }),
+    },
   })
-  const server = createConnectionServer(service, {
+  const server = createWebSocketServer(service, {
     allowedOrigins: ['https://trusted.example'],
   })
-  if (!server.http.listening) await once(server.http, 'listening')
-  const address = server.http.address() as AddressInfo
+  if (!server.httpServer.listening) await once(server.httpServer, 'listening')
+  const address = server.httpServer.address() as AddressInfo
   return { server, service, url: `ws://127.0.0.1:${address.port}/print` }
 }
 
@@ -68,7 +71,7 @@ describe('Node WebSocket boundary', () => {
       JSON.stringify({
         id: '1',
         method: 'handshake',
-        params: { extensions: {}, protocol: [2] },
+        params: { extensions: {}, protocol: [3] },
       }),
     )
     const [response] = await responses
@@ -80,5 +83,29 @@ describe('Node WebSocket boundary', () => {
     expect(code).toBe(1009)
     await env.server.close()
     env.service.close()
+  })
+
+  it('applies the runtime budget using the socket backlog', async () => {
+    const env = await start(512, 128)
+    const socket = new WebSocket(env.url, { origin: 'https://trusted.example' })
+    try {
+      await once(socket, 'open')
+      const buffered = vi
+        .spyOn(WebSocket.prototype, 'bufferedAmount', 'get')
+        .mockReturnValue(128)
+      try {
+        const closed = once(socket, 'close')
+        socket.send(JSON.stringify({ ctl: 'ping' }))
+        const [code, reason] = await closed
+        expect(code).toBe(1008)
+        expect(reason.toString()).toBe('send buffer limit')
+      } finally {
+        buffered.mockRestore()
+      }
+    } finally {
+      socket.terminate()
+      await env.server.close()
+      env.service.close()
+    }
   })
 })

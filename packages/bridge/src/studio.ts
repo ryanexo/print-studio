@@ -1,8 +1,8 @@
 import type { PluginDefinition } from '@printstack/print-studio'
 import type { PrintTarget } from '@printstack/print-studio/printer'
 
-import type { PrintClient } from './client/index.js'
-import type { PrintJob, SubmitOptions } from './contracts.js'
+import type { PrintClient } from './client/index'
+import type { PrintJob, SubmitOptions } from './contracts'
 
 /** 桌面打印目标接受 SDK 提交选项，模板在桌面端渲染。 */
 export type DesktopPrintOptions = SubmitOptions & { render?: 'desktop' }

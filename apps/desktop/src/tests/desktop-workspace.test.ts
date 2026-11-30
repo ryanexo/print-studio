@@ -71,7 +71,7 @@ const server: ServerInfo = {
   connections: 1,
   pairing: null,
   trusts: [],
-  url: 'ws://127.0.0.1:17890/v2',
+  url: 'ws://127.0.0.1:17890/v3',
 }
 
 const queuedJob: PrintJob = {

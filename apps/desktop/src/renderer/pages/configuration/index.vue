@@ -2,10 +2,10 @@
 import { reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
+import type { useDesktopWorkspace } from '@/renderer/composables/use-desktop-workspace'
+
 import { ClientCard, ClientHeading } from '@/renderer/components'
 import { trans } from '@/renderer/locales/runtime'
-
-import type { useDesktopWorkspace } from '../../composables/use-desktop-workspace'
 
 import ConnectionSettings from './connection-settings.vue'
 import DataSettings from './data-settings.vue'

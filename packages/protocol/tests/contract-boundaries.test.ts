@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest'
 
-import type { ExtensionContract } from '../src/protocol/contract.ts'
+import type { ExtensionContract } from '../src/protocol/contract'
 
+import { createPrintContract, printSubmitContract } from '../src/print/contract'
 import {
-  createPrintContract,
-  printSubmitContract,
-} from '../src/print/contract.ts'
-import { unknownValue, validateExtension } from '../src/protocol/contract.ts'
+  identityDecoder,
+  jsonPayload,
+  validateExtensionContract,
+} from '../src/protocol/contract'
 import {
   base64ByteLength,
   integer,
@@ -18,24 +19,25 @@ import {
   record,
   stringOf,
   validateParam,
-} from '../src/protocol/decode.ts'
-import { ProtocolError } from '../src/protocol/errors.ts'
+} from '../src/protocol/decode'
+import { ProtocolError } from '../src/protocol/errors'
 import {
-  decodeWireLimits,
-  DEFAULT_SERVICE_LIMITS,
-} from '../src/protocol/limits.ts'
+  decodeHandshakeLimits,
+  DEFAULT_SERVER_LIMITS,
+} from '../src/protocol/limits'
 import {
   PROTOCOL_VERSION,
   SUPPORTED_PROTOCOL_VERSIONS,
-} from '../src/protocol/version.ts'
+} from '../src/protocol/version'
 
 const methodDef = () =>
   ({
     access: 'negotiated',
-    params: unknownValue,
-    result: unknownValue,
+    params: jsonPayload(identityDecoder),
+    result: jsonPayload(identityDecoder),
   }) as const
-const eventDef = () => ({ access: 'negotiated', params: unknownValue }) as const
+const eventDef = () =>
+  ({ access: 'negotiated', params: jsonPayload(identityDecoder) }) as const
 
 const makeExt = (
   id: string,
@@ -58,10 +60,15 @@ const asContract = (value: unknown): ExtensionContract =>
 describe('extension contract validation', () => {
   it('accepts valid contracts at boundary sizes', () => {
     expect(() =>
-      validateExtension({ events: {}, id: 'a', methods: {}, version: 1 }),
+      validateExtensionContract({
+        events: {},
+        id: 'a',
+        methods: {},
+        version: 1,
+      }),
     ).not.toThrow()
     expect(() =>
-      validateExtension({
+      validateExtensionContract({
         events: {},
         id: 'a'.repeat(64),
         methods: {},
@@ -69,15 +76,19 @@ describe('extension contract validation', () => {
       }),
     ).not.toThrow()
     expect(() =>
-      validateExtension({
+      validateExtensionContract({
         events: {},
         id: 'demo',
         methods: {},
         version: 9007199254740991,
       }),
     ).not.toThrow()
-    expect(() => validateExtension(makeExt('demo', 256, 0))).not.toThrow()
-    expect(() => validateExtension(makeExt('demo', 0, 256))).not.toThrow()
+    expect(() =>
+      validateExtensionContract(makeExt('demo', 256, 0)),
+    ).not.toThrow()
+    expect(() =>
+      validateExtensionContract(makeExt('demo', 0, 256)),
+    ).not.toThrow()
   })
 
   it.each([
@@ -90,7 +101,7 @@ describe('extension contract validation', () => {
     ['reserved session namespace', 'session'],
   ])('rejects %s', (_label, id) => {
     expect(() =>
-      validateExtension({
+      validateExtensionContract({
         events: {},
         id: id as string,
         methods: {},
@@ -103,34 +114,39 @@ describe('extension contract validation', () => {
     'rejects version %j',
     (version) => {
       expect(() =>
-        validateExtension({ events: {}, id: 'demo', methods: {}, version }),
+        validateExtensionContract({
+          events: {},
+          id: 'demo',
+          methods: {},
+          version,
+        }),
       ).toThrow(RangeError)
     },
   )
 
   it('rejects malformed member collections', () => {
     expect(() =>
-      validateExtension(
+      validateExtensionContract(
         asContract({ events: null, id: 'demo', methods: {}, version: 1 }),
       ),
     ).toThrow(RangeError)
     expect(() =>
-      validateExtension(
+      validateExtensionContract(
         asContract({ events: [], id: 'demo', methods: {}, version: 1 }),
       ),
     ).toThrow(RangeError)
     expect(() =>
-      validateExtension(
+      validateExtensionContract(
         asContract({ events: {}, id: 'demo', methods: null, version: 1 }),
       ),
     ).toThrow(RangeError)
   })
 
   it('rejects member counts over 256', () => {
-    expect(() => validateExtension(makeExt('demo', 257, 0))).toThrow(
+    expect(() => validateExtensionContract(makeExt('demo', 257, 0))).toThrow(
       'Extension is too large',
     )
-    expect(() => validateExtension(makeExt('demo', 0, 257))).toThrow(
+    expect(() => validateExtensionContract(makeExt('demo', 0, 257))).toThrow(
       'Extension is too large',
     )
   })
@@ -143,7 +159,7 @@ describe('extension contract validation', () => {
     ['name over 128 characters', `demo.${'a'.repeat(124)}`],
   ])('rejects method names with %s', (_label, name) => {
     expect(() =>
-      validateExtension({
+      validateExtensionContract({
         events: {},
         id: 'demo',
         methods: { [name as string]: methodDef() },
@@ -154,7 +170,7 @@ describe('extension contract validation', () => {
 
   it('accepts method names at the length boundary', () => {
     expect(() =>
-      validateExtension({
+      validateExtensionContract({
         events: {},
         id: 'demo',
         methods: { [`demo.${'a'.repeat(123)}`]: methodDef() },
@@ -170,8 +186,8 @@ describe('extension contract validation', () => {
       {
         'demo.echo': {
           access: 'guest',
-          params: unknownValue,
-          result: unknownValue,
+          params: jsonPayload(identityDecoder),
+          result: jsonPayload(identityDecoder),
         },
       },
     ],
@@ -181,7 +197,7 @@ describe('extension contract validation', () => {
         'demo.echo': {
           access: 'negotiated',
           params: 'x',
-          result: unknownValue,
+          result: jsonPayload(identityDecoder),
         },
       },
     ],
@@ -190,14 +206,14 @@ describe('extension contract validation', () => {
       {
         'demo.echo': {
           access: 'negotiated',
-          params: unknownValue,
+          params: jsonPayload(identityDecoder),
           result: undefined,
         },
       },
     ],
   ])('rejects method contracts with %s', (_label, methods) => {
     expect(() =>
-      validateExtension(
+      validateExtensionContract(
         asContract({ events: {}, id: 'demo', methods, version: 1 }),
       ),
     ).toThrow(RangeError)
@@ -206,7 +222,12 @@ describe('extension contract validation', () => {
   it.each([
     [
       'unknown access level',
-      { 'demo.changed': { access: 'guest', params: unknownValue } },
+      {
+        'demo.changed': {
+          access: 'guest',
+          params: jsonPayload(identityDecoder),
+        },
+      },
     ],
     [
       'non-function params decoder',
@@ -215,7 +236,7 @@ describe('extension contract validation', () => {
     ['missing params decoder', { 'demo.changed': { access: 'negotiated' } }],
   ])('rejects event contracts with %s', (_label, events) => {
     expect(() =>
-      validateExtension(
+      validateExtensionContract(
         asContract({ events, id: 'demo', methods: {}, version: 1 }),
       ),
     ).toThrow(RangeError)
@@ -223,7 +244,7 @@ describe('extension contract validation', () => {
 
   it('rejects event names outside the namespace or over the limit', () => {
     expect(() =>
-      validateExtension({
+      validateExtensionContract({
         events: { 'other.changed': eventDef() },
         id: 'demo',
         methods: {},
@@ -231,7 +252,7 @@ describe('extension contract validation', () => {
       }),
     ).toThrow(RangeError)
     expect(() =>
-      validateExtension({
+      validateExtensionContract({
         events: { [`demo.${'a'.repeat(124)}`]: eventDef() },
         id: 'demo',
         methods: {},
@@ -341,13 +362,13 @@ describe('decode primitives', () => {
 describe('wire limits', () => {
   it('decodes boundary values', () => {
     expect(
-      decodeWireLimits({
+      decodeHandshakeLimits({
         maxInFlightRequests: 65536,
         maxMessageBytes: 2147483647,
       }),
     ).toEqual({ maxInFlightRequests: 65536, maxMessageBytes: 2147483647 })
     expect(
-      decodeWireLimits({ maxInFlightRequests: 1, maxMessageBytes: 1 }),
+      decodeHandshakeLimits({ maxInFlightRequests: 1, maxMessageBytes: 1 }),
     ).toEqual({
       maxInFlightRequests: 1,
       maxMessageBytes: 1,
@@ -372,12 +393,12 @@ describe('wire limits', () => {
       { maxInFlightRequests: 1.5, maxMessageBytes: 1024 },
     ],
   ])('rejects %s', (_label, value) => {
-    expect(() => decodeWireLimits(value)).toThrow(RangeError)
+    expect(() => decodeHandshakeLimits(value)).toThrow(RangeError)
   })
 
   it('freezes the default service limits', () => {
-    expect(Object.isFrozen(DEFAULT_SERVICE_LIMITS)).toBe(true)
-    expect(DEFAULT_SERVICE_LIMITS).toEqual({
+    expect(Object.isFrozen(DEFAULT_SERVER_LIMITS)).toBe(true)
+    expect(DEFAULT_SERVER_LIMITS).toEqual({
       maxConnections: 100,
       maxGlobalInFlightRequests: 256,
       maxInFlightRequests: 32,
@@ -390,23 +411,24 @@ describe('wire limits', () => {
 
 describe('protocol version constants', () => {
   it('pins the wire version', () => {
-    expect(PROTOCOL_VERSION).toBe(2)
-    expect(SUPPORTED_PROTOCOL_VERSIONS).toEqual([2])
+    expect(PROTOCOL_VERSION).toBe(3)
+    expect(SUPPORTED_PROTOCOL_VERSIONS).toEqual([3])
     expect(Object.isFrozen(SUPPORTED_PROTOCOL_VERSIONS)).toBe(true)
   })
 })
 
 describe('print contract', () => {
-  const submitParams = printSubmitContract.methods['print.jobs.submit'].params
+  const submitParams =
+    printSubmitContract.methods['print.jobs.submit'].params.decode
 
   it('passes its own contract validation and composes capability sets', () => {
-    expect(() => validateExtension(printSubmitContract)).not.toThrow()
+    expect(() => validateExtensionContract(printSubmitContract)).not.toThrow()
     const full = createPrintContract({
       events: true,
       jobs: true,
       printers: true,
     })
-    expect(() => validateExtension(full)).not.toThrow()
+    expect(() => validateExtensionContract(full)).not.toThrow()
     expect(Object.keys(full.methods).sort()).toEqual([
       'print.jobs.cancel',
       'print.jobs.get',
@@ -488,13 +510,13 @@ describe('print contract', () => {
       jobs: true,
       printers: true,
     })
-    const requiredId = full.methods['print.jobs.get'].params
+    const requiredId = full.methods['print.jobs.get'].params.decode
     expect(() => requiredId({ id: '' })).toThrow(RangeError)
     expect(() => requiredId({ id: 'j'.repeat(129) })).toThrow(RangeError)
     expect(() => requiredId({ id: 5 })).toThrow(RangeError)
     expect(requiredId({ id: 'j'.repeat(128) })).toEqual({ id: 'j'.repeat(128) })
 
-    const jobResult = full.methods['print.jobs.get'].result
+    const jobResult = full.methods['print.jobs.get'].result.decode
     expect(() => jobResult({ job: {} })).toThrow(RangeError)
     expect(() => jobResult({})).toThrow(RangeError)
     expect(jobResult({ extra: true, job: { id: 'j1' } })).toEqual({
@@ -502,12 +524,12 @@ describe('print contract', () => {
       job: { id: 'j1' },
     })
 
-    const printersResult = full.methods['print.printers.list'].result
+    const printersResult = full.methods['print.printers.list'].result.decode
     expect(() => printersResult({ printers: 'none' })).toThrow(RangeError)
     expect(() => printersResult({ printers: [{}] })).toThrow(RangeError)
     expect(printersResult({ printers: [] })).toEqual({ printers: [] })
 
-    const changed = full.events['print.jobs.changed'].params
+    const changed = full.events['print.jobs.changed'].params.decode
     expect(() => changed({ jobId: '' })).toThrow(RangeError)
     expect(() => changed({ jobId: 'j'.repeat(129) })).toThrow(RangeError)
     expect(changed({ jobId: 'j1' })).toEqual({ jobId: 'j1' })
