@@ -60,6 +60,7 @@ function selectPage(value: number | string): void {
     >
       <button-group
         class="@xl:justify-self-start"
+        size="small"
         :actions="previousActions"
         :disabled="disabled"
       />
@@ -72,6 +73,7 @@ function selectPage(value: number | string): void {
             'aria-label': trans('client.printPreview.pageInput'),
             'aria-describedby': `${id}-total`,
           }"
+          size="small"
           theme="normal"
           class="w-20"
           :value="page"
@@ -94,6 +96,7 @@ function selectPage(value: number | string): void {
       </div>
       <button-group
         class="@xl:justify-self-end"
+        size="small"
         :actions="nextActions"
         :disabled="disabled"
       />

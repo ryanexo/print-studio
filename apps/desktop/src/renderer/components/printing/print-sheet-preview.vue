@@ -113,14 +113,6 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="grid min-w-0 gap-2" :aria-busy="!ready && !failed">
-    <print-preview-pagination
-      v-if="total > 0 && !failed"
-      :disabled="disabled"
-      :page="page"
-      :pages="total"
-      variant="outline"
-      @update:page="page = $event"
-    />
     <section
       class="grid min-h-[min(20rem,40dvh)] place-items-center border border-edge bg-panel-2 p-3"
     >
@@ -142,5 +134,13 @@ onBeforeUnmount(() => {
         :class="{ grayscale }"
       ></canvas>
     </section>
+    <print-preview-pagination
+      v-if="total > 0 && !failed"
+      :disabled="disabled"
+      :page="page"
+      :pages="total"
+      variant="outline"
+      @update:page="page = $event"
+    />
   </div>
 </template>

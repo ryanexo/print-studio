@@ -23,7 +23,7 @@
 | 局部详情、菜单、持续异常、事件序列 | 按场景选择 TDesign `Drawer`、`Popup` / `Dropdown`、`Alert`、`Timeline`；仍需核验实际焦点、定位和滚动行为。 |
 | 模态确认、提示或输入 | 使用工作区 `useInteraction().dialog` 与 [ClientDialog](../src/renderer/dialogs/client-dialog.vue)；TDesign 弹层随视口自适应，正文可滚动，不可拖动。 |
 
-已公开导出的封装从 [UI 入口](../src/renderer/components/index.ts) 导入；未导出的布局、标题栏、图标和对话框使用各自现有入口。表单、表格、分页、标签页、分段控件和菜单以各组件的默认密度为基线，不要求都传入字面值 `default`，不覆盖公共封装内部选定的尺寸。调整密度用共享 Token 或公共变体，不在单页用 CSS 缩放控件。
+已公开导出的封装从 [UI 入口](../src/renderer/components/index.ts) 导入；未导出的布局、标题栏、图标和对话框使用各自现有入口。表单、表格、分页、标签页、分段控件和菜单以各组件的默认密度为基线，不要求都传入字面值 `default`，不覆盖公共封装内部选定的尺寸。调整密度用共享 Token 或公共变体，不在单页用 CSS 缩放控件。HTML 与 PDF 的预览翻页统一使用 `PrintPreviewPagination`，分页放在预览内容下方，使用封装内置的 `small` 尺寸按钮；可编辑模式的页码输入也使用 `small`，不改变表格分页的密度。
 
 ## 3. 视觉、信息与布局
 

@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { _electron as electron } from 'playwright'
 
 import { localLogDate } from '../src/shared/diagnostics.ts'
+import { cancelPrintPreview } from './electron-test-preview.mjs'
 import { waitForClientWindow } from './electron-test-window.mjs'
 import { prepareSmokeProfile, selectSmokePort } from './smoke-profile.mjs'
 
@@ -299,8 +300,8 @@ async function prepareDemoJobs(app, window) {
   return { id, preview }
 }
 
-/** 填写快速打印向导并截图，不提交向导。 */
-async function captureQuickPrint(window, screenshot) {
+/** 打开快速打印向导并填入截图所需的示例模板和数据。 */
+async function prepareQuickPrint(window) {
   const recent = window.getByRole('region', { name: '最近任务' })
   await recent.getByRole('button', { exact: true, name: '快速打印' }).click()
   const wizard = window.getByRole('dialog', { name: '快速打印' })
@@ -322,7 +323,19 @@ async function captureQuickPrint(window, screenshot) {
   await wizard
     .getByRole('textbox', { name: '输入数据（JSON）' })
     .fill(JSON.stringify(DEMO_DATA, null, 2))
-  await screenshot(window, 'quick-print')
+  return wizard
+}
+
+/** 截取快速打印的模板预览并取消，不提交打印任务。 */
+async function captureTemplatePreview(app, wizard, screenshot) {
+  await wizard.getByRole('button', { exact: true, name: '下一步' }).click()
+  const preview = await waitForClientWindow(app, 'print-preview.html')
+  await preview
+    .frameLocator('iframe[srcdoc]')
+    .getByText(DEMO_DATA.orderNo, { exact: false })
+    .waitFor()
+  await screenshot(preview, 'print-preview')
+  await cancelPrintPreview(preview)
   await wizard.getByRole('button', { exact: true, name: '取消' }).click()
   await wizard.waitFor({ state: 'hidden' })
 }
@@ -370,17 +383,8 @@ async function prepareCaptureProfile(data) {
   )
 }
 
-/** 关闭预览验证任务取消，而非通过强制关窗掩盖交互故障。 */
-async function cancelDemoPreview(window, { id, preview }) {
-  await Promise.all([
-    preview.waitForEvent('close'),
-    preview.getByRole('button', { exact: true, name: '取消' }).click(),
-  ])
-  await waitForJobStatus(window, id, 'canceled')
-}
-
 /** 在独立用户数据目录运行截图流程，结束后清理窗口和资料。 */
-async function captureDesktopDocs() {
+async function captureDesktopDocs(previewOnly) {
   const outputDir = join(import.meta.dirname, '../../../docs/public/images')
   const data = await mkdtemp(join(tmpdir(), 'print-studio-docs-'))
   const screenshot = (page, name) =>
@@ -398,13 +402,22 @@ async function captureDesktopDocs() {
     window.on('dialog', (dialog) => void dialog.dismiss())
 
     await window.getByRole('region', { name: '最近任务' }).waitFor()
-    await screenshot(window, 'overview')
-    await captureQuickPrint(window, screenshot)
+    if (!previewOnly) {
+      await screenshot(window, 'overview')
+    }
+    const wizard = await prepareQuickPrint(window)
+    if (!previewOnly) {
+      await screenshot(window, 'quick-print')
+    }
+    await captureTemplatePreview(app, wizard, screenshot)
+    if (previewOnly) {
+      return
+    }
     const demo = await prepareDemoJobs(app, window)
-    await screenshot(demo.preview, 'print-preview')
     await navigate(window, '打印任务', '进行中任务')
     await screenshot(window, 'jobs-queue')
-    await cancelDemoPreview(window, demo)
+    await cancelPrintPreview(demo.preview)
+    await waitForJobStatus(window, demo.id, 'canceled')
     await captureWorkspacePages(window, screenshot)
   } finally {
     try {
@@ -425,4 +438,4 @@ async function captureDesktopDocs() {
   }
 }
 
-await captureDesktopDocs()
+await captureDesktopDocs(process.argv.includes('--preview-only'))
