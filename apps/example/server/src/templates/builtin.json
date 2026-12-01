@@ -1,0 +1,3462 @@
+[
+  {
+    "id": "contract",
+    "name": "生产合同",
+    "description": "包含订单信息、跨页产品明细及签章页的生产委托合同。",
+    "document": {
+      "dataSources": [
+        {
+          "key": "order",
+          "label": "生产订单",
+          "type": "object",
+          "sampleData": {
+            "orderNo": "MO-001",
+            "customer": "示例客户",
+            "workshop": "一车间",
+            "details": [
+              {
+                "productName": "产品",
+                "sku": "P-001",
+                "specification": "标准",
+                "barcode": "6900000001001",
+                "plannedQuantity": 100,
+                "qualifiedQuantity": 98,
+                "unit": "件",
+                "unitPrice": 20,
+                "dueDate": "2026-12-20",
+                "productionLine": "1 号线",
+                "batchNo": "B001"
+              }
+            ],
+            "plannedStartDate": "2026-12-01",
+            "plannedEndDate": "2026-12-20"
+          },
+          "schema": [
+            {
+              "name": "orderNo",
+              "label": "orderNo",
+              "type": "string"
+            },
+            {
+              "name": "customer",
+              "label": "customer",
+              "type": "string"
+            },
+            {
+              "name": "workshop",
+              "label": "workshop",
+              "type": "string"
+            },
+            {
+              "name": "details",
+              "label": "明细",
+              "type": "array",
+              "children": [
+                {
+                  "name": "productName",
+                  "label": "productName",
+                  "type": "string"
+                },
+                {
+                  "name": "sku",
+                  "label": "sku",
+                  "type": "string"
+                },
+                {
+                  "name": "specification",
+                  "label": "specification",
+                  "type": "string"
+                },
+                {
+                  "name": "barcode",
+                  "label": "barcode",
+                  "type": "string"
+                },
+                {
+                  "name": "plannedQuantity",
+                  "label": "plannedQuantity",
+                  "type": "number"
+                },
+                {
+                  "name": "qualifiedQuantity",
+                  "label": "qualifiedQuantity",
+                  "type": "number"
+                },
+                {
+                  "name": "unit",
+                  "label": "unit",
+                  "type": "string"
+                },
+                {
+                  "name": "unitPrice",
+                  "label": "unitPrice",
+                  "type": "number"
+                },
+                {
+                  "name": "dueDate",
+                  "label": "dueDate",
+                  "type": "string"
+                },
+                {
+                  "name": "productionLine",
+                  "label": "productionLine",
+                  "type": "string"
+                },
+                {
+                  "name": "batchNo",
+                  "label": "batchNo",
+                  "type": "string"
+                }
+              ]
+            },
+            {
+              "name": "plannedStartDate",
+              "label": "计划开始日期",
+              "type": "date"
+            },
+            {
+              "name": "plannedEndDate",
+              "label": "计划结束日期",
+              "type": "date"
+            }
+          ]
+        },
+        {
+          "key": "items",
+          "label": "订单明细",
+          "type": "array",
+          "sampleData": [
+            {
+              "productName": "产品",
+              "sku": "P-001",
+              "specification": "标准",
+              "barcode": "6900000001001",
+              "plannedQuantity": 100,
+              "qualifiedQuantity": 98,
+              "unit": "件",
+              "unitPrice": 20,
+              "dueDate": "2026-12-20",
+              "productionLine": "1 号线",
+              "batchNo": "B001"
+            }
+          ],
+          "schema": [
+            {
+              "name": "productName",
+              "label": "productName",
+              "type": "string"
+            },
+            {
+              "name": "sku",
+              "label": "sku",
+              "type": "string"
+            },
+            {
+              "name": "specification",
+              "label": "specification",
+              "type": "string"
+            },
+            {
+              "name": "barcode",
+              "label": "barcode",
+              "type": "string"
+            },
+            {
+              "name": "plannedQuantity",
+              "label": "plannedQuantity",
+              "type": "number"
+            },
+            {
+              "name": "qualifiedQuantity",
+              "label": "qualifiedQuantity",
+              "type": "number"
+            },
+            {
+              "name": "unit",
+              "label": "unit",
+              "type": "string"
+            },
+            {
+              "name": "unitPrice",
+              "label": "unitPrice",
+              "type": "number"
+            },
+            {
+              "name": "dueDate",
+              "label": "dueDate",
+              "type": "string"
+            },
+            {
+              "name": "productionLine",
+              "label": "productionLine",
+              "type": "string"
+            },
+            {
+              "name": "batchNo",
+              "label": "batchNo",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "name": "生产委托合同",
+      "pages": [
+        {
+          "background": "#ffffff",
+          "elements": [
+            {
+              "height": 27,
+              "id": "el-b630adea-da20-4a3b-a521-8c98ca8c10d5",
+              "locked": false,
+              "name": "订单信息背景",
+              "opacity": 1,
+              "props": {
+                "dash": "solid",
+                "fill": "#f3f8fb",
+                "radius": 1,
+                "stroke": "#d8e8f2",
+                "strokeWidth": 0.3
+              },
+              "rotation": 0,
+              "type": "rect",
+              "visible": true,
+              "width": 186,
+              "x": 12,
+              "y": 30
+            },
+            {
+              "height": 7,
+              "id": "el-e75a3df5-1aa7-43b5-9ae3-1379f7f69a3c",
+              "locked": false,
+              "name": "订单编号",
+              "opacity": 1,
+              "props": {
+                "autoHeight": false,
+                "background": "transparent",
+                "color": "#174c6c",
+                "fontFamily": "Microsoft YaHei",
+                "fontSize": 9,
+                "fontStyle": "normal",
+                "fontWeight": "700",
+                "letterSpacing": 0,
+                "lineHeight": 1.4,
+                "padding": 0,
+                "text": "订单编号  {{ order.orderNo }}",
+                "textAlign": "left",
+                "textDecoration": "none",
+                "verticalAlign": "middle"
+              },
+              "rotation": 0,
+              "type": "text",
+              "visible": true,
+              "width": 88,
+              "x": 16,
+              "y": 32
+            },
+            {
+              "height": 7,
+              "id": "el-8991f56f-98a8-48b5-be9c-532ec0f58ee0",
+              "locked": false,
+              "name": "客户名称",
+              "opacity": 1,
+              "props": {
+                "autoHeight": false,
+                "background": "transparent",
+                "color": "#25364a",
+                "fontFamily": "Microsoft YaHei",
+                "fontSize": 9,
+                "fontStyle": "normal",
+                "fontWeight": "400",
+                "letterSpacing": 0,
+                "lineHeight": 1.4,
+                "padding": 0,
+                "text": "客户（甲方）  {{ order.customer }}",
+                "textAlign": "left",
+                "textDecoration": "none",
+                "verticalAlign": "middle"
+              },
+              "rotation": 0,
+              "type": "text",
+              "visible": true,
+              "width": 86,
+              "x": 108,
+              "y": 32
+            },
+            {
+              "height": 7,
+              "id": "el-5cbe2156-8fac-45ca-be03-9c102f5f2e5c",
+              "locked": false,
+              "name": "生产车间",
+              "opacity": 1,
+              "props": {
+                "autoHeight": false,
+                "background": "transparent",
+                "color": "#25364a",
+                "fontFamily": "Microsoft YaHei",
+                "fontSize": 9,
+                "fontStyle": "normal",
+                "fontWeight": "400",
+                "letterSpacing": 0,
+                "lineHeight": 1.4,
+                "padding": 0,
+                "text": "承接车间  {{ order.workshop }}",
+                "textAlign": "left",
+                "textDecoration": "none",
+                "verticalAlign": "middle"
+              },
+              "rotation": 0,
+              "type": "text",
+              "visible": true,
+              "width": 88,
+              "x": 16,
+              "y": 40
+            },
+            {
+              "height": 7,
+              "id": "el-bc461fc0-ee85-4448-886c-69f1df260bee",
+              "locked": false,
+              "name": "计划期间",
+              "opacity": 1,
+              "props": {
+                "autoHeight": false,
+                "background": "transparent",
+                "color": "#25364a",
+                "fontFamily": "Microsoft YaHei",
+                "fontSize": 9,
+                "fontStyle": "normal",
+                "fontWeight": "400",
+                "letterSpacing": 0,
+                "lineHeight": 1.4,
+                "padding": 0,
+                "text": "计划期间  {{ order.plannedStartDate }}  至  {{ order.plannedEndDate }}",
+                "textAlign": "left",
+                "textDecoration": "none",
+                "verticalAlign": "middle"
+              },
+              "rotation": 0,
+              "type": "text",
+              "visible": true,
+              "width": 86,
+              "x": 108,
+              "y": 40
+            },
+            {
+              "height": 6,
+              "id": "el-08dfa420-c2d2-4753-93c3-ab09df828678",
+              "locked": false,
+              "name": "合同说明",
+              "opacity": 1,
+              "props": {
+                "autoHeight": false,
+                "background": "transparent",
+                "color": "#5b7182",
+                "fontFamily": "Microsoft YaHei",
+                "fontSize": 8,
+                "fontStyle": "normal",
+                "fontWeight": "400",
+                "letterSpacing": 0,
+                "lineHeight": 1.4,
+                "padding": 0,
+                "text": "以下明细构成本合同的生产交付依据，具体要求以双方确认的订单为准。",
+                "textAlign": "left",
+                "textDecoration": "none",
+                "verticalAlign": "middle"
+              },
+              "rotation": 0,
+              "type": "text",
+              "visible": true,
+              "width": 178,
+              "x": 16,
+              "y": 48
+            },
+            {
+              "height": 7,
+              "id": "el-8e70b4c3-e29d-4a24-afe7-2e6061d11a9c",
+              "locked": false,
+              "name": "明细标题",
+              "opacity": 1,
+              "props": {
+                "autoHeight": false,
+                "background": "transparent",
+                "color": "#174c6c",
+                "fontFamily": "Microsoft YaHei",
+                "fontSize": 10,
+                "fontStyle": "normal",
+                "fontWeight": "700",
+                "letterSpacing": 0,
+                "lineHeight": 1.4,
+                "padding": 0,
+                "text": "01   产品及交付明细",
+                "textAlign": "left",
+                "textDecoration": "none",
+                "verticalAlign": "middle"
+              },
+              "rotation": 0,
+              "type": "text",
+              "visible": true,
+              "width": 140,
+              "x": 12,
+              "y": 60
+            },
+            {
+              "height": 7,
+              "id": "el-9a854d35-6c65-4682-b159-aae572388f66",
+              "locked": false,
+              "name": "明细注释",
+              "opacity": 1,
+              "props": {
+                "autoHeight": false,
+                "background": "transparent",
+                "color": "#7890a0",
+                "fontFamily": "Microsoft YaHei",
+                "fontSize": 8,
+                "fontStyle": "normal",
+                "fontWeight": "400",
+                "letterSpacing": 0,
+                "lineHeight": 1.4,
+                "padding": 0,
+                "text": "数量 / 单价 / 交付日期",
+                "textAlign": "right",
+                "textDecoration": "none",
+                "verticalAlign": "middle"
+              },
+              "rotation": 0,
+              "type": "text",
+              "visible": true,
+              "width": 56,
+              "x": 142,
+              "y": 60
+            },
+            {
+              "height": 206,
+              "id": "el-69b59c9d-63a3-476a-9443-302dc766f1dd",
+              "locked": false,
+              "name": "生产产品明细",
+              "opacity": 1,
+              "props": {
+                "background": "#ffffff",
+                "borders": {
+                  "inner": {
+                    "color": "#d2e1eb",
+                    "style": "solid",
+                    "width": 0.2
+                  },
+                  "mode": "all",
+                  "outer": {
+                    "color": "#4e7f9b",
+                    "style": "solid",
+                    "width": 0.3
+                  }
+                },
+                "color": "#222222",
+                "columns": [
+                  {
+                    "title": "产品编码",
+                    "bind": "sku",
+                    "width": 1.1,
+                    "align": "left"
+                  },
+                  {
+                    "title": "产品名称",
+                    "bind": "productName",
+                    "width": 1.5,
+                    "align": "left",
+                    "wrap": true
+                  },
+                  {
+                    "title": "规格型号",
+                    "bind": "specification",
+                    "width": 1.4,
+                    "align": "left",
+                    "wrap": true
+                  },
+                  {
+                    "title": "单位",
+                    "bind": "unit",
+                    "width": 0.55,
+                    "align": "center"
+                  },
+                  {
+                    "title": "计划数量",
+                    "bind": "plannedQuantity",
+                    "width": 0.85,
+                    "align": "right"
+                  },
+                  {
+                    "title": "单价（元）",
+                    "bind": "unitPrice",
+                    "width": 0.9,
+                    "align": "right",
+                    "format": {
+                      "digits": 2,
+                      "type": "thousand"
+                    }
+                  },
+                  {
+                    "title": "计划交付",
+                    "bind": "dueDate",
+                    "width": 1.1,
+                    "align": "center"
+                  }
+                ],
+                "fontFamily": "Microsoft YaHei",
+                "fontSize": 9,
+                "headerAlign": "center",
+                "headerBackground": "#eaf3f8",
+                "headerColor": "#174c6c",
+                "headerMerges": [
+                  {
+                    "row": 0,
+                    "col": 0,
+                    "rowspan": 1,
+                    "colspan": 3
+                  },
+                  {
+                    "row": 0,
+                    "col": 3,
+                    "rowspan": 1,
+                    "colspan": 3
+                  },
+                  {
+                    "row": 0,
+                    "col": 6,
+                    "rowspan": 2,
+                    "colspan": 1
+                  }
+                ],
+                "headerRows": [
+                  ["产品信息", "", "", "数量与价格", "", "", "交付计划"],
+                  [
+                    "产品编码",
+                    "产品名称",
+                    "规格型号",
+                    "单位",
+                    "计划数量",
+                    "单价（元）",
+                    "计划交付"
+                  ]
+                ],
+                "headerVAlign": "middle",
+                "headerVisible": true,
+                "headerWrap": true,
+                "heightMode": "auto",
+                "minRowHeightMm": 8,
+                "nullText": "",
+                "padding": 1.2,
+                "pagination": {
+                  "crossPage": true,
+                  "fillEmptyRows": false,
+                  "fixedRows": false,
+                  "positionMode": "flow",
+                  "repeatHeader": true,
+                  "rowsPerPage": 0
+                },
+                "rows": [],
+                "stripe": true,
+                "stripeColor": "#f6fafc",
+                "summary": {
+                  "enabled": true,
+                  "position": "bottom",
+                  "scope": "lastPage",
+                  "columns": {
+                    "0": {
+                      "type": "text",
+                      "text": "计划数量合计"
+                    },
+                    "4": {
+                      "type": "sum"
+                    }
+                  },
+                  "style": {
+                    "bold": true
+                  }
+                },
+                "overflow": {
+                  "elementId": "",
+                  "enabled": false,
+                  "message": "以明细为准",
+                  "messageAlign": "",
+                  "messageVAlign": "",
+                  "scope": "all",
+                  "templateId": "",
+                  "threshold": 8
+                },
+                "merges": [],
+                "mergeRules": []
+              },
+              "rotation": 0,
+              "type": "table",
+              "visible": true,
+              "width": 186,
+              "x": 12,
+              "y": 69,
+              "bindings": {
+                "rows": "items"
+              }
+            }
+          ],
+          "guides": [],
+          "height": 297,
+          "id": "page-75b27bcb-74ea-4a7a-9deb-2ac2d977cb23",
+          "name": "合同与产品明细",
+          "width": 210,
+          "margins": {
+            "bottom": 22,
+            "left": 12,
+            "right": 12,
+            "top": 30
+          },
+          "templateId": "template-33683a44-09ba-4769-adda-44b2c17b17e8"
+        },
+        {
+          "background": "#ffffff",
+          "elements": [
+            {
+              "height": 10,
+              "id": "el-7131afc3-3bb1-4e0e-8a38-603ef552da22",
+              "locked": false,
+              "name": "条款标题",
+              "opacity": 1,
+              "props": {
+                "autoHeight": false,
+                "background": "transparent",
+                "color": "#174c6c",
+                "fontFamily": "Microsoft YaHei",
+                "fontSize": 12,
+                "fontStyle": "normal",
+                "fontWeight": "700",
+                "letterSpacing": 0,
+                "lineHeight": 1.4,
+                "padding": 0,
+                "text": "02   合同约定",
+                "textAlign": "left",
+                "textDecoration": "none",
+                "verticalAlign": "middle"
+              },
+              "rotation": 0,
+              "type": "text",
+              "visible": true,
+              "width": 186,
+              "x": 12,
+              "y": 31
+            },
+            {
+              "height": 8,
+              "id": "el-48bea8e7-77d1-4f1d-9689-8b54c080cb67",
+              "locked": false,
+              "name": "条款介绍",
+              "opacity": 1,
+              "props": {
+                "autoHeight": false,
+                "background": "transparent",
+                "color": "#60788a",
+                "fontFamily": "Microsoft YaHei",
+                "fontSize": 9,
+                "fontStyle": "normal",
+                "fontWeight": "400",
+                "letterSpacing": 0,
+                "lineHeight": 1.4,
+                "padding": 0,
+                "text": "本页用于记录双方确认的生产与交付约定。具体内容可由双方补充并签署。",
+                "textAlign": "left",
+                "textDecoration": "none",
+                "verticalAlign": "middle"
+              },
+              "rotation": 0,
+              "type": "text",
+              "visible": true,
+              "width": 186,
+              "x": 12,
+              "y": 42
+            },
+            {
+              "height": 32,
+              "id": "el-ad32b203-7808-4ce6-8614-6a379eeffbf6",
+              "locked": false,
+              "name": "质量条款背景",
+              "opacity": 1,
+              "props": {
+                "dash": "solid",
+                "fill": "#f3f8fb",
+                "radius": 1,
+                "stroke": "#d8e8f2",
+                "strokeWidth": 0.3
+              },
+              "rotation": 0,
+              "type": "rect",
+              "visible": true,
+              "width": 186,
+              "x": 12,
+              "y": 55
+            },
+            {
+              "height": 7,
+              "id": "el-4eb7cb93-a613-4198-86f1-639abb3e4527",
+              "locked": false,
+              "name": "质量条款标题",
+              "opacity": 1,
+              "props": {
+                "autoHeight": false,
+                "background": "transparent",
+                "color": "#174c6c",
+                "fontFamily": "Microsoft YaHei",
+                "fontSize": 10,
+                "fontStyle": "normal",
+                "fontWeight": "700",
+                "letterSpacing": 0,
+                "lineHeight": 1.4,
+                "padding": 0,
+                "text": "01  质量与验收",
+                "textAlign": "left",
+                "textDecoration": "none",
+                "verticalAlign": "middle"
+              },
+              "rotation": 0,
+              "type": "text",
+              "visible": true,
+              "width": 178,
+              "x": 16,
+              "y": 58
+            },
+            {
+              "height": 17,
+              "id": "el-40605f46-6874-4d19-8da4-500d35355381",
+              "locked": false,
+              "name": "质量条款内容",
+              "opacity": 1,
+              "props": {
+                "autoHeight": false,
+                "background": "transparent",
+                "color": "#25364a",
+                "fontFamily": "Microsoft YaHei",
+                "fontSize": 9,
+                "fontStyle": "normal",
+                "fontWeight": "400",
+                "letterSpacing": 0,
+                "lineHeight": 1.6,
+                "padding": 0,
+                "text": "质量标准：____________________________________________________________________\n验收方式：____________________________________________________________________",
+                "textAlign": "left",
+                "textDecoration": "none",
+                "verticalAlign": "middle"
+              },
+              "rotation": 0,
+              "type": "text",
+              "visible": true,
+              "width": 178,
+              "x": 16,
+              "y": 67
+            },
+            {
+              "height": 32,
+              "id": "el-ea1ef8fe-81a0-44d9-a750-cfbad920e767",
+              "locked": false,
+              "name": "交付条款背景",
+              "opacity": 1,
+              "props": {
+                "dash": "solid",
+                "fill": "#ffffff",
+                "radius": 1,
+                "stroke": "#d8e8f2",
+                "strokeWidth": 0.3
+              },
+              "rotation": 0,
+              "type": "rect",
+              "visible": true,
+              "width": 186,
+              "x": 12,
+              "y": 93
+            },
+            {
+              "height": 7,
+              "id": "el-9d6a6296-7753-443e-9e6a-448d1495d6b1",
+              "locked": false,
+              "name": "交付条款标题",
+              "opacity": 1,
+              "props": {
+                "autoHeight": false,
+                "background": "transparent",
+                "color": "#174c6c",
+                "fontFamily": "Microsoft YaHei",
+                "fontSize": 10,
+                "fontStyle": "normal",
+                "fontWeight": "700",
+                "letterSpacing": 0,
+                "lineHeight": 1.4,
+                "padding": 0,
+                "text": "02  交付与运输",
+                "textAlign": "left",
+                "textDecoration": "none",
+                "verticalAlign": "middle"
+              },
+              "rotation": 0,
+              "type": "text",
+              "visible": true,
+              "width": 178,
+              "x": 16,
+              "y": 96
+            },
+            {
+              "height": 17,
+              "id": "el-6df23d16-cd3d-4c34-b222-1846c9551faa",
+              "locked": false,
+              "name": "交付条款内容",
+              "opacity": 1,
+              "props": {
+                "autoHeight": false,
+                "background": "transparent",
+                "color": "#25364a",
+                "fontFamily": "Microsoft YaHei",
+                "fontSize": 9,
+                "fontStyle": "normal",
+                "fontWeight": "400",
+                "letterSpacing": 0,
+                "lineHeight": 1.6,
+                "padding": 0,
+                "text": "交付地点：____________________________________________________________________\n运输及包装要求：______________________________________________________________",
+                "textAlign": "left",
+                "textDecoration": "none",
+                "verticalAlign": "middle"
+              },
+              "rotation": 0,
+              "type": "text",
+              "visible": true,
+              "width": 178,
+              "x": 16,
+              "y": 105
+            },
+            {
+              "height": 32,
+              "id": "el-abe45d0f-996b-498f-8fc0-246656bb8056",
+              "locked": false,
+              "name": "结算条款背景",
+              "opacity": 1,
+              "props": {
+                "dash": "solid",
+                "fill": "#f3f8fb",
+                "radius": 1,
+                "stroke": "#d8e8f2",
+                "strokeWidth": 0.3
+              },
+              "rotation": 0,
+              "type": "rect",
+              "visible": true,
+              "width": 186,
+              "x": 12,
+              "y": 131
+            },
+            {
+              "height": 7,
+              "id": "el-5f05ae89-6fa4-4ab6-83a3-81439e8c3e96",
+              "locked": false,
+              "name": "结算条款标题",
+              "opacity": 1,
+              "props": {
+                "autoHeight": false,
+                "background": "transparent",
+                "color": "#174c6c",
+                "fontFamily": "Microsoft YaHei",
+                "fontSize": 10,
+                "fontStyle": "normal",
+                "fontWeight": "700",
+                "letterSpacing": 0,
+                "lineHeight": 1.4,
+                "padding": 0,
+                "text": "03  结算与其他约定",
+                "textAlign": "left",
+                "textDecoration": "none",
+                "verticalAlign": "middle"
+              },
+              "rotation": 0,
+              "type": "text",
+              "visible": true,
+              "width": 178,
+              "x": 16,
+              "y": 134
+            },
+            {
+              "height": 17,
+              "id": "el-d37d7a85-9fb3-4771-9d7e-c5f0b9766042",
+              "locked": false,
+              "name": "结算条款内容",
+              "opacity": 1,
+              "props": {
+                "autoHeight": false,
+                "background": "transparent",
+                "color": "#25364a",
+                "fontFamily": "Microsoft YaHei",
+                "fontSize": 9,
+                "fontStyle": "normal",
+                "fontWeight": "400",
+                "letterSpacing": 0,
+                "lineHeight": 1.6,
+                "padding": 0,
+                "text": "付款方式：____________________________________________________________________\n其他约定：____________________________________________________________________",
+                "textAlign": "left",
+                "textDecoration": "none",
+                "verticalAlign": "middle"
+              },
+              "rotation": 0,
+              "type": "text",
+              "visible": true,
+              "width": 178,
+              "x": 16,
+              "y": 143
+            },
+            {
+              "height": 9,
+              "id": "el-93294406-79b2-47e4-bfc4-c91acf93a16c",
+              "locked": false,
+              "name": "签章标题",
+              "opacity": 1,
+              "props": {
+                "autoHeight": false,
+                "background": "transparent",
+                "color": "#174c6c",
+                "fontFamily": "Microsoft YaHei",
+                "fontSize": 11,
+                "fontStyle": "normal",
+                "fontWeight": "700",
+                "letterSpacing": 0,
+                "lineHeight": 1.4,
+                "padding": 0,
+                "text": "03   双方确认",
+                "textAlign": "left",
+                "textDecoration": "none",
+                "verticalAlign": "middle"
+              },
+              "rotation": 0,
+              "type": "text",
+              "visible": true,
+              "width": 186,
+              "x": 12,
+              "y": 174
+            },
+            {
+              "height": 57,
+              "id": "el-5ec58323-4692-4885-b20e-9b33604464cf",
+              "locked": false,
+              "name": "甲方签章框",
+              "opacity": 1,
+              "props": {
+                "dash": "solid",
+                "fill": "#ffffff",
+                "radius": 1,
+                "stroke": "#c7dce9",
+                "strokeWidth": 0.3
+              },
+              "rotation": 0,
+              "type": "rect",
+              "visible": true,
+              "width": 88,
+              "x": 12,
+              "y": 186
+            },
+            {
+              "height": 57,
+              "id": "el-86ce8535-1916-4eef-83c8-34a44ad914dc",
+              "locked": false,
+              "name": "乙方签章框",
+              "opacity": 1,
+              "props": {
+                "dash": "solid",
+                "fill": "#ffffff",
+                "radius": 1,
+                "stroke": "#c7dce9",
+                "strokeWidth": 0.3
+              },
+              "rotation": 0,
+              "type": "rect",
+              "visible": true,
+              "width": 88,
+              "x": 110,
+              "y": 186
+            },
+            {
+              "height": 7,
+              "id": "el-ba966265-70ca-41a4-ac6f-ec07cea18710",
+              "locked": false,
+              "name": "甲方签章标题",
+              "opacity": 1,
+              "props": {
+                "autoHeight": false,
+                "background": "transparent",
+                "color": "#174c6c",
+                "fontFamily": "Microsoft YaHei",
+                "fontSize": 10,
+                "fontStyle": "normal",
+                "fontWeight": "700",
+                "letterSpacing": 0,
+                "lineHeight": 1.4,
+                "padding": 0,
+                "text": "甲方（盖章）",
+                "textAlign": "left",
+                "textDecoration": "none",
+                "verticalAlign": "middle"
+              },
+              "rotation": 0,
+              "type": "text",
+              "visible": true,
+              "width": 80,
+              "x": 16,
+              "y": 190
+            },
+            {
+              "height": 39,
+              "id": "el-6cc0c52f-9038-496b-a955-937c5871eb5d",
+              "locked": false,
+              "name": "甲方签章",
+              "opacity": 1,
+              "props": {
+                "autoHeight": false,
+                "background": "transparent",
+                "color": "#334b5c",
+                "fontFamily": "Microsoft YaHei",
+                "fontSize": 9,
+                "fontStyle": "normal",
+                "fontWeight": "400",
+                "letterSpacing": 0,
+                "lineHeight": 1.4,
+                "padding": 0,
+                "text": "单位：________________________\n\n代表：________________________\n\n日期：________________________",
+                "textAlign": "left",
+                "textDecoration": "none",
+                "verticalAlign": "middle"
+              },
+              "rotation": 0,
+              "type": "text",
+              "visible": true,
+              "width": 80,
+              "x": 16,
+              "y": 201
+            },
+            {
+              "height": 7,
+              "id": "el-c236a2a1-3961-4f53-8489-68fc2cd32e1b",
+              "locked": false,
+              "name": "乙方签章标题",
+              "opacity": 1,
+              "props": {
+                "autoHeight": false,
+                "background": "transparent",
+                "color": "#174c6c",
+                "fontFamily": "Microsoft YaHei",
+                "fontSize": 10,
+                "fontStyle": "normal",
+                "fontWeight": "700",
+                "letterSpacing": 0,
+                "lineHeight": 1.4,
+                "padding": 0,
+                "text": "乙方（盖章）",
+                "textAlign": "left",
+                "textDecoration": "none",
+                "verticalAlign": "middle"
+              },
+              "rotation": 0,
+              "type": "text",
+              "visible": true,
+              "width": 80,
+              "x": 114,
+              "y": 190
+            },
+            {
+              "height": 39,
+              "id": "el-d5d1f457-646a-431d-9c06-2f81d72ce1d4",
+              "locked": false,
+              "name": "乙方签章",
+              "opacity": 1,
+              "props": {
+                "autoHeight": false,
+                "background": "transparent",
+                "color": "#334b5c",
+                "fontFamily": "Microsoft YaHei",
+                "fontSize": 9,
+                "fontStyle": "normal",
+                "fontWeight": "400",
+                "letterSpacing": 0,
+                "lineHeight": 1.4,
+                "padding": 0,
+                "text": "单位：________________________\n\n代表：________________________\n\n日期：________________________",
+                "textAlign": "left",
+                "textDecoration": "none",
+                "verticalAlign": "middle"
+              },
+              "rotation": 0,
+              "type": "text",
+              "visible": true,
+              "width": 80,
+              "x": 114,
+              "y": 201
+            },
+            {
+              "height": 7,
+              "id": "el-e22b24d1-2842-4041-b724-8b38a540e5f3",
+              "locked": false,
+              "name": "合同尾注",
+              "opacity": 1,
+              "props": {
+                "autoHeight": false,
+                "background": "transparent",
+                "color": "#7890a0",
+                "fontFamily": "Microsoft YaHei",
+                "fontSize": 8,
+                "fontStyle": "normal",
+                "fontWeight": "400",
+                "letterSpacing": 0,
+                "lineHeight": 1.4,
+                "padding": 0,
+                "text": "订单编号  {{ order.orderNo }}     ·     客户  {{ order.customer }}",
+                "textAlign": "left",
+                "textDecoration": "none",
+                "verticalAlign": "middle"
+              },
+              "rotation": 0,
+              "type": "text",
+              "visible": true,
+              "width": 186,
+              "x": 12,
+              "y": 254
+            }
+          ],
+          "guides": [],
+          "height": 297,
+          "id": "page-2fc26487-b6f1-44aa-aa44-55bbf7de9222",
+          "name": "约定与签章",
+          "width": 210,
+          "margins": {
+            "bottom": 22,
+            "left": 12,
+            "right": 12,
+            "top": 30
+          },
+          "templateId": "template-33683a44-09ba-4769-adda-44b2c17b17e8"
+        }
+      ],
+      "parserVersion": "1.0.0",
+      "repeatGroups": [],
+      "templates": [
+        {
+          "id": "template-33683a44-09ba-4769-adda-44b2c17b17e8",
+          "name": "合同页眉页脚",
+          "page": {
+            "background": "#ffffff",
+            "elements": [
+              {
+                "height": 11,
+                "id": "el-30d26991-557d-40a7-bd84-3a7caf5ae3c8",
+                "locked": false,
+                "name": "页眉色带",
+                "opacity": 1,
+                "props": {
+                  "dash": "solid",
+                  "fill": "#1673a5",
+                  "radius": 0,
+                  "stroke": "#1673a5",
+                  "strokeWidth": 0.3
+                },
+                "rotation": 0,
+                "type": "rect",
+                "visible": true,
+                "width": 3,
+                "x": 12,
+                "y": 7
+              },
+              {
+                "height": 5,
+                "id": "el-fcc8c80a-c3c0-421a-a9ae-30cb28c7757b",
+                "locked": false,
+                "name": "品牌",
+                "opacity": 1,
+                "props": {
+                  "autoHeight": false,
+                  "background": "transparent",
+                  "color": "#1673a5",
+                  "fontFamily": "Microsoft YaHei",
+                  "fontSize": 8,
+                  "fontStyle": "normal",
+                  "fontWeight": "700",
+                  "letterSpacing": 0,
+                  "lineHeight": 1.4,
+                  "padding": 0,
+                  "text": "PRINT STUDIO  /  制造运营",
+                  "textAlign": "left",
+                  "textDecoration": "none",
+                  "verticalAlign": "middle"
+                },
+                "rotation": 0,
+                "type": "text",
+                "visible": true,
+                "width": 80,
+                "x": 17,
+                "y": 7
+              },
+              {
+                "height": 9,
+                "id": "el-bc841ca8-4af2-40d5-beac-35adeade2810",
+                "locked": false,
+                "name": "页眉标题",
+                "opacity": 1,
+                "props": {
+                  "autoHeight": false,
+                  "background": "transparent",
+                  "color": "#163b57",
+                  "fontFamily": "Microsoft YaHei",
+                  "fontSize": 16,
+                  "fontStyle": "normal",
+                  "fontWeight": "700",
+                  "letterSpacing": 0,
+                  "lineHeight": 1.4,
+                  "padding": 0,
+                  "text": "生产委托合同",
+                  "textAlign": "left",
+                  "textDecoration": "none",
+                  "verticalAlign": "middle"
+                },
+                "rotation": 0,
+                "type": "text",
+                "visible": true,
+                "width": 100,
+                "x": 17,
+                "y": 12
+              },
+              {
+                "height": 7,
+                "id": "el-354d9efe-2025-4b43-8c23-32310b1103e2",
+                "locked": false,
+                "name": "页眉副标题",
+                "opacity": 1,
+                "props": {
+                  "autoHeight": false,
+                  "background": "transparent",
+                  "color": "#7692a7",
+                  "fontFamily": "Microsoft YaHei",
+                  "fontSize": 8,
+                  "fontStyle": "normal",
+                  "fontWeight": "700",
+                  "letterSpacing": 0,
+                  "lineHeight": 1.4,
+                  "padding": 0,
+                  "text": "PRODUCTION AGREEMENT",
+                  "textAlign": "right",
+                  "textDecoration": "none",
+                  "verticalAlign": "middle"
+                },
+                "rotation": 0,
+                "type": "text",
+                "visible": true,
+                "width": 79,
+                "x": 119,
+                "y": 12
+              },
+              {
+                "height": 0.5,
+                "id": "el-9e877fe3-d729-435f-8887-153534c0bb89",
+                "locked": false,
+                "name": "页眉分隔线",
+                "opacity": 1,
+                "props": {
+                  "dash": "solid",
+                  "fill": "#1673a5",
+                  "radius": 0,
+                  "stroke": "#1673a5",
+                  "strokeWidth": 0.3
+                },
+                "rotation": 0,
+                "type": "rect",
+                "visible": true,
+                "width": 186,
+                "x": 12,
+                "y": 23
+              },
+              {
+                "height": 5,
+                "id": "el-c17a217e-be15-4958-9094-71182a9a1c0f",
+                "locked": false,
+                "name": "页脚提示",
+                "opacity": 1,
+                "props": {
+                  "autoHeight": false,
+                  "background": "transparent",
+                  "color": "#778b9c",
+                  "fontFamily": "Microsoft YaHei",
+                  "fontSize": 7,
+                  "fontStyle": "normal",
+                  "fontWeight": "400",
+                  "letterSpacing": 0,
+                  "lineHeight": 1.4,
+                  "padding": 0,
+                  "text": "生产订单业务示例  ·  请以双方签署内容为准",
+                  "textAlign": "left",
+                  "textDecoration": "none",
+                  "verticalAlign": "middle"
+                },
+                "rotation": 0,
+                "type": "text",
+                "visible": true,
+                "width": 115,
+                "x": 12,
+                "y": 282
+              },
+              {
+                "height": 5,
+                "id": "el-27dd5984-fdee-4deb-9c26-3300d451029b",
+                "locked": false,
+                "name": "页码",
+                "opacity": 1,
+                "props": {
+                  "autoHeight": false,
+                  "background": "transparent",
+                  "color": "#778b9c",
+                  "fontFamily": "Microsoft YaHei",
+                  "fontSize": 7,
+                  "fontStyle": "normal",
+                  "fontWeight": "400",
+                  "letterSpacing": 0,
+                  "lineHeight": 1.4,
+                  "padding": 0,
+                  "text": "第 {{ $document.pageNumber }} 页 / 共 {{ $document.pageCount }} 页",
+                  "textAlign": "right",
+                  "textDecoration": "none",
+                  "verticalAlign": "middle"
+                },
+                "rotation": 0,
+                "type": "text",
+                "visible": true,
+                "width": 70,
+                "x": 128,
+                "y": 282
+              }
+            ],
+            "guides": [],
+            "height": 297,
+            "id": "template-33683a44-09ba-4769-adda-44b2c17b17e8",
+            "name": "合同页眉页脚",
+            "width": 210,
+            "margins": {
+              "bottom": 22,
+              "left": 12,
+              "right": 12,
+              "top": 30
+            }
+          }
+        }
+      ],
+      "version": "1.0",
+      "followBlocks": []
+    },
+    "createdAt": "2026-01-01T00:00:00.000Z",
+    "updatedAt": "2026-01-01T00:00:00.000Z"
+  },
+  {
+    "id": "work-order",
+    "name": "工单条码",
+    "description": "按订单明细逐张输出的生产流转标签。",
+    "document": {
+      "dataSources": [
+        {
+          "key": "order",
+          "label": "生产订单",
+          "type": "object",
+          "sampleData": {
+            "orderNo": "MO-001",
+            "customer": "示例客户",
+            "workshop": "一车间",
+            "details": [
+              {
+                "productName": "产品",
+                "sku": "P-001",
+                "specification": "标准",
+                "barcode": "6900000001001",
+                "plannedQuantity": 100,
+                "qualifiedQuantity": 98,
+                "unit": "件",
+                "unitPrice": 20,
+                "dueDate": "2026-12-20",
+                "productionLine": "1 号线",
+                "batchNo": "B001"
+              }
+            ]
+          },
+          "schema": [
+            {
+              "name": "orderNo",
+              "label": "orderNo",
+              "type": "string"
+            },
+            {
+              "name": "customer",
+              "label": "customer",
+              "type": "string"
+            },
+            {
+              "name": "workshop",
+              "label": "workshop",
+              "type": "string"
+            },
+            {
+              "name": "details",
+              "label": "明细",
+              "type": "array",
+              "children": [
+                {
+                  "name": "productName",
+                  "label": "productName",
+                  "type": "string"
+                },
+                {
+                  "name": "sku",
+                  "label": "sku",
+                  "type": "string"
+                },
+                {
+                  "name": "specification",
+                  "label": "specification",
+                  "type": "string"
+                },
+                {
+                  "name": "barcode",
+                  "label": "barcode",
+                  "type": "string"
+                },
+                {
+                  "name": "plannedQuantity",
+                  "label": "plannedQuantity",
+                  "type": "number"
+                },
+                {
+                  "name": "qualifiedQuantity",
+                  "label": "qualifiedQuantity",
+                  "type": "number"
+                },
+                {
+                  "name": "unit",
+                  "label": "unit",
+                  "type": "string"
+                },
+                {
+                  "name": "unitPrice",
+                  "label": "unitPrice",
+                  "type": "number"
+                },
+                {
+                  "name": "dueDate",
+                  "label": "dueDate",
+                  "type": "string"
+                },
+                {
+                  "name": "productionLine",
+                  "label": "productionLine",
+                  "type": "string"
+                },
+                {
+                  "name": "batchNo",
+                  "label": "batchNo",
+                  "type": "string"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "key": "items",
+          "label": "订单明细",
+          "type": "array",
+          "sampleData": [
+            {
+              "productName": "产品",
+              "sku": "P-001",
+              "specification": "标准",
+              "barcode": "6900000001001",
+              "plannedQuantity": 100,
+              "qualifiedQuantity": 98,
+              "unit": "件",
+              "unitPrice": 20,
+              "dueDate": "2026-12-20",
+              "productionLine": "1 号线",
+              "batchNo": "B001"
+            }
+          ],
+          "schema": [
+            {
+              "name": "productName",
+              "label": "productName",
+              "type": "string"
+            },
+            {
+              "name": "sku",
+              "label": "sku",
+              "type": "string"
+            },
+            {
+              "name": "specification",
+              "label": "specification",
+              "type": "string"
+            },
+            {
+              "name": "barcode",
+              "label": "barcode",
+              "type": "string"
+            },
+            {
+              "name": "plannedQuantity",
+              "label": "plannedQuantity",
+              "type": "number"
+            },
+            {
+              "name": "qualifiedQuantity",
+              "label": "qualifiedQuantity",
+              "type": "number"
+            },
+            {
+              "name": "unit",
+              "label": "unit",
+              "type": "string"
+            },
+            {
+              "name": "unitPrice",
+              "label": "unitPrice",
+              "type": "number"
+            },
+            {
+              "name": "dueDate",
+              "label": "dueDate",
+              "type": "string"
+            },
+            {
+              "name": "productionLine",
+              "label": "productionLine",
+              "type": "string"
+            },
+            {
+              "name": "batchNo",
+              "label": "batchNo",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "name": "工单条码",
+      "pages": [
+        {
+          "background": "#ffffff",
+          "elements": [
+            {
+              "height": 142,
+              "id": "el-work-order-001",
+              "locked": false,
+              "name": "矩形",
+              "opacity": 1,
+              "props": {
+                "dash": "solid",
+                "fill": "#ffffff",
+                "radius": 0,
+                "stroke": "#1456a0",
+                "strokeWidth": 0.5
+              },
+              "rotation": 0,
+              "type": "rect",
+              "visible": true,
+              "width": 92,
+              "x": 4,
+              "y": 4
+            },
+            {
+              "height": 25,
+              "id": "el-work-order-002",
+              "locked": false,
+              "name": "矩形",
+              "opacity": 1,
+              "props": {
+                "dash": "solid",
+                "fill": "#1456a0",
+                "radius": 0,
+                "stroke": "transparent",
+                "strokeWidth": 0
+              },
+              "rotation": 0,
+              "type": "rect",
+              "visible": true,
+              "width": 92,
+              "x": 4,
+              "y": 4
+            },
+            {
+              "height": 14,
+              "id": "el-work-order-003",
+              "locked": false,
+              "name": "图片",
+              "opacity": 1,
+              "props": {
+                "fit": "contain",
+                "src": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAIAAABt+uBvAAAA3klEQVR42u3bwQ2DQBAEQYIgNsfnTNcZ2MfBSB6pVvPsV70AieN8ve3LDgSAAAECBAgQIEAGCBAgQIAAAQJkgAABAgQIECBABggQIEC1QPPrAAECBAgQIECAAAECFAdK991A6b4bKN13A6X7bqB03w2U7ruB0n03ULrvBkr33UDpvhso3XcDzcLd6buBZu22+26gWb69vhtortxG/79AU3WAAAECBAgQoMeA7n+1eOqNHxAgQIAAAQIEyIMiIECAAAEC5HcoAwQIECBAgAABMkCAAAECBAgQIEAGaA/oA1TEVWfXUyncAAAAAElFTkSuQmCC"
+              },
+              "rotation": 0,
+              "type": "image",
+              "visible": true,
+              "width": 14,
+              "x": 8,
+              "y": 8
+            },
+            {
+              "height": 5,
+              "id": "el-work-order-004",
+              "locked": false,
+              "name": "文本",
+              "opacity": 1,
+              "props": {
+                "autoHeight": false,
+                "background": "transparent",
+                "color": "#ffffff",
+                "fontFamily": "Microsoft YaHei",
+                "fontSize": 8,
+                "fontStyle": "normal",
+                "fontWeight": "700",
+                "letterSpacing": 0,
+                "lineHeight": 1.2,
+                "padding": 0,
+                "text": "PRINT STUDIO  /  制造运营中心",
+                "textAlign": "left",
+                "textDecoration": "none",
+                "verticalAlign": "middle"
+              },
+              "rotation": 0,
+              "type": "text",
+              "visible": true,
+              "width": 58,
+              "x": 24,
+              "y": 7
+            },
+            {
+              "height": 8,
+              "id": "el-work-order-005",
+              "locked": false,
+              "name": "文本",
+              "opacity": 1,
+              "props": {
+                "autoHeight": false,
+                "background": "transparent",
+                "color": "#ffffff",
+                "fontFamily": "Microsoft YaHei",
+                "fontSize": 16,
+                "fontStyle": "normal",
+                "fontWeight": "700",
+                "letterSpacing": 0,
+                "lineHeight": 1.2,
+                "padding": 0,
+                "text": "生产工单",
+                "textAlign": "left",
+                "textDecoration": "none",
+                "verticalAlign": "middle"
+              },
+              "rotation": 0,
+              "type": "text",
+              "visible": true,
+              "width": 58,
+              "x": 24,
+              "y": 13
+            },
+            {
+              "height": 4,
+              "id": "el-work-order-006",
+              "locked": false,
+              "name": "文本",
+              "opacity": 1,
+              "props": {
+                "autoHeight": false,
+                "background": "transparent",
+                "color": "#dfeefa",
+                "fontFamily": "Microsoft YaHei",
+                "fontSize": 7,
+                "fontStyle": "normal",
+                "fontWeight": "400",
+                "letterSpacing": 0,
+                "lineHeight": 1.2,
+                "padding": 0,
+                "text": "PRODUCTION ORDER",
+                "textAlign": "left",
+                "textDecoration": "none",
+                "verticalAlign": "middle"
+              },
+              "rotation": 0,
+              "type": "text",
+              "visible": true,
+              "width": 60,
+              "x": 24,
+              "y": 22
+            },
+            {
+              "height": 17,
+              "id": "el-work-order-007",
+              "locked": false,
+              "name": "矩形",
+              "opacity": 1,
+              "props": {
+                "dash": "solid",
+                "fill": "#eaf2fc",
+                "radius": 1,
+                "stroke": "transparent",
+                "strokeWidth": 0
+              },
+              "rotation": 0,
+              "type": "rect",
+              "visible": true,
+              "width": 82,
+              "x": 9,
+              "y": 34
+            },
+            {
+              "height": 5,
+              "id": "el-work-order-008",
+              "locked": false,
+              "name": "文本",
+              "opacity": 1,
+              "props": {
+                "autoHeight": false,
+                "background": "transparent",
+                "color": "#1456a0",
+                "fontFamily": "Microsoft YaHei",
+                "fontSize": 7,
+                "fontStyle": "normal",
+                "fontWeight": "700",
+                "letterSpacing": 0,
+                "lineHeight": 1.2,
+                "padding": 0,
+                "text": "物料名称  /  PRODUCT",
+                "textAlign": "left",
+                "textDecoration": "none",
+                "verticalAlign": "middle"
+              },
+              "rotation": 0,
+              "type": "text",
+              "visible": true,
+              "width": 48,
+              "x": 12,
+              "y": 36
+            },
+            {
+              "height": 8,
+              "id": "el-work-order-009",
+              "locked": false,
+              "name": "文本",
+              "opacity": 1,
+              "props": {
+                "autoHeight": false,
+                "background": "transparent",
+                "color": "#142e46",
+                "fontFamily": "Microsoft YaHei",
+                "fontSize": 13,
+                "fontStyle": "normal",
+                "fontWeight": "700",
+                "letterSpacing": 0,
+                "lineHeight": 1.2,
+                "padding": 0,
+                "text": "{{ productName }}",
+                "textAlign": "left",
+                "textDecoration": "none",
+                "verticalAlign": "middle"
+              },
+              "rotation": 0,
+              "type": "text",
+              "visible": true,
+              "width": 48,
+              "x": 12,
+              "y": 41
+            },
+            {
+              "height": 5,
+              "id": "el-work-order-010",
+              "locked": false,
+              "name": "文本",
+              "opacity": 1,
+              "props": {
+                "autoHeight": false,
+                "background": "transparent",
+                "color": "#1456a0",
+                "fontFamily": "Microsoft YaHei",
+                "fontSize": 7,
+                "fontStyle": "normal",
+                "fontWeight": "700",
+                "letterSpacing": 0,
+                "lineHeight": 1.2,
+                "padding": 0,
+                "text": "计划数量",
+                "textAlign": "right",
+                "textDecoration": "none",
+                "verticalAlign": "middle"
+              },
+              "rotation": 0,
+              "type": "text",
+              "visible": true,
+              "width": 23,
+              "x": 64,
+              "y": 36
+            },
+            {
+              "height": 8,
+              "id": "el-work-order-011",
+              "locked": false,
+              "name": "文本",
+              "opacity": 1,
+              "props": {
+                "autoHeight": false,
+                "background": "transparent",
+                "color": "#142e46",
+                "fontFamily": "Microsoft YaHei",
+                "fontSize": 12,
+                "fontStyle": "normal",
+                "fontWeight": "700",
+                "letterSpacing": 0,
+                "lineHeight": 1.2,
+                "padding": 0,
+                "text": "{{ plannedQuantity }} {{ unit }}",
+                "textAlign": "right",
+                "textDecoration": "none",
+                "verticalAlign": "middle"
+              },
+              "rotation": 0,
+              "type": "text",
+              "visible": true,
+              "width": 25,
+              "x": 62,
+              "y": 41
+            },
+            {
+              "height": 4,
+              "id": "el-work-order-012",
+              "locked": false,
+              "name": "文本",
+              "opacity": 1,
+              "props": {
+                "autoHeight": false,
+                "background": "transparent",
+                "color": "#64798d",
+                "fontFamily": "Microsoft YaHei",
+                "fontSize": 7,
+                "fontStyle": "normal",
+                "fontWeight": "700",
+                "letterSpacing": 0,
+                "lineHeight": 1.2,
+                "padding": 0,
+                "text": "物料编码  /  SKU",
+                "textAlign": "left",
+                "textDecoration": "none",
+                "verticalAlign": "middle"
+              },
+              "rotation": 0,
+              "type": "text",
+              "visible": true,
+              "width": 37,
+              "x": 10,
+              "y": 55
+            },
+            {
+              "height": 7,
+              "id": "el-work-order-013",
+              "locked": false,
+              "name": "文本",
+              "opacity": 1,
+              "props": {
+                "autoHeight": false,
+                "background": "transparent",
+                "color": "#172b40",
+                "fontFamily": "Microsoft YaHei",
+                "fontSize": 10,
+                "fontStyle": "normal",
+                "fontWeight": "700",
+                "letterSpacing": 0,
+                "lineHeight": 1.2,
+                "padding": 0,
+                "text": "{{ sku }}",
+                "textAlign": "left",
+                "textDecoration": "none",
+                "verticalAlign": "middle"
+              },
+              "rotation": 0,
+              "type": "text",
+              "visible": true,
+              "width": 37,
+              "x": 10,
+              "y": 60
+            },
+            {
+              "height": 4,
+              "id": "el-work-order-014",
+              "locked": false,
+              "name": "文本",
+              "opacity": 1,
+              "props": {
+                "autoHeight": false,
+                "background": "transparent",
+                "color": "#64798d",
+                "fontFamily": "Microsoft YaHei",
+                "fontSize": 7,
+                "fontStyle": "normal",
+                "fontWeight": "700",
+                "letterSpacing": 0,
+                "lineHeight": 1.2,
+                "padding": 0,
+                "text": "规格型号  /  SPEC",
+                "textAlign": "left",
+                "textDecoration": "none",
+                "verticalAlign": "middle"
+              },
+              "rotation": 0,
+              "type": "text",
+              "visible": true,
+              "width": 37,
+              "x": 53,
+              "y": 55
+            },
+            {
+              "height": 7,
+              "id": "el-work-order-015",
+              "locked": false,
+              "name": "文本",
+              "opacity": 1,
+              "props": {
+                "autoHeight": false,
+                "background": "transparent",
+                "color": "#172b40",
+                "fontFamily": "Microsoft YaHei",
+                "fontSize": 9,
+                "fontStyle": "normal",
+                "fontWeight": "700",
+                "letterSpacing": 0,
+                "lineHeight": 1.2,
+                "padding": 0,
+                "text": "{{ specification }}",
+                "textAlign": "left",
+                "textDecoration": "none",
+                "verticalAlign": "middle"
+              },
+              "rotation": 0,
+              "type": "text",
+              "visible": true,
+              "width": 37,
+              "x": 53,
+              "y": 60
+            },
+            {
+              "height": 0.3,
+              "id": "el-work-order-016",
+              "locked": false,
+              "name": "矩形",
+              "opacity": 1,
+              "props": {
+                "dash": "solid",
+                "fill": "#aac4e1",
+                "radius": 0,
+                "stroke": "transparent",
+                "strokeWidth": 0
+              },
+              "rotation": 0,
+              "type": "rect",
+              "visible": true,
+              "width": 82,
+              "x": 9,
+              "y": 70
+            },
+            {
+              "height": 4,
+              "id": "el-work-order-017",
+              "locked": false,
+              "name": "文本",
+              "opacity": 1,
+              "props": {
+                "autoHeight": false,
+                "background": "transparent",
+                "color": "#64798d",
+                "fontFamily": "Microsoft YaHei",
+                "fontSize": 7,
+                "fontStyle": "normal",
+                "fontWeight": "700",
+                "letterSpacing": 0,
+                "lineHeight": 1.2,
+                "padding": 0,
+                "text": "生产订单  /  ORDER",
+                "textAlign": "left",
+                "textDecoration": "none",
+                "verticalAlign": "middle"
+              },
+              "rotation": 0,
+              "type": "text",
+              "visible": true,
+              "width": 37,
+              "x": 10,
+              "y": 73
+            },
+            {
+              "height": 7,
+              "id": "el-work-order-018",
+              "locked": false,
+              "name": "文本",
+              "opacity": 1,
+              "props": {
+                "autoHeight": false,
+                "background": "transparent",
+                "color": "#172b40",
+                "fontFamily": "Microsoft YaHei",
+                "fontSize": 9,
+                "fontStyle": "normal",
+                "fontWeight": "700",
+                "letterSpacing": 0,
+                "lineHeight": 1.2,
+                "padding": 0,
+                "text": "{{ order.orderNo }}",
+                "textAlign": "left",
+                "textDecoration": "none",
+                "verticalAlign": "middle"
+              },
+              "rotation": 0,
+              "type": "text",
+              "visible": true,
+              "width": 38,
+              "x": 10,
+              "y": 78
+            },
+            {
+              "height": 4,
+              "id": "el-work-order-019",
+              "locked": false,
+              "name": "文本",
+              "opacity": 1,
+              "props": {
+                "autoHeight": false,
+                "background": "transparent",
+                "color": "#64798d",
+                "fontFamily": "Microsoft YaHei",
+                "fontSize": 7,
+                "fontStyle": "normal",
+                "fontWeight": "700",
+                "letterSpacing": 0,
+                "lineHeight": 1.2,
+                "padding": 0,
+                "text": "交付日期",
+                "textAlign": "left",
+                "textDecoration": "none",
+                "verticalAlign": "middle"
+              },
+              "rotation": 0,
+              "type": "text",
+              "visible": true,
+              "width": 37,
+              "x": 53,
+              "y": 73
+            },
+            {
+              "height": 7,
+              "id": "el-work-order-020",
+              "locked": false,
+              "name": "文本",
+              "opacity": 1,
+              "props": {
+                "autoHeight": false,
+                "background": "transparent",
+                "color": "#172b40",
+                "fontFamily": "Microsoft YaHei",
+                "fontSize": 9,
+                "fontStyle": "normal",
+                "fontWeight": "700",
+                "letterSpacing": 0,
+                "lineHeight": 1.2,
+                "padding": 0,
+                "text": "{{ dueDate }}",
+                "textAlign": "left",
+                "textDecoration": "none",
+                "verticalAlign": "middle"
+              },
+              "rotation": 0,
+              "type": "text",
+              "visible": true,
+              "width": 37,
+              "x": 53,
+              "y": 78
+            },
+            {
+              "height": 0.3,
+              "id": "el-work-order-021",
+              "locked": false,
+              "name": "矩形",
+              "opacity": 1,
+              "props": {
+                "dash": "solid",
+                "fill": "#aac4e1",
+                "radius": 0,
+                "stroke": "transparent",
+                "strokeWidth": 0
+              },
+              "rotation": 0,
+              "type": "rect",
+              "visible": true,
+              "width": 82,
+              "x": 9,
+              "y": 88
+            },
+            {
+              "height": 4,
+              "id": "el-work-order-022",
+              "locked": false,
+              "name": "文本",
+              "opacity": 1,
+              "props": {
+                "autoHeight": false,
+                "background": "transparent",
+                "color": "#64798d",
+                "fontFamily": "Microsoft YaHei",
+                "fontSize": 7,
+                "fontStyle": "normal",
+                "fontWeight": "700",
+                "letterSpacing": 0,
+                "lineHeight": 1.2,
+                "padding": 0,
+                "text": "生产车间  /  WORKSHOP",
+                "textAlign": "left",
+                "textDecoration": "none",
+                "verticalAlign": "middle"
+              },
+              "rotation": 0,
+              "type": "text",
+              "visible": true,
+              "width": 37,
+              "x": 10,
+              "y": 91
+            },
+            {
+              "height": 7,
+              "id": "el-work-order-023",
+              "locked": false,
+              "name": "文本",
+              "opacity": 1,
+              "props": {
+                "autoHeight": false,
+                "background": "transparent",
+                "color": "#172b40",
+                "fontFamily": "Microsoft YaHei",
+                "fontSize": 9,
+                "fontStyle": "normal",
+                "fontWeight": "700",
+                "letterSpacing": 0,
+                "lineHeight": 1.2,
+                "padding": 0,
+                "text": "{{ order.workshop }}",
+                "textAlign": "left",
+                "textDecoration": "none",
+                "verticalAlign": "middle"
+              },
+              "rotation": 0,
+              "type": "text",
+              "visible": true,
+              "width": 37,
+              "x": 10,
+              "y": 96
+            },
+            {
+              "height": 4,
+              "id": "el-work-order-024",
+              "locked": false,
+              "name": "文本",
+              "opacity": 1,
+              "props": {
+                "autoHeight": false,
+                "background": "transparent",
+                "color": "#64798d",
+                "fontFamily": "Microsoft YaHei",
+                "fontSize": 7,
+                "fontStyle": "normal",
+                "fontWeight": "700",
+                "letterSpacing": 0,
+                "lineHeight": 1.2,
+                "padding": 0,
+                "text": "生产线  /  LINE",
+                "textAlign": "left",
+                "textDecoration": "none",
+                "verticalAlign": "middle"
+              },
+              "rotation": 0,
+              "type": "text",
+              "visible": true,
+              "width": 37,
+              "x": 53,
+              "y": 91
+            },
+            {
+              "height": 7,
+              "id": "el-work-order-025",
+              "locked": false,
+              "name": "文本",
+              "opacity": 1,
+              "props": {
+                "autoHeight": false,
+                "background": "transparent",
+                "color": "#172b40",
+                "fontFamily": "Microsoft YaHei",
+                "fontSize": 9,
+                "fontStyle": "normal",
+                "fontWeight": "700",
+                "letterSpacing": 0,
+                "lineHeight": 1.2,
+                "padding": 0,
+                "text": "{{ productionLine }}",
+                "textAlign": "left",
+                "textDecoration": "none",
+                "verticalAlign": "middle"
+              },
+              "rotation": 0,
+              "type": "text",
+              "visible": true,
+              "width": 37,
+              "x": 53,
+              "y": 96
+            },
+            {
+              "height": 25,
+              "id": "el-work-order-026",
+              "locked": false,
+              "name": "矩形",
+              "opacity": 1,
+              "props": {
+                "dash": "solid",
+                "fill": "#ffffff",
+                "radius": 0,
+                "stroke": "#aac4e1",
+                "strokeWidth": 0.25
+              },
+              "rotation": 0,
+              "type": "rect",
+              "visible": true,
+              "width": 82,
+              "x": 9,
+              "y": 107
+            },
+            {
+              "height": 21,
+              "id": "el-work-order-027",
+              "locked": false,
+              "name": "条形码",
+              "opacity": 1,
+              "props": {
+                "background": "#ffffff",
+                "color": "#111111",
+                "displayValue": true,
+                "fontSize": 9,
+                "format": "CODE128",
+                "margin": 1,
+                "value": "{{ barcode }}"
+              },
+              "rotation": 0,
+              "type": "barcode",
+              "visible": true,
+              "width": 72,
+              "x": 14,
+              "y": 108
+            },
+            {
+              "height": 6,
+              "id": "el-work-order-028",
+              "locked": false,
+              "name": "矩形",
+              "opacity": 1,
+              "props": {
+                "dash": "solid",
+                "fill": "#eaf2fc",
+                "radius": 0,
+                "stroke": "transparent",
+                "strokeWidth": 0
+              },
+              "rotation": 0,
+              "type": "rect",
+              "visible": true,
+              "width": 82,
+              "x": 9,
+              "y": 135
+            },
+            {
+              "height": 6,
+              "id": "el-work-order-029",
+              "locked": false,
+              "name": "文本",
+              "opacity": 1,
+              "props": {
+                "autoHeight": false,
+                "background": "transparent",
+                "color": "#1456a0",
+                "fontFamily": "Microsoft YaHei",
+                "fontSize": 7,
+                "fontStyle": "normal",
+                "fontWeight": "400",
+                "letterSpacing": 0,
+                "lineHeight": 1.2,
+                "padding": 0,
+                "text": "请随工单流转，核对物料与批次",
+                "textAlign": "left",
+                "textDecoration": "none",
+                "verticalAlign": "middle"
+              },
+              "rotation": 0,
+              "type": "text",
+              "visible": true,
+              "width": 69,
+              "x": 11,
+              "y": 135
+            },
+            {
+              "height": 6,
+              "id": "el-work-order-030",
+              "locked": false,
+              "name": "文本",
+              "opacity": 1,
+              "props": {
+                "autoHeight": false,
+                "background": "transparent",
+                "color": "#1456a0",
+                "fontFamily": "Microsoft YaHei",
+                "fontSize": 7,
+                "fontStyle": "normal",
+                "fontWeight": "700",
+                "letterSpacing": 0,
+                "lineHeight": 1.2,
+                "padding": 0,
+                "text": "生产流转",
+                "textAlign": "right",
+                "textDecoration": "none",
+                "verticalAlign": "middle"
+              },
+              "rotation": 0,
+              "type": "text",
+              "visible": true,
+              "width": 11,
+              "x": 78,
+              "y": 135
+            }
+          ],
+          "guides": [],
+          "height": 150,
+          "id": "page-01a23197-63e9-7153-9407-3fcaa5a34f90",
+          "name": "工单条码",
+          "width": 100,
+          "templateId": "template-none"
+        }
+      ],
+      "parserVersion": "1.0.0",
+      "repeatGroups": [
+        {
+          "collection": "items",
+          "columns": 1,
+          "direction": "page",
+          "elementIds": [
+            "el-work-order-001",
+            "el-work-order-002",
+            "el-work-order-003",
+            "el-work-order-004",
+            "el-work-order-005",
+            "el-work-order-006",
+            "el-work-order-007",
+            "el-work-order-008",
+            "el-work-order-009",
+            "el-work-order-010",
+            "el-work-order-011",
+            "el-work-order-012",
+            "el-work-order-013",
+            "el-work-order-014",
+            "el-work-order-015",
+            "el-work-order-016",
+            "el-work-order-017",
+            "el-work-order-018",
+            "el-work-order-019",
+            "el-work-order-020",
+            "el-work-order-021",
+            "el-work-order-022",
+            "el-work-order-023",
+            "el-work-order-024",
+            "el-work-order-025",
+            "el-work-order-026",
+            "el-work-order-027",
+            "el-work-order-028",
+            "el-work-order-029",
+            "el-work-order-030"
+          ],
+          "gapX": 0,
+          "gapY": 0,
+          "id": "work-order-items",
+          "name": "订单明细",
+          "pageId": "page-01a23197-63e9-7153-9407-3fcaa5a34f90"
+        }
+      ],
+      "templates": [
+        {
+          "builtin": true,
+          "id": "template-blank",
+          "name": "空白模板",
+          "page": {
+            "background": "#ffffff",
+            "elements": [],
+            "guides": [],
+            "height": 297,
+            "id": "template-blank",
+            "name": "空白模板",
+            "width": 210
+          }
+        }
+      ],
+      "version": "1.0"
+    },
+    "createdAt": "2026-01-01T00:00:00.000Z",
+    "updatedAt": "2026-01-01T00:00:00.000Z"
+  },
+  {
+    "id": "stock-in",
+    "name": "入库条码",
+    "description": "按订单明细逐张输出的成品入库标签。",
+    "document": {
+      "dataSources": [
+        {
+          "key": "order",
+          "label": "生产订单",
+          "type": "object",
+          "sampleData": {
+            "orderNo": "MO-001",
+            "customer": "示例客户",
+            "workshop": "一车间",
+            "details": [
+              {
+                "productName": "产品",
+                "sku": "P-001",
+                "specification": "标准",
+                "barcode": "6900000001001",
+                "plannedQuantity": 100,
+                "qualifiedQuantity": 98,
+                "unit": "件",
+                "unitPrice": 20,
+                "dueDate": "2026-12-20",
+                "productionLine": "1 号线",
+                "batchNo": "B001"
+              }
+            ]
+          },
+          "schema": [
+            {
+              "name": "orderNo",
+              "label": "orderNo",
+              "type": "string"
+            },
+            {
+              "name": "customer",
+              "label": "customer",
+              "type": "string"
+            },
+            {
+              "name": "workshop",
+              "label": "workshop",
+              "type": "string"
+            },
+            {
+              "name": "details",
+              "label": "明细",
+              "type": "array",
+              "children": [
+                {
+                  "name": "productName",
+                  "label": "productName",
+                  "type": "string"
+                },
+                {
+                  "name": "sku",
+                  "label": "sku",
+                  "type": "string"
+                },
+                {
+                  "name": "specification",
+                  "label": "specification",
+                  "type": "string"
+                },
+                {
+                  "name": "barcode",
+                  "label": "barcode",
+                  "type": "string"
+                },
+                {
+                  "name": "plannedQuantity",
+                  "label": "plannedQuantity",
+                  "type": "number"
+                },
+                {
+                  "name": "qualifiedQuantity",
+                  "label": "qualifiedQuantity",
+                  "type": "number"
+                },
+                {
+                  "name": "unit",
+                  "label": "unit",
+                  "type": "string"
+                },
+                {
+                  "name": "unitPrice",
+                  "label": "unitPrice",
+                  "type": "number"
+                },
+                {
+                  "name": "dueDate",
+                  "label": "dueDate",
+                  "type": "string"
+                },
+                {
+                  "name": "productionLine",
+                  "label": "productionLine",
+                  "type": "string"
+                },
+                {
+                  "name": "batchNo",
+                  "label": "batchNo",
+                  "type": "string"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "key": "items",
+          "label": "订单明细",
+          "type": "array",
+          "sampleData": [
+            {
+              "productName": "产品",
+              "sku": "P-001",
+              "specification": "标准",
+              "barcode": "6900000001001",
+              "plannedQuantity": 100,
+              "qualifiedQuantity": 98,
+              "unit": "件",
+              "unitPrice": 20,
+              "dueDate": "2026-12-20",
+              "productionLine": "1 号线",
+              "batchNo": "B001"
+            }
+          ],
+          "schema": [
+            {
+              "name": "productName",
+              "label": "productName",
+              "type": "string"
+            },
+            {
+              "name": "sku",
+              "label": "sku",
+              "type": "string"
+            },
+            {
+              "name": "specification",
+              "label": "specification",
+              "type": "string"
+            },
+            {
+              "name": "barcode",
+              "label": "barcode",
+              "type": "string"
+            },
+            {
+              "name": "plannedQuantity",
+              "label": "plannedQuantity",
+              "type": "number"
+            },
+            {
+              "name": "qualifiedQuantity",
+              "label": "qualifiedQuantity",
+              "type": "number"
+            },
+            {
+              "name": "unit",
+              "label": "unit",
+              "type": "string"
+            },
+            {
+              "name": "unitPrice",
+              "label": "unitPrice",
+              "type": "number"
+            },
+            {
+              "name": "dueDate",
+              "label": "dueDate",
+              "type": "string"
+            },
+            {
+              "name": "productionLine",
+              "label": "productionLine",
+              "type": "string"
+            },
+            {
+              "name": "batchNo",
+              "label": "batchNo",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "name": "入库条码",
+      "pages": [
+        {
+          "background": "#ffffff",
+          "elements": [
+            {
+              "height": 142,
+              "id": "el-stock-in-001",
+              "locked": false,
+              "name": "矩形",
+              "opacity": 1,
+              "props": {
+                "dash": "solid",
+                "fill": "#ffffff",
+                "radius": 0,
+                "stroke": "#087960",
+                "strokeWidth": 0.5
+              },
+              "rotation": 0,
+              "type": "rect",
+              "visible": true,
+              "width": 92,
+              "x": 4,
+              "y": 4
+            },
+            {
+              "height": 25,
+              "id": "el-stock-in-002",
+              "locked": false,
+              "name": "矩形",
+              "opacity": 1,
+              "props": {
+                "dash": "solid",
+                "fill": "#087960",
+                "radius": 0,
+                "stroke": "transparent",
+                "strokeWidth": 0
+              },
+              "rotation": 0,
+              "type": "rect",
+              "visible": true,
+              "width": 92,
+              "x": 4,
+              "y": 4
+            },
+            {
+              "height": 14,
+              "id": "el-stock-in-003",
+              "locked": false,
+              "name": "图片",
+              "opacity": 1,
+              "props": {
+                "fit": "contain",
+                "src": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAIAAABt+uBvAAAA3UlEQVR42u3bsQ2DUBBEQULKdBuu/tyB/fmwklea04YvmgiQOM73y77sQAAIECBAgAABAmSAAAECBAgQIEAGCBAgQIAAAQJkgAABAlQLNL8OECBAgAABAgQIECBAcaB03w2U7ruB0n03ULrvBkr33UDpvhso3XcDpftuoHTfDZTuu4HSfTfQLNydvhto1m677waa5dvru4Hmym30/ws0VQcIECBAgAABegzo/leLp974AQECBAgQIECAPCgCAgQIECBAfocyQIAAAQIECBAgAwQIECBAgAABAmSA9oA+CxOLwZ9sbLcAAAAASUVORK5CYII="
+              },
+              "rotation": 0,
+              "type": "image",
+              "visible": true,
+              "width": 14,
+              "x": 8,
+              "y": 8
+            },
+            {
+              "height": 5,
+              "id": "el-stock-in-004",
+              "locked": false,
+              "name": "文本",
+              "opacity": 1,
+              "props": {
+                "autoHeight": false,
+                "background": "transparent",
+                "color": "#ffffff",
+                "fontFamily": "Microsoft YaHei",
+                "fontSize": 8,
+                "fontStyle": "normal",
+                "fontWeight": "700",
+                "letterSpacing": 0,
+                "lineHeight": 1.2,
+                "padding": 0,
+                "text": "PRINT STUDIO  /  制造运营中心",
+                "textAlign": "left",
+                "textDecoration": "none",
+                "verticalAlign": "middle"
+              },
+              "rotation": 0,
+              "type": "text",
+              "visible": true,
+              "width": 58,
+              "x": 24,
+              "y": 7
+            },
+            {
+              "height": 8,
+              "id": "el-stock-in-005",
+              "locked": false,
+              "name": "文本",
+              "opacity": 1,
+              "props": {
+                "autoHeight": false,
+                "background": "transparent",
+                "color": "#ffffff",
+                "fontFamily": "Microsoft YaHei",
+                "fontSize": 16,
+                "fontStyle": "normal",
+                "fontWeight": "700",
+                "letterSpacing": 0,
+                "lineHeight": 1.2,
+                "padding": 0,
+                "text": "成品入库标签",
+                "textAlign": "left",
+                "textDecoration": "none",
+                "verticalAlign": "middle"
+              },
+              "rotation": 0,
+              "type": "text",
+              "visible": true,
+              "width": 58,
+              "x": 24,
+              "y": 13
+            },
+            {
+              "height": 4,
+              "id": "el-stock-in-006",
+              "locked": false,
+              "name": "文本",
+              "opacity": 1,
+              "props": {
+                "autoHeight": false,
+                "background": "transparent",
+                "color": "#dfeefa",
+                "fontFamily": "Microsoft YaHei",
+                "fontSize": 7,
+                "fontStyle": "normal",
+                "fontWeight": "400",
+                "letterSpacing": 0,
+                "lineHeight": 1.2,
+                "padding": 0,
+                "text": "FINISHED GOODS",
+                "textAlign": "left",
+                "textDecoration": "none",
+                "verticalAlign": "middle"
+              },
+              "rotation": 0,
+              "type": "text",
+              "visible": true,
+              "width": 60,
+              "x": 24,
+              "y": 22
+            },
+            {
+              "height": 17,
+              "id": "el-stock-in-007",
+              "locked": false,
+              "name": "矩形",
+              "opacity": 1,
+              "props": {
+                "dash": "solid",
+                "fill": "#e8f5f0",
+                "radius": 1,
+                "stroke": "transparent",
+                "strokeWidth": 0
+              },
+              "rotation": 0,
+              "type": "rect",
+              "visible": true,
+              "width": 82,
+              "x": 9,
+              "y": 34
+            },
+            {
+              "height": 5,
+              "id": "el-stock-in-008",
+              "locked": false,
+              "name": "文本",
+              "opacity": 1,
+              "props": {
+                "autoHeight": false,
+                "background": "transparent",
+                "color": "#087960",
+                "fontFamily": "Microsoft YaHei",
+                "fontSize": 7,
+                "fontStyle": "normal",
+                "fontWeight": "700",
+                "letterSpacing": 0,
+                "lineHeight": 1.2,
+                "padding": 0,
+                "text": "物料名称  /  PRODUCT",
+                "textAlign": "left",
+                "textDecoration": "none",
+                "verticalAlign": "middle"
+              },
+              "rotation": 0,
+              "type": "text",
+              "visible": true,
+              "width": 48,
+              "x": 12,
+              "y": 36
+            },
+            {
+              "height": 8,
+              "id": "el-stock-in-009",
+              "locked": false,
+              "name": "文本",
+              "opacity": 1,
+              "props": {
+                "autoHeight": false,
+                "background": "transparent",
+                "color": "#142e46",
+                "fontFamily": "Microsoft YaHei",
+                "fontSize": 13,
+                "fontStyle": "normal",
+                "fontWeight": "700",
+                "letterSpacing": 0,
+                "lineHeight": 1.2,
+                "padding": 0,
+                "text": "{{ productName }}",
+                "textAlign": "left",
+                "textDecoration": "none",
+                "verticalAlign": "middle"
+              },
+              "rotation": 0,
+              "type": "text",
+              "visible": true,
+              "width": 48,
+              "x": 12,
+              "y": 41
+            },
+            {
+              "height": 5,
+              "id": "el-stock-in-010",
+              "locked": false,
+              "name": "文本",
+              "opacity": 1,
+              "props": {
+                "autoHeight": false,
+                "background": "transparent",
+                "color": "#087960",
+                "fontFamily": "Microsoft YaHei",
+                "fontSize": 7,
+                "fontStyle": "normal",
+                "fontWeight": "700",
+                "letterSpacing": 0,
+                "lineHeight": 1.2,
+                "padding": 0,
+                "text": "合格数量",
+                "textAlign": "right",
+                "textDecoration": "none",
+                "verticalAlign": "middle"
+              },
+              "rotation": 0,
+              "type": "text",
+              "visible": true,
+              "width": 23,
+              "x": 64,
+              "y": 36
+            },
+            {
+              "height": 8,
+              "id": "el-stock-in-011",
+              "locked": false,
+              "name": "文本",
+              "opacity": 1,
+              "props": {
+                "autoHeight": false,
+                "background": "transparent",
+                "color": "#142e46",
+                "fontFamily": "Microsoft YaHei",
+                "fontSize": 12,
+                "fontStyle": "normal",
+                "fontWeight": "700",
+                "letterSpacing": 0,
+                "lineHeight": 1.2,
+                "padding": 0,
+                "text": "{{ qualifiedQuantity }} {{ unit }}",
+                "textAlign": "right",
+                "textDecoration": "none",
+                "verticalAlign": "middle"
+              },
+              "rotation": 0,
+              "type": "text",
+              "visible": true,
+              "width": 25,
+              "x": 62,
+              "y": 41
+            },
+            {
+              "height": 4,
+              "id": "el-stock-in-012",
+              "locked": false,
+              "name": "文本",
+              "opacity": 1,
+              "props": {
+                "autoHeight": false,
+                "background": "transparent",
+                "color": "#64798d",
+                "fontFamily": "Microsoft YaHei",
+                "fontSize": 7,
+                "fontStyle": "normal",
+                "fontWeight": "700",
+                "letterSpacing": 0,
+                "lineHeight": 1.2,
+                "padding": 0,
+                "text": "物料编码  /  SKU",
+                "textAlign": "left",
+                "textDecoration": "none",
+                "verticalAlign": "middle"
+              },
+              "rotation": 0,
+              "type": "text",
+              "visible": true,
+              "width": 37,
+              "x": 10,
+              "y": 55
+            },
+            {
+              "height": 7,
+              "id": "el-stock-in-013",
+              "locked": false,
+              "name": "文本",
+              "opacity": 1,
+              "props": {
+                "autoHeight": false,
+                "background": "transparent",
+                "color": "#172b40",
+                "fontFamily": "Microsoft YaHei",
+                "fontSize": 10,
+                "fontStyle": "normal",
+                "fontWeight": "700",
+                "letterSpacing": 0,
+                "lineHeight": 1.2,
+                "padding": 0,
+                "text": "{{ sku }}",
+                "textAlign": "left",
+                "textDecoration": "none",
+                "verticalAlign": "middle"
+              },
+              "rotation": 0,
+              "type": "text",
+              "visible": true,
+              "width": 37,
+              "x": 10,
+              "y": 60
+            },
+            {
+              "height": 4,
+              "id": "el-stock-in-014",
+              "locked": false,
+              "name": "文本",
+              "opacity": 1,
+              "props": {
+                "autoHeight": false,
+                "background": "transparent",
+                "color": "#64798d",
+                "fontFamily": "Microsoft YaHei",
+                "fontSize": 7,
+                "fontStyle": "normal",
+                "fontWeight": "700",
+                "letterSpacing": 0,
+                "lineHeight": 1.2,
+                "padding": 0,
+                "text": "规格型号  /  SPEC",
+                "textAlign": "left",
+                "textDecoration": "none",
+                "verticalAlign": "middle"
+              },
+              "rotation": 0,
+              "type": "text",
+              "visible": true,
+              "width": 37,
+              "x": 53,
+              "y": 55
+            },
+            {
+              "height": 7,
+              "id": "el-stock-in-015",
+              "locked": false,
+              "name": "文本",
+              "opacity": 1,
+              "props": {
+                "autoHeight": false,
+                "background": "transparent",
+                "color": "#172b40",
+                "fontFamily": "Microsoft YaHei",
+                "fontSize": 9,
+                "fontStyle": "normal",
+                "fontWeight": "700",
+                "letterSpacing": 0,
+                "lineHeight": 1.2,
+                "padding": 0,
+                "text": "{{ specification }}",
+                "textAlign": "left",
+                "textDecoration": "none",
+                "verticalAlign": "middle"
+              },
+              "rotation": 0,
+              "type": "text",
+              "visible": true,
+              "width": 37,
+              "x": 53,
+              "y": 60
+            },
+            {
+              "height": 0.3,
+              "id": "el-stock-in-016",
+              "locked": false,
+              "name": "矩形",
+              "opacity": 1,
+              "props": {
+                "dash": "solid",
+                "fill": "#9ccfbe",
+                "radius": 0,
+                "stroke": "transparent",
+                "strokeWidth": 0
+              },
+              "rotation": 0,
+              "type": "rect",
+              "visible": true,
+              "width": 82,
+              "x": 9,
+              "y": 70
+            },
+            {
+              "height": 4,
+              "id": "el-stock-in-017",
+              "locked": false,
+              "name": "文本",
+              "opacity": 1,
+              "props": {
+                "autoHeight": false,
+                "background": "transparent",
+                "color": "#64798d",
+                "fontFamily": "Microsoft YaHei",
+                "fontSize": 7,
+                "fontStyle": "normal",
+                "fontWeight": "700",
+                "letterSpacing": 0,
+                "lineHeight": 1.2,
+                "padding": 0,
+                "text": "生产订单  /  ORDER",
+                "textAlign": "left",
+                "textDecoration": "none",
+                "verticalAlign": "middle"
+              },
+              "rotation": 0,
+              "type": "text",
+              "visible": true,
+              "width": 37,
+              "x": 10,
+              "y": 73
+            },
+            {
+              "height": 7,
+              "id": "el-stock-in-018",
+              "locked": false,
+              "name": "文本",
+              "opacity": 1,
+              "props": {
+                "autoHeight": false,
+                "background": "transparent",
+                "color": "#172b40",
+                "fontFamily": "Microsoft YaHei",
+                "fontSize": 9,
+                "fontStyle": "normal",
+                "fontWeight": "700",
+                "letterSpacing": 0,
+                "lineHeight": 1.2,
+                "padding": 0,
+                "text": "{{ order.orderNo }}",
+                "textAlign": "left",
+                "textDecoration": "none",
+                "verticalAlign": "middle"
+              },
+              "rotation": 0,
+              "type": "text",
+              "visible": true,
+              "width": 38,
+              "x": 10,
+              "y": 78
+            },
+            {
+              "height": 4,
+              "id": "el-stock-in-019",
+              "locked": false,
+              "name": "文本",
+              "opacity": 1,
+              "props": {
+                "autoHeight": false,
+                "background": "transparent",
+                "color": "#64798d",
+                "fontFamily": "Microsoft YaHei",
+                "fontSize": 7,
+                "fontStyle": "normal",
+                "fontWeight": "700",
+                "letterSpacing": 0,
+                "lineHeight": 1.2,
+                "padding": 0,
+                "text": "生产批次",
+                "textAlign": "left",
+                "textDecoration": "none",
+                "verticalAlign": "middle"
+              },
+              "rotation": 0,
+              "type": "text",
+              "visible": true,
+              "width": 37,
+              "x": 53,
+              "y": 73
+            },
+            {
+              "height": 7,
+              "id": "el-stock-in-020",
+              "locked": false,
+              "name": "文本",
+              "opacity": 1,
+              "props": {
+                "autoHeight": false,
+                "background": "transparent",
+                "color": "#172b40",
+                "fontFamily": "Microsoft YaHei",
+                "fontSize": 9,
+                "fontStyle": "normal",
+                "fontWeight": "700",
+                "letterSpacing": 0,
+                "lineHeight": 1.2,
+                "padding": 0,
+                "text": "{{ batchNo }}",
+                "textAlign": "left",
+                "textDecoration": "none",
+                "verticalAlign": "middle"
+              },
+              "rotation": 0,
+              "type": "text",
+              "visible": true,
+              "width": 37,
+              "x": 53,
+              "y": 78
+            },
+            {
+              "height": 0.3,
+              "id": "el-stock-in-021",
+              "locked": false,
+              "name": "矩形",
+              "opacity": 1,
+              "props": {
+                "dash": "solid",
+                "fill": "#9ccfbe",
+                "radius": 0,
+                "stroke": "transparent",
+                "strokeWidth": 0
+              },
+              "rotation": 0,
+              "type": "rect",
+              "visible": true,
+              "width": 82,
+              "x": 9,
+              "y": 88
+            },
+            {
+              "height": 4,
+              "id": "el-stock-in-022",
+              "locked": false,
+              "name": "文本",
+              "opacity": 1,
+              "props": {
+                "autoHeight": false,
+                "background": "transparent",
+                "color": "#64798d",
+                "fontFamily": "Microsoft YaHei",
+                "fontSize": 7,
+                "fontStyle": "normal",
+                "fontWeight": "700",
+                "letterSpacing": 0,
+                "lineHeight": 1.2,
+                "padding": 0,
+                "text": "生产车间  /  WORKSHOP",
+                "textAlign": "left",
+                "textDecoration": "none",
+                "verticalAlign": "middle"
+              },
+              "rotation": 0,
+              "type": "text",
+              "visible": true,
+              "width": 37,
+              "x": 10,
+              "y": 91
+            },
+            {
+              "height": 7,
+              "id": "el-stock-in-023",
+              "locked": false,
+              "name": "文本",
+              "opacity": 1,
+              "props": {
+                "autoHeight": false,
+                "background": "transparent",
+                "color": "#172b40",
+                "fontFamily": "Microsoft YaHei",
+                "fontSize": 9,
+                "fontStyle": "normal",
+                "fontWeight": "700",
+                "letterSpacing": 0,
+                "lineHeight": 1.2,
+                "padding": 0,
+                "text": "{{ order.workshop }}",
+                "textAlign": "left",
+                "textDecoration": "none",
+                "verticalAlign": "middle"
+              },
+              "rotation": 0,
+              "type": "text",
+              "visible": true,
+              "width": 37,
+              "x": 10,
+              "y": 96
+            },
+            {
+              "height": 4,
+              "id": "el-stock-in-024",
+              "locked": false,
+              "name": "文本",
+              "opacity": 1,
+              "props": {
+                "autoHeight": false,
+                "background": "transparent",
+                "color": "#64798d",
+                "fontFamily": "Microsoft YaHei",
+                "fontSize": 7,
+                "fontStyle": "normal",
+                "fontWeight": "700",
+                "letterSpacing": 0,
+                "lineHeight": 1.2,
+                "padding": 0,
+                "text": "生产线  /  LINE",
+                "textAlign": "left",
+                "textDecoration": "none",
+                "verticalAlign": "middle"
+              },
+              "rotation": 0,
+              "type": "text",
+              "visible": true,
+              "width": 37,
+              "x": 53,
+              "y": 91
+            },
+            {
+              "height": 7,
+              "id": "el-stock-in-025",
+              "locked": false,
+              "name": "文本",
+              "opacity": 1,
+              "props": {
+                "autoHeight": false,
+                "background": "transparent",
+                "color": "#172b40",
+                "fontFamily": "Microsoft YaHei",
+                "fontSize": 9,
+                "fontStyle": "normal",
+                "fontWeight": "700",
+                "letterSpacing": 0,
+                "lineHeight": 1.2,
+                "padding": 0,
+                "text": "{{ productionLine }}",
+                "textAlign": "left",
+                "textDecoration": "none",
+                "verticalAlign": "middle"
+              },
+              "rotation": 0,
+              "type": "text",
+              "visible": true,
+              "width": 37,
+              "x": 53,
+              "y": 96
+            },
+            {
+              "height": 25,
+              "id": "el-stock-in-026",
+              "locked": false,
+              "name": "矩形",
+              "opacity": 1,
+              "props": {
+                "dash": "solid",
+                "fill": "#ffffff",
+                "radius": 0,
+                "stroke": "#9ccfbe",
+                "strokeWidth": 0.25
+              },
+              "rotation": 0,
+              "type": "rect",
+              "visible": true,
+              "width": 82,
+              "x": 9,
+              "y": 107
+            },
+            {
+              "height": 21,
+              "id": "el-stock-in-027",
+              "locked": false,
+              "name": "条形码",
+              "opacity": 1,
+              "props": {
+                "background": "#ffffff",
+                "color": "#111111",
+                "displayValue": true,
+                "fontSize": 9,
+                "format": "CODE128",
+                "margin": 1,
+                "value": "{{ barcode }}"
+              },
+              "rotation": 0,
+              "type": "barcode",
+              "visible": true,
+              "width": 72,
+              "x": 14,
+              "y": 108
+            },
+            {
+              "height": 6,
+              "id": "el-stock-in-028",
+              "locked": false,
+              "name": "矩形",
+              "opacity": 1,
+              "props": {
+                "dash": "solid",
+                "fill": "#e8f5f0",
+                "radius": 0,
+                "stroke": "transparent",
+                "strokeWidth": 0
+              },
+              "rotation": 0,
+              "type": "rect",
+              "visible": true,
+              "width": 82,
+              "x": 9,
+              "y": 135
+            },
+            {
+              "height": 6,
+              "id": "el-stock-in-029",
+              "locked": false,
+              "name": "文本",
+              "opacity": 1,
+              "props": {
+                "autoHeight": false,
+                "background": "transparent",
+                "color": "#087960",
+                "fontFamily": "Microsoft YaHei",
+                "fontSize": 7,
+                "fontStyle": "normal",
+                "fontWeight": "400",
+                "letterSpacing": 0,
+                "lineHeight": 1.2,
+                "padding": 0,
+                "text": "入库前请核对物料、数量与批次",
+                "textAlign": "left",
+                "textDecoration": "none",
+                "verticalAlign": "middle"
+              },
+              "rotation": 0,
+              "type": "text",
+              "visible": true,
+              "width": 69,
+              "x": 11,
+              "y": 135
+            },
+            {
+              "height": 6,
+              "id": "el-stock-in-030",
+              "locked": false,
+              "name": "文本",
+              "opacity": 1,
+              "props": {
+                "autoHeight": false,
+                "background": "transparent",
+                "color": "#087960",
+                "fontFamily": "Microsoft YaHei",
+                "fontSize": 7,
+                "fontStyle": "normal",
+                "fontWeight": "700",
+                "letterSpacing": 0,
+                "lineHeight": 1.2,
+                "padding": 0,
+                "text": "成品入库",
+                "textAlign": "right",
+                "textDecoration": "none",
+                "verticalAlign": "middle"
+              },
+              "rotation": 0,
+              "type": "text",
+              "visible": true,
+              "width": 11,
+              "x": 78,
+              "y": 135
+            }
+          ],
+          "guides": [],
+          "height": 150,
+          "id": "page-01a23197-63f9-77fb-ae0f-1178ac02ac58",
+          "name": "入库条码",
+          "width": 100,
+          "templateId": "template-none"
+        }
+      ],
+      "parserVersion": "1.0.0",
+      "repeatGroups": [
+        {
+          "collection": "items",
+          "columns": 1,
+          "direction": "page",
+          "elementIds": [
+            "el-stock-in-001",
+            "el-stock-in-002",
+            "el-stock-in-003",
+            "el-stock-in-004",
+            "el-stock-in-005",
+            "el-stock-in-006",
+            "el-stock-in-007",
+            "el-stock-in-008",
+            "el-stock-in-009",
+            "el-stock-in-010",
+            "el-stock-in-011",
+            "el-stock-in-012",
+            "el-stock-in-013",
+            "el-stock-in-014",
+            "el-stock-in-015",
+            "el-stock-in-016",
+            "el-stock-in-017",
+            "el-stock-in-018",
+            "el-stock-in-019",
+            "el-stock-in-020",
+            "el-stock-in-021",
+            "el-stock-in-022",
+            "el-stock-in-023",
+            "el-stock-in-024",
+            "el-stock-in-025",
+            "el-stock-in-026",
+            "el-stock-in-027",
+            "el-stock-in-028",
+            "el-stock-in-029",
+            "el-stock-in-030"
+          ],
+          "gapX": 0,
+          "gapY": 0,
+          "id": "stock-in-items",
+          "name": "订单明细",
+          "pageId": "page-01a23197-63f9-77fb-ae0f-1178ac02ac58"
+        }
+      ],
+      "templates": [
+        {
+          "builtin": true,
+          "id": "template-blank",
+          "name": "空白模板",
+          "page": {
+            "background": "#ffffff",
+            "elements": [],
+            "guides": [],
+            "height": 297,
+            "id": "template-blank",
+            "name": "空白模板",
+            "width": 210
+          }
+        }
+      ],
+      "version": "1.0"
+    },
+    "createdAt": "2026-01-01T00:00:00.000Z",
+    "updatedAt": "2026-01-01T00:00:00.000Z"
+  }
+]

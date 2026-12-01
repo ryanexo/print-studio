@@ -53,9 +53,9 @@ await client.connect()
 const result = await client.request('demo.echo', { text: 'hello' })
 ```
 
-默认拒绝未允许的 Origin；没有认证钩子时必须显式设置 `allowUnauthenticated: true`。断线和请求超时不代表业务未执行，自动重连不会重放业务请求。宿主可通过 `ProtocolError` 的 `retryable` 和 `retryAfterMs` 向调用方提供重试建议。
+默认拒绝未允许的 Origin；没有认证钩子时必须显式设置 `allowUnauthenticated: true`。`connect()` 超过建连总时限时以本地 `REQUEST_TIMEOUT` 失败。断线和请求超时不代表业务未执行，自动重连不会重放业务请求。宿主可通过 `ProtocolError` 的 `retryable` 和 `retryAfterMs` 向调用方提供重试建议。
 
-自定义传输通过 `server.acceptConnection()` 接入；成功时返回 `ConnectionHandle`，宿主可读取会话、发送事件或关闭连接。
+自定义传输通过 `server.acceptConnection()` 接入；成功时返回 `ConnectionHandle`，宿主可读取会话、发送事件或关闭连接。`ServerOptions.onAuthenticatedConnectionCountChanged` 在已认证连接数变化后接收当前数量，回调失败不会中断连接。
 
 自定义 `TextTransport` 必须实现 `bufferedBytes()`；同步直连返回 `0`。发送缓冲上限由运行时配置：客户端用 `new Client({ open, maxSendBufferBytes })`，服务端用 `limits.maxSendBufferBytes`。`createWebSocketOpener()` 不再接收此选项。
 

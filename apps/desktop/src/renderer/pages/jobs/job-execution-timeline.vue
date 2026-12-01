@@ -8,10 +8,10 @@ import type {
 } from '../../../shared/contracts'
 
 import ClientIcon from '../../components/client-icon.vue'
-import { jobState, jobStatusTheme } from '../../services/job-console'
+import { buildExecutionTimeline } from './execution-timeline'
 import { jobSourceLabel, label } from './job-labels'
 
-/** 将尝试挂在最近的关联事件下，保留没有关联事件的历史尝试。 */
+/** 显示任务事件和关联的执行尝试。 */
 const props = defineProps<{
   attempts: DesktopJobAttempt[]
   detailStatus: 'idle' | 'loading' | 'ready' | 'unavailable'
@@ -22,42 +22,9 @@ const props = defineProps<{
 const emit = defineEmits<{
   preview: [attempt: DesktopJobAttempt, trigger: EventTarget | null]
 }>()
-const statusTheme = computed(() => {
-  const theme = jobStatusTheme(props.job)
-  return theme === 'danger' ? 'error' : theme
-})
-const timeline = computed(() => {
-  const remaining = new Map(
-    props.attempts.map((attempt) => [attempt.id, attempt]),
-  )
-  const events = [...props.events].sort((a, b) => b.id - a.id)
-  const currentId = events.find(
-    (event) => event.eventType === jobState(props.job),
-  )?.id
-  const nodes = events.map((event) => {
-    const attempt = event.attemptId ? remaining.get(event.attemptId) : undefined
-    if (attempt) {
-      remaining.delete(attempt.id)
-    }
-    return {
-      attempt,
-      current: event.id === currentId,
-      event,
-      key: `event-${event.id}`,
-      time: event.timestamp,
-    }
-  })
-  const unlinked = [...remaining.values()].map((attempt) => {
-    return {
-      attempt,
-      current: false,
-      event: undefined,
-      key: `attempt-${attempt.id}`,
-      time: attempt.finishedAt ?? attempt.startedAt,
-    }
-  })
-  return [...nodes, ...unlinked].sort((a, b) => b.time - a.time)
-})
+const timeline = computed(() =>
+  buildExecutionTimeline(props.job, props.attempts, props.events),
+)
 
 /** 显示尝试的实际耗时，不足一秒时保留毫秒。 */
 function duration(ms: number): string {
@@ -97,17 +64,37 @@ function duration(ms: number): string {
     <t-timeline-item
       v-for="node in timeline"
       :key="node.key"
-      :dot-color="node.current ? statusTheme : 'default'"
+      :dot-color="node.visual.tone"
     >
+      <template #dot>
+        <client-icon
+          :name="node.visual.icon"
+          class="size-4 bg-panel"
+          :class="{
+            'text-ink-dim': node.visual.tone === 'default',
+            'text-danger': node.visual.tone === 'error',
+            'text-accent': node.visual.tone === 'primary',
+            'text-success': node.visual.tone === 'success',
+            'text-warning': node.visual.tone === 'warning',
+          }"
+        />
+      </template>
       <div
         class="flex flex-wrap items-baseline justify-between gap-x-3 text-ink"
       >
         <span :class="node.current && 'font-semibold'">
           {{
             node.event
-              ? label(`status.${node.event.eventType}`)
+              ? label(
+                  node.visual.phase
+                    ? `timelinePhase.${node.event.eventType}`
+                    : `status.${node.event.eventType}`,
+                )
               : label(`attemptStatus.${node.attempt?.status}`)
           }}
+          <span v-if="node.visual.phase" class="ml-1 text-xs text-ink-dim">
+            {{ label(`timelinePhaseState.${node.visual.phase}`) }}
+          </span>
           <span
             v-if="node.current"
             class="ml-1 text-xs font-medium text-ink-dim"
@@ -248,10 +235,10 @@ function duration(ms: number): string {
   line-height: var(--text-client-body-md--line-height);
 }
 .job-execution-timeline :deep(.t-timeline-item__dot) {
-  top: 7px;
+  top: 3px;
 }
 .job-execution-timeline :deep(.t-timeline-item__tail) {
-  top: 18px;
+  top: 21px;
   height: auto;
   padding-bottom: 0;
 }

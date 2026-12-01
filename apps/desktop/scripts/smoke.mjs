@@ -206,8 +206,14 @@ async function checkRemoteTemplatePreview(app, client, document, printerId) {
   const firstPage = preview.locator('iframe[title="第 1 / 2 页"]')
   const secondPage = preview.locator('iframe[title="第 2 / 2 页"]')
   await preview.getByRole('button', { name: '属性' }).waitFor()
+  await assertPreviewPagination(preview, firstPage, {
+    editable: true,
+    layout: 'wide',
+  })
+  await preview.setViewportSize(minimumPrintViewport)
   const pagination = await assertPreviewPagination(preview, firstPage, {
     editable: true,
+    layout: 'narrow',
   })
   await pagination.getByRole('button', { name: '末页' }).click()
   await secondPage.waitFor()
@@ -228,10 +234,14 @@ async function checkRemotePdfPreview(app, client, printerId) {
   })
   const preview = await waitForClientWindow(app, 'print-preview.html')
   const firstPage = preview.getByRole('img', { name: '第 1 / 2 页' })
-  await assertPreviewPagination(preview, firstPage, { editable: false })
+  await assertPreviewPagination(preview, firstPage, {
+    editable: false,
+    layout: 'wide',
+  })
   await preview.setViewportSize(minimumPrintViewport)
   const pagination = await assertPreviewPagination(preview, firstPage, {
     editable: false,
+    layout: 'narrow',
   })
   await pagination.getByRole('button', { name: '下一页' }).press('Enter')
   await preview.getByRole('img', { name: '第 2 / 2 页' }).waitFor()
@@ -2647,11 +2657,27 @@ try {
     storage: null,
     url: info.url,
   })
+  await app.evaluate(({ BrowserWindow }, id) => {
+    const desktop = BrowserWindow.fromId(id)
+    if (!desktop) throw new Error('Workspace window not found')
+    desktop.minimize()
+  }, mainWindowId)
   const pairingRequest = webClient.connect()
   const approval = window.getByRole('dialog', {
     name: '允许此网页平台连接打印客户端？',
   })
   await approval.waitFor()
+  const restoredForApproval = await app.evaluate(({ BrowserWindow }, id) => {
+    const desktop = BrowserWindow.fromId(id)
+    return (
+      desktop?.isVisible() && !desktop.isMinimized() && !desktop.isAlwaysOnTop()
+    )
+  }, mainWindowId)
+  if (!restoredForApproval) {
+    throw new Error(
+      'Pairing approval did not restore the workspace without pinning it',
+    )
+  }
   await approval.getByText('https://print.example.com').waitFor()
   await approval.getByText('Smoke test').waitFor()
   await finishDialog(approval, () =>

@@ -55,17 +55,23 @@ function selectPage(value: number | string): void {
 <template>
   <div class="@container min-w-0">
     <nav
-      class="flex min-w-0 flex-wrap items-center justify-center gap-2 @xl:grid @xl:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] @xl:gap-x-3"
+      class="grid min-w-0 grid-cols-2 justify-items-center gap-2 [reading-flow:grid-rows] @min-[24rem]:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] @min-[24rem]:items-center @min-[24rem]:gap-x-3"
       :aria-label="trans('client.printPreview.navigation')"
     >
       <button-group
-        class="@xl:justify-self-start"
+        class="col-start-1 row-start-1 justify-self-end @min-[24rem]:justify-self-start"
         size="small"
         :actions="previousActions"
         :disabled="disabled"
       />
+      <button-group
+        class="col-start-2 row-start-1 justify-self-start @min-[24rem]:col-start-3 @min-[24rem]:justify-self-end"
+        size="small"
+        :actions="nextActions"
+        :disabled="disabled"
+      />
       <div
-        class="flex min-w-0 items-center gap-2 whitespace-nowrap tabular-nums"
+        class="col-span-2 row-start-2 flex min-w-0 items-center gap-2 whitespace-nowrap tabular-nums @min-[24rem]:col-span-1 @min-[24rem]:col-start-2 @min-[24rem]:row-start-1"
       >
         <t-input-number
           v-if="editable"
@@ -94,12 +100,6 @@ function selectPage(value: number | string): void {
           / {{ pages }}
         </span>
       </div>
-      <button-group
-        class="@xl:justify-self-end"
-        size="small"
-        :actions="nextActions"
-        :disabled="disabled"
-      />
     </nav>
   </div>
 </template>

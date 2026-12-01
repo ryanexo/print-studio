@@ -35,6 +35,8 @@ export async function createConnectionServer(options: {
   config: ConnectionConfig
   limits?: Partial<ServerLimits>
   log?: (message: string) => void
+  /** 配对授权或已认证连接数改变后，通知宿主刷新连接快照。 */
+  onChange?: () => void
   /** 一次性配对码服务；提供后网页可用 `pairing.pair` 的 `code` 完成预校验。 */
   pairingCode?: {
     create(): PairingCodeInfo
@@ -74,6 +76,15 @@ export async function createConnectionServer(options: {
     options.log?.('通信错误：' + String(error))
     console.error(error)
   }
+  /** 发布连接变化，不让宿主通知异常改变配对结果。 */
+  function publishChange(): void {
+    try {
+      options.onChange?.()
+    } catch (error) {
+      report(error)
+    }
+  }
+
   const protocol = new Server({
     async authenticate(value, { origin }) {
       const { token } = decodeCredential(value)
@@ -85,6 +96,7 @@ export async function createConnectionServer(options: {
     },
     diagnostics: (_message, error) => report(error ?? _message),
     limits: options.limits,
+    onAuthenticatedConnectionCountChanged: publishChange,
   })
 
   function requireTrust({ session, signal }: HandlerContext): TrustRecord {
@@ -161,6 +173,7 @@ export async function createConnectionServer(options: {
       }
       signal.throwIfAborted()
       const { token } = options.trust.add(origin, account)
+      publishChange()
       return { token }
     },
     'print.jobs.cancel'({ id }, context) {

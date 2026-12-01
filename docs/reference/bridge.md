@@ -86,6 +86,8 @@ const offAuthorization = client.on('authorization.required', () => {
 
 `connect()` 或打印和查询方法都会按需连接并授权。凭据按网页来源、服务地址和账号保存在浏览器 `localStorage`；存储不可用或传入 `storage: null` 时仅保存在实例内。已有有效凭据时自动认证；凭据被桌面拒绝时清除并要求重新授权。
 
+`client.test({ signal, timeoutMs })` 使用独立临时连接完成握手并检查打印扩展版本，结束后关闭连接，不认证、不触发授权，也不改变正式连接状态。默认总超时为 10000 毫秒；连接失败、超时、取消和扩展不兼容分别返回 `CONNECT_FAILED`、`REQUEST_TIMEOUT`、`REQUEST_CANCELLED` 和 `PROTOCOL_MISMATCH`。成功不代表已授权或能够打印。自定义 `open` 需要为每次调用提供独立连接。
+
 - 不使用中间件时，可以捕获 `PAIRING_CODE_REQUIRED` 后自行调用 `pair(code)`。配对码格式错误、过期、已使用或尝试次数超限返回 `PAIRING_INVALID`；已有显式配对在途时提交不同的码返回 `PAIRING_IN_PROGRESS`。
 - 自动重连只使用已有凭据，不触发桌面审批或配对中间件，也不重发业务请求。如果状态变为 `authorization-required`，用户可重新发起连接或打印。连接状态与已提交的任务状态相互独立。
 
@@ -283,6 +285,7 @@ createPrintClient(options?: PrintClientOptions): PrintClient
 | 方法或属性 | 签名 | 说明 |
 | --- | --- | --- |
 | `connect` | `(): Promise<void>` | 连接并完成授权；若已有授权中间件在执行，等待该批次完成。 |
+| `test` | `(options?: PrintClientTestOptions): Promise<void>` | 测试协议与打印扩展，支持 `signal` 和 `timeoutMs`。 |
 | `pair` | `(code: string): Promise<void>` | 校验六位配对码的格式，尚未授权时向桌面提交。 |
 | `state` | `PrintClientState` | 当前连接状态。 |
 | `on` | `(event, listener): () => void` | 订阅[具名事件](#事件与中间件)，返回注销函数。状态订阅用 `on('state.changed', listener)`。 |

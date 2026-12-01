@@ -1405,6 +1405,35 @@ describe('desktop workspace', () => {
     })
   })
 
+  it('refreshes only the connection snapshot on a server event', async () => {
+    const { desktop, workspace } = await createFixture()
+    await vi.waitFor(() => {
+      expect(workspace.serviceStatus.value).toBe('running')
+      expect(workspace.jobsStatus.value).toBe('ready')
+    })
+
+    const jobReads = vi.mocked(desktop.listJobs).mock.calls.length
+    const trust = {
+      account: 'Alice',
+      createdAt: 1000,
+      id: 'new-trust',
+      origin: 'https://app.example.com',
+    }
+    vi.mocked(desktop.serverInfo).mockResolvedValueOnce({
+      ...server,
+      trusts: [trust],
+    })
+    const listener = vi.mocked(desktop.onServerChanged).mock.calls[0]?.[0]
+    if (!listener) {
+      throw new Error('Server change listener was not registered')
+    }
+    listener()
+    await vi.waitFor(() =>
+      expect(workspace.info.value?.trusts).toEqual([trust]),
+    )
+    expect(desktop.listJobs).toHaveBeenCalledTimes(jobReads)
+  })
+
   it('shows unavailable service instead of retaining a stale running status', async () => {
     const { container, desktop, workspace } = await createFixture()
     await vi.waitFor(() =>
@@ -1826,6 +1855,13 @@ describe('desktop workspace', () => {
       events: [
         {
           actor: 'system',
+          eventType: 'queued',
+          id: 0,
+          jobId: job.id,
+          timestamp: 500,
+        },
+        {
+          actor: 'system',
           attemptId: 'attempt',
           eventType: 'rendering',
           id: 1,
@@ -1866,6 +1902,17 @@ describe('desktop workspace', () => {
     expect(timeline.querySelectorAll('details')).toHaveLength(1)
     const current = findControl(timeline, '.t-timeline-item')
     expect(current.textContent).toContain('当前状态')
+    expect(
+      current.querySelector('.t-timeline-item__dot--success svg'),
+    ).not.toBeNull()
+    const completedPhase = timeline.querySelectorAll('.t-timeline-item')[1]
+    expect(completedPhase.textContent).toContain('渲染 已完成')
+    expect(
+      timeline.querySelectorAll('.t-timeline-item')[2].textContent,
+    ).toContain('等待 已完成')
+    expect(
+      completedPhase.querySelector('.t-timeline-item__dot--success svg'),
+    ).not.toBeNull()
     const attempt = findControl<HTMLDetailsElement>(current, 'details')
     expect(attempt.open).toBe(false)
     expect(attempt.querySelector('summary')?.textContent).not.toContain(
@@ -1898,6 +1945,25 @@ describe('desktop workspace', () => {
       '第 2 次执行详情 1 条打印警告',
       '第 1 次执行详情',
     ])
+
+    const failedJob: DesktopJob = { ...job, status: 'failed' }
+    vi.mocked(desktop.getJobDetail).mockResolvedValue({
+      attempts: [{ ...detail.attempts[0], status: 'failed' }],
+      events: [detail.events[1], { ...detail.events[2], eventType: 'failed' }],
+      job: failedJob,
+    })
+    vi.mocked(desktop.listJobs).mockResolvedValue([failedJob])
+    await workspace.refreshJobs()
+    await workspace.refreshJobDetail(job.id)
+    await nextTick()
+    const failedNodes = timeline.querySelectorAll('.t-timeline-item')
+    expect(
+      failedNodes[0].querySelector('.t-timeline-item__dot--error svg'),
+    ).not.toBeNull()
+    expect(failedNodes[1].textContent).toContain('渲染 未完成')
+    expect(
+      failedNodes[1].querySelector('.t-timeline-item__dot--default svg'),
+    ).not.toBeNull()
   })
 
   it('preserves removed printer history and requires a current destination', async () => {

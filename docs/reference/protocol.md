@@ -112,7 +112,7 @@ export const demoContract = {
 | `credentials` | — | 凭据提供函数；握手成功后自动认证。 |
 | `prepareSession` | — | 握手后、就绪前准备会话；可按协商结果决定是否认证。与 `credentials` 同时配置时先处理 `credentials`。 |
 | `autoReconnect` | `false` | 断线自动重连；只恢复会话，不重发业务请求。 |
-| `connectTimeoutMs` | `10000` | 打开传输、握手与准备会话的总超时。 |
+| `connectTimeoutMs` | `10000` | 打开传输、握手与准备会话的总超时；超时以本地 `REQUEST_TIMEOUT` 失败。 |
 | `requestTimeoutMs` | `15000` | 请求默认超时，可被 `request` 的 `timeoutMs` 覆盖。 |
 | `reconnectDelayMs` | `1000` | 重连初始延迟，按失败次数指数退避。 |
 | `maxReconnectDelayMs` | `30000` | 退避上限；连接就绪后重置。 |
@@ -123,7 +123,7 @@ export const demoContract = {
 
 ### 服务端 `ServerOptions` 与默认预算
 
-提供 `authenticate` 时，宿主钩子负责认证。若不提供，必须显式设置 `allowUnauthenticated: true`（绑定共享 `local` 主体）。`limits` 可按字段覆盖以下默认值：
+提供 `authenticate` 时，宿主钩子负责认证。若不提供，必须显式设置 `allowUnauthenticated: true`（绑定共享 `local` 主体）。`onAuthenticatedConnectionCountChanged` 在已认证连接数变化后接收当前数量，回调异常由诊断回调报告，不中断连接。`limits` 可按字段覆盖以下默认值：
 
 | 限制 | 默认值 | 说明 |
 | --- | --- | --- |

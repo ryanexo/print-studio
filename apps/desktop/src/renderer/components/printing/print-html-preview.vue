@@ -40,7 +40,10 @@ const pageLabel = computed(() => previewPageLabel(page.value, props.pages))
 const source = computed(() => {
   const preview = readPrintPreviewHtml(props.html)
   const selection = `[data-print-sheet]:not([data-print-sheet="${page.value}"]) { display: none !important; }`
-  return serializePrintPreview(preview, selection)
+  return serializePrintPreview(
+    preview,
+    `${selection}\n* { -webkit-user-drag: none; user-select: none; }`,
+  )
 })
 let observer: ResizeObserver | undefined
 
@@ -75,7 +78,7 @@ onBeforeUnmount(() => observer?.disconnect())
       class="grid min-h-64 min-w-0 place-items-center overflow-hidden bg-panel-2 p-3"
     >
       <div
-        class="relative overflow-hidden bg-paper shadow-md"
+        class="relative overflow-hidden bg-paper shadow-md outline outline-1 outline-edge"
         :style="{ width: `${width * scale}px`, height: `${height * scale}px` }"
       >
         <iframe
