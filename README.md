@@ -28,6 +28,8 @@ pnpm dev
 
 启动后访问终端显示的地址，即可使用独立设计器。开发服务使用 Print Studio 的构建产物；修改该库源码后，运行 `pnpm print-studio:build` 更新产物。也可以直接打开[在线演练场](https://print-studio-docs.github.io/playground/index.html)体验。
 
+完整业务接入示例见 [生产打印示例](apps/example/README.md)，包括订单、报表、模板设计以及网页和客户端打印。
+
 桌面客户端支持本地设计、系统打印队列及网页配对接入；网页通过 `@printstack/bridge` 获取连接状态、配对和打印能力。启动、配对与限制见[桌面客户端 README](apps/desktop/README.md)，网页集成见[网页接入](apps/desktop/README.md#网页接入)。
 
 ## 集成到业务系统

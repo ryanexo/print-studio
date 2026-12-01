@@ -296,6 +296,72 @@ test('applies desktop themes across application windows', async () => {
     })
     const preview = await printWindow
     await preview.locator('iframe[title="第 1 / 1 页"]').waitFor()
+    const sheet = preview.locator('iframe[title="第 1 / 1 页"]').locator('..')
+    const outline = await sheet.evaluate((element) => {
+      const style = getComputedStyle(element)
+      return {
+        color: style.outlineColor,
+        style: style.outlineStyle,
+        width: style.outlineWidth,
+      }
+    })
+    expect(outline.style).toBe('solid')
+    expect(outline.width).toBe('1px')
+    expect(outline.color).not.toBe('rgba(0, 0, 0, 0)')
+    const titles = await preview.evaluate(() =>
+      ['缩放', '双面', '页面设置'].map((title) => {
+        const heading = [...document.querySelectorAll('h3')].find(
+          (element) => element.textContent?.trim() === title,
+        )
+        if (!heading) throw new Error(`Missing print heading: ${title}`)
+        const style = getComputedStyle(heading)
+        return [style.fontSize, style.fontWeight, style.color]
+      }),
+    )
+    expect(titles[1]).toEqual(titles[0])
+    expect(titles[2]).toEqual(titles[0])
+
+    const navigation = preview.getByRole('navigation', { name: '预览分页' })
+    const container = navigation.locator('..')
+    for (const width of [300, 500]) {
+      await container.evaluate((element, value) => {
+        element.style.width = `${value}px`
+      }, width)
+      const layout = await navigation.evaluate((element) => {
+        const children = [...element.children].map((child) => {
+          const rect = child.getBoundingClientRect()
+          return {
+            bottom: rect.bottom,
+            left: rect.left,
+            right: rect.right,
+            top: rect.top,
+          }
+        })
+        const bounds = element.getBoundingClientRect()
+        return { bounds: { left: bounds.left, right: bounds.right }, children }
+      })
+      expect(
+        await navigation.getByRole('textbox', { name: '页码' }).count(),
+      ).toBe(1)
+      for (const item of layout.children) {
+        expect(item.left).toBeGreaterThanOrEqual(layout.bounds.left - 1)
+        expect(item.right).toBeLessThanOrEqual(layout.bounds.right + 1)
+      }
+      const [previous, next, current] = layout.children
+      if (width === 300) {
+        expect(Math.abs(previous.top - next.top)).toBeLessThan(5)
+        expect(previous.right).toBeLessThanOrEqual(next.left)
+        expect(Math.max(previous.bottom, next.bottom)).toBeLessThanOrEqual(
+          current.top,
+        )
+      } else {
+        expect(Math.abs(previous.top - current.top)).toBeLessThan(5)
+        expect(Math.abs(next.top - current.top)).toBeLessThan(5)
+        expect(previous.right).toBeLessThanOrEqual(current.left)
+        expect(current.right).toBeLessThanOrEqual(next.left)
+      }
+    }
+    await container.evaluate((element) => element.style.removeProperty('width'))
     await mountSamples(preview)
 
     for (const mode of ['light', 'dark'] as const) {

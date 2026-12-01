@@ -29,6 +29,7 @@ export type {
   PrintClientMiddlewareStages,
   PrintClientOptions,
   PrintClientState,
+  PrintClientTestOptions,
 } from './types'
 
 /** 本机桌面服务的默认连接地址。 */
@@ -108,6 +109,7 @@ export function createPrintClient(options: PrintClientOptions = {}) {
     get state(): PrintClientState {
       return session.state
     },
+    test: session.test,
     use: session.use,
   }
 }

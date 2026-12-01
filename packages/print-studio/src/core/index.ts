@@ -8,6 +8,7 @@ export {
   createTemplate,
   deserializeDocument,
   DOCUMENT_VERSION,
+  resolveDocumentTemplate,
 } from './document-model'
 export {
   defineElement,

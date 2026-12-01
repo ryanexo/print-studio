@@ -7,7 +7,7 @@
  * - `MESSAGE_TOO_LARGE`：序列化后的请求超过消息大小上限，未发出。
  * - `NOT_CONNECTED`：客户端尚未就绪，拒绝发起请求。
  * - `PROTOCOL_MISMATCH`：握手结果与本地契约不一致。
- * - `REQUEST_TIMEOUT`：请求在本地超时；对端可能仍在处理，结果未知。
+ * - `REQUEST_TIMEOUT`：建连或请求在本地超时；已发送请求可能仍在对端处理，结果未知。
  */
 export type ClientErrorCode =
   | 'CLIENT_OVERLOADED'

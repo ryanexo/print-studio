@@ -75,6 +75,14 @@ describe('desktop web SDK', () => {
       publish() {},
     })
     const queue = createJobQueue(createTestJobStore(), executor)
+    const snapshots: Array<{ connections: number; trusts: number }> = []
+    const onChange = vi.fn(() => {
+      const info = server.info()
+      snapshots.push({
+        connections: info.connections,
+        trusts: info.trusts.length,
+      })
+    })
     const server = await createConnectionServer({
       approve: async () => true,
       config: {
@@ -86,6 +94,7 @@ describe('desktop web SDK', () => {
         port: 19843,
         tlsEnabled: false,
       },
+      onChange,
       printerSettings: {
         ...printerSettings,
         listPrinters: executor.listPrinters,
@@ -101,6 +110,10 @@ describe('desktop web SDK', () => {
     })
     try {
       await client.connect()
+      expect(snapshots).toEqual([
+        { connections: 0, trusts: 1 },
+        { connections: 1, trusts: 1 },
+      ])
       const printers = await client.printers.list()
       expect(printers[0]?.id).toBe(printer.name)
       await expect(
@@ -111,6 +124,9 @@ describe('desktop web SDK', () => {
       await vi.waitFor(() => expect(executor.preview).toHaveBeenCalledOnce())
       expect(selection.current()).toBeNull()
       expect(queue.list()).toHaveLength(1)
+      client.disconnect()
+      await vi.waitFor(() => expect(snapshots).toHaveLength(3))
+      expect(snapshots[2]).toEqual({ connections: 0, trusts: 1 })
     } finally {
       client.dispose()
       await server.close()
@@ -360,6 +376,7 @@ describe('desktop web SDK', () => {
     } finally {
       client.dispose()
       await server.close()
+      pairing.dispose()
       await queue.stop()
       trust.close()
       rmSync(directory, { force: true, recursive: true })

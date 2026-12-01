@@ -101,6 +101,101 @@ function setup(
 }
 
 describe('print client SDK', () => {
+  it('tests a separate connection without authorization or disturbing the active session', async () => {
+    const pairing = vi.fn(() => ({ token: 'secret' }))
+    const env = setup({ 'pairing.pair': pairing })
+    try {
+      const states: string[] = []
+      env.client.on('state.changed', (state) => states.push(state))
+      await env.client.test()
+      expect(env.client.state).toBe('disconnected')
+      expect(states).toEqual([])
+      expect(pairing).not.toHaveBeenCalled()
+      expect(env.server.connectionCount).toBe(0)
+      await env.client.connect()
+      expect(pairing).toHaveBeenCalledTimes(1)
+      const before = states.slice()
+      await env.client.test()
+      expect(env.client.state).toBe('ready')
+      expect(states).toEqual(before)
+      expect(env.server.connectionCount).toBe(1)
+      await expect(env.client.printers.list()).resolves.toEqual([])
+    } finally {
+      env.close()
+    }
+  })
+
+  it('rejects a test when the print extension is unavailable', async () => {
+    const server = new Server({ allowUnauthenticated: true })
+    const client = createPrintClient({
+      open: async () => {
+        const pair = createLoopbackPair()
+        server.acceptConnection(pair.server)
+        return pair.client
+      },
+    })
+    try {
+      await expect(client.test()).rejects.toMatchObject({
+        code: 'PROTOCOL_MISMATCH',
+      })
+      expect(server.connectionCount).toBe(0)
+    } finally {
+      client.dispose()
+      server.close()
+    }
+  })
+
+  it('closes the temporary transport when handshake times out', async () => {
+    const pair = createLoopbackPair()
+    const close = vi.fn(pair.client.close)
+    const client = createPrintClient({
+      open: async () => ({ ...pair.client, close }),
+    })
+    try {
+      await expect(client.test({ timeoutMs: 5 })).rejects.toMatchObject({
+        code: 'REQUEST_TIMEOUT',
+      })
+      expect(close).toHaveBeenCalledTimes(1)
+      expect(client.state).toBe('disconnected')
+    } finally {
+      client.dispose()
+      pair.disconnect()
+    }
+  })
+
+  it('reports test failures, cancellation, timeout and disposal', async () => {
+    const env = setup()
+    try {
+      env.setAvailable(false)
+      await expect(env.client.test()).rejects.toMatchObject({
+        code: 'CONNECT_FAILED',
+      })
+      await expect(env.client.test({ timeoutMs: 0 })).rejects.toMatchObject({
+        code: 'INVALID_PARAMS',
+      })
+    } finally {
+      env.close()
+    }
+    const client = createPrintClient({ open: () => new Promise(() => {}) })
+    try {
+      const controller = new AbortController()
+      const cancelled = client.test({ signal: controller.signal })
+      controller.abort()
+      await expect(cancelled).rejects.toMatchObject({
+        code: 'REQUEST_CANCELLED',
+      })
+      await expect(client.test({ timeoutMs: 5 })).rejects.toMatchObject({
+        code: 'REQUEST_TIMEOUT',
+      })
+      const pending = client.test()
+      client.dispose()
+      await expect(pending).rejects.toMatchObject({ code: 'CLOSED' })
+      await expect(client.test()).rejects.toMatchObject({ code: 'CLOSED' })
+    } finally {
+      client.dispose()
+    }
+  })
+
   it('enforces the SDK send buffer budget through a custom opener', async () => {
     const pair = createLoopbackPair()
     const send = vi.fn(pair.client.send)

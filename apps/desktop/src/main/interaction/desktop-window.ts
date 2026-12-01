@@ -268,6 +268,27 @@ export function createDesktopWindow(
     }
   }
 
+  /** 显示工作区，并可将其提升到普通窗口的最前方。 */
+  function focus(bringToFront = false): void {
+    const window = mainWindow
+    if (!window || window.isDestroyed()) {
+      return
+    }
+
+    developerToolsWindow?.hide()
+
+    if (window.isMinimized()) {
+      window.restore()
+    }
+
+    window.show()
+
+    if (bringToFront) {
+      window.moveTop()
+    }
+    window.focus()
+  }
+
   /** 使用主窗口打开系统选择器，取消时返回 null。 */
   async function selectPath(
     property: 'openDirectory' | 'openFile',
@@ -287,14 +308,8 @@ export function createDesktopWindow(
       disposed = true
       session.defaultSession.webRequest.onBeforeRequest(null)
     },
-    focus() {
-      developerToolsWindow?.hide()
-      if (mainWindow?.isMinimized()) {
-        mainWindow.restore()
-      }
-      mainWindow?.show()
-      mainWindow?.focus()
-    },
+    focus: () => focus(),
+    focusForApproval: () => focus(true),
     get: () => mainWindow,
     isAvailable: () => Boolean(mainWindow && !mainWindow.isDestroyed()),
     isCloseConfirmed: () => closeConfirmed,

@@ -123,6 +123,8 @@ off()
 
 快速开始中的 `connect()` 可提前请求连接，业务方法也会按需连接。`on('authorization.required', listener)` 只通知；`use('authorization.required', middleware)` 会等待网页完成配对。并发业务调用等待同一批中间件全部结束；显式 `pair()` 只完成协议授权。会话关闭时，SDK 会结束本次等待。凭据默认按网页来源、服务地址和账号保存在浏览器 `localStorage`；存储不可用时只保存在实例内。没有有效凭据且桌面要求配对时返回 `PAIRING_CODE_REQUIRED`；配对码格式错误、过期、已使用或尝试次数超限时，`pair(code)` 返回 `PAIRING_INVALID`，可检查输入或在桌面重新生成配对码。同一实例的配对请求串行；普通授权未成功时会继续提交等待中的显式配对码，两个不同的显式码同时提交时，后一个返回 `PAIRING_IN_PROGRESS`。自动重连只用已有凭据，不触发审批、不重发业务请求；没有有效凭据时进入 `authorization-required`，由显式连接或业务请求发起授权。
 
+`await client.test({ signal, timeoutMs: 3000 })` 使用独立临时连接握手并检查打印扩展版本，结束后关闭连接；不认证、不触发授权、不改变正式连接状态。成功表示探测时协议与打印扩展兼容，不代表已授权或能够打印。默认总超时为 10000 毫秒；连接失败、超时、取消和扩展不兼容分别返回 `CONNECT_FAILED`、`REQUEST_TIMEOUT`、`REQUEST_CANCELLED` 和 `PROTOCOL_MISMATCH`。自定义 `open` 需要为每次调用提供独立连接。
+
 ### 恢复提交结果
 
 提交时 SDK 默认生成幂等键。若超时、断线或内部错误导致结果未知，桌面可能已接收任务：只有在同一授权主体仍有效且业务确认可以安全重试时，才使用错误对象的 `idempotencyKey`，以**相同内容和参数**再次提交；不要用新键重试同一次提交。
@@ -178,6 +180,7 @@ createPrintClient(options?: PrintClientOptions): PrintClient
 | 方法或属性 | 签名或类型 | 说明 |
 | --- | --- | --- |
 | `connect` | `(): Promise<void>` | 连接并完成授权。 |
+| `test` | `(options?: PrintClientTestOptions): Promise<void>` | 使用临时连接测试协议和打印扩展，支持 `signal` 和 `timeoutMs`。 |
 | `pair` | `(code: string): Promise<void>` | 使用六位配对码授权；已就绪时直接返回。 |
 | `state` | `PrintClientState` | 当前状态：`disconnected`、`connecting`、`authorization-required`、`ready`、`reconnecting`。 |
 | `on` | `(event, listener): () => void` | 订阅 `state.changed` 或 `authorization.required`，返回注销函数。 |

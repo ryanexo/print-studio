@@ -56,6 +56,102 @@ function setup() {
   return { client, server }
 }
 
+describe('authenticated connection count notifications', () => {
+  it('does not notify for rejected authentication or an unauthenticated close', async () => {
+    const onAuthenticatedConnectionCountChanged = vi.fn()
+    const server = new Server({
+      authenticate: async () => {
+        throw new Error('denied')
+      },
+      onAuthenticatedConnectionCountChanged,
+    })
+    const client = new Client({
+      credentials: () => 'invalid',
+      open: async () => {
+        const pair = createLoopbackPair()
+        server.acceptConnection(pair.server)
+        return pair.client
+      },
+    })
+    try {
+      await expect(client.connect()).rejects.toBeDefined()
+      client.close()
+      expect(onAuthenticatedConnectionCountChanged).not.toHaveBeenCalled()
+    } finally {
+      client.close()
+      server.close()
+    }
+  })
+
+  it('notifies once for each authenticated connection during server shutdown', async () => {
+    const onAuthenticatedConnectionCountChanged = vi.fn()
+    const server = new Server({
+      allowUnauthenticated: true,
+      onAuthenticatedConnectionCountChanged,
+    })
+    function open(): Promise<ReturnType<typeof createLoopbackPair>['client']> {
+      const pair = createLoopbackPair()
+      server.acceptConnection(pair.server)
+      return Promise.resolve(pair.client)
+    }
+    const first = new Client({ open })
+    const second = new Client({ open })
+    try {
+      await Promise.all([first.connect(), second.connect()])
+      server.close()
+      server.close()
+      expect(onAuthenticatedConnectionCountChanged.mock.calls).toEqual([
+        [1],
+        [2],
+        [1],
+        [0],
+      ])
+      expect(server.authenticatedConnectionCount).toBe(0)
+    } finally {
+      first.close()
+      second.close()
+      server.close()
+    }
+  })
+
+  it.each([true, false])(
+    'reports authentication and closure with authentication=%s',
+    async (requiresAuth) => {
+      const counts: number[] = []
+      const diagnostics = vi.fn()
+      const server = new Server({
+        allowUnauthenticated: !requiresAuth,
+        authenticate: requiresAuth ? async () => ({ id: 'user' }) : undefined,
+        diagnostics,
+        onAuthenticatedConnectionCountChanged(count) {
+          counts.push(count)
+          if (count === 1) throw new Error('observer failure')
+        },
+      })
+      const client = new Client({
+        credentials: requiresAuth ? () => 'secret' : undefined,
+        open: async () => {
+          const pair = createLoopbackPair()
+          server.acceptConnection(pair.server)
+          return pair.client
+        },
+      })
+      try {
+        await client.connect()
+        expect(counts).toEqual([1])
+        expect(server.authenticatedConnectionCount).toBe(1)
+        expect(diagnostics).toHaveBeenCalledOnce()
+        client.close()
+        await vi.waitFor(() => expect(counts).toEqual([1, 0]))
+        expect(server.authenticatedConnectionCount).toBe(0)
+      } finally {
+        client.close()
+        server.close()
+      }
+    },
+  )
+})
+
 describe('registered protocol extensions', () => {
   it('removes a cancelled request from the local send queue', async () => {
     const held = Promise.withResolvers<Record<string, never>>()
@@ -462,7 +558,9 @@ describe('registered protocol extensions', () => {
       connectTimeoutMs: 10,
       open: async () => new Promise(() => {}),
     })
-    await expect(client.connect()).rejects.toMatchObject({ code: 'CLOSED' })
+    await expect(client.connect()).rejects.toMatchObject({
+      code: 'REQUEST_TIMEOUT',
+    })
     expect(client.state).toBe('closed')
     client.close()
   })
@@ -485,7 +583,7 @@ describe('registered protocol extensions', () => {
       },
     })
     const connecting = client.connect()
-    await expect(connecting).rejects.toBeDefined()
+    await expect(connecting).rejects.toMatchObject({ code: 'REQUEST_TIMEOUT' })
     credentials?.('late')
     expect(client.state).toBe('closed')
     client.close()

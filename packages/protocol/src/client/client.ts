@@ -211,7 +211,7 @@ export class Client {
    *
    * @returns 会话就绪时兑现。
    * @throws {@link ProtocolError}（`PROTOCOL_MISMATCH` 等），当协商结果与本地契约不一致时。
-   * @throws {@link ClientError}（`CLOSED`），当连接在建连过程中被关闭时。
+   * @throws {@link ClientError}（`CLOSED` / `REQUEST_TIMEOUT`），当建连被关闭或超过总时限时。
    * @example
    * ```ts
    * await client.connect()
@@ -227,10 +227,14 @@ export class Client {
     const connectionGeneration = ++this.connectionGeneration
     const controller = new AbortController()
     this.connectController = controller
+    let timedOut = false
     this.connectTimer = new CancelableTimer(
       this.timers,
       this.options.connectTimeoutMs ?? 10000,
-      () => this.disconnect(connectionGeneration),
+      () => {
+        timedOut = true
+        this.disconnect(connectionGeneration)
+      },
     )
     const operation = Promise.resolve()
       .then(() =>
@@ -238,6 +242,8 @@ export class Client {
       )
       .catch((error) => {
         this.disconnect(connectionGeneration)
+        if (timedOut)
+          throw new ClientError('REQUEST_TIMEOUT', 'Connection timed out')
         throw error
       })
       .finally(() => {

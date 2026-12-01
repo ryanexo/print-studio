@@ -149,11 +149,6 @@ body,
   padding-inline: 0;
 }
 
-.client-sidebar.w-desktop-rail .client-navigation-button--inset {
-  justify-content: start;
-  padding-inline-start: 0.25rem;
-}
-
 .client-sidebar.w-desktop-rail .client-navigation-button .t-button__text:empty {
   display: none;
 }
@@ -163,4 +158,16 @@ body,
   padding-inline: 0.25rem;
   font-size: var(--text-client-body-sm);
   font-variant-numeric: tabular-nums;
+}
+
+.client-sidebar .client-navigation-badge--collapsed {
+  min-width: 0;
+  height: auto;
+  padding: 0;
+}
+
+.client-sidebar .client-navigation-badge--collapsed .t-badge > sup {
+  position: static;
+  display: block;
+  transform: none;
 }

@@ -35,6 +35,8 @@ export interface ServerOptions {
   heartbeat?: { intervalMs: number; timeoutMs: number }
   /** 通信预算；按字段覆盖 {@link DEFAULT_SERVER_LIMITS}。 */
   limits?: Partial<ServerLimits>
+  /** 已认证连接数变化后调用；参数为当前数量。 */
+  onAuthenticatedConnectionCountChanged?: (count: number) => void
   /** 计时实现；测试可注入虚拟时间。 */
   timers?: Timers
 }
@@ -69,9 +71,7 @@ export class Server {
   }
   /** 统计已认证会话。 */
   get authenticatedConnectionCount(): number {
-    return [...this.connections].filter(
-      (connection) => connection.session.principal,
-    ).length
+    return this.authenticatedConnections.size
   }
   /** 当前接入的连接数。 */
   get connectionCount(): number {
@@ -81,15 +81,17 @@ export class Server {
   private activeHandlers = 0
   private readonly activeHandlersByMethod = new Map<string, number>()
   private readonly authenticate?: Authenticate
+  private readonly authenticatedConnections = new Set<ServerConnection>()
   private closed = false
   private readonly connections = new Set<ServerConnection>()
   private readonly diagnostics?: ServerOptions['diagnostics']
   private readonly extensions = new ExtensionRegistry<RegisteredExtension>()
-
   private readonly heartbeat: Readonly<{
     intervalMs: number
     timeoutMs: number
   }>
+
+  private readonly onAuthenticatedConnectionCountChanged?: ServerOptions['onAuthenticatedConnectionCountChanged']
 
   private registrationClosed = false
   private sessionSequence = 0
@@ -101,6 +103,8 @@ export class Server {
       )
     this.authenticate = options.authenticate
     this.diagnostics = options.diagnostics
+    this.onAuthenticatedConnectionCountChanged =
+      options.onAuthenticatedConnectionCountChanged
     const v = { ...DEFAULT_SERVER_LIMITS, ...options.limits }
     this.limits = Object.freeze({
       maxConnections: integer(v.maxConnections, 1, 65536),
@@ -162,8 +166,15 @@ export class Server {
         limits: this.advertisedLimits,
         maxMethodInFlightRequests: this.limits.maxMethodInFlightRequests,
         maxSendBufferBytes: this.limits.maxSendBufferBytes,
+        onAuthenticated: (connection) => {
+          this.authenticatedConnections.add(connection)
+          this.notifyAuthenticatedConnectionCount()
+        },
         onClose: (connection) => {
           this.connections.delete(connection)
+          if (this.authenticatedConnections.delete(connection)) {
+            this.notifyAuthenticatedConnectionCount()
+          }
         },
         reserve: (method, core) => this.tryReserveHandler(method, core),
         timers: this.timers,
@@ -234,6 +245,24 @@ export class Server {
         throw new RangeError('Handlers must match extension methods')
       return { contract: snapshot, handlers: bound }
     })
+  }
+
+  private notifyAuthenticatedConnectionCount(): void {
+    if (!this.onAuthenticatedConnectionCountChanged) return
+    try {
+      this.onAuthenticatedConnectionCountChanged(
+        this.authenticatedConnectionCount,
+      )
+    } catch (error) {
+      try {
+        this.diagnostics?.(
+          'authenticated connection notification failed',
+          error,
+        )
+      } catch {
+        // 诊断回调不能中断连接生命周期。
+      }
+    }
   }
 
   private tryReserveHandler(

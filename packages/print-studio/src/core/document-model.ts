@@ -364,7 +364,16 @@ export function findElementContainer(
   return iterateElementContainers(doc).find((page) => page.id === containerId)
 }
 
-/** 解析页面应用的页面模板；无引用时解析到内置空白模板，悬空引用视为未应用 */
+/**
+ * 解析指定页实际应用的页面模板，包含继承、页码范围及奇偶页变体。
+ * 未指定引用时使用内置空白模板；没有适用模板时返回 `undefined`。
+ *
+ * @example
+ * ```ts
+ * const template = resolveDocumentTemplate(document, page, 1)
+ * const elements = template?.page.elements
+ * ```
+ */
 export function resolveDocumentTemplate(
   doc: PrintDocument,
   page: Partial<Pick<PageNode, 'id'>> & Pick<PageNode, 'templateId'>,

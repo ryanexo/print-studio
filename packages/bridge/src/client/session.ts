@@ -1,11 +1,6 @@
-import type { ClientState, TransportOpener } from '@printstack/protocol'
+import type { Client, ClientState } from '@printstack/protocol'
 
-import {
-  Client,
-  ClientError,
-  createWebSocketOpener,
-  ProtocolError,
-} from '@printstack/protocol'
+import { createWebSocketOpener, ProtocolError } from '@printstack/protocol'
 
 import type { MethodParams, MethodResult } from '../contracts/method'
 import type {
@@ -13,6 +8,7 @@ import type {
   PrintClientMiddlewareStages,
   PrintClientOptions,
   PrintClientState,
+  PrintClientTestOptions,
 } from './types'
 
 import { pairingContract, printClientContract } from '../contracts'
@@ -20,53 +16,13 @@ import { isPairingCode } from '../contracts/pairing'
 import { createCredentialStore } from './credentials'
 import { failure, PrintClientError } from './error'
 import { createClientExtensions } from './extensions'
+import { testPrintConnection } from './probe'
+import { createProtocolClient, wrapOpener } from './protocol-client'
 
 type Methods = typeof pairingContract.methods &
   typeof printClientContract.methods
 type RequestOptions = NonNullable<Parameters<Client['request']>[2]>
 const pairingTimeoutMs = 120_000
-
-/** 在传输边界识别建连失败，同时保留失败原因和原有 SDK 错误。 */
-function wrapOpener(open: TransportOpener): TransportOpener {
-  return async (signal) => {
-    try {
-      return await open(signal)
-    } catch (error) {
-      if (
-        error instanceof PrintClientError ||
-        error instanceof ProtocolError ||
-        error instanceof ClientError
-      ) {
-        throw error
-      }
-      throw new PrintClientError(
-        'CONNECT_FAILED',
-        error instanceof Error ? error.message : 'Unable to connect',
-        undefined,
-        error,
-      )
-    }
-  }
-}
-
-/** 协议拥有数值约束；这里只转换构造时的参数错误。 */
-function createProtocolClient(
-  options: ConstructorParameters<typeof Client>[0],
-): Client {
-  try {
-    return new Client(options)
-  } catch (error) {
-    if (error instanceof RangeError) {
-      throw new PrintClientError(
-        'INVALID_PARAMS',
-        error.message,
-        undefined,
-        error,
-      )
-    }
-    throw error
-  }
-}
 
 /** 可取消地等待共享授权或用户交互，保留原 Promise 的结果处理。 */
 function waitForAuthorization<T>(
@@ -105,6 +61,7 @@ export function createPrintSession(
   let authorized = false
   let disposed = false
   let lifetime = new AbortController()
+  const disposal = new AbortController()
   let session = new AbortController()
   let implicit: Promise<void> | undefined
   let authorization: Promise<void> | undefined
@@ -293,7 +250,7 @@ export function createPrintSession(
     return signal
   }
 
-  function assertCanRegister(): void {
+  function assertActive(): void {
     if (disposed) {
       throw new PrintClientError('CLOSED', 'Print client is disposed')
     }
@@ -362,6 +319,7 @@ export function createPrintSession(
     dispose() {
       try {
         disposed = true
+        disposal.abort()
         disconnect()
         unsubscribe()
         extensions.clear()
@@ -374,7 +332,7 @@ export function createPrintSession(
       listener: (payload: PrintClientEvents[K]) => void,
     ): () => void {
       try {
-        assertCanRegister()
+        assertActive()
         return extensions.on(event, listener)
       } catch (error) {
         throw failure(error)
@@ -412,6 +370,14 @@ export function createPrintSession(
     get state() {
       return state()
     },
+    async test(testOptions: PrintClientTestOptions = {}): Promise<void> {
+      try {
+        assertActive()
+        await testPrintConnection(options, disposal.signal, testOptions)
+      } catch (error) {
+        throw failure(error)
+      }
+    },
     use<K extends keyof PrintClientMiddlewareStages>(
       stage: K,
       middleware: (
@@ -419,7 +385,7 @@ export function createPrintSession(
       ) => Promise<void> | void,
     ): () => void {
       try {
-        assertCanRegister()
+        assertActive()
         return extensions.use(stage, middleware)
       } catch (error) {
         throw failure(error)

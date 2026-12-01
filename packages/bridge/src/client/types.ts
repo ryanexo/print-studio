@@ -26,6 +26,13 @@ export interface PrintClientMiddlewareStages {
   'authorization.required': PrintClientAuthorizationRequired
 }
 
+/** 一次性连接测试的取消信号与总超时。 */
+export interface PrintClientTestOptions {
+  signal?: AbortSignal
+  /** 打开传输与完成握手的总超时，默认 10000 毫秒。 */
+  timeoutMs?: number
+}
+
 /** 网页 SDK 配置。凭据按页面来源、地址和账号保存。 */
 export interface PrintClientOptions {
   account?: string

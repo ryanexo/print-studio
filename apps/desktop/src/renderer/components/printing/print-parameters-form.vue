@@ -401,44 +401,40 @@ function changeSelect(field: 'paperName' | 'parity', value: SelectValue): void {
     <section
       class="grid min-w-0 gap-2 [&+section]:border-t [&+section]:border-edge [&+section]:border-dashed [&+section]:pt-4"
     >
-      <div
-        class="grid min-w-0 grid-cols-[4.5rem_minmax(0,1fr)] items-center gap-2"
+      <h3 class="m-0 text-ink text-client-body-lg font-semibold">
+        {{ settingLabel('duplex') }}
+      </h3>
+      <t-radio-group
+        :value="values.duplex"
+        :aria-label="settingLabel('duplex')"
+        :disabled="disabled"
+        variant="default-filled"
+        @change="setValue('duplex', $event as PrintParameterDraft['duplex'])"
       >
-        <span class="text-ink-dim text-client-body-md">
-          {{ settingLabel('duplex') }}
-        </span>
-        <t-radio-group
-          :value="values.duplex"
-          :aria-label="settingLabel('duplex')"
-          :disabled="disabled"
-          variant="default-filled"
-          @change="setValue('duplex', $event as PrintParameterDraft['duplex'])"
+        <t-radio-button value="none">
+          {{ settingLabel('duplexModes.none') }}
+        </t-radio-button>
+        <t-radio-button
+          value="long-edge"
+          :disabled="capabilities.longEdge === false"
         >
-          <t-radio-button value="none">
-            {{ settingLabel('duplexModes.none') }}
-          </t-radio-button>
-          <t-radio-button
-            value="long-edge"
-            :disabled="capabilities.longEdge === false"
-          >
-            {{ settingLabel('duplexModes.long-edge') }}
-          </t-radio-button>
-          <t-radio-button
-            value="short-edge"
-            :disabled="capabilities.shortEdge === false"
-          >
-            {{ settingLabel('duplexModes.short-edge') }}
-          </t-radio-button>
-        </t-radio-group>
-      </div>
+          {{ settingLabel('duplexModes.long-edge') }}
+        </t-radio-button>
+        <t-radio-button
+          value="short-edge"
+          :disabled="capabilities.shortEdge === false"
+        >
+          {{ settingLabel('duplexModes.short-edge') }}
+        </t-radio-button>
+      </t-radio-group>
     </section>
 
     <section
       class="grid min-w-0 gap-2 [&+section]:border-t [&+section]:border-edge [&+section]:border-dashed [&+section]:pt-4"
     >
-      <h4 class="m-0 text-ink-dim text-client-body-md">
+      <h3 class="m-0 text-ink text-client-body-lg font-semibold">
         {{ settingLabel('sections.pageSetup') }}
-      </h4>
+      </h3>
       <div
         class="grid min-w-0 grid-cols-[4.5rem_minmax(0,1fr)] items-center gap-2"
       >

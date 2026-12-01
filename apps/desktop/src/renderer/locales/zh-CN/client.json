@@ -558,6 +558,17 @@
     "contentUnavailable": "打印内容已过期，无法重新打印。",
     "timeline": "执行记录",
     "timelineOrder": "执行记录，最新在前",
+    "timelinePhase": {
+      "queued": "等待",
+      "rendering": "渲染",
+      "previewing": "预览确认",
+      "submitting": "提交"
+    },
+    "timelinePhaseState": {
+      "complete": "已完成",
+      "incomplete": "未完成",
+      "unknown": "状态未知"
+    },
     "currentStatus": "当前状态",
     "attemptDetails": "执行详情",
     "numberedAttemptDetails": "第 {number} 次执行详情",

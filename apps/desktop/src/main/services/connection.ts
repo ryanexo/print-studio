@@ -6,7 +6,10 @@ import type {
 } from '../../shared/contracts'
 import type { SettingsRepository } from '../core/settings'
 
-import { isListenAddress, isListenPort } from '../../shared/connection-validation'
+import {
+  isListenAddress,
+  isListenPort,
+} from '../../shared/connection-validation'
 import { parseConnectionConfig } from '../core/config'
 
 /** 连接服务切换和对外查询所需的监听器能力。 */
@@ -148,9 +151,7 @@ export async function manageConnection(options: {
       return restart(parseConnectionConfig(value), true)
     },
     createPairing() {
-      const pairing = requireServer().createPairing()
-      publishChange()
-      return pairing
+      return requireServer().createPairing()
     },
     info() {
       if (!server && addressInUse && !shutdown) {

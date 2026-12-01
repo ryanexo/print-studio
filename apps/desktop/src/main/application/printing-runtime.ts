@@ -27,6 +27,18 @@ import { createPairingCodeService } from '../services/pairing-code'
 import { createPrinterSelection } from '../services/printer-selection'
 import { createPrinterSettings } from '../services/printer-settings'
 
+/** 将连接快照失效通知送到工作区，通知失败不改变业务结果。 */
+function notifyServerChanged({
+  diagnostics,
+  windows,
+}: Pick<ClientServices, 'diagnostics' | 'windows'>): void {
+  try {
+    windows.broadcast('server:changed', undefined)
+  } catch (error) {
+    diagnostics.record(`连接状态通知失败：${String(error)}`)
+  }
+}
+
 /** 注册打印执行、任务队列及本机通信服务。 */
 export function registerPrintingServices(
   services: ServiceContainer<ClientServices>,
@@ -97,7 +109,7 @@ export function registerPrintingServices(
     ['desktop'],
     ({ desktop }) => {
       const approval = createPairingApproval({
-        activate: desktop.focus,
+        activate: desktop.focusForApproval,
         publish(request) {
           desktop.publish('pairing:approval', request)
         },
@@ -113,7 +125,15 @@ export function registerPrintingServices(
     },
     (approval) => approval.cancelAll(),
   )
-  services.register('pairingCode', [], () => createPairingCodeService())
+  services.register(
+    'pairingCode',
+    ['diagnostics', 'windows'],
+    (dependencies) =>
+      createPairingCodeService(Date.now, () =>
+        notifyServerChanged(dependencies),
+      ),
+    (pairingCode) => pairingCode.dispose(),
+  )
   services.register(
     'jobStore',
     ['diagnostics'],
@@ -184,6 +204,8 @@ export function registerPrintingServices(
       trust,
       windows,
     }) => {
+      const publishChange = () => notifyServerChanged({ diagnostics, windows })
+
       const connection = await manageConnection({
         configStore: settingsStore.connection,
         create: (config) =>
@@ -195,6 +217,7 @@ export function registerPrintingServices(
             config,
             limits: options.limits?.service,
             log: diagnostics.record,
+            onChange: publishChange,
             pairingCode,
             printerSettings,
             queue,
@@ -202,14 +225,7 @@ export function registerPrintingServices(
             trust,
           }),
         log: diagnostics.record,
-        onChange() {
-          try {
-            windows.broadcast('server:changed', undefined)
-          } catch (error) {
-            console.error(error)
-            throw error
-          }
-        },
+        onChange: publishChange,
         probe: probeListener,
         probeBinding: probeListenerBinding,
       })

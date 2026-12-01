@@ -35,6 +35,7 @@ type ConnectionOptions = Readonly<{
   limits: Readonly<HandshakeLimits>
   maxMethodInFlightRequests: number
   maxSendBufferBytes: number
+  onAuthenticated(connection: ServerConnection): void
   onClose(connection: ServerConnection): void
   reserve(method: string, core: boolean): (() => void) | undefined
   timers: Timers
@@ -130,6 +131,7 @@ export class ServerConnection implements ConnectionHandle {
       const principal = decodePrincipal(result)
       if (signal.aborted) throw new ProtocolError('REQUEST_CANCELLED')
       this.principal = principal
+      this.options.onAuthenticated(this)
       return { principal }
     } catch {
       throw new ProtocolError(
@@ -149,8 +151,8 @@ export class ServerConnection implements ConnectionHandle {
     const unsubscribe = this.unsubscribe
     this.unsubscribe = undefined
     unsubscribe?.()
-    this.options.onClose(this)
     this.inFlight.clear((_id, controller) => controller.abort())
+    this.options.onClose(this)
   }
 
   private diagnose(message: string, error: unknown): void {
@@ -203,7 +205,10 @@ export class ServerConnection implements ConnectionHandle {
       (id) => this.options.findExtension(id)?.contract,
     )
     this.negotiated = negotiated
-    if (!this.options.authenticate) this.principal = { id: 'local' }
+    if (!this.options.authenticate) {
+      this.principal = { id: 'local' }
+      this.options.onAuthenticated(this)
+    }
     return {
       capabilities: {
         events: [...negotiated.events.keys()],

@@ -129,7 +129,7 @@ onBeforeUnmount(() => {
         v-show="ready"
         ref="canvas"
         role="img"
-        class="block max-h-[min(32rem,54dvh)] max-w-full object-contain"
+        class="block max-h-[min(32rem,54dvh)] max-w-full object-contain outline outline-1 outline-edge"
         :aria-label="pageLabel"
         :class="{ grayscale }"
       ></canvas>

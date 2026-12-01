@@ -14,6 +14,7 @@ import ClientIcon from '../../components/client-icon.vue'
 import { trans } from '../../locales/runtime'
 import { workspaceCommands } from '../../services/commands'
 import { jobCategory, printerState } from '../../services/job-console'
+import WorkspaceSidebarMenu from './workspace-sidebar-menu.vue'
 
 const props = defineProps<{
   section: WorkspaceRoute
@@ -48,8 +49,13 @@ const navigationGroups = (['workspace', 'system'] as const).map((group) => {
         : 'client.menu.system',
   }
 })
-const jobNavigation = workspaceCommands.filter(
-  (command) => command.navigation === 'jobs',
+/** 复用命令注册表中的任务子页面及其本地化名称。 */
+const jobNavigation = computed(() =>
+  workspaceCommands
+    .filter((command) => command.navigation === 'jobs')
+    .map((command) => {
+      return { id: command.id, label: trans(command.label) }
+    }),
 )
 const jobIssueCount = computed(() =>
   props.workspace.jobsStatus.value === 'ready'
@@ -136,53 +142,79 @@ defineExpose({ toggleSidebar })
         </p>
         <div v-for="item in group.commands" :key="item.id">
           <div class="relative">
-            <client-tooltip
-              :content="
-                [trans(item.label), sidebarStatus[item.id]]
-                  .filter(Boolean)
-                  .join(' · ')
-              "
-              :disabled="!sidebarCollapsed"
-              placement="right"
+            <workspace-sidebar-menu
+              v-slot="{ activate, expanded, menuId }"
+              :active="section"
+              :disabled="item.id !== 'jobs' || !sidebarCollapsed"
+              :items="jobNavigation"
+              :label="trans('client.jobs.jobs')"
+              @select="emit('execute', $event)"
             >
-              <t-button
-                :aria-current="item.id === section ? 'page' : undefined"
-                :aria-label="trans(item.label)"
-                :aria-description="sidebarStatus[item.id]"
-                :data-active="isActiveItem(item) || undefined"
-                class="client-navigation-button"
-                :class="{
-                  'client-navigation-button--inset':
-                    item.id === 'jobs' && jobIssueCount,
-                }"
-                theme="primary"
-                variant="text"
-                @click="emit('execute', item.id)"
+              <client-tooltip
+                :content="
+                  [trans(item.label), sidebarStatus[item.id]]
+                    .filter(Boolean)
+                    .join(' · ')
+                "
+                :disabled="
+                  !sidebarCollapsed || (item.id === 'jobs' && expanded)
+                "
+                placement="right"
               >
-                <template #icon>
-                  <client-icon class="size-4 flex-none" :name="item.icon" />
-                </template>
-                <span v-if="!sidebarCollapsed" class="min-w-0 flex-1 truncate">
-                  {{ trans(item.label) }}
-                </span>
-                <t-badge
-                  v-if="sidebarStatus[item.id]"
-                  aria-hidden="true"
-                  color="var(--color-warning)"
-                  class="ml-auto"
-                  :class="sidebarCollapsed ? 'absolute top-0 right-0' : ''"
-                  :count="
-                    item.id === 'printers' && printerIssueCount
-                      ? printerIssueCount
-                      : '!'
+                <t-button
+                  :aria-current="item.id === section ? 'page' : undefined"
+                  :aria-label="trans(item.label)"
+                  :aria-description="sidebarStatus[item.id]"
+                  :aria-haspopup="
+                    item.id === 'jobs' && sidebarCollapsed ? 'menu' : undefined
                   "
-                  :max-count="99"
-                />
-              </t-button>
-            </client-tooltip>
+                  :aria-expanded="
+                    item.id === 'jobs' && sidebarCollapsed
+                      ? expanded
+                      : undefined
+                  "
+                  :aria-controls="
+                    item.id === 'jobs' && sidebarCollapsed ? menuId : undefined
+                  "
+                  :data-active="isActiveItem(item) || undefined"
+                  class="client-navigation-button"
+                  :class="{
+                    'client-navigation-button--inset':
+                      item.id === 'jobs' && jobIssueCount,
+                  }"
+                  theme="primary"
+                  variant="text"
+                  @click="activate($event, () => emit('execute', item.id))"
+                >
+                  <template #icon>
+                    <client-icon class="size-4 flex-none" :name="item.icon" />
+                  </template>
+                  <span
+                    v-if="!sidebarCollapsed"
+                    class="min-w-0 flex-1 truncate"
+                  >
+                    {{ trans(item.label) }}
+                  </span>
+                  <t-badge
+                    v-if="sidebarStatus[item.id]"
+                    aria-hidden="true"
+                    color="var(--color-warning)"
+                    class="ml-auto"
+                    :class="sidebarCollapsed ? 'absolute top-0 right-0' : ''"
+                    :count="
+                      item.id === 'printers' && printerIssueCount
+                        ? printerIssueCount
+                        : '!'
+                    "
+                    :max-count="99"
+                  />
+                </t-button>
+              </client-tooltip>
+            </workspace-sidebar-menu>
             <div
               v-if="item.id === 'jobs' && jobIssueCount"
-              class="absolute top-1/2 right-0 -translate-y-1/2"
+              class="absolute right-0"
+              :class="sidebarCollapsed ? 'top-0' : 'top-1/2 -translate-y-1/2'"
             >
               <client-tooltip
                 :content="
@@ -200,11 +232,23 @@ defineExpose({ toggleSidebar })
                     })
                   "
                   class="client-navigation-badge"
+                  :class="{
+                    'client-navigation-badge--collapsed': sidebarCollapsed,
+                  }"
                   theme="warning"
                   variant="text"
                   @click="emit('execute', 'job-issues')"
                 >
-                  {{ jobIssueCount > 99 ? '99+' : jobIssueCount }}
+                  <t-badge
+                    v-if="sidebarCollapsed"
+                    aria-hidden="true"
+                    color="var(--color-warning)"
+                    :count="jobIssueCount"
+                    :max-count="99"
+                  />
+                  <template v-else>
+                    {{ jobIssueCount > 99 ? '99+' : jobIssueCount }}
+                  </template>
                 </t-button>
               </client-tooltip>
             </div>
@@ -223,7 +267,7 @@ defineExpose({ toggleSidebar })
               variant="text"
               @click="emit('execute', child.id)"
             >
-              {{ trans(child.label) }}
+              {{ child.label }}
             </t-button>
           </div>
         </div>

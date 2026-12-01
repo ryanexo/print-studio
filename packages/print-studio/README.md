@@ -134,6 +134,8 @@ studio.document.loadJson(templateJson)
 const updatedTemplateJson = studio.export.json()
 ```
 
+不挂载设计器时，可通过 `@printstack/print-studio/core` 的 `resolveDocumentTemplate(document, page, pageNumber?)` 读取页面实际应用的页面模板，包含继承和奇偶页变体。
+
 ### 迁移 hiprint 模板
 
 ```js

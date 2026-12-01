@@ -18,6 +18,8 @@ const result = await client.jobs.wait(job.id)
 
 直接调用 `client.print({ document, input })` 可在无设计器的页面提交模板。也可通过 `client.printHTML(html)` 和 `client.printPDF(blob)` 提交直接内容。业务方法会按需连接并使用同一个中间件；显式调用 `connect()` 可以在提交前先完成配对。页面或组件卸载时调用 `client.dispose()`。
 
+需要在授权前检查服务时，可调用 `client.test()`；它使用独立临时连接检查协议和打印扩展，不触发授权，结束后自动断开。
+
 `studio.print()` 和 `jobs.wait()` 的错误由业务页面处理；可用 `client.on('state.changed', listener)` 更新连接状态。完整的连接、配对、参数、任务状态和错误处理说明见 [Bridge 打印桥接](./bridge)。
 
 网页手动重试结果未知的提交时，只有在同一授权主体仍有效且业务确认可以安全重试时，才向 `print()` 传入原始请求及相同的 `idempotencyKey`。队列已接收的提交会返回同一任务；重新配对产生的新授权主体不会与旧主体共享幂等记录。设备提交结果可通过 `client.jobs.wait(job.id)` 获取。

@@ -62,22 +62,20 @@ export function useWorkspaceConnection(
     }
   }
 
-  async function refresh(): Promise<void> {
+  /** 读取连接快照，忽略过期查询及监听器切换期间的通知。 */
+  async function refreshConnection(): Promise<void> {
     if (disposed || serviceTransitions > 0) {
       return
     }
     const version = ++refreshVersion
-    const [nextInfo, jobReadOk] = await Promise.all([
-      desktop.serverInfo().then(
-        (value) => {
-          return { status: 'fulfilled' as const, value }
-        },
-        (reason: unknown) => {
-          return { reason, status: 'rejected' as const }
-        },
-      ),
-      refreshJobs(),
-    ])
+    const nextInfo = await desktop.serverInfo().then(
+      (value) => {
+        return { status: 'fulfilled' as const, value }
+      },
+      (reason: unknown) => {
+        return { reason, status: 'rejected' as const }
+      },
+    )
     if (disposed || version !== refreshVersion) {
       return
     }
@@ -94,22 +92,24 @@ export function useWorkspaceConnection(
         serviceStatus.value = 'running'
         serviceIssue.value = undefined
       }
-    } else {
-      info.value = undefined
-      serviceStatus.value = 'unavailable'
-      serviceIssue.value = undefined
-      reportError(nextInfo.reason)
-      refreshError = error.value
-    }
-    if (jobReadOk && nextInfo.status === 'fulfilled') {
       if (refreshError && error.value === refreshError) {
         message.clearError()
       }
       refreshError = ''
+      return
     }
+    info.value = undefined
+    serviceStatus.value = 'unavailable'
+    serviceIssue.value = undefined
+    reportError(nextInfo.reason)
+    refreshError = error.value
   }
 
-  /** 只更新任务快照，保留工作区其余状态。 */
+  /** 并行更新工作区的连接与任务快照。 */
+  async function refresh(): Promise<void> {
+    await Promise.all([refreshConnection(), refreshJobs()])
+  }
+
   /** 确认撤销后刷新授权快照，并反馈执行结果。 */
   async function revokeTrust(id: string): Promise<void> {
     const trust = info.value?.trusts.find((record) => record.id === id)
@@ -126,7 +126,7 @@ export function useWorkspaceConnection(
       return
     }
     await desktop.revokeTrust(id)
-    await refresh()
+    await refreshConnection()
     await message.success(trans('client.connection.revoked'))
   }
 
@@ -150,7 +150,7 @@ export function useWorkspaceConnection(
   async function finishServiceTransition(): Promise<void> {
     serviceTransitions--
     if (serviceTransitions === 0) {
-      await refresh()
+      await refreshConnection()
     }
   }
 
@@ -193,7 +193,9 @@ export function useWorkspaceConnection(
     }
   }
 
-  const offServerChanged = desktop.onServerChanged(() => void refresh())
+  const offServerChanged = desktop.onServerChanged(
+    () => void refreshConnection(),
+  )
   onMounted(() => void refresh().finally(scheduleRefresh))
   onBeforeUnmount(() => {
     disposed = true
