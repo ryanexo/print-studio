@@ -2,8 +2,7 @@
   "htmlParser": {
     "displayName": "网页打印（HTML）",
     "emptyDocument": "导出失败：文档没有任何页面",
-    "emptyDocumentDetail": "文档没有任何页面，无法生成 HTML",
-    "elementRenderFailed": "[html-parser] 元素 {elementType}({elementId}) 渲染失败"
+    "emptyDocumentDetail": "文档没有任何页面，无法生成 HTML"
   },
   "index": {
     "htmlParserNotRegistered": "HTML 解析器未注册",
@@ -13,11 +12,7 @@
     "displayName": "PDF 文档",
     "emptyDocument": "导出失败：文档没有任何页面",
     "emptyDocumentDetail": "文档没有任何页面，无法生成 PDF",
-    "elementSizeUnit": "mm",
-    "rotatedElementRasterizationFailed": "[pdf-parser] 旋转元素 {elementType}({elementId}) 光栅化失败",
-    "unrotatedFallback": "[pdf-parser] 旋转元素光栅化失败，退化为无旋转绘制",
-    "elementDrawFailed": "[pdf-parser] 元素 {elementType}({elementId}) 绘制失败",
-    "svgImageDecodeFailed": "SVG 光栅化图片解码失败"
+    "rotatedElementRasterizationFailed": "[pdf-parser] 旋转元素 {elementType}({elementId}) 光栅化失败"
   },
   "worker": {
     "cancelled": "渲染任务已取消",

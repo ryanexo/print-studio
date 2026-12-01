@@ -1,5 +1,7 @@
-import { designerFramePlugin } from '@printstack/vite-plugins/designer-frame'
-import { createSharedConfig } from '@printstack/vite-plugins/shared-config'
+import {
+  createSharedConfig,
+  designerFramePlugin,
+} from '@printstack/vite-plugins'
 import { fileURLToPath } from 'node:url'
 import { defineConfig, mergeConfig } from 'vite'
 

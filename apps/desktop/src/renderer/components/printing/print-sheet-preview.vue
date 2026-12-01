@@ -12,6 +12,8 @@ import {
 
 import { trans } from '../../locales/runtime'
 import { openPreviewPdf } from '../../services/preview-pdf'
+import { previewPageLabel } from './preview-pages'
+import PrintPreviewPagination from './print-preview-pagination.vue'
 
 /** 绘制一份已排版的 PDF，不嵌入查看器或暴露文档操作。数据变化时由调用方重新挂载。 */
 const props = defineProps<{
@@ -29,12 +31,7 @@ const page = ref(1)
 const total = ref(0)
 const ready = ref(false)
 const failed = ref(false)
-const pageLabel = computed(() =>
-  trans('client.printPreview.page', {
-    page: String(page.value),
-    total: String(total.value),
-  }),
-)
+const pageLabel = computed(() => previewPageLabel(page.value, total.value))
 let document: PDFDocumentProxy | undefined
 let loading: ReturnType<typeof openPreviewPdf> | undefined
 let task: RenderTask | undefined
@@ -116,40 +113,14 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="grid min-w-0 gap-2" :aria-busy="!ready && !failed">
-    <header
+    <print-preview-pagination
       v-if="total > 0 && !failed"
-      class="flex flex-wrap items-center justify-center gap-2"
-    >
-      <t-button
-        variant="outline"
-        :disabled="disabled || page <= 1"
-        @click="page = 1"
-      >
-        {{ trans('client.printPreview.firstPage') }}
-      </t-button>
-      <t-button
-        variant="outline"
-        :disabled="disabled || page <= 1"
-        @click="page--"
-      >
-        {{ trans('client.printPreview.previousPage') }}
-      </t-button>
-      <span aria-live="polite">{{ pageLabel }}</span>
-      <t-button
-        variant="outline"
-        :disabled="disabled || page >= total"
-        @click="page++"
-      >
-        {{ trans('client.printPreview.nextPage') }}
-      </t-button>
-      <t-button
-        variant="outline"
-        :disabled="disabled || page >= total"
-        @click="page = total"
-      >
-        {{ trans('client.printPreview.lastPage') }}
-      </t-button>
-    </header>
+      :disabled="disabled"
+      :page="page"
+      :pages="total"
+      variant="outline"
+      @update:page="page = $event"
+    />
     <section
       class="grid min-h-[min(20rem,40dvh)] place-items-center border border-edge bg-panel-2 p-3"
     >

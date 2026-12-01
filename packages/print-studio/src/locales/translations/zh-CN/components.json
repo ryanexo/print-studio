@@ -26,9 +26,6 @@
   "sForm": {
     "validationBeforeMount": "validate() 调用时表单尚未挂载，本次校验被跳过（请检查表单的渲染条件与调用时序）"
   },
-  "states": {
-    "validationRuleFailed": "字段 \"{fieldName}\" 的校验规则执行异常：{errorMessage}"
-  },
   "useFormLayout": {
     "unregisteredLayout": "布局 \"{layoutType}\" 未注册，请先调用 registerSFormLayout 完成全局注册"
   }

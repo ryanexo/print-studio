@@ -28,7 +28,7 @@ pnpm dev
 
 启动后访问终端显示的地址，即可使用独立设计器。开发服务使用 Print Studio 的构建产物；修改该库源码后，运行 `pnpm print-studio:build` 更新产物。也可以直接打开[在线演练场](https://print-studio-docs.github.io/playground/index.html)体验。
 
-桌面客户端支持本地设计、系统打印队列及网页配对接入；网页通过 `@printstack/bridge` 获取连接状态、配对和打印能力。启动、配对与限制见[桌面客户端 README](apps/desktop/README.md)，网页集成见[网页开发指南](apps/desktop/README.md#网页开发指南)。
+桌面客户端支持本地设计、系统打印队列及网页配对接入；网页通过 `@printstack/bridge` 获取连接状态、配对和打印能力。启动、配对与限制见[桌面客户端 README](apps/desktop/README.md)，网页集成见[网页接入](apps/desktop/README.md#网页接入)。
 
 ## 集成到业务系统
 
@@ -166,4 +166,6 @@ export async function exportOrderPdf(template, orderNo) {
 - [循序渐进教程](https://print-studio-docs.github.io/tutorial/)：设计模板、绑定数据、预览和输出。
 - [API 参考](https://print-studio-docs.github.io/reference/studio)：设计器、输出、元素及数据绑定。
 - [插件与扩展](https://print-studio-docs.github.io/reference/plugins)：扩展元素、解析器、命令和面板。
+- [打印桥接](https://print-studio-docs.github.io/reference/bridge)：网页打印 SDK 的安装、接入、参数与扩展。
+- [打印协议](https://print-studio-docs.github.io/reference/protocol)：连接、RPC 与扩展契约。
 - [业务案例](https://print-studio-docs.github.io/examples/product-label)：标签、面单、单据与批量导出示例。

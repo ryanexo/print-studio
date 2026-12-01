@@ -8,11 +8,12 @@ import {
   watch,
 } from 'vue'
 
-import { trans } from '../../locales/runtime'
 import {
   readPrintPreviewHtml,
   serializePrintPreview,
 } from '../../services/print-preview-html'
+import { previewPageLabel, resolvePreviewPage } from './preview-pages'
+import PrintPreviewPagination from './print-preview-pagination.vue'
 
 /** 使用隔离的 HTML 页面预览实际打印版面。 */
 const props = defineProps<{
@@ -35,12 +36,7 @@ const scale = computed(() =>
     1.5,
   ),
 )
-const pageLabel = computed(() =>
-  trans('client.printPreview.page', {
-    page: String(page.value),
-    total: String(props.pages),
-  }),
-)
+const pageLabel = computed(() => previewPageLabel(page.value, props.pages))
 const source = computed(() => {
   const preview = readPrintPreviewHtml(props.html)
   const selection = `[data-print-sheet]:not([data-print-sheet="${page.value}"]) { display: none !important; }`
@@ -48,17 +44,11 @@ const source = computed(() => {
 })
 let observer: ResizeObserver | undefined
 
-/** 将页码限制在当前输出页范围内。 */
-function selectPage(value: number | string): void {
-  const number = Number(value)
-  if (Number.isSafeInteger(number)) {
-    page.value = Math.max(1, Math.min(props.pages, number))
-  }
-}
-
 watch(
   () => props.pages,
-  () => selectPage(page.value),
+  (pages) => {
+    page.value = resolvePreviewPage(page.value, pages) ?? 1
+  },
 )
 watch(source, () => emit('ready', false))
 onMounted(() => {
@@ -105,48 +95,12 @@ onBeforeUnmount(() => observer?.disconnect())
         ></iframe>
       </div>
     </div>
-    <nav
-      class="flex flex-wrap items-center justify-center gap-2"
-      :aria-label="trans('client.printPreview.title')"
-    >
-      <t-button
-        variant="text"
-        :disabled="disabled || page <= 1"
-        @click="selectPage(1)"
-      >
-        {{ trans('client.printPreview.firstPage') }}
-      </t-button>
-      <t-button
-        variant="text"
-        :disabled="disabled || page <= 1"
-        @click="selectPage(page - 1)"
-      >
-        {{ trans('client.printPreview.previousPage') }}
-      </t-button>
-      <t-input-number
-        :value="page"
-        :min="1"
-        :max="pages"
-        :decimal-places="0"
-        :disabled="disabled"
-        :aria-label="pageLabel"
-        @change="selectPage"
-      />
-      <span aria-live="polite">/ {{ pages }}</span>
-      <t-button
-        variant="text"
-        :disabled="disabled || page >= pages"
-        @click="selectPage(page + 1)"
-      >
-        {{ trans('client.printPreview.nextPage') }}
-      </t-button>
-      <t-button
-        variant="text"
-        :disabled="disabled || page >= pages"
-        @click="selectPage(pages)"
-      >
-        {{ trans('client.printPreview.lastPage') }}
-      </t-button>
-    </nav>
+    <print-preview-pagination
+      :disabled="disabled"
+      editable
+      :page="page"
+      :pages="pages"
+      @update:page="page = $event"
+    />
   </div>
 </template>

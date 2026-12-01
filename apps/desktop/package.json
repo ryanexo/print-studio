@@ -44,9 +44,12 @@
     },
     "nsis": {
       "oneClick": false,
-      "allowToChangeInstallationDirectory": true
+      "allowToChangeInstallationDirectory": true,
+      "include": "assets/installer.nsh",
+      "selectPerMachineByDefault": true
     },
     "win": {
+      "executableName": "PrintStudio",
       "target": [
         "nsis"
       ]

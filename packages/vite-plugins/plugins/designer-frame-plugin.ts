@@ -99,7 +99,7 @@ function sharedRuntimePlugin(): Plugin {
   )
   const runtimeCore = runtimeDomRequire('@vue/runtime-core')
   const root = fileURLToPath(
-    new URL('../print-studio/src/', import.meta.url),
+    new URL('../../print-studio/src/', import.meta.url),
   ).replaceAll('\\', '/')
 
   return {
@@ -151,7 +151,7 @@ export function designerFramePlugin(): Plugin {
           lib: {
             entry: fileURLToPath(
               new URL(
-                '../print-studio/src/designer/frame/entry.ts',
+                '../../print-studio/src/designer/frame/entry.ts',
                 import.meta.url,
               ),
             ),
@@ -164,7 +164,7 @@ export function designerFramePlugin(): Plugin {
         configFile: false,
         define: { 'process.env.NODE_ENV': JSON.stringify('production') },
         plugins: [sharedRuntimePlugin()],
-        root: fileURLToPath(new URL('../print-studio/', import.meta.url)),
+        root: fileURLToPath(new URL('../../print-studio/', import.meta.url)),
       }),
     )
     const result = Array.isArray(output) ? output[0] : output
@@ -201,7 +201,7 @@ export function designerFramePlugin(): Plugin {
         if (isDevelopment) {
           const entry = fileURLToPath(
             new URL(
-              '../print-studio/src/designer/frame/standalone-styles.ts',
+              '../../print-studio/src/designer/frame/standalone-styles.ts',
               import.meta.url,
             ),
           )
