@@ -181,6 +181,14 @@ export default defineConfig({
         {
           collapsed: false,
           items: [
+            { link: '/reference/bridge', text: 'Bridge 打印桥接' },
+            { link: '/reference/protocol', text: '打印协议 Protocol' },
+          ],
+          text: '打印桥接与协议',
+        },
+        {
+          collapsed: false,
+          items: [
             { link: '/reference/types', text: 'TypeScript 类型定义' },
             { link: '/reference/vue-designer', text: 'Vue 集成' },
             { link: '/reference/plugins', text: '插件与扩展' },

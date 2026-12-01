@@ -11,6 +11,7 @@
 - [extension.md](.agents/extension.md)：插件、命令、事件、元素、解析器及异常展示策略的扩展方式。
 - [glossary.md](.agents/glossary.md)：标准术语、界面命名、代码映射及易混概念，需求描述与实现统一遵循。
 - [comment.md](.agents/comment.md)：函数、方法、类型、接口、枚举、Vue 组件及 Composable 等注释编写约束。
+- [docs.md](.agents/docs.md)：docs 站点与本包能力对应的文档反写索引，公共能力变更时对照更新。
 
 ## 核心架构约束
 

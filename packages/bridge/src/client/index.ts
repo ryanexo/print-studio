@@ -21,8 +21,15 @@ export type {
   PrintSettings,
   SubmitOptions,
 } from '../contracts'
-export { PrintClientError } from './error'
-export type { PrintClientOptions, PrintClientState } from './types'
+export { PRINT_CLIENT_ERROR_CODES, PrintClientError } from './error'
+export type { PrintClientErrorCode } from './error'
+export type {
+  PrintClientAuthorizationRequired,
+  PrintClientEvents,
+  PrintClientMiddlewareStages,
+  PrintClientOptions,
+  PrintClientState,
+} from './types'
 
 /** 本机桌面服务的默认连接地址。 */
 export const DEFAULT_URL = `ws://${DEFAULT_HOST}:${DEFAULT_PORT}${PRINT_CLIENT_PATH}`
@@ -31,11 +38,16 @@ const submitTimeoutMs = 120_000
 
 /** 创建按需连接并保留同一授权主体的网页打印客户端。 */
 export function createPrintClient(options: PrintClientOptions = {}) {
-  const session = createPrintSession({
-    ...options,
-    account: options.account ?? 'Web Print',
-    url: options.url ?? DEFAULT_URL,
-  })
+  let session: ReturnType<typeof createPrintSession>
+  try {
+    session = createPrintSession({
+      ...options,
+      account: options.account ?? 'Web Print',
+      url: options.url ?? DEFAULT_URL,
+    })
+  } catch (error) {
+    throw failure(error)
+  }
 
   async function print(input: PrintInput): Promise<PrintJob> {
     const signal = session.signal
@@ -57,6 +69,14 @@ export function createPrintClient(options: PrintClientOptions = {}) {
     }
   }
 
+  async function printDirect(createInput: () => PrintInput): Promise<PrintJob> {
+    try {
+      return await print(createInput())
+    } catch (error) {
+      throw failure(error)
+    }
+  }
+
   function getJob(id: string, signal?: AbortSignal): Promise<PrintJob> {
     return session.request('print.jobs.get', { id }, { signal })
   }
@@ -73,17 +93,22 @@ export function createPrintClient(options: PrintClientOptions = {}) {
       wait: (id: string, options?: Parameters<typeof waitForJob>[3]) =>
         waitForJob(getJob, session.signal, id, options),
     },
+    on: session.on,
     pair: session.pair,
     print,
     printers: { list: () => session.request('print.printers.list', {}) },
     printHTML: (html: string, options?: SubmitOptions) =>
-      print({ ...options, html }),
+      printDirect(() => {
+        return { ...options, html }
+      }),
     printPDF: (pdf: ArrayBuffer | Blob | Uint8Array, options?: SubmitOptions) =>
-      print({ ...options, pdf }),
+      printDirect(() => {
+        return { ...options, pdf }
+      }),
     get state(): PrintClientState {
       return session.state
     },
-    subscribe: session.subscribe,
+    use: session.use,
   }
 }
 

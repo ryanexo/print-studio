@@ -5,6 +5,8 @@ import type { PrintJob } from '../contracts'
 import { isTerminalStatus } from '../contracts'
 import { failure, PrintClientError } from './error'
 
+const maxTimerDelayMs = 2 ** 31 - 1
+
 function delay(ms: number, signal: AbortSignal): Promise<void> {
   return new Promise((resolve, reject) => {
     if (signal.aborted) {
@@ -35,32 +37,38 @@ export async function waitForJob(
     timeoutMs?: number
   } = {},
 ): Promise<PrintJob> {
-  const { intervalMs = 500, timeoutMs = 60_000 } = options
-  for (const value of [intervalMs, timeoutMs]) {
-    if (!Number.isSafeInteger(value) || value < 1 || value > 2147483647) {
-      throw new PrintClientError(
-        'INVALID_PARAMS',
-        'Invalid wait interval or timeout',
-      )
-    }
-  }
-  const timeout = new AbortController()
-  const signal = AbortSignal.any([
-    timeout.signal,
-    lifetime,
-    ...(options.signal ? [options.signal] : []),
-  ])
-  const timer = setTimeout(
-    () =>
-      timeout.abort(
-        new PrintClientError(
-          'REQUEST_TIMEOUT',
-          'Timed out waiting for print job',
-        ),
-      ),
-    timeoutMs,
-  )
+  let signal: AbortSignal | undefined
+  let timer: ReturnType<typeof setTimeout> | undefined
   try {
+    const { intervalMs = 500, timeoutMs = 60_000 } = options
+    for (const value of [intervalMs, timeoutMs]) {
+      if (
+        !Number.isSafeInteger(value) ||
+        value < 1 ||
+        value > maxTimerDelayMs
+      ) {
+        throw new PrintClientError(
+          'INVALID_PARAMS',
+          'Invalid wait interval or timeout',
+        )
+      }
+    }
+    const timeout = new AbortController()
+    signal = AbortSignal.any([
+      timeout.signal,
+      lifetime,
+      ...(options.signal === undefined ? [] : [options.signal]),
+    ])
+    timer = setTimeout(
+      () =>
+        timeout.abort(
+          new PrintClientError(
+            'REQUEST_TIMEOUT',
+            'Timed out waiting for print job',
+          ),
+        ),
+      timeoutMs,
+    )
     while (true) {
       const job = await get(id, signal)
       if (isTerminalStatus(job.status)) {
@@ -69,7 +77,7 @@ export async function waitForJob(
       await delay(intervalMs, signal)
     }
   } catch (error) {
-    if (signal.aborted) {
+    if (signal?.aborted) {
       throw failure(
         signal.reason instanceof PrintClientError
           ? signal.reason

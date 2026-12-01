@@ -1,5 +1,7 @@
 import type { Timers, TransportOpener } from '@printstack/protocol'
 
+import type { PrintClientError } from './error'
+
 /** SDK 当前连接及授权状态。 */
 export type PrintClientState =
   | 'authorization-required'
@@ -7,6 +9,22 @@ export type PrintClientState =
   | 'disconnected'
   | 'ready'
   | 'reconnecting'
+
+/** 需要应用介入的授权错误。 */
+export interface PrintClientAuthorizationRequired {
+  readonly error: PrintClientError
+}
+
+/** `on` 支持的本地事件及其负载。 */
+export interface PrintClientEvents {
+  'authorization.required': PrintClientAuthorizationRequired
+  'state.changed': PrintClientState
+}
+
+/** `use` 支持的中间件阶段及其上下文。 */
+export interface PrintClientMiddlewareStages {
+  'authorization.required': PrintClientAuthorizationRequired
+}
 
 /** 网页 SDK 配置。凭据按页面来源、地址和账号保存。 */
 export interface PrintClientOptions {

@@ -7,10 +7,7 @@
     "test": "vitest run tests"
   },
   "exports": {
-    "./designer-frame": "./designer-frame-plugin.ts",
-    "./library-config": "./library-config.ts",
-    "./scoped-css": "./scoped-css-plugin.ts",
-    "./shared-config": "./shared-config.ts"
+    ".": "./index.ts"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.5",

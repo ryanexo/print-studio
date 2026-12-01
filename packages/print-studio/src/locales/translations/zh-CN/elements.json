@@ -91,7 +91,6 @@
     "versionAdjusted": "码版本 {previousVersion} 的容量不足，已自动调整为支持当前内容的最低版本 {version}。",
     "logoHelp": "添加标志后，建议使用 H 纠错级别并保留足够的静默区。",
     "logoSizeLabel": "标志大小",
-    "versionAutoOption": "自动",
     "versionUnit": "版本",
     "logoLabel": "标志图片",
     "borderColorLabel": "外部边框颜色",

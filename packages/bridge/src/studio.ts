@@ -4,6 +4,8 @@ import type { PrintTarget } from '@printstack/print-studio/printer'
 import type { PrintClient } from './client/index'
 import type { PrintJob, SubmitOptions } from './contracts'
 
+import { failure, PrintClientError } from './client/error'
+
 /** 桌面打印目标接受 SDK 提交选项，模板在桌面端渲染。 */
 export type DesktopPrintOptions = SubmitOptions & { render?: 'desktop' }
 
@@ -28,24 +30,31 @@ export function createPrintTarget({
     default: defaultTarget === 'desktop',
     id: 'desktop',
     async print({ document, input, options }) {
-      const {
-        copies,
-        idempotencyKey,
-        options: settings,
-        printerId,
-        render,
-      } = options as DesktopPrintOptions
-      if (render !== undefined && render !== 'desktop') {
-        throw new Error('Unsupported rendering target: ' + render)
+      try {
+        const {
+          copies,
+          idempotencyKey,
+          options: settings,
+          printerId,
+          render,
+        } = options as DesktopPrintOptions
+        if (render !== undefined && render !== 'desktop') {
+          throw new PrintClientError(
+            'INVALID_PARAMS',
+            'Unsupported rendering target: ' + render,
+          )
+        }
+        return await client.print({
+          copies,
+          document,
+          idempotencyKey,
+          input,
+          options: settings,
+          printerId,
+        })
+      } catch (error) {
+        throw failure(error)
       }
-      return client.print({
-        copies,
-        document,
-        idempotencyKey,
-        input,
-        options: settings,
-        printerId,
-      })
     },
   }
 }

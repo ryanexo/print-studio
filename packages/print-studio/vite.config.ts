@@ -1,7 +1,9 @@
-import { designerFramePlugin } from '@printstack/vite-plugins/designer-frame'
-import { createLibraryConfig } from '@printstack/vite-plugins/library-config'
-import { scopedCssPlugin } from '@printstack/vite-plugins/scoped-css'
-import { createSharedConfig } from '@printstack/vite-plugins/shared-config'
+import {
+  createLibraryConfig,
+  createSharedConfig,
+  designerFramePlugin,
+  scopedCssPlugin,
+} from '@printstack/vite-plugins'
 import { defineConfig, mergeConfig } from 'vite'
 
 const externalPackages = [

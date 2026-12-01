@@ -10,28 +10,30 @@ npm install @printstack/bridge
 
 `@printstack/bridge` 和 `@printstack/protocol` 是分别发布的 npm 包。协议包是客户端的依赖，安装客户端时由包管理器自动安装；一般使用打印 SDK 无需直接引入协议包。使用 Studio 插件时还需安装 `@printstack/print-studio`。
 
-在运行网页的电脑上启动 Print Studio 桌面客户端。默认连接地址为 `ws://127.0.0.1:17890/v1`；首次连接时按照桌面提示授权。桌面启用配对码模式时，先在桌面「连接与配对」生成一次性配对码，参见[连接与配对](#连接与配对)。
+在运行网页的电脑上启动 Print Studio 桌面客户端。默认连接地址为 `ws://127.0.0.1:17890/v1`；首次连接时按照桌面提示授权。桌面启用配对码模式时，先在桌面「网页配对」生成一次性配对码，参见[连接与配对](#连接与配对)。
 
-## 快速开始
+## 快速开始：连接后打印
 
 ```ts
-import { createPrintClient } from '@printstack/bridge'
+import { createPrintClient, PrintClientError } from '@printstack/bridge'
 
 const client = createPrintClient({ account: '订单工作台' })
 
-try {
-  // 首次调用会自动连接并请求授权。
-  const job = await client.printHTML('<h1>订单 #1001</h1><p>打印测试</p>')
-  console.log('已入队', job.id, job.status)
+client.use('authorization.required', async () => {
+  const code = window.prompt('请输入桌面客户端生成的六位配对码')
+  if (code === null) {
+    throw new PrintClientError('REQUEST_CANCELLED', '用户取消了配对')
+  }
+  await client.pair(code)
+})
 
-  const result = await client.jobs.wait(job.id, { timeoutMs: 60_000 })
-  console.log('最终状态', result.status, result.error, result.warnings)
-} finally {
-  client.dispose()
-}
+await client.connect()
+const job = await client.printHTML('<h1>订单 #1001</h1>')
+const result = await client.jobs.wait(job.id)
+console.log(result.status, result.error)
 ```
 
-提交返回的是**已入队时的任务快照**。`submitted` 表示系统打印队列已接收，不代表纸张已打印。默认显示桌面预览并等待确认；关闭预览和选择打印机等操作见下文。
+中间件等待网页自行完成配对；用户取消时，本次调用以 `REQUEST_CANCELLED` 结束。配对码无效时，检查输入或生成新码后可再次发起打印。完整流程见[网页打印接入教程](https://print-studio-docs.github.io/reference/bridge)。应用应复用同一个客户端，卸载时调用 `client.dispose()`。提交成功表示任务已入队；终态 `submitted` 表示系统队列已接收。等待超时不会取消任务。
 
 ## 常见场景
 
@@ -111,41 +113,19 @@ const result = await client.jobs.wait(job.id, {
 ### 连接与配对
 
 ```ts
-import { createPrintClient, PrintClientError } from '@printstack/bridge'
+const off = client.on('state.changed', (state) =>
+  console.log('连接状态', state),
+)
+console.log(client.state)
 
-const client = createPrintClient({
-  account: '订单工作台',
-  // url: 'ws://127.0.0.1:17890/v1',
-  // storage: null, // 凭据只保存在实例内
-})
-
-const unsubscribe = client.subscribe((state) => console.log('连接状态', state))
-
-try {
-  await client.connect()
-} catch (error) {
-  if (
-    error instanceof PrintClientError &&
-    error.code === 'PAIRING_CODE_REQUIRED'
-  ) {
-    // 从桌面客户端获取六位一次性配对码，并由用户输入。
-    const code = prompt('请输入桌面客户端的配对码')
-    if (code === null) throw error
-    await client.pair(code)
-  } else {
-    throw error
-  }
-}
-
-console.log(client.state) // ready
-// 不再需要时调用 unsubscribe() 和 client.dispose()。
+off()
 ```
 
-`connect()` 可提前请求连接，业务方法也会按需连接。凭据默认按网页来源、服务地址和账号保存在浏览器 `localStorage`；存储不可用时只保存在实例内。配对码格式错误、过期、已使用或尝试次数超限时返回 `PAIRING_INVALID`，可在桌面重新生成。同一实例的配对请求串行；普通授权未成功时会继续提交等待中的显式配对码，两个不同的显式码同时提交时，后一个返回 `PAIRING_IN_PROGRESS`。自动重连只用已有凭据，不触发审批、不重发业务请求；没有有效凭据时进入 `authorization-required`，由显式连接或业务请求发起授权。
+快速开始中的 `connect()` 可提前请求连接，业务方法也会按需连接。`on('authorization.required', listener)` 只通知；`use('authorization.required', middleware)` 会等待网页完成配对。并发业务调用等待同一批中间件全部结束；显式 `pair()` 只完成协议授权。会话关闭时，SDK 会结束本次等待。凭据默认按网页来源、服务地址和账号保存在浏览器 `localStorage`；存储不可用时只保存在实例内。没有有效凭据且桌面要求配对时返回 `PAIRING_CODE_REQUIRED`；配对码格式错误、过期、已使用或尝试次数超限时，`pair(code)` 返回 `PAIRING_INVALID`，可检查输入或在桌面重新生成配对码。同一实例的配对请求串行；普通授权未成功时会继续提交等待中的显式配对码，两个不同的显式码同时提交时，后一个返回 `PAIRING_IN_PROGRESS`。自动重连只用已有凭据，不触发审批、不重发业务请求；没有有效凭据时进入 `authorization-required`，由显式连接或业务请求发起授权。
 
 ### 恢复提交结果
 
-提交时 SDK 默认生成幂等键。若超时或断线，桌面可能已接收任务：使用错误对象的 `idempotencyKey`，以**相同内容和参数**再次提交，可恢复原任务结果；不要用新键重试同一次提交。
+提交时 SDK 默认生成幂等键。若超时、断线或内部错误导致结果未知，桌面可能已接收任务：只有在同一授权主体仍有效且业务确认可以安全重试时，才使用错误对象的 `idempotencyKey`，以**相同内容和参数**再次提交；不要用新键重试同一次提交。
 
 ```ts
 import { PrintClientError } from '@printstack/bridge'
@@ -157,20 +137,25 @@ let retryKey: string | undefined
 try {
   await client.printHTML(html, options)
 } catch (error) {
-  if (error instanceof PrintClientError && error.idempotencyKey) {
-    // 保存该键；在连接恢复后由业务决定何时重试。
+  if (
+    error instanceof PrintClientError &&
+    (error.code === 'CLOSED' ||
+      error.code === 'INTERNAL_ERROR' ||
+      error.code === 'REQUEST_TIMEOUT') &&
+    error.idempotencyKey
+  ) {
     retryKey = error.idempotencyKey
-    console.log('待恢复的提交', retryKey, html, options)
+    console.error('提交结果未知，请先确认授权与任务状态', error)
   } else {
     throw error
   }
 }
 
-// 连接恢复后：
+// 确认同一授权主体仍有效，并由业务决定恢复提交后：
 // if (retryKey) await client.printHTML(html, { ...options, idempotencyKey: retryKey })
 ```
 
-同一授权主体下，同键同请求返回原任务或收据；同键不同请求返回 `IDEMPOTENCY_CONFLICT`。新的打印任务应使用新键。重连只恢复会话，不会自动重发提交。
+同一授权主体下，同键同请求返回原任务或收据；同键不同请求返回 `IDEMPOTENCY_CONFLICT`。新的打印任务应使用新键。重连只恢复会话，不会自动重发提交。授权被撤销或凭据丢失后重新配对会产生新的授权主体，不能仅凭旧幂等键判断可以安全重试；应先确认桌面任务记录或业务状态。SDK 不公开授权主体 ID，`account` 相同或状态为 `ready` 也不能证明主体相同。
 
 ## API
 
@@ -195,7 +180,8 @@ createPrintClient(options?: PrintClientOptions): PrintClient
 | `connect` | `(): Promise<void>` | 连接并完成授权。 |
 | `pair` | `(code: string): Promise<void>` | 使用六位配对码授权；已就绪时直接返回。 |
 | `state` | `PrintClientState` | 当前状态：`disconnected`、`connecting`、`authorization-required`、`ready`、`reconnecting`。 |
-| `subscribe` | `(listener: (state: PrintClientState) => void): () => void` | 订阅之后的状态变化，返回取消订阅函数。 |
+| `on` | `(event, listener): () => void` | 订阅 `state.changed` 或 `authorization.required`，返回注销函数。 |
+| `use` | `(stage, middleware): () => void` | 注册可等待的中间件，当前支持 `authorization.required`，返回注销函数。 |
 | `disconnect` | `(): void` | 断开连接；尚在编码的提交不会重新发起连接，后续新调用仍可重新连接。 |
 | `dispose` | `(): void` | 断开并释放实例；释放后不可再使用。 |
 | `print` | `(input: PrintInput): Promise<PrintJob>` | 提交模板、HTML 或 PDF。 |
@@ -262,22 +248,23 @@ const job = {
 | `failed`     | 处理失败，可查看 `error` 和 `warnings`。 |
 | `unknown`    | 无法确认提交结果。                       |
 
-SDK 错误为 `PrintClientError`，包含 `code`、`message`、可选的 `idempotencyKey` 和 `cause`。常见代码包括 `PAIRING_CODE_REQUIRED`、`PAIRING_INVALID`、`INVALID_PARAMS`、`MESSAGE_TOO_LARGE`、`REQUEST_TIMEOUT`、`REQUEST_CANCELLED`、`IDEMPOTENCY_CONFLICT` 和 `CLOSED`。
+网页客户端的 Promise 失败使用 `PrintClientError`；创建客户端及 `on`、`use` 等同步调用的失败也使用此类型。`code` 的完整范围由 `PrintClientErrorCode` 类型和 `PRINT_CLIENT_ERROR_CODES` 常量提供，按 `code` 控制流程，不依赖 `message`。连接器的普通异常返回 `CONNECT_FAILED`；未预料的本地异常和不认识的对端错误码返回 `INTERNAL_ERROR`。原始错误保存在 `cause`，可能需要沿错误链查看；事件监听器自身的异常只记录到控制台，不会变成客户端方法的失败。
+
+`print` 在取得或生成幂等键后的失败会附带 `idempotencyKey`，但这不代表任务一定未入队或可以重试。对于 `INTERNAL_ERROR` 等无法确认提交结果的情况，保留原始请求和幂等键，先核查任务状态。完整错误码、处理方式及 Studio 集成的错误边界见 [Bridge 错误处理](https://print-studio-docs.github.io/reference/bridge#错误处理与幂等恢复)。
 
 ## Print Studio 集成
 
-安装 `@printstack/print-studio` 后，可注册插件，将当前设计器模板交给桌面打印：
+安装 `@printstack/print-studio` 后，可注册插件，将当前设计器模板交给桌面打印。以下复用[网页打印接入教程](https://print-studio-docs.github.io/reference/bridge)中的 `print-client.ts`：
 
 ```ts
 import { createDesigner } from '@printstack/print-studio'
-import { createPrintClient } from '@printstack/bridge'
 import { createPrintPlugin } from '@printstack/bridge/studio'
+import { client } from './print-client'
 
-const client = createPrintClient({ account: '订单工作台' })
 const studio = createDesigner()
 await studio.plugins.use(createPrintPlugin({ client }))
 
-// 先在设计器中加载业务模板，再传入模板数据。
+await client.connect()
 const job = await studio.print(
   { orderNo: '1001' },
   {
@@ -286,11 +273,9 @@ const job = await studio.print(
   },
 )
 console.log(job.id)
-
-// 不再需要时释放：studio.dispose(); client.dispose()
 ```
 
-`createPrintPlugin({ client, defaultTarget: 'desktop' })` 可将桌面设为默认输出目标；显式指定的 `target` 优先。无界面打印器可使用 `createPrintTarget({ client })` 注册桌面目标。卸载插件会注销目标，客户端仍由调用方管理。
+打印前需在设计器中加载业务模板。插件复用同一个客户端及其配对中间件；`studio.print()` 的提交错误仍由业务页面处理。`createPrintPlugin({ client, defaultTarget: 'desktop' })` 可将桌面设为默认输出目标；显式指定的 `target` 优先。无界面打印器可使用 `createPrintTarget({ client })` 注册桌面目标。卸载插件会注销目标，客户端仍由调用方管理。
 
 ## 契约与发布
 

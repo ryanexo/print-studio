@@ -29,7 +29,7 @@ export function createSharedConfig(declarationFiles = false) {
       Components({
         dirs: [
           fileURLToPath(
-            new URL('../print-studio/src/components', import.meta.url),
+            new URL('../../print-studio/src/components', import.meta.url),
           ),
         ],
         dts: declarationFiles,

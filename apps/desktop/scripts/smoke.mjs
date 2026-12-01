@@ -15,6 +15,8 @@ import { promisify } from 'node:util'
 import { _electron as electron } from 'playwright'
 import { WebSocket } from 'ws'
 
+import desktopPackage from '../package.json' with { type: 'json' }
+import { waitForClientWindow } from './electron-test-window.mjs'
 import { prepareSmokeProfile, selectSmokePort } from './smoke-profile.mjs'
 
 /** 校验工作区表面与导航选中态使用对应主题色。 */
@@ -180,20 +182,6 @@ function smokePdf() {
   return Buffer.from(pdf).toString('base64')
 }
 
-/** 等待客户端创建指定页面的窗口。 */
-async function waitForClientWindow(app, file) {
-  for (let attempt = 0; attempt < 300; attempt++) {
-    const page = app.windows().find((entry) => {
-      return !entry.isClosed() && entry.url().includes(`/${file}`)
-    })
-    if (page) {
-      return page
-    }
-    await new Promise((resolve) => setTimeout(resolve, 100))
-  }
-  throw new Error(`Client window was not created: ${file}`)
-}
-
 /** 执行弹层操作后等待它从工作区关闭。 */
 async function finishDialog(dialog, action) {
   await action()
@@ -311,7 +299,7 @@ function launchClient(data) {
         import.meta.dirname,
         '../release',
         'win-unpacked',
-        'Print Studio.exe',
+        `${desktopPackage.build.win.executableName}.exe`,
       ),
     })
   }
@@ -2251,6 +2239,12 @@ try {
     width: window.innerWidth,
   }))
   await managedPrint.setViewportSize({ height: 580, width: 760 })
+  const paginationFits = await managedPrint
+    .getByRole('navigation', { name: '预览分页' })
+    .evaluate((navigation) => navigation.scrollWidth <= navigation.clientWidth)
+  if (!paginationFits) {
+    throw new Error('Print preview pagination overflows the minimum window')
+  }
   const printLayout = await managedPrint.evaluate(() => {
     const titlebar = document.querySelector('.window-titlebar')
     const content = document.querySelector('main > section')
@@ -2696,6 +2690,12 @@ try {
     await remoteWindow.locator('iframe[title="第 2 / 2 页"]').waitFor()
     await remoteWindow.getByRole('button', { name: '首页' }).click()
     await remoteWindow.locator('iframe[title="第 1 / 2 页"]').waitFor()
+    const pageInput = remoteWindow
+      .getByRole('navigation', { name: '预览分页' })
+      .getByRole('textbox', { name: '页码' })
+    await pageInput.fill('2')
+    await pageInput.press('Tab')
+    await remoteWindow.locator('iframe[title="第 2 / 2 页"]').waitFor()
     await remoteWindow.getByRole('button', { name: '取消' }).first().click()
     const canceled = await webClient.jobs.wait(remotePreview.id, {
       timeoutMs: 10000,

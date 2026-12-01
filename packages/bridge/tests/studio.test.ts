@@ -65,6 +65,17 @@ it('routes the Studio command and headless printer without rendering a desktop t
     )
     expectTypeOf(desktopJob).toEqualTypeOf<Promise<PrintJob>>()
     await expect(desktopJob).resolves.toMatchObject({ id: 'desktop-job' })
+    const target = createPrintTarget({ client })
+    await expect(
+      target.print({
+        document,
+        input: {},
+        options: { render: 'browser', target: 'desktop' },
+      }),
+    ).rejects.toMatchObject({
+      code: 'INVALID_PARAMS',
+      name: 'PrintClientError',
+    })
     expect(submit).toHaveBeenCalledTimes(2)
     const browser = studio.print(
       {},

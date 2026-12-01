@@ -1,34 +1,84 @@
-import type { ClientState } from '@printstack/protocol'
+import type { ClientState, TransportOpener } from '@printstack/protocol'
 
 import {
   Client,
+  ClientError,
   createWebSocketOpener,
   ProtocolError,
 } from '@printstack/protocol'
 
 import type { MethodParams, MethodResult } from '../contracts/method'
-import type { PrintClientOptions, PrintClientState } from './types'
+import type {
+  PrintClientEvents,
+  PrintClientMiddlewareStages,
+  PrintClientOptions,
+  PrintClientState,
+} from './types'
 
 import { pairingContract, printClientContract } from '../contracts'
 import { isPairingCode } from '../contracts/pairing'
 import { createCredentialStore } from './credentials'
 import { failure, PrintClientError } from './error'
+import { createClientExtensions } from './extensions'
 
 type Methods = typeof pairingContract.methods &
   typeof printClientContract.methods
 type RequestOptions = NonNullable<Parameters<Client['request']>[2]>
 const pairingTimeoutMs = 120_000
 
-/** 等待共享授权，单个请求取消时保留授权流程供其他调用使用。 */
+/** 在传输边界识别建连失败，同时保留失败原因和原有 SDK 错误。 */
+function wrapOpener(open: TransportOpener): TransportOpener {
+  return async (signal) => {
+    try {
+      return await open(signal)
+    } catch (error) {
+      if (
+        error instanceof PrintClientError ||
+        error instanceof ProtocolError ||
+        error instanceof ClientError
+      ) {
+        throw error
+      }
+      throw new PrintClientError(
+        'CONNECT_FAILED',
+        error instanceof Error ? error.message : 'Unable to connect',
+        undefined,
+        error,
+      )
+    }
+  }
+}
+
+/** 协议拥有数值约束；这里只转换构造时的参数错误。 */
+function createProtocolClient(
+  options: ConstructorParameters<typeof Client>[0],
+): Client {
+  try {
+    return new Client(options)
+  } catch (error) {
+    if (error instanceof RangeError) {
+      throw new PrintClientError(
+        'INVALID_PARAMS',
+        error.message,
+        undefined,
+        error,
+      )
+    }
+    throw error
+  }
+}
+
+/** 可取消地等待共享授权或用户交互，保留原 Promise 的结果处理。 */
 function waitForAuthorization<T>(
   pending: Promise<T>,
   signal?: AbortSignal,
+  abortReason: () => unknown = () => new ProtocolError('REQUEST_CANCELLED'),
 ): Promise<T> {
   if (!signal) {
     return pending
   }
   return new Promise((resolve, reject) => {
-    const abort = () => reject(new ProtocolError('REQUEST_CANCELLED'))
+    const abort = () => reject(abortReason())
     if (signal.aborted) {
       abort()
     } else {
@@ -51,19 +101,20 @@ export function createPrintSession(
   options: PrintClientOptions & { account: string; url: string },
 ) {
   const credentials = createCredentialStore(options)
-  const listeners = new Set<(state: PrintClientState) => void>()
+  const extensions = createClientExtensions()
   let authorized = false
   let disposed = false
   let lifetime = new AbortController()
   let session = new AbortController()
   let implicit: Promise<void> | undefined
+  let authorization: Promise<void> | undefined
   let explicit: undefined | { code: string; pending: Promise<void> }
   let announced: PrintClientState = 'disconnected'
-  const protocol = new Client({
+  const protocol = createProtocolClient({
     autoReconnect: true,
     extensions: [printClientContract, pairingContract],
     maxSendBufferBytes: options.maxSendBufferBytes,
-    open: options.open ?? createWebSocketOpener(options.url),
+    open: wrapOpener(options.open ?? createWebSocketOpener(options.url)),
     async prepareSession({ authenticate, extensionVersions, signal }) {
       authorized = false
       if (
@@ -112,25 +163,14 @@ export function createPrintSession(
       return
     }
     announced = next
-    for (const listener of Array.from(listeners)) {
-      if (state() !== next) {
-        break
-      }
-      if (!listeners.has(listener)) {
-        continue
-      }
-      try {
-        listener(next)
-      } catch (error) {
-        console.error(error)
-      }
-    }
+    extensions.emit('state.changed', next, () => state() === next)
   }
 
   function connectionChanged(next: ClientState): void {
     if (next !== 'ready') {
       authorized = false
       implicit = undefined
+      authorization = undefined
       if (next !== 'connecting') {
         explicit = undefined
       }
@@ -196,24 +236,67 @@ export function createPrintSession(
     signal.throwIfAborted()
   }
 
+  async function handleAuthorizationFailure(
+    error: unknown,
+    signal: AbortSignal,
+  ) {
+    if (
+      !(error instanceof ProtocolError) ||
+      error.code !== 'PAIRING_CODE_REQUIRED'
+    ) {
+      throw error
+    }
+    signal.throwIfAborted()
+    const context = Object.freeze({ error: failure(error) })
+    extensions.emit('authorization.required', context, () => !signal.aborted)
+    signal.throwIfAborted()
+
+    const pending = extensions.run('authorization.required', context, signal)
+    if (!pending) {
+      throw error
+    }
+    await waitForAuthorization(pending, signal, () => signal.reason)
+    signal.throwIfAborted()
+    if (!authorized) {
+      throw error
+    }
+  }
+
+  function startAuthorization(signal: AbortSignal): Promise<void> {
+    // 显式 pair 只等待协议尝试，不等待允许调用 pair 的中间件。
+    implicit = pairSession(signal).finally(() => {
+      if (session.signal === signal) {
+        implicit = undefined
+      }
+    })
+    const pending = implicit
+      .catch((error: unknown) => handleAuthorizationFailure(error, signal))
+      .finally(() => {
+        if (authorization === pending) {
+          authorization = undefined
+        }
+      })
+    authorization = pending
+    return pending
+  }
+
   async function authorize(): Promise<AbortSignal> {
     const signal = await open()
     signal.throwIfAborted()
-    if (authorized) {
-      return signal
-    }
-    if (explicit) {
-      await explicit.pending
-    } else {
-      implicit ??= pairSession(signal).finally(() => {
-        if (session.signal === signal) {
-          implicit = undefined
-        }
-      })
-      await implicit
+    if (authorization) {
+      // 显式配对只完成协议认证，不能跳过共享授权流程中的中间件。
+      await authorization
+    } else if (!authorized) {
+      await (explicit?.pending ?? startAuthorization(signal))
     }
     signal.throwIfAborted()
     return signal
+  }
+
+  function assertCanRegister(): void {
+    if (disposed) {
+      throw new PrintClientError('CLOSED', 'Print client is disposed')
+    }
   }
 
   async function pair(code: string): Promise<void> {
@@ -255,10 +338,16 @@ export function createPrintSession(
   }
 
   function disconnect(): void {
-    lifetime.abort(new PrintClientError('CLOSED', 'Print client disconnected'))
-    lifetime = new AbortController()
-    explicit = undefined
-    protocol.close()
+    try {
+      lifetime.abort(
+        new PrintClientError('CLOSED', 'Print client disconnected'),
+      )
+      lifetime = new AbortController()
+      explicit = undefined
+      protocol.close()
+    } catch (error) {
+      throw failure(error)
+    }
   }
 
   return {
@@ -271,10 +360,25 @@ export function createPrintSession(
     },
     disconnect,
     dispose() {
-      disposed = true
-      disconnect()
-      unsubscribe()
-      listeners.clear()
+      try {
+        disposed = true
+        disconnect()
+        unsubscribe()
+        extensions.clear()
+      } catch (error) {
+        throw failure(error)
+      }
+    },
+    on<K extends keyof PrintClientEvents>(
+      event: K,
+      listener: (payload: PrintClientEvents[K]) => void,
+    ): () => void {
+      try {
+        assertCanRegister()
+        return extensions.on(event, listener)
+      } catch (error) {
+        throw failure(error)
+      }
     },
     async pair(code: string): Promise<void> {
       try {
@@ -308,12 +412,18 @@ export function createPrintSession(
     get state() {
       return state()
     },
-    subscribe(listener: (state: PrintClientState) => void): () => void {
-      if (disposed) {
-        throw new PrintClientError('CLOSED', 'Print client is disposed')
+    use<K extends keyof PrintClientMiddlewareStages>(
+      stage: K,
+      middleware: (
+        context: PrintClientMiddlewareStages[K],
+      ) => Promise<void> | void,
+    ): () => void {
+      try {
+        assertCanRegister()
+        return extensions.use(stage, middleware)
+      } catch (error) {
+        throw failure(error)
       }
-      listeners.add(listener)
-      return () => listeners.delete(listener)
     },
   }
 }
