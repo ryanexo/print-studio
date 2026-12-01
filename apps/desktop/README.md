@@ -14,7 +14,9 @@ Print Studio 桌面客户端连接业务网页与本机打印机。它在本地�
 
 ![快速打印](../../docs/public/images/desktop-quick-print.png)
 
-![打印预览](../../docs/public/images/desktop-print-preview.png)
+HTML 和 PDF 预览都在内容下方提供翻页操作；模板和 HTML 还可直接输入页码。
+
+![快速打印的模板预览](../../docs/public/images/desktop-print-preview.png)
 
 **打印任务**：「进行中任务」展示排队与执行中的任务，可调整顺序、暂停或取消；「任务历史」提供搜索、筛选、详情、重试和重新打印，客户端重启时按[任务阶段](#打印任务)恢复或结束未完成任务。
 
@@ -159,6 +161,6 @@ console.log('打印任务状态', result.status, result.error)
 | `pnpm test apps/desktop/src/tests` | 运行客户端测试，可进一步指定测试文件 |
 | `pnpm --filter @printstack/desktop typecheck` | 检查客户端类型 |
 | `pnpm --filter @printstack/desktop dist:portable` | 生成 Windows 单文件便携版，须先构建依赖 |
-| `node apps/desktop/scripts/capture-docs.mjs` | 使用已构建的客户端，在隔离数据目录重新生成本 README 截图；不会提交到系统打印队列 |
+| `node apps/desktop/scripts/capture-docs.mjs` | 使用已构建的客户端，在隔离数据目录重新生成本 README 截图；追加 `--preview-only` 仅重截快速打印的模板预览，不提交到系统打印队列 |
 
 客户端基于 Electron、Vue 3 和 TypeScript：`src/main/` 负责连接、存储、队列和系统打印，`src/preload/` 提供受限的宿主接口，`src/renderer/` 实现工作区和打印界面，`src/shared/` 保存跨进程契约。开发约束和扩展方式见 [AGENTS.md](AGENTS.md)。开发模式可打开独立的开发者工具窗口；打包后可通过环境变量 `PRINT_STUDIO_DEVELOPER=1` 启用。

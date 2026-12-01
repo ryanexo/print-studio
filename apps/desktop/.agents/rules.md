@@ -94,7 +94,7 @@
 - 模板组件使用 kebab-case 标签；TDesign 组件已按需自动导入，`<t-*>` 无需 import，自动导入未覆盖的组件（如 `DialogCard`）保留显式 import。
 - TDesign 字号、控件尺寸和间距统一在 `src/renderer/styles/client-base.css` 维护。
 - TDesign 尺寸 Token 在 `src/renderer/styles/client-tokens.css` 中预定义为客户端 Token（经 `client-base.css` 引入各样式入口），颜色使用设计器共享主题的语义 Token；样式和模板禁止直接使用 `var(--td-*)`。主题与样式入口维护尺寸及基础样式，不覆盖共享配色。
-- 表单、表格、分页、标签页、分段控件和菜单必须使用组件默认尺寸，项目基础封装的必用场景、TDesign 降级条件、例外评审和验收门禁遵循 [UX 规范](ux.md)。
+- 表单、表格、分页、标签页、分段控件和菜单以组件默认尺寸为基线；共享封装可按场景统一定义尺寸。项目基础封装的必用场景、TDesign 降级条件、尺寸约定和验收门禁遵循 [UX 规范](ux.md)。
 
 ## 注释与异常
 

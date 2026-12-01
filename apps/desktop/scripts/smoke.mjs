@@ -12,10 +12,16 @@ import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
+import { PDFDocument, rgb } from 'pdf-lib'
 import { _electron as electron } from 'playwright'
 import { WebSocket } from 'ws'
 
 import desktopPackage from '../package.json' with { type: 'json' }
+import {
+  assertPreviewPagination,
+  cancelPrintPreview,
+  minimumPrintViewport,
+} from './electron-test-preview.mjs'
 import { waitForClientWindow } from './electron-test-window.mjs'
 import { prepareSmokeProfile, selectSmokePort } from './smoke-profile.mjs'
 
@@ -162,24 +168,74 @@ async function checkSettingsCard(page, title, count, stacked = false) {
   )
 }
 
-/** 构造含一个非空内容页的 PDF，用于验证 Electron 查看器。 */
-function smokePdf() {
-  const stream = '0 0 1 rg 20 20 60 60 re f\n'
-  const objects = [
-    '<< /Type /Catalog /Pages 2 0 R >>',
-    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
-    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 100 100] /Resources << >> /Contents 4 0 R >>',
-    `<< /Length ${stream.length} >>\nstream\n${stream}endstream`,
-  ]
-  let pdf = '%PDF-1.4\n'
-  const offsets = objects.map((object, index) => {
-    const offset = pdf.length
-    pdf += `${index + 1} 0 obj\n${object}\nendobj\n`
-    return `${String(offset).padStart(10, '0')} 00000 n \n`
+/** 生成含非空内容的 PDF，供系统提交与分页预览场景使用。 */
+async function createSmokePdf(pageCount) {
+  const pdf = await PDFDocument.create()
+  for (let index = 0; index < pageCount; index++) {
+    const page = pdf.addPage([100, 100])
+    page.drawRectangle({
+      color: rgb(0, 0, 1),
+      height: 60,
+      width: 60,
+      x: 20,
+      y: 20,
+    })
+  }
+  return pdf.save()
+}
+
+/** 取消网页打印预览并确认队列记录进入已取消状态。 */
+async function cancelRemotePreview(preview, jobs, id) {
+  await cancelPrintPreview(preview)
+  const job = await jobs.wait(id, { timeoutMs: 10000 })
+  if (job.status !== 'canceled') {
+    throw new Error(`Preview job ${id} should be canceled, got ${job.status}`)
+  }
+}
+
+/** 验证网页模板预览的首尾页、键盘输入页码及取消流程。 */
+async function checkRemoteTemplatePreview(app, client, document, printerId) {
+  const job = await client.print({
+    copies: 2,
+    document,
+    input: {},
+    options: { mode: 'preview' },
+    printerId,
   })
-  const xrefOffset = pdf.length
-  pdf += `xref\n0 5\n0000000000 65535 f \n${offsets.join('')}trailer\n<< /Size 5 /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF\n`
-  return Buffer.from(pdf).toString('base64')
+  const preview = await waitForClientWindow(app, 'print-preview.html')
+  const firstPage = preview.locator('iframe[title="第 1 / 2 页"]')
+  const secondPage = preview.locator('iframe[title="第 2 / 2 页"]')
+  await preview.getByRole('button', { name: '属性' }).waitFor()
+  const pagination = await assertPreviewPagination(preview, firstPage, {
+    editable: true,
+  })
+  await pagination.getByRole('button', { name: '末页' }).click()
+  await secondPage.waitFor()
+  await pagination.getByRole('button', { name: '首页' }).click()
+  await firstPage.waitFor()
+  const input = pagination.getByRole('textbox', { name: '页码' })
+  await input.fill('2')
+  await input.press('Tab')
+  await secondPage.waitFor()
+  await cancelRemotePreview(preview, client.jobs, job.id)
+}
+
+/** 验证 PDF 在最小视口仍能用键盘翻页并取消任务。 */
+async function checkRemotePdfPreview(app, client, printerId) {
+  const job = await client.printPDF(await createSmokePdf(2), {
+    options: { mode: 'preview' },
+    printerId,
+  })
+  const preview = await waitForClientWindow(app, 'print-preview.html')
+  const firstPage = preview.getByRole('img', { name: '第 1 / 2 页' })
+  await assertPreviewPagination(preview, firstPage, { editable: false })
+  await preview.setViewportSize(minimumPrintViewport)
+  const pagination = await assertPreviewPagination(preview, firstPage, {
+    editable: false,
+  })
+  await pagination.getByRole('button', { name: '下一页' }).press('Enter')
+  await preview.getByRole('img', { name: '第 2 / 2 页' }).waitFor()
+  await cancelRemotePreview(preview, client.jobs, job.id)
 }
 
 /** 执行弹层操作后等待它从工作区关闭。 */
@@ -2238,13 +2294,12 @@ try {
     height: window.innerHeight,
     width: window.innerWidth,
   }))
-  await managedPrint.setViewportSize({ height: 580, width: 760 })
-  const paginationFits = await managedPrint
-    .getByRole('navigation', { name: '预览分页' })
-    .evaluate((navigation) => navigation.scrollWidth <= navigation.clientWidth)
-  if (!paginationFits) {
-    throw new Error('Print preview pagination overflows the minimum window')
-  }
+  await managedPrint.setViewportSize(minimumPrintViewport)
+  await assertPreviewPagination(
+    managedPrint,
+    managedPrint.locator('iframe[title="第 1 / 1 页"]'),
+    { editable: true },
+  )
   const printLayout = await managedPrint.evaluate(() => {
     const titlebar = document.querySelector('.window-titlebar')
     const content = document.querySelector('main > section')
@@ -2653,7 +2708,7 @@ try {
         }
       })
     })
-    const pdf = await webClient.printPDF(Buffer.from(smokePdf(), 'base64'), {
+    const pdf = await webClient.printPDF(await createSmokePdf(1), {
       options: { grayscale: true, mode: 'silent', paperName: 'A5' },
       printerId: printers[0].name,
     })
@@ -2676,33 +2731,13 @@ try {
     }
     const previewTemplate = JSON.parse(template)
     previewTemplate.pages.push({ ...previewTemplate.pages[0], id: 'test-2' })
-    const remotePreview = await webClient.print({
-      copies: 2,
-      document: previewTemplate,
-      input: {},
-      options: { mode: 'preview' },
-      printerId: printers[0].name,
-    })
-    const remoteWindow = await waitForClientWindow(app, 'print-preview.html')
-    await remoteWindow.locator('iframe[title="第 1 / 2 页"]').waitFor()
-    await remoteWindow.getByRole('button', { name: '属性' }).waitFor()
-    await remoteWindow.getByRole('button', { name: '末页' }).click()
-    await remoteWindow.locator('iframe[title="第 2 / 2 页"]').waitFor()
-    await remoteWindow.getByRole('button', { name: '首页' }).click()
-    await remoteWindow.locator('iframe[title="第 1 / 2 页"]').waitFor()
-    const pageInput = remoteWindow
-      .getByRole('navigation', { name: '预览分页' })
-      .getByRole('textbox', { name: '页码' })
-    await pageInput.fill('2')
-    await pageInput.press('Tab')
-    await remoteWindow.locator('iframe[title="第 2 / 2 页"]').waitFor()
-    await remoteWindow.getByRole('button', { name: '取消' }).first().click()
-    const canceled = await webClient.jobs.wait(remotePreview.id, {
-      timeoutMs: 10000,
-    })
-    if (canceled.status !== 'canceled') {
-      throw new Error('Remote print cancellation did not cancel the job')
-    }
+    await checkRemoteTemplatePreview(
+      app,
+      webClient,
+      previewTemplate,
+      printers[0].name,
+    )
+    await checkRemotePdfPreview(app, webClient, printers[0].name)
     await desktopMenu
       .getByRole('button', { exact: true, name: '打印任务' })
       .click()
