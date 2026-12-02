@@ -158,6 +158,7 @@ console.log('打印任务状态', result.status, result.error)
 | `pnpm desktop:build` | 构建依赖并生成当前平台发行包 |
 | `pnpm desktop:start` | 启动已构建的客户端 |
 | `pnpm desktop:smoke` | 构建并执行 Electron 冒烟检查 |
+| `pnpm --filter @printstack/desktop e2e` | 对已构建的客户端运行 Playwright 端到端测试，可指定测试文件 |
 | `pnpm test apps/desktop/src/tests` | 运行客户端测试，可进一步指定测试文件 |
 | `pnpm --filter @printstack/desktop typecheck` | 检查客户端类型 |
 | `pnpm --filter @printstack/desktop dist:portable` | 生成 Windows 单文件便携版，须先构建依赖 |
