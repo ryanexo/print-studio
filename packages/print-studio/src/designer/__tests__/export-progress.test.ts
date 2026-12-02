@@ -34,7 +34,7 @@ describe('export progress controls', () => {
       vi.useFakeTimers()
       const ctx = setup()
       const store = ctx.store()
-      const execution = { backend: 'main' as const, durationMs: 0 }
+      const execution = { durationMs: 0 }
       vi.spyOn(store.rendering, 'html').mockResolvedValue({
         execution,
         html: '<html></html>',

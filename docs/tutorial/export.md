@@ -24,7 +24,7 @@ const input = {
 const { blob, warnings, execution } = await studio.toPDF(input, {
   rasterPxPerMm: 300 / 25.4, // 旋转元素光栅化密度，默认 300dpi
 })
-console.log(execution.backend, execution.durationMs)
+console.log(execution.durationMs)
 console.log(warnings)
 ```
 
@@ -106,13 +106,11 @@ const { blob } = await studio.toPDF(input, undefined, {
 
 ```ts
 interface RenderExecution {
-  backend: 'hybrid' | 'main' | 'worker'
   durationMs: number
-  reason?: 'disabled' | 'unavailable' | 'custom-parser' | 'element-capability'
 }
 ```
 
-业务以输出内容和 `warnings` 为准；`execution` 用于诊断耗时与执行路径。
+业务以输出内容和 `warnings` 为准；`execution.durationMs` 记录数据展开与解析耗时，不含文档归一化和资源准备。
 
 ## 字体准备
 

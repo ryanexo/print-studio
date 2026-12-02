@@ -153,5 +153,4 @@ export const lineElement = defineElement({
     })
   },
   type: 'line',
-  worker: { canExpand: () => true, html: true },
 })

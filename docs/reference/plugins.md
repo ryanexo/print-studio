@@ -78,7 +78,7 @@ const plugin = definePlugin({
 })
 ```
 
-`ElementDefinition` 完整能力：`createProps / normalizeProps / inspectorSections / toHtml / toPdf / measureSize / canPaginate / paginate / recoverPagination / overflow / pointBased / inlineEditable / fileDrop / resolveBindings / getLayoutBounds / useLayoutBoundsForSelection / getMinSize / snapResizeHeight / getResources / worker` 等。核心字段说明见 [table 元素页](./element-table) 的能力清单。
+`ElementDefinition` 完整能力：`createProps / normalizeProps / inspectorSections / toHtml / toPdf / measureSize / canPaginate / paginate / recoverPagination / overflow / pointBased / inlineEditable / fileDrop / resolveBindings / getLayoutBounds / useLayoutBoundsForSelection / getMinSize / snapResizeHeight / getResources` 等。核心字段说明见 [table 元素页](./element-table) 的能力清单。
 
 `getLayoutBounds(node)` 可为异形元素提供页面坐标系中的轴对齐排版包围盒（毫米）。返回值应计入元素的缩放、旋转和超出节点矩形的可见内容；未声明或返回 `undefined` 时，使用旋转后的节点矩形。循环区块、跟随块、对齐、元素吸附与多选整体包围盒复用此能力。PDF 输出旋转元素时，光栅化区域同时覆盖此边界和旋转后的节点矩形。
 
@@ -86,7 +86,7 @@ const plugin = definePlugin({
 
 `snapResizeHeight({ height, node, page, threshold, width })` 可在未旋转的单选元素自由缩放底边时提供自定义高度（单位为毫米）。垂直方向未命中现有吸附目标时才调用；返回 `undefined` 保留原高度。
 
-创建、导入和输出统一先合并 `createProps()` 默认属性（缺失或 `undefined` 使用默认值），再调用 `normalizeProps`。嵌套配置的补全与校验由元素的 `normalizeProps` 负责；该钩子应保持幂等。输出在字体收集、绑定解析、尺寸测量及 worker 分发之前完成属性归一化，不修改传入模板。
+创建、导入和输出统一先合并 `createProps()` 默认属性（缺失或 `undefined` 使用默认值），再调用 `normalizeProps`。嵌套配置的补全与校验由元素的 `normalizeProps` 负责；该钩子应保持幂等。输出在字体收集、绑定解析和尺寸测量之前完成属性归一化，不修改传入模板。
 
 `PluginResources` 还可通过 `parsers()` 提供解析器。资源先于初始文档反序列化注册。若只需为已注册元素补充画布预览，使用 `ctx.canvas.registerElementPreview(type, component)`（需 `canvas` 与 `document:write` 权限）；已有预览时保持原定义。预览附属于调用时的元素定义，元素被替换或移除时不会延长该定义的生命周期。使用 `ctx.canvas.registerElement(definition, { replace: true })` 覆盖时，注册和清理不会让元素类型短暂缺失。
 
@@ -113,8 +113,6 @@ const plugin = definePlugin({
 `canPaginate(node)` 可按实例关闭分页能力，并使未被跟随块引用的元素保留静态定位；缺省随 `paginate` 启用。`inlineEditable.enabled(node)` 可按实例关闭内联编辑。
 
 分页能力抛出异常时，底层记录告警并跳过该元素，其余元素继续输出。可选的 `recoverPagination(context, error)` 可尝试一次专属恢复，返回值与 `paginate` 相同；恢复失败仍跳过元素。HTML/PDF 输出上下文提供 `onWarning`，供元素报告局部恢复告警。
-
-`worker.html` 为布尔值，声明该元素能否在 Worker 中生成 HTML。
 
 ::: warning
 

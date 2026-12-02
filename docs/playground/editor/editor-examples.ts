@@ -406,7 +406,7 @@ const templateSource = {
 const input = { zone: 'A', shelf: '03-2', code: 'A03202600118' }
 
 // HTML 直接渲染到预览区（不触发下载）
-const htmlRenderer = createPrinter({ rendering: { worker: false } })
+const htmlRenderer = createPrinter()
 try {
   // 外部模板 JSON 先反序列化，补齐可见性、透明度等运行时默认字段
   const { document: template } = deserializeDocument(
@@ -427,7 +427,7 @@ button.style.cssText =
 button.onclick = async () => {
   button.disabled = true
   // 每次导出独立创建渲染器，导出完成立即释放
-  const renderer = createPrinter({ rendering: { worker: false } })
+  const renderer = createPrinter()
   try {
     const { document: template } = deserializeDocument(templateSource, renderer.elements)
     const { blob } = await renderer.toPDF(template, input)

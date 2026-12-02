@@ -18,7 +18,7 @@ import type { Printer, PrinterOptions } from '@printstack/print-studio/printer'
     { name: 'elements', type: 'ElementDefinition[]', description: '元素集合；传入后不自动注册内置元素；仍会注册 resources 中的元素' },
     { name: 'parsers', type: 'DocumentParser[]', description: '自定义解析器；补充或覆盖同 ID 解析器' },
     { name: 'resources', type: 'PluginResources[]', description: '共享资源包；在内置元素和解析器的基础上注册共享资源，可与设计器使用同一资源包' },
-    { name: 'rendering', type: '{ fonts?; imageLoadTimeoutMs?; worker?; workerTimeoutMs? }', description: '渲染配置；imageLoadTimeoutMs 默认 15000（ms），控制单张图片加载与解码等待；worker 默认 false，workerTimeoutMs 默认 60000（ms）；fonts 同 Designer' },
+    { name: 'rendering', type: '{ fonts?; imageLoadTimeoutMs? }', description: '渲染配置；imageLoadTimeoutMs 默认 15000（ms），控制单张图片加载与解码等待；fonts 同 Designer' },
   ]"
 />
 
@@ -56,8 +56,6 @@ const renderer = createPrinter({
   }),
   rendering: {
     imageLoadTimeoutMs: 15000,
-    worker: false,
-    workerTimeoutMs: 60000,
   },
 })
 

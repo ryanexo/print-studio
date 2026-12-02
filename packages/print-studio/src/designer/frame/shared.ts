@@ -6,7 +6,6 @@ import * as fieldStatus from '../../components/s-form/field-status'
 import * as zIndex from '../../composables/use-z-index'
 import * as errors from '../../core/errors'
 import * as locales from '../../locales/runtime'
-import * as workerClient from '../../parser/worker/worker-client'
 import * as domainCommands from '../commands/domain-commands'
 import * as editorRuntime from '../context/editor-runtime'
 import * as editorView from '../context/editor-view'
@@ -29,6 +28,5 @@ export const frameShared = {
   popupContainer,
   stageService,
   vue,
-  workerClient,
   zIndex,
 }

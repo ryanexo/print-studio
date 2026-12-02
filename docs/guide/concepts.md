@@ -117,7 +117,7 @@ core（框架无关：文档模型 · 几何 · 数据上下文 · 事件 · 注
 input → 解析绑定 → 文档展开（循环区块物化、自动分页）→ 输出解析器渲染 → HTML / PDF
 ```
 
-展开后的中间结果仍是合法 `PrintDocument`——HTML / PDF 解析器对绑定无感知。执行后端可选主线程 / Worker / 混合（`rendering.worker`），`execution` 字段用于诊断。
+展开后的中间结果仍是合法 `PrintDocument`——HTML / PDF 解析器对绑定无感知。渲染统一在当前线程执行，`execution.durationMs` 记录数据展开与解析耗时。
 
 ## 生命周期
 

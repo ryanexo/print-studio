@@ -28,7 +28,7 @@ studio.dispose() // 销毁实例
     { name: 'initialDocument', type: 'PrintDocument', summary: '初始文档', description: '以指定文档开局；缺省且无草稿时使用 createDocument 工厂，工厂也未配置时打开内置欢迎模板' },
     { name: 'onSave', type: '(document: PrintDocument) => Promise<void>', summary: '保存回调', description: 'document.save() 将当前文档对象交给宿主持久化' },
     { name: 'errors', type: 'ErrorRuntime', summary: '错误处理', description: '统一接收库内异常与告警，用法见第 12 课' },
-    { name: 'rendering', type: '{ fonts?; imageLoadTimeoutMs?; worker?; workerTimeoutMs? }', summary: '渲染配置', description: 'imageLoadTimeoutMs 默认 15000（毫秒），控制单张图片加载与解码等待；worker 默认 false；workerTimeoutMs 默认 60000（毫秒）' },
+    { name: 'rendering', type: '{ fonts?; imageLoadTimeoutMs? }', summary: '渲染配置', description: 'imageLoadTimeoutMs 默认 15000（毫秒），控制单张图片加载与解码等待' },
     { name: 'elements / parsers', type: '数组', summary: '自定义扩展', description: '实例级注册自定义元素 / 解析器' },
   ]"
 />

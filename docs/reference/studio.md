@@ -11,8 +11,6 @@ const options: DesignerOptions = {
   defaultElementType: 'text',
   rendering: {
     imageLoadTimeoutMs: 15000,
-    worker: false,
-    workerTimeoutMs: 60000,
   },
 }
 const studio: Designer = createDesigner(options)
@@ -39,7 +37,7 @@ Vue 项目可改用 `useDesigner()`（见 [Vue 集成](./vue-designer)）；已�
     { name: 'elements', type: 'ElementDefinition[]', description: '自定义元素；补充或覆盖同类型内置元素，经注册表生效' },
     { name: 'parsers', type: 'DocumentParser[]', description: '自定义解析器；补充或覆盖同 ID 解析器' },
     { name: 'resources', type: 'PluginResources[]', description: '共享资源包；一次提供 elements、parsers，设计器与纯输出打印器都使用同一注册资源；资源在初始文档反序列化前注册' },
-    { name: 'rendering', type: '{ fonts?; imageLoadTimeoutMs?; worker?; workerTimeoutMs? }', description: '渲染配置；imageLoadTimeoutMs 默认 15000（ms），控制单张图片加载与解码等待；worker 默认 false，workerTimeoutMs 默认 60000（ms），fonts 配置自定义字体，见[字体与资源](./output#字体与资源)' },
+    { name: 'rendering', type: '{ fonts?; imageLoadTimeoutMs? }', description: '渲染配置；imageLoadTimeoutMs 默认 15000（ms），控制单张图片加载与解码等待；fonts 配置自定义字体，见[字体与资源](./output#字体与资源)' },
   ]"
 />
 

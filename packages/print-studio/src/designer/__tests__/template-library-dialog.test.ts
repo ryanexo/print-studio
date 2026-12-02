@@ -54,7 +54,7 @@ beforeEach(() => {
   loadFrame.mockReset()
   loadFrame.mockResolvedValue(undefined)
   vi.spyOn(ctx.store().rendering, 'html').mockResolvedValue({
-    execution: { backend: 'main', durationMs: 1 },
+    execution: { durationMs: 1 },
     html: '<p>preview</p>',
     warnings: [],
   })

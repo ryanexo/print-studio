@@ -7,7 +7,6 @@ if (!container) {
 
 const studio = createDesigner({
   persistPreferences: true,
-  rendering: { worker: true },
   storage: {
     get: () => localStorage.getItem('print-studio:document'),
     set: (document: string) =>

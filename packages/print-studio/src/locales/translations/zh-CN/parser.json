@@ -14,11 +14,8 @@
     "emptyDocumentDetail": "文档没有任何页面，无法生成 PDF",
     "rotatedElementRasterizationFailed": "[pdf-parser] 旋转元素 {elementType}({elementId}) 光栅化失败"
   },
-  "worker": {
-    "cancelled": "渲染任务已取消",
-    "timeout": "后台渲染超时，请重试或关闭 Worker 后重试",
-    "failed": "后台渲染进程异常，请重试",
-    "messageFailed": "后台渲染结果读取失败"
+  "runtime": {
+    "cancelled": "渲染已取消"
   },
   "types": {
     "duplicateParser": "解析器 \"{parserId}\" 已注册"

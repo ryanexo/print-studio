@@ -12,6 +12,19 @@ for (const format of ['es', 'iife'] as const) {
   test(`mounts the designer and renders with the browser ${format} build`, async ({
     page,
   }) => {
+    await page.route(
+      '**/tests/standalone-print-preview.html',
+      async (route) => {
+        const response = await route.fetch()
+        await route.fulfill({
+          headers: {
+            ...response.headers(),
+            'content-security-policy': "worker-src 'none'",
+          },
+          response,
+        })
+      },
+    )
     await page.goto('/tests/standalone-print-preview.html')
     await page.addStyleTag({ url: '/print-studio.css' })
     const entry = `/print-studio.${format}.js`
@@ -33,11 +46,10 @@ for (const format of ['es', 'iife'] as const) {
           const shell = document
             .querySelector<HTMLIFrameElement>('#preview iframe')
             ?.contentDocument?.querySelector('[data-designer-shell]')
-          const printer = sdk.createPrinter({ rendering: { worker: true } })
+          const printer = sdk.createPrinter()
           try {
             const output = await printer.toHTML(studio.document.data, {})
             return {
-              backend: output.execution.backend,
               html: output.html,
               mounted: Boolean(shell),
             }
@@ -52,7 +64,6 @@ for (const format of ['es', 'iife'] as const) {
     )
 
     expect(result.mounted).toBe(true)
-    expect(result.html).toContain('<')
-    expect(result.backend).toBe('hybrid')
+    expect(result.html).toContain('<section data-print-page')
   })
 }

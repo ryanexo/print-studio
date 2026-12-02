@@ -6,7 +6,7 @@ import type { RuntimeConfigOptions } from '../../core/runtime-config'
 import { createRuntimeConfig } from '../../core/runtime-config'
 
 /**
- * 运行时配置 store：渲染配置（worker 开关、超时、自定义字体）的唯一来源。
+ * 运行时配置 store：渲染配置（图片加载超时、自定义字体）的唯一来源。
  *
  * - `data`：当前生效的运行时配置（经 `createRuntimeConfig` 校验）；
  * - `configure(options)`：合并渲染配置；
@@ -16,7 +16,7 @@ import { createRuntimeConfig } from '../../core/runtime-config'
  *
  * @example
  * ```ts
- * store.config.configure({ rendering: { worker: true } })
+ * store.config.configure({ rendering: { imageLoadTimeoutMs: 10_000 } })
  * ```
  */
 export function createConfigStore() {

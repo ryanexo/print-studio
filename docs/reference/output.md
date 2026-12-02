@@ -141,13 +141,11 @@ interface PdfResult {
 }
 
 interface RenderExecution {
-  backend: 'hybrid' | 'main' | 'worker'
   durationMs: number
-  reason?: 'disabled' | 'unavailable' | 'custom-parser' | 'element-capability'
 }
 ```
 
-`execution` 用于诊断耗时与执行路径；业务逻辑以输出内容和 `warnings` 为准。
+`execution.durationMs` 记录数据展开与解析耗时，不含文档归一化和资源准备；业务逻辑以输出内容和 `warnings` 为准。
 
 ### 宿主下载 PDF
 

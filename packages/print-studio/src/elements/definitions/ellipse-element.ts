@@ -50,5 +50,4 @@ export const ellipseElement = defineElement({
     })
   },
   type: 'ellipse',
-  worker: { canExpand: () => true, html: true },
 })
