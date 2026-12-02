@@ -6,6 +6,8 @@ export default defineConfig({
   testDir: '.',
   testMatch: '*.e2e.ts',
   timeout: 60000,
+  // Node 侧测试直接加载发布包；浏览器侧由 Vite 解析源码别名。
+  tsconfig: '../../../tsconfig.json',
   use: {
     baseURL: 'http://127.0.0.1:5190',
     viewport: { height: 1000, width: 1440 },

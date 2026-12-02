@@ -14,7 +14,7 @@
 npm install @printstack/print-studio
 ```
 
-本包仅提供 ESM，适用于现代浏览器。用 npm 安装后，通过 Vite 等构建工具解析包名；设计器挂载和模板渲染请在客户端执行，不在 SSR 阶段调用。
+本包提供 ESM 和 CommonJS 入口，适用于现代浏览器。用 npm 安装后，通过 Vite 等构建工具解析包名；设计器挂载和模板渲染请在客户端执行，不在 SSR 阶段调用。
 
 ---
 
@@ -78,7 +78,7 @@ const studio = useDesigner()
 
 加载页由库显示和关闭；宿主无需导入 Vue 或加载页样式。独立部署可使用 `studio.mount({ el, mode: 'standalone', setup })`，在 `setup({ use })` 中装配可选插件。
 
-Vue 宿主可从 `@printstack/print-studio/ui` 导入 `SForm`、`ButtonGroup`、表单注册接口及 `useKeyboardShortcuts`，并通过支持 Tailwind CSS 4 的构建工具引入 `@printstack/print-studio/design-system.css` 复用主题样式。如宿主自行定义组件密度，可在 Tailwind 入口引入 TDesign 基础样式与 `@printstack/print-studio/theme.css`，复用语义色和 TDesign 主题样式。表单文案使用 Print Studio 的语言设置。
+Vue 宿主可从 `@printstack/print-studio/ui` 导入 `SForm`、`ButtonGroup`、表单注册接口及 `useKeyboardShortcuts`，并引入预编译的 `@printstack/print-studio/design-system.css` 复用设计器样式；此入口不要求宿主配置 Tailwind CSS。如宿主自行定义组件密度，可在 Tailwind CSS 4 入口引入 TDesign 基础样式与 `@printstack/print-studio/theme.css`，复用语义色和 TDesign 主题样式。表单文案使用 Print Studio 的语言设置。
 
 浅色主题色板位于 `src/styles/theme-colors.css`；`--light-bg-*` 控制中性背景和控件层级，`--light-primary` 及 `--light-primary-*` 控制品牌色和导航选中态。默认填充分段控件使用 `--light-bg-control` 作为轨道色，`--light-bg-surface` 作为选中块颜色。
 

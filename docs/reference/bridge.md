@@ -16,7 +16,7 @@
 pnpm add @printstack/bridge
 ```
 
-`@printstack/protocol` 是 SDK 的依赖，随安装自动引入，一般无需直接使用。使用 Studio 插件时另装 `@printstack/print-studio`。
+根入口和 `/studio` 均提供 ESM 和 CommonJS。`@printstack/protocol` 是 SDK 的依赖，随安装自动引入，一般无需直接使用。使用 Studio 插件时另装 `@printstack/print-studio`。
 
 使用前需要：
 

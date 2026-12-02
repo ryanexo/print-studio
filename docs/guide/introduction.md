@@ -15,7 +15,7 @@ Print Studio 用于制作可编辑的打印模板，注入业务数据后生成 
 ## 环境与兼容性
 
 - **运行环境**：现代浏览器（Chrome / Edge / Firefox / Safari）；不支持 Node SSR。
-- **模块格式**：纯 ESM 包，不提供 CommonJS 接入。
+- **模块格式**：提供 ESM 和 CommonJS 入口；浏览器功能须在客户端运行。
 
 安装与兼容细节见[快速上手](./getting-started)。
 

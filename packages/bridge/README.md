@@ -8,7 +8,7 @@
 npm install @printstack/bridge
 ```
 
-`@printstack/bridge` 和 `@printstack/protocol` 是分别发布的 npm 包。协议包是客户端的依赖，安装客户端时由包管理器自动安装；一般使用打印 SDK 无需直接引入协议包。使用 Studio 插件时还需安装 `@printstack/print-studio`。
+根入口和 `/studio` 均提供 ESM 和 CommonJS。`@printstack/bridge` 和 `@printstack/protocol` 是分别发布的 npm 包。协议包是客户端的依赖，安装客户端时由包管理器自动安装；一般使用打印 SDK 无需直接引入协议包。使用 Studio 插件时还需安装 `@printstack/print-studio`。
 
 在运行网页的电脑上启动 Print Studio 桌面客户端。默认连接地址为 `ws://127.0.0.1:17890/v1`；首次连接时按照桌面提示授权。桌面启用配对码模式时，先在桌面「网页配对」生成一次性配对码，参见[连接与配对](#连接与配对)。
 
@@ -288,4 +288,4 @@ console.log(job.id)
 
 容量边界、持续压测结果与复现命令见 [Bridge 容量验证](tests/CAPACITY.md)。
 
-在仓库根目录运行 `pnpm bridge:build` 构建，`pnpm bridge:pack` 打包，`pnpm bridge:publish:dry-run` 预检，或 `pnpm bridge:publish` 发布到 npm。协议包单独构建和发布；发布客户端前应确保其依赖版本可从目标 npm registry 获取。
+在仓库根目录运行 `pnpm bridge:build` 构建，`pnpm bridge:pack` 打包，`pnpm bridge:publish:dry-run` 预检，或 `pnpm bridge:publish` 发布到 npm。发布前运行 `pnpm release:check`；协议包单独构建和发布，发布客户端前应确保其依赖版本可从目标 npm registry 获取。

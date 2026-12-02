@@ -29,7 +29,7 @@ export default mergeConfig(
         },
         {
           find: '/@sdk-release',
-          replacement: fileURLToPath(new URL('../dist', import.meta.url)),
+          replacement: fileURLToPath(new URL('../dist/es', import.meta.url)),
         },
         {
           find: '/@sdk',

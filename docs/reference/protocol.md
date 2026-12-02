@@ -17,6 +17,8 @@
 pnpm add @printstack/protocol
 ```
 
+以下入口均提供 ESM 和 CommonJS。
+
 | 入口 | 内容 |
 | --- | --- |
 | `@printstack/protocol` | 扩展契约、`Client`、`Server`、浏览器 WebSocket 传输与进程内回环 |

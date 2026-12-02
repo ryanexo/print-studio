@@ -116,7 +116,7 @@ export async function exportOrderPdf(template, orderNo) {
 
 页面或组件卸载时调用 `printer.dispose()`，不要在提交打印任务后立即销毁实例。保存、加载模板及打印数据的完整接入方式见[快速开始](https://print-studio-docs.github.io/guide/getting-started)和[纯输出运行时](https://print-studio-docs.github.io/reference/renderer)。
 
-发布包采用 ESM，模板渲染依赖浏览器环境；服务端输出需要无头浏览器等宿主。更多安装与兼容性说明见 [packages/print-studio/README.md](packages/print-studio/README.md)。
+发布包的 `dist/es` 和 `dist/cjs` 分别提供 ESM 和 CommonJS，模板渲染依赖浏览器环境；服务端输出需要无头浏览器等宿主。更多安装与兼容性说明见 [packages/print-studio/README.md](packages/print-studio/README.md)。
 
 从 hiprint 迁移已有模板时，可使用[模板转换器](https://print-studio-docs.github.io/guide/template-converter)或调用 `@printstack/print-studio` 的 `convertHiprintTemplate`。
 
@@ -145,10 +145,12 @@ export async function exportOrderPdf(template, orderNo) {
 | `pnpm typecheck` | 检查项目、文档示例及测试脚本的类型 |
 | `pnpm lint` | 执行 oxlint 与 ESLint |
 | `pnpm format` / `pnpm format:check` | Prettier 格式化或检查 |
+| `pnpm release:check` | 检查发布包测试、类型、构建及独立安装后的模块与样式 |
+| `pnpm packages:verify` | 构建并验证三个包的 tarball（需要可访问依赖 registry） |
 | `pnpm protocol:build` / `pnpm protocol:pack` | 构建 `@printstack/protocol` 至包内 `dist/`，或打包 `.tgz` 到包根目录 |
 | `pnpm protocol:publish:dry-run` / `pnpm protocol:publish` | 预检或独立发布 `@printstack/protocol` |
 | `pnpm bridge:pack` / `pnpm bridge:publish:dry-run` / `pnpm bridge:publish` | 在包根目录打包、预检或发布 `@printstack/bridge` |
-| `pnpm print-studio:pack` / `pnpm print-studio:publish` / `pnpm print-studio:publish:dry-run` | 将包含 `src/` 和 `dist/` 的 Print Studio 包打包为包根目录下的 `.tgz`，或正式发布／预检 |
+| `pnpm print-studio:pack` / `pnpm print-studio:publish` / `pnpm print-studio:publish:dry-run` | 将 Print Studio 发行产物打包为包根目录下的 `.tgz`，或正式发布／预检 |
 
 ## 项目结构
 
