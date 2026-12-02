@@ -1,13 +1,16 @@
 import { cloneDeep } from 'es-toolkit'
 
 import type { ErrorRuntime } from '../components/error-fallback/core'
+import type { ElementRegistry } from '../core/element-registry'
 import type { RuntimeConfigOptions } from '../core/runtime-config'
 import type { PrintDocument } from '../core/types'
+import type { HtmlResult, PdfResult } from '../designer-types'
 import type {
   HtmlParseOptions,
   PdfParseOptions,
   RenderExecutionOptions,
 } from '../parser'
+import type { ParserRegistry } from '../parser/types'
 import type { BrowserOutputOptions } from './browser-output'
 import type {
   PrintTarget,
@@ -58,10 +61,12 @@ export function createPrinter(options: PrinterOptions = {}) {
   validatePrintTargets(targets)
   const config = createRuntimeConfig(options)
   const errors = options.errors ?? createErrorRuntime()
-  const { elements, parsers } = createRegistries({
-    ...options,
-    builtinElements: options.elements ? [] : builtinElements,
-  })
+  const registries: { elements: ElementRegistry; parsers: ParserRegistry } =
+    createRegistries({
+      ...options,
+      builtinElements: options.elements ? [] : builtinElements,
+    })
+  const { elements, parsers } = registries
   const runtime = createRenderRuntime({
     config: () => config.rendering,
     elements,
@@ -98,7 +103,7 @@ export function createPrinter(options: PrinterOptions = {}) {
     data: Record<string, unknown>,
     parseOptions?: HtmlParseOptions,
     execution?: RenderExecutionOptions,
-  ) {
+  ): Promise<HtmlResult> {
     return execute('runtime.html', () =>
       output.toHTML(
         cloneDeep(template),
@@ -115,7 +120,7 @@ export function createPrinter(options: PrinterOptions = {}) {
     data: Record<string, unknown>,
     parseOptions?: PdfParseOptions,
     execution?: RenderExecutionOptions,
-  ) {
+  ): Promise<PdfResult> {
     return execute('runtime.pdf', () =>
       output.toPDF(
         cloneDeep(template),

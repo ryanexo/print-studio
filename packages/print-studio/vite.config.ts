@@ -28,7 +28,6 @@ export default mergeConfig(
         copyDtsFiles: true,
         exclude: ['src/**/__tests__/**', 'src/**/*.test.ts'],
         include: ['src/**/*'],
-        outDirs: 'dist',
         processor: 'vue',
       },
       external: isLibExternal,

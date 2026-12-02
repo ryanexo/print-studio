@@ -4,8 +4,9 @@
 
 ## 构建和发布
 
-在仓库根目录运行 `pnpm protocol:build`，或随 `pnpm build` 一起构建。JavaScript 和类型声明输出至 `packages/protocol/dist/`，发布包包含这些产物及协议文档。
+在仓库根目录运行 `pnpm protocol:build`，或随 `pnpm build` 一起构建。`dist/es` 和 `dist/cjs` 分别包含 ESM、CommonJS 产物及对应的类型声明，发布包同时包含协议文档。
 
+- `pnpm release:check`：运行发布包测试和独立安装验证。
 - `pnpm protocol:pack`：在 `packages/protocol/` 生成 `.tgz`，可用于本地安装验证。
 - `pnpm protocol:publish:dry-run`：预检包内容，不上传。
 - `pnpm protocol:publish`：将协议包独立发布到 npm。

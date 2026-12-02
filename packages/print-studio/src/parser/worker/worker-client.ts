@@ -9,6 +9,7 @@ import type {
 
 import { DesignerException } from '../../core/errors'
 import { DEFAULT_LOCALE, i18n, trans } from '../../locales/runtime'
+import workerUrl from './render.worker.ts?worker&url'
 import { restoreRenderError } from './worker-protocol'
 
 /** 渲染 worker 工厂：创建一个新的 Worker 实例，便于宿主或测试替换创建方式。 */
@@ -50,7 +51,7 @@ export class RenderWorkerClient {
 
   constructor(
     private factory: RenderWorkerFactory = () =>
-      new Worker(new URL('./render.worker.ts', import.meta.url), {
+      new Worker(workerUrl, {
         type: 'module',
       }),
   ) {}

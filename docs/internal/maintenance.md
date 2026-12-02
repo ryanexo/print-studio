@@ -17,7 +17,7 @@ pnpm docs:build
 
 ## 设计器主题
 
-设计器样式入口 `src/styles/design-system.css` 依次引入 TDesign、`main.css`、`tdesign-theme.css` 和 `designer-density.css`，供 iframe 和 standalone 模式使用。客户端通过公开入口 `@printstack/print-studio/theme.css` 复用配色和 TDesign 颜色映射，密度由客户端样式定义。
+设计器样式入口 `src/styles/design-system.css` 依次引入 TDesign、`main.css`、`tdesign-theme.css` 和 `designer-density.css`，供 iframe 和 standalone 模式使用。发布包的 `design-system.css` 为预编译样式；`theme.css` 内联样式依赖并保留 Tailwind CSS 4 的 `@theme` 定义。客户端通过 `@printstack/print-studio/theme.css` 复用配色和 TDesign 颜色映射，密度由客户端样式定义。
 
 深色主题使用 `data-theme="dark"`。`theme-mode` 仍用于 TDesign 的深浅色模式；浅色模式标记为 `data-theme="daylight-blue"`，使用白色表面、分层灰色交互背景和蓝色主操作色。浅色导航选中态使用灰底和深色文字，元素设置二级导航使用蓝底白字；默认填充分段控件使用灰色轨道和白色选中块。背景、文字、边框、语义色及画布辅助标记等颜色在 `src/styles/theme-colors.css` 定义，预览背景色在 `src/styles/preview-colors.css` 定义；`src/styles/tdesign-theme.css` 将设计器色板映射为 TDesign 色阶和交互状态。完整打印预览将所需色板同步到预览 iframe；普通 iframe 预览复用预览背景色板。两者均随所在文档的主题切换更新；纸张与打印内容使用文档自身的颜色。`t-alert` 使用低饱和底色、语义色边线和常规正文色。深色的输入框占位文字使用 `#8290A6`；实底主操作和危险操作使用独立底色配白字，按钮在默认、悬停、键盘聚焦和按下时均保持白字；实底警告继续使用亮琥珀底配深色文字。深浅主题共用 2、3、4、6px 的 TDesign 圆角和键盘焦点规则，输入控件的焦点边框和光环随校验状态变化。
 
