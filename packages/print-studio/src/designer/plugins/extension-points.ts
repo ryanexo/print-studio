@@ -52,11 +52,15 @@ export interface ExtensionContribution<T = unknown> {
 
 /** 扩展点注册表中的投稿条目：投稿内容附投稿者插件 id。 */
 export interface ExtensionEntry<T = unknown> extends ExtensionContribution<T> {
+  /** 投稿插件的清单 id。 */
   readonly pluginId: string
 }
 
+/** 注册表内的扩展点登记：定义摘要与统一入口的挂载函数。 */
 interface RegisteredPoint {
+  /** 扩展点定义摘要（不含 `mount`，挂载统一经 {@link RegisteredPoint.mount}）。 */
   readonly definition: Omit<ExtensionPointDefinition<unknown>, 'mount'>
+  /** 挂载投稿值：先经 `validate` 校验，未声明 `mount` 时为空操作。 */
   readonly mount: (value: unknown, owner: ExtensionOwner) => PluginDisposer
 }
 

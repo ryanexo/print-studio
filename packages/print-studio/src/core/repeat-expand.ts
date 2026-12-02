@@ -20,6 +20,7 @@ import { getRepeatColumnCount, layoutRepeatItems } from './repeat-layout'
  * 物化后的循环副本落点：已解析的副本元素及其所在草稿页索引、该页已占用底部 Y。
  */
 export interface MaterializedPlacement extends RepeatLayoutCursor {
+  /** 该副本包含的成员元素（已解析绑定并平移到落位）。 */
   elements: ElementNode[]
 }
 

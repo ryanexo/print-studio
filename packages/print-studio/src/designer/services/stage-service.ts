@@ -87,16 +87,17 @@ export function createStageService() {
   }
 }
 
-/** 舞台能力接口：由实际渲染舞台的组件（默认 canvas-stage）注册 */
+/** 舞台控制器接口，由画布舞台组件注册，供命令层与扩展控制画布视图与缩放。 */
 export interface StageController {
-  /** 定位画布：不改变缩放，把指定页面平滑滚回视口中央；缺省为全部页面并集 */
+  /** 保持当前画布缩放比例，将指定页面平滑滚动至视口中央；省略参数时居中全部页面的并集 */
   centerPages(page?: PageNode): void
-  /** 缩放并滚动到内容完整可见 */
+  /** 自动调整画布缩放并滚动，使页面内容完整显示在视口内 */
   fitToViewport(): void
-  /** 平滑滚动到指定页面 */
+  /** 平滑滚动视口以定位到指定页面 */
   scrollToPage(page: PageNode): void
-  /** 缩放复位为 1:1 */
+  /** 将画布缩放比例重置为 1:1 */
   zoomReset(): void
+  /** 将画布缩放至指定倍率 */
   zoomTo?(value: number): void
 }
 

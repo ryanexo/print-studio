@@ -5,6 +5,7 @@ export const DEFAULT_IMAGE_LOAD_TIMEOUT_MS = 15_000
 
 /** 渲染运行时的最终配置（经 {@link createRuntimeConfig} 解析与校验）。 */
 export interface RuntimeConfig {
+  /** 渲染与资源加载相关配置。 */
   rendering: {
     /** 渲染可用的自定义字体列表。 */
     fonts?: PrintFont[]
@@ -19,6 +20,7 @@ export interface RuntimeConfig {
 
 /** 渲染运行时的配置项，缺省字段由 {@link createRuntimeConfig} 以默认值补全。 */
 export interface RuntimeConfigOptions {
+  /** 渲染与资源加载相关配置（缺省项自动回退默认值）。 */
   rendering?: Partial<RuntimeConfig['rendering']>
 }
 

@@ -7,16 +7,29 @@ import type {
   TableVAlign,
 } from './table-style'
 
-/** 解析后的单元格最终样式，HTML / PDF 渲染直接消费；字号单位 pt，内边距单位 mm。 */
+/**
+ * 解析后的单元格最终样式，供 HTML 与 PDF 渲染端直接消费。
+ *
+ * 由表级默认样式、列级样式与单元格级覆盖按优先级合并生成。
+ */
 export interface ResolvedTableCellStyle {
+  /** 文本水平对齐方式。 */
   align: TableHAlign
+  /** 单元格背景颜色（CSS 颜色字符串；空串表示透明）。 */
   background: string
+  /** 是否加粗显示文本。 */
   bold: boolean
+  /** 文本颜色（CSS 颜色字符串）。 */
   color: string
+  /** 字体名称。 */
   fontFamily: string
+  /** 字号，单位 pt；留空单元格使用 `TABLE_BLANK_CELL_FONT_SIZE_PT`。 */
   fontSizePt: number
+  /** 单元格内边距，单位 mm；留空单元格使用 `TABLE_BLANK_CELL_PADDING_MM`。 */
   paddingMm: number
+  /** 文本垂直对齐方式。 */
   vAlign: TableVAlign
+  /** 是否自动换行；为 `false` 时单行显示并裁剪超出内容。 */
   wrap: boolean
 }
 

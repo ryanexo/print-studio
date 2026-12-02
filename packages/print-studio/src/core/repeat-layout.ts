@@ -6,15 +6,21 @@ import { getPageContentRect } from './page-layout'
 
 /** 排布游标：当前草稿页索引与该页已占用的底部 Y（mm）。 */
 export interface RepeatLayoutCursor {
+  /** 当前草稿页内已占用的底部 Y（mm），下一行从这里续排。 */
   bottomY: number
+  /** 当前草稿页在输出草稿序列中的索引。 */
   draftIndex: number
 }
 
 /** 单个循环副本的落点：所在草稿页索引、平移量与该行底部 Y（mm）。 */
 export interface RepeatPlacement {
+  /** 该行排布完成后，所在草稿页已占用的底部 Y（mm）。 */
   bottomY: number
+  /** 副本所在的草稿页索引。 */
   draftIndex: number
+  /** 把副本元素从设计位置平移到落位的 X 偏移量（mm）。 */
   offsetX: number
+  /** 把副本元素从设计位置平移到落位的 Y 偏移量（mm）。 */
   offsetY: number
 }
 

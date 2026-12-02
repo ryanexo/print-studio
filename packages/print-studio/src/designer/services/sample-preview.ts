@@ -3,9 +3,13 @@ import type { SchemaFieldType } from '../../core/types'
 export const SAMPLE_PREVIEW_TEXT_LIMIT = 200
 export const SAMPLE_PREVIEW_FORMAT_LIMIT = 4096
 
+/** 示例数据单值预览摘要，用于数据绑定界面展示字段值状态与截断文本。 */
 export interface SamplePreview {
+  /** 当 `kind` 为 `'array'` 时的数组元素数量 */
   count?: number
+  /** 是否因非文本、超长或类型不匹配而跳过了格式化函数 */
   formattingSkipped: boolean
+  /** 值的分类结果 */
   kind:
     | 'array'
     | 'emptyString'
@@ -14,13 +18,19 @@ export interface SamplePreview {
     | 'object'
     | 'text'
     | 'unsupported'
+  /** 当文本超出 `SAMPLE_PREVIEW_TEXT_LIMIT` 被截断时的原始字符长度 */
   length?: number
+  /** 可直接展示的预览文本（非文本类型时为空字符串） */
   text: string
+  /** 实际值与 `expectedType` 声明的字段类型是否不匹配 */
   typeMismatch: boolean
 }
 
+/** 生成示例数据预览摘要的选项。 */
 export interface SamplePreviewOptions {
+  /** 字段树声明的期望字段类型，用于检测类型不匹配 */
   expectedType?: SchemaFieldType
+  /** 可选的值格式化函数，仅在文本值未超长且类型匹配时调用 */
   format?: (value: unknown) => unknown
 }
 

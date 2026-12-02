@@ -358,8 +358,9 @@ function clickTutorialControl(element: HTMLElement): void {
   }
 }
 
+/** 执行单步教程操作时的控制选项。 */
 export interface TutorialPerformOptions {
-  /** 恢复重放：不等待演示节奏，目标限时查找 */
+  /** 是否处于上下文恢复重放模式；为 `true` 时跳过演示停顿并缩短目标等待次数。 */
   replay?: boolean
 }
 

@@ -11,17 +11,45 @@ import { qrCanvasToDataUrl, renderQrCanvas } from '../../core/render/qrcode'
 import { trans } from '../../locales/runtime'
 import { getQrCodeFeedback, setQrCodeContent } from '../shared/qrcode-inspector'
 
-/** 二维码元素属性：内容、纠错级别、版本、配色、边框与中心 Logo。 */
+/**
+ * 二维码元素属性：定义编码内容、纠错级别、版本、配色、外框与中心 Logo。
+ *
+ * @example
+ * ```ts
+ * const props: QrCodeProps = {
+ *   background: '#ffffff',
+ *   borderColor: 'transparent',
+ *   borderWidth: 0,
+ *   color: '#111111',
+ *   level: 'M',
+ *   logo: '',
+ *   logoSize: 20,
+ *   margin: 1,
+ *   value: 'https://example.com',
+ *   version: 0,
+ * }
+ * ```
+ */
 interface QrCodeProps {
+  /** 背景颜色（CSS 颜色字符串）；默认为 `'#ffffff'`。 */
   background: string
+  /** 外框边框颜色（CSS 颜色字符串）；默认为 `'transparent'`，为透明或 `borderWidth <= 0` 时不绘制边框。 */
   borderColor: string
+  /** 外框边框宽度，单位 mm，取值范围 `0`–`10`；默认为 `0`。 */
   borderWidth: number
+  /** 二维码码点前景色（CSS 颜色字符串）；默认为 `'#111111'`。 */
   color: string
+  /** 纠错级别：`'L'`（约 7%）、`'M'`（约 15%）、`'Q'`（约 25%）、`'H'`（约 30%）；默认为 `'M'`。 */
   level: 'H' | 'L' | 'M' | 'Q'
+  /** 中心 Logo 图片地址（URL 或 Data URL），支持数据绑定；空串时不绘制 Logo。 */
   logo: string
+  /** 中心 Logo 占二维码边长的百分比，取值范围 `10`–`30`（%）；默认为 `20`。 */
   logoSize: number
+  /** 静区留白宽度，单位为模块数，取值范围 `0`–`6`；默认为 `1`。 */
   margin: number
+  /** 二维码编码内容，支持绑定表达式；默认为 `'https://example.com'`。 */
   value: string
+  /** 二维码版本号，取值范围 `0`–`40`；`0` 表示根据内容与纠错级别自动选择最小版本。 */
   version: number
 }
 

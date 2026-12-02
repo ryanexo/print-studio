@@ -5,19 +5,44 @@ import type { InspectorSection } from '../../core/types'
  */
 
 import { defineElement } from '../../core/element-registry'
-import { renderBarcodeCanvas, renderBarcodeSvg } from '../../core/render/barcode'
+import {
+  renderBarcodeCanvas,
+  renderBarcodeSvg,
+} from '../../core/render/barcode'
 import { escapeHtml } from '../../core/render/html'
 import { pxToMm } from '../../core/units'
 import { trans } from '../../locales/runtime'
 
-/** 条形码元素属性：内容值、码制、配色与值文本样式。 */
+/**
+ * 条形码元素属性：定义编码内容、码制、配色及下方可读文本样式。
+ *
+ * @example
+ * ```ts
+ * const props: BarcodeProps = {
+ *   background: 'transparent',
+ *   color: '#111111',
+ *   displayValue: true,
+ *   fontSize: 9,
+ *   format: 'CODE128',
+ *   margin: 0.5,
+ *   value: '1234567890',
+ * }
+ * ```
+ */
 interface BarcodeProps {
+  /** 背景颜色（CSS 颜色字符串）；默认为 `'transparent'`。 */
   background: string
+  /** 条码线条与值文本颜色（CSS 颜色字符串）；默认为 `'#111111'`。 */
   color: string
+  /** 是否在条形码下方显示可读文本；默认为 `true`。 */
   displayValue: boolean
+  /** 下方可读文本字号，单位 pt，取值范围 `4`–`40`；默认为 `9`。 */
   fontSize: number
+  /** 条形码码制，支持 `CODE128`、`CODE39`、`EAN13`、`EAN8`、`UPC`、`ITF14`、`ITF`、`MSI`、`pharmacode`、`codabar`；默认为 `'CODE128'`。 */
   format: string
+  /** 静区留白宽度，单位 mm，取值范围 `0`–`5`；默认为 `0.5`。 */
   margin: number
+  /** 条形码编码内容，支持绑定表达式；默认为 `'1234567890'`。 */
   value: string
 }
 

@@ -44,7 +44,9 @@ import { expandRepeatGroup } from './repeat-expand'
 
 /** 文档展开结果：展开后的文档与求值告警列表。 */
 export interface ExpandResult {
+  /** 展开后的独立文档副本（不回写原始模板）。 */
   document: PrintDocument
+  /** 求值过程中的告警消息（如缺失绑定路径），已按来源去重。 */
   warnings: string[]
 }
 

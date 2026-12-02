@@ -7,19 +7,36 @@ import { documentVariableRegistry } from './document-variables'
 
 /** 绑定变量的结构化表示：绑定路径与可选格式化器及其参数。 */
 export interface BindingVariable {
+  /** 格式化器的位置参数列表（表达式内按 `:` 分隔的原始文本）；无参数时为空数组。 */
   args: string[]
+  /** 格式化器名称（如 `number`、`date`）；表达式未带格式化段时缺省。 */
   formatter?: string
+  /** 取值路径，如 `customer.name`、`$document.pageNumber`；不含 `{{ }}` 与格式化段。 */
   path: string
 }
 
 /** 模板字符串的片段：静态文本或绑定变量。 */
 export type TemplateSegment =
-  | { expression: string; kind: 'variable'; variable: BindingVariable }
-  | { kind: 'text'; text: string }
+  | {
+      /** 变量的原始表达式全文（含 `{{ }}`），便于原样回写。 */
+      expression: string
+      /** 片段种类标记：绑定变量。 */
+      kind: 'variable'
+      /** 解析后的绑定变量结构。 */
+      variable: BindingVariable
+    }
+  | {
+      /** 片段种类标记：静态文本。 */
+      kind: 'text'
+      /** 静态文本内容。 */
+      text: string
+    }
 
 /** 绑定变量对应的字段信息：展示名与数据类型。 */
 export interface BindingVariableField {
+  /** 字段的展示名：优先字段 label，缺省为字段名。 */
   label: string
+  /** 字段的 schema 数据类型；无法确定时缺省。 */
   type?: SchemaFieldType
 }
 

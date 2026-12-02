@@ -4,18 +4,27 @@ import { trans } from '../locales/runtime'
 
 /** 求值文档变量所需的上下文：文档与页面信息，解析时逐页构建。 */
 export interface DocumentVariableContext {
+  /** 文档名称。 */
   documentName: string
+  /** 求值时刻的当前时间。 */
   now: Date
+  /** 文档总页数。 */
   pageCount: number
+  /** 当前页面的名称。 */
   pageName: string
+  /** 当前页码（从 1 开始）。 */
   pageNumber: number
 }
 
 /** 文档变量定义：以 `$document.<name>` 作为绑定路径参与表达式求值。 */
 export interface DocumentVariableDefinition {
+  /** 变量的本地化展示名。 */
   label: () => string
+  /** 变量名，构成绑定路径 `$document.<name>`。 */
   name: string
+  /** 求值变量在当前上下文中的取值。 */
   resolve: (context: DocumentVariableContext) => unknown
+  /** 求值结果对应的 schema 字段类型。 */
   type: DataSourceField['type']
 }
 

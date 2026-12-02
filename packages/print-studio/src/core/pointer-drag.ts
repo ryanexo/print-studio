@@ -57,6 +57,7 @@ export interface PointerDragOptions {
   pointerId: number
   /** 指针按下时的屏幕坐标，仅用于阈值判定；缺省时退回用 startPoint（毫米）比较 */
   startClient?: Point
+  /** 本次拖拽起始的页面坐标（由调用方换算好传入），写入会话的 startPoint。 */
   startPoint: Point
   /** 交互标识（move / resize / rotate / marquee / create / guide），随 drag 事件广播 */
   tag?: string
@@ -71,7 +72,9 @@ export interface PointerDragOptions {
  * `cancel()` 强制取消（触发 `onCancel` 而非 `onEnd`）。
  */
 export interface PointerDragHandle {
+  /** 正常结束当前拖拽会话，释放指针捕获与窗口监听并触发 `onEnd`。 */
   (): void
+  /** 强制取消当前拖拽会话，释放指针捕获与窗口监听并触发 `onCancel`。 */
   cancel(): void
 }
 

@@ -4,8 +4,11 @@
 
 /** RGB 颜色通道值（0–255）。 */
 export interface Rgb {
+  /** 蓝色通道（0–255）。 */
   b: number
+  /** 绿色通道（0–255）。 */
   g: number
+  /** 红色通道（0–255）。 */
   r: number
 }
 

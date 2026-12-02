@@ -8,18 +8,25 @@ import { createStartupLoading } from '../components/startup/startup-loading'
 import { StartupLifecycle } from './lifecycle'
 import { StartupPipeline } from './pipeline'
 
+/** 设计器启动流水线驱动的工作区视图接口。 */
 export interface StartupWorkspace {
+  /** 初始化设计器实例与插件，并在取消信号触发或启动失败时通过生命周期回滚资源 */
   initialize(
     options: DesignerBootstrapOptions,
     signal: AbortSignal,
     lifecycle: StartupLifecycle,
   ): Promise<void>
+  /** 预加载工作区所需的异步模块与资源 */
   load(): Promise<void>
+  /** 控制工作区视图的显示或隐藏状态 */
   show(visible: boolean): void
 }
 
+/** 设计器启动引导配置选项。 */
 export interface DesignerBootstrapOptions extends DesignerViewOptions {
+  /** 启动期间的扩展安装钩子，可用于在初始化完成前注册插件 */
   setup?: (host: Pick<Designer, 'use'>) => Promise<void> | void
+  /** 是否以独立模式运行设计器 */
   standalone?: boolean
 }
 

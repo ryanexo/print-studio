@@ -22,31 +22,36 @@ export type ElementId = string
  */
 export interface ElementNode {
   /**
-   * 结构化数据绑定（键为 props 键名，值为绑定路径）。
-   * 字符串类绑定通常直接写在 prop 值里（内嵌 {{ 路径 }} 表达式），
-   * 此映射用于无法用字符串表达的结构：如表格 rows 绑定数组 { rows: 'items' }。
+   * 结构化数据绑定（键为 `props` 键名，值为绑定路径）。
+   * 字符串类绑定直接写在属性值中（内嵌 `{{ 路径 }}` 表达式），
+   * 此映射用于结构化数据绑定，如表格行数据 `{ rows: 'items' }`。
    */
   bindings?: Record<string, string>
+  /** 元素高度（mm）；点驱动元素为点集包围盒高度。 */
   height: number
+  /** 元素在文档内的唯一标识。 */
   id: ElementId
+  /** 是否锁定；锁定时禁止在画布上选中拖动与编辑。 */
   locked: boolean
-  /** 图层名称（图层面板显示） */
+  /** 图层名称，在图层面板中显示。 */
   name: string
-  /** 不透明度 0 - 1 */
+  /** 不透明度，取值范围 `0`（完全透明）至 `1`（完全不透明）。 */
   opacity: number
-  /** 点驱动元素的顶点序列（页面坐标 mm）；普通元素不设置 */
+  /** 点驱动元素的顶点序列（页面坐标，单位 mm）；定界框元素省略此项。 */
   points?: Point[]
-  /** 类型专属属性，由元素定义（ElementDefinition）解释 */
+  /** 类型专属属性，由对应 {@link ElementDefinition} 解释与归一化。 */
   props: Record<string, unknown>
-  /** 旋转角度，绕元素中心，顺时针为正；点驱动元素恒为 0 */
+  /** 旋转角度（°），绕元素中心顺时针为正；点驱动元素恒为 `0`。 */
   rotation: number
-  /** 元素类型，对应元素注册中心中的 definition.type */
+  /** 元素类型标识，对应元素注册表中的 `ElementDefinition.type`。 */
   type: string
+  /** 是否可见；为 `false` 时在画布与打印输出中均隐藏。 */
   visible: boolean
+  /** 元素宽度（mm）；点驱动元素为点集包围盒宽度。 */
   width: number
-  /** 元素左上角在页面内的 x 坐标（mm） */
+  /** 元素左上角相对所属页面左上角的 X 坐标（mm）。 */
   x: number
-  /** 元素左上角在页面内的 y 坐标（mm） */
+  /** 元素左上角相对所属页面左上角的 Y 坐标（mm）。 */
   y: number
 }
 
@@ -57,60 +62,77 @@ export interface ElementNode {
  * 继续只看 elements 数组。成员连续性与嵌套一致性由 core/element-group.ts 维护。
  */
 export interface ElementGroup {
-  /** 全部后代元素 id（含嵌套子组的元素），在所属容器 elements 中连续排列 */
+  /** 全部后代元素 ID（含嵌套子组的元素），在所属容器 `elements` 中连续排列。 */
   elementIds: ElementId[]
+  /** 图层组唯一标识。 */
   id: string
+  /** 图层组显示名称。 */
   name: string
-  /** 所属元素容器（页面 / 页面模板容器）id */
+  /** 所属元素容器（页面或页面模板容器）ID。 */
   pageId: string
-  /** 父组 id；缺省 = 位于容器顶层 */
+  /** 父图层组 ID；省略时位于容器顶层。 */
   parentId?: string
 }
 
-/** 元素布局更新条目：目标元素 id 与要应用的几何补丁。 */
+/** 元素布局更新条目：目标元素 ID 与要应用的几何补丁。 */
 export interface ElementLayoutPatch {
+  /** 目标元素 ID。 */
   id: ElementId
+  /** 要应用到该元素的属性补丁。 */
   patch: Partial<ElementNode>
 }
 
 /** 页面参考线：编辑时的对齐辅助线，不参与打印输出。 */
 export interface Guide {
+  /** 参考线唯一标识。 */
   id: string
+  /** 参考线方向：`'horizontal'` 为水平线，`'vertical'` 为垂直线。 */
   orientation: 'horizontal' | 'vertical'
-  /** 距页面左（vertical）/ 上（horizontal）边缘的距离，mm */
+  /** 距页面左边缘（`vertical`）或上边缘（`horizontal`）的距离（mm）。 */
   position: number
 }
 
 /** 页面页边距（mm）。 */
 export interface PageMargins {
+  /** 下边距（mm）。 */
   bottom: number
+  /** 左边距（mm）。 */
   left: number
+  /** 右边距（mm）。 */
   right: number
+  /** 上边距（mm）。 */
   top: number
 }
 
 /** 单个打印页面：具有物理尺寸（mm）、背景、元素与参考线的打印单元。 */
 export interface PageNode {
-  /** 页面背景色（CSS 颜色值） */
+  /** 页面背景色（CSS 颜色值）。 */
   background: string
-  /** 元素数组，索引顺序即叠放顺序：索引 0 在最底层 */
+  /** 元素数组，索引顺序即叠放顺序，索引 `0` 在最底层。 */
   elements: ElementNode[]
-  /** 编辑参考线 */
+  /** 页面上的编辑参考线列表。 */
   guides: Guide[]
-  /** 页面高度（mm） */
+  /** 页面高度（mm）。 */
   height: number
+  /** 页面唯一标识。 */
   id: string
-  /** 页边距（mm）；缺省无边距 */
+  /** 页面页边距（mm）；省略时表示无边距。 */
   margins?: PageMargins
+  /** 页面显示名称。 */
   name: string
   /**
-   * 页面（画板）左上角在画布全局空间的位置，mm；缺省 = 按排列方式自动布局。
-   * 仅决定页面放置位置，元素 / 参考线坐标始终相对页面左上角，不随之改变。
+   * 页面左上角在画布全局空间中的位置（mm）；省略时按画布排列方式自动布局。
+   * 仅决定页面放置位置，元素与参考线坐标始终相对页面左上角。
    */
-  position?: { x: number; y: number }
-  /** 页面模板（PageTemplate，作用同 InDesign 主页）id；缺省 = 内置空白模板 */
+  position?: {
+    /** 页面左上角在画布全局空间中的 X 坐标（mm）。 */
+    x: number
+    /** 页面左上角在画布全局空间中的 Y 坐标（mm）。 */
+    y: number
+  }
+  /** 关联的页面模板（{@link PageTemplate}）ID；省略时应用内置空白模板。 */
   templateId?: string
-  /** 页面宽度（mm） */
+  /** 页面宽度（mm）。 */
   width: number
 }
 
@@ -120,71 +142,101 @@ export interface PageNode {
  * 的 Template 概念不同，本类型只描述页面级母版。
  */
 export interface PageTemplate {
-  /** 模板背景色（实时作用于所有应用页）；缺省 = 沿用模板页面背景 */
+  /** 模板背景色（实时作用于所有应用页）；省略时沿用模板页面背景。 */
   background?: string
-  /** 基准模板 id：继承其元素与背景，形成模板继承链 */
+  /** 基准模板 ID：继承其元素与背景，形成模板继承链。 */
   baseTemplateId?: string
-  /** 内置空白模板：不可删除，页面缺省应用 */
+  /** 是否为内置空白模板；内置模板不可删除，页面缺省应用。 */
   builtin?: boolean
-  /** 偶数页模板页；启用双面布局后偶数页使用 */
+  /** 偶数页模板页；启用双面布局（`facingPages`）后偶数页使用。 */
   evenPage?: PageNode
-  /** 偶数页是否应用本模板；缺省应用 */
+  /** 偶数页是否应用本模板；省略时默认应用。 */
   evenPages?: boolean
-  /** 是否启用双面布局：奇偶页分别使用不同模板页 */
+  /** 是否启用双面布局：奇偶页分别使用 `page` 与 `evenPage`。 */
   facingPages?: boolean
+  /** 页面模板唯一标识。 */
   id: string
+  /** 页面模板显示名称。 */
   name: string
-  /** 奇数页是否应用本模板；缺省应用 */
+  /** 奇数页是否应用本模板；省略时默认应用。 */
   oddPages?: boolean
-  /** 元素内部资源由所属元素管理，不进入普通模板目录。 */
-  owner?: { elementId: string; purpose: string }
-  /** 模板内容容器：复用 PageNode 以复用元素编辑与反序列化能力（约定 page.id === 模板 id） */
+  /** 元素内部资源归属声明：标明该模板由特定元素托管，不进入普通模板目录。 */
+  owner?: {
+    /** 托管该模板的源元素 ID。 */
+    elementId: string
+    /** 模板用途标识（如表格延续页）。 */
+    purpose: string
+  }
+  /** 模板内容容器：复用 {@link PageNode} 表达元素与参考线，约定 `page.id === template.id`。 */
   page: PageNode
-  /** 模板运行所必需的元素；统一约束删除、隐藏和类型修改。 */
-  requiredElements?: { elementId: string; type: string }[]
+  /** 模板运行所必需的元素清单，统一约束删除、隐藏与类型修改。 */
+  requiredElements?: {
+    /** 必需元素的 ID。 */
+    elementId: string
+    /** 必需元素允许的元素类型标识。 */
+    type: string
+  }[]
 }
 
 /** 打印文档（设计器的输入与输出、解析器的输入）。 */
 export interface PrintDocument {
-  /** 模板级数据源：定义数据从哪里来、结构是什么（渲染时由 input 注入真实数据） */
+  /** 模板级数据源声明列表，描述可供绑定的数据结构与示例数据。 */
   dataSources?: DataSource[]
-  /** 元素组（图层组）：成员关系层，不参与渲染输出 */
+  /** 图层组集合，仅用于编辑期组织成员关系，不参与打印渲染输出。 */
   elementGroups?: ElementGroup[]
-  /** 跟随块：成员元素跟随目标（元素 / 区块）排布的布局关系 */
+  /** 跟随块集合，描述跟随目标元素或区块动态排布的布局关系。 */
   followBlocks?: FollowBlock[]
+  /** 文档名称。 */
   name: string
-  /** 页面数组；有效文档至少包含一页 */
+  /** 页面列表；有效文档至少包含一页。 */
   pages: PageNode[]
-  /** 解析器版本标记；缺省使用初始版本 */
+  /** 解析器版本标记；省略时使用初始版本。 */
   parserVersion?: string
-  /** 模板级循环区块：渲染时按绑定的数组展开为多副本 / 多页 */
+  /** 循环区块集合，渲染时按绑定的数组数据展开为多副本或多页。 */
   repeatGroups?: RepeatGroup[]
-  /** 页面模板集合（含内置空白模板）；渲染时被页面实时引用 */
+  /** 页面模板集合（含内置空白模板），渲染时被页面实时引用。 */
   templates?: PageTemplate[]
-  /** 文档模型版本号 */
+  /** 文档模型版本号。 */
   version: string
 }
 
 /** 跟随块的目标引用：单个元素、循环区块或另一个跟随块。 */
 export type LayoutTarget =
-  | { id: string; kind: 'element' }
-  | { id: string; kind: 'followBlock' }
-  | { id: string; kind: 'repeatGroup' }
+  | {
+      /** 目标元素 ID。 */
+      id: string
+      /** 目标种类：单个元素。 */
+      kind: 'element'
+    }
+  | {
+      /** 目标循环区块 ID。 */
+      id: string
+      /** 目标种类：循环区块。 */
+      kind: 'repeatGroup'
+    }
+  | {
+      /** 目标跟随块 ID。 */
+      id: string
+      /** 目标种类：另一个跟随块。 */
+      kind: 'followBlock'
+    }
 
 /**
  * 跟随块：一组元素始终排布在目标下方、与目标保持固定垂直间距的布局关系。
  * 目标可以是元素、循环区块或另一个跟随块。
  */
 export interface FollowBlock {
-  /** 区块成员元素 id（与目标同页） */
+  /** 区块成员元素 ID 列表（与目标位于同一页面）。 */
   elementIds: string[]
-  /** 与目标的垂直间距（mm） */
+  /** 与目标底部的垂直间距（mm）。 */
   gap: number
+  /** 跟随块唯一标识。 */
   id: string
+  /** 跟随块显示名称。 */
   name: string
-  /** 所属页面 id */
+  /** 所属页面 ID。 */
   pageId: string
-  /** 跟随的目标 */
+  /** 跟随的布局目标。 */
   target: LayoutTarget
 }
 
@@ -207,31 +259,34 @@ export const SCHEMA_FIELD_TYPES = [
 /** 数据源字段类型，取值见 {@link SCHEMA_FIELD_TYPES}。 */
 export type SchemaFieldType = (typeof SCHEMA_FIELD_TYPES)[number]
 
-/** 数据源字段树节点：object / array 通过 children 描述下级结构 */
+/** 数据源字段树节点：`object` 与 `array` 通过 `children` 描述下级结构。 */
 export interface DataSourceField {
-  /** object 子字段 / array 元素字段 */
+  /** `object` 的子字段列表或 `array` 的元素字段列表。 */
   children?: DataSourceField[]
-  /** 显示名（字段树与绑定选择器展示，可省略） */
+  /** 字段显示名称（用于字段树与绑定选择器展示）；省略时直接显示 `name`。 */
   label?: string
-  /** 字段名（取值键，绑定路径的最后一段） */
+  /** 字段键名，对应绑定路径中的当前段。 */
   name: string
+  /** 字段值类型。 */
   type: SchemaFieldType
 }
 
 /**
- * 数据源：模板级数据声明，`key` 对应打印输入（input）的顶层键。
- * 可提供示例数据（sampleData）供设计时预览，或仅以 schema 声明结构。
+ * 数据源：模板级数据声明，`key` 对应打印输入（`input`）的顶层键。
+ * 可提供示例数据（`sampleData`）供设计时数据预览，或仅以 `schema` 声明字段结构。
  */
 export interface DataSource {
+  /** 数据源补充说明文案。 */
   description?: string
-  /** 唯一根键，即绑定表达式的首段（input 的顶层键），如 data / customer / items */
+  /** 唯一根键，即绑定表达式的首段（打印输入 `input` 的顶层键），如 `'order'`、`'items'`。 */
   key: string
+  /** 数据源显示名称，在数据源管理与绑定选择器中展示。 */
   label: string
-  /** 示例数据：设计时数据预览与默认打印输入 */
+  /** 示例数据，用于设计时数据预览与打印预览默认输入。 */
   sampleData?: unknown
-  /** 对象的字段或数组项的字段；标量不使用此项。 */
+  /** 对象的子字段或数组项字段树；标量类型省略此项。 */
   schema?: DataSourceField[]
-  /** 数据源根值类型 */
+  /** 数据源根值类型。 */
   type: SchemaFieldType
 }
 
@@ -241,28 +296,42 @@ export interface DataSource {
  * 超出页高自动分页；非成员元素只保留在所属页面，跨页公共内容由页面模板提供。
  */
 export interface RepeatGroup {
-  /** 绑定的数组路径，如 'items' */
+  /** 绑定的数组路径（不含 `{{ }}`），如 `'items'`。 */
   collection: string
-  /** 网格列数 */
+  /** 网格模式下的列数。 */
   columns: number
-  /** 副本排布：纵向、网格，或每条数据独占一页并保持设计位置 */
+  /**
+   * 副本排布方向：
+   * - `'vertical'`：纵向依次排列；
+   * - `'grid'`：按 `columns` 网格平铺；
+   * - `'page'`：每条数据独占一页并保持设计位置。
+   */
   direction: 'grid' | 'page' | 'vertical'
-  /** 区块成员元素 id（同一页面上的扁平元素子集） */
+  /** 区块成员元素 ID 列表（同一页面上的扁平元素子集）。 */
   elementIds: string[]
-  /** 网格列间距（mm） */
+  /** 网格模式下的列间距（mm）。 */
   gapX: number
-  /** 副本垂直间距（mm） */
+  /** 副本间的垂直间距（mm）。 */
   gapY: number
+  /** 循环区块唯一标识。 */
   id: string
+  /** 循环区块显示名称。 */
   name: string
-  /** 所属页面 id */
+  /** 所属页面 ID。 */
   pageId: string
+  /**
+   * 跨页续排时的起始纵坐标模式；缺省为 `'fixed'`。
+   * - `'fixed'`：延续页回到设计时的原始起始 Y；
+   * - `'flow'`：延续页从页面内容区顶部（上页边距之后）开始续排。
+   */
   positionMode?: 'fixed' | 'flow'
 }
 
 /** 纸张尺寸（mm）。 */
 export interface PageSize {
+  /** 纸张高度（mm）。 */
   height: number
+  /** 纸张宽度（mm）。 */
   width: number
 }
 
@@ -327,34 +396,48 @@ export const PAGE_PRESETS: { height: number; label: string; width: number }[] =
 
 /** 属性面板支持的控件类型注册表，键名即 {@link InspectorFieldType}。 */
 export interface InspectorFieldTypeRegistry {
+  /** 布尔开关控件。 */
   boolean: true
+  /** 颜色选择控件。 */
   color: true
+  /** 图片上传与预览控件。 */
   image: true
+  /** 数值输入控件。 */
   number: true
+  /** 下拉单选控件。 */
   select: true
+  /** 单行文本输入控件（支持变量绑定）。 */
   string: true
+  /** 表格列与结构配置控件。 */
   table: true
-  /** 表格边框组合控件（模式 + 外框/内线/四边独立，支持单边模式） */
+  /** 表格边框组合控件（模式 + 外框/内线/四边独立，支持单边模式）。 */
   tableBorders: true
+  /** 表格溢出延续页的布局设置控件。 */
   tableContinuationLayout: true
-  /** 表格数据预览（只读，按 bindings.rows 解析示例数据） */
+  /** 表格数据预览控件（只读，按 `bindings.rows` 解析示例数据）。 */
   tableDataPreview: true
+  /** 表格继承样式覆盖控件（控制字体、字号、对齐等覆盖项）。 */
   tableInheritedStyle: true
+  /** 多行文本输入控件（支持变量绑定）。 */
   textarea: true
 }
 
 /** 属性面板字段控件类型，取值见 {@link InspectorFieldTypeRegistry}。 */
 export type InspectorFieldType = keyof InspectorFieldTypeRegistry
 
-/** 字段自定义取值访问器：字段的读取与写回改由 get / set 实现（返回元素补丁）。 */
+/** 字段自定义取值访问器：覆盖字段从 `node.props[key]` 读写时的默认逻辑。 */
 export interface InspectorValueAccessor {
+  /** 从元素节点读取当前字段值。 */
   get: (node: ElementNode) => unknown
+  /** 将新值转换为应用于元素节点的更新补丁。 */
   set: (node: ElementNode, value: unknown) => Partial<ElementNode>
 }
 
 /** 文本选区（字符下标区间，`end` 为排他边界）。 */
 export interface InspectorTextSelection {
+  /** 选区结束字符下标（不含该位置）。 */
   end: number
+  /** 选区起始字符下标（含该位置）。 */
   start: number
 }
 
@@ -384,7 +467,9 @@ export interface InspectorBinding {
 
 /** `select` 字段的选项。 */
 export interface InspectorFieldOption {
+  /** 选项显示文案。 */
   label: string
+  /** 选项对应的实际值。 */
   value: number | string
 }
 
@@ -392,50 +477,72 @@ export interface InspectorFieldOption {
  * 属性面板字段描述：由元素定义声明，属性面板与工具选项栏据此渲染编辑控件。
  */
 export interface InspectorField {
+  /** 是否为高级字段；为 `true` 时在右侧属性面板折叠隐藏，在元素设置弹窗中展示。 */
   advanced?: boolean
   /** 多选同类型元素时是否允许批量编辑该字段。 */
   batchEditable?: boolean
-  /** 该字段支持数据绑定：属性面板显示"绑定"按钮 */
+  /** 是否支持数据绑定；为 `true` 时属性面板显示绑定按钮。 */
   bindable?: boolean
+  /** 自定义数据绑定读写策略；省略时使用默认绑定表达式机制。 */
   binding?: InspectorBinding
+  /** 透传给底层表单控件的额外 props。 */
   controlProps?: Record<string, unknown>
+  /** 动态禁用条件：返回 `true` 时控件呈禁用态。 */
   disabledIf?: (props: Record<string, unknown>) => boolean
+  /** 动态反馈计算函数，返回字段下方的错误、帮助或信息提示。 */
   feedback?: (
     node: ElementNode,
     previousNode?: ElementNode,
-  ) => { error?: string; help?: string; info?: string }
-  /** 字段下方的灰色说明文字 */
+  ) => {
+    /** 错误提示文案。 */
+    error?: string
+    /** 辅助说明文案。 */
+    help?: string
+    /** 状态信息文案。 */
+    info?: string
+  }
+  /** 字段下方的灰色说明文字。 */
   help?: string
-  /** 对应 props 上的键名 */
+  /** 对应元素 `props` 上的键名。 */
   key: string
+  /** 字段显示标签。 */
   label: string
+  /** `number` 类型字段允许的最大值。 */
   max?: number
-  /** number 字段的约束 */
+  /** `number` 类型字段允许的最小值。 */
   min?: number
+  /** 文本类字段是否允许换行显示（如多行变量文本输入）。 */
   multiline?: boolean
-  /** select 字段的选项 */
+  /** `select` 类型字段的可选列表。 */
   options?: InspectorFieldOption[]
-  /** string / textarea 的占位提示 */
+  /** `string` / `textarea` 类型字段的占位提示文案。 */
   placeholder?: string
-  /** 复合字段分组：group 沿用外部对齐线，inset 使用独立边界与内部布局。 */
+  /** 复合字段分组外观：`'group'` 沿用外部对齐线，`'inset'` 使用独立边界与内部布局。 */
   presentation?: 'group' | 'inset'
-  /** 动态显隐：返回 false 时该字段不渲染 */
+  /** 动态显隐条件：返回 `false` 时该字段不渲染。 */
   showIf?: (props: Record<string, unknown>) => boolean
+  /** 标签与控件是否上下堆叠排布；省略时仅 `textarea` 默认堆叠。 */
   stacked?: boolean
+  /** `number` 类型字段的步进值。 */
   step?: number
+  /** 控件类型，决定渲染哪种编辑组件。 */
   type: InspectorFieldType
-  /** 显示单位后缀 */
+  /** 显示在数值输入右侧的单位后缀（如 `'mm'`、`'pt'`、`'°'`）。 */
   unit?: string
+  /** 自定义取值访问器；省略时直接读写 `node.props[key]`。 */
   value?: InspectorValueAccessor
 }
 
 /** 属性面板分区：一组字段的组织单元，由元素定义声明。 */
 export interface InspectorSection {
+  /** 是否为高级分区；为 `true` 时整个分区归入高级配置，默认在元素设置弹窗展示。 */
   advanced?: boolean
+  /** 分区内包含的字段列表。 */
   fields: InspectorField[]
   /** 表单外的区块说明，换行分隔各条提示。 */
   hint?: (node: ElementNode) => string
-  /** 所属设置 tab 标题：声明后弹窗设置按 tab 分组渲染（属性面板保持平铺，不受影响） */
+  /** 所属元素设置弹窗的 Tab 标题；省略时归入基础 Tab（属性面板保持平铺）。 */
   tab?: string
+  /** 分区标题。 */
   title: string
 }

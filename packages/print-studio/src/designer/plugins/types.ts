@@ -18,6 +18,12 @@ export type PluginDisposer = () => void
 
 /** 插件工厂：按选项创建插件实例，供 `plugins.use(factory, options)` 装配。 */
 export interface DesignerPluginFactory<Options> {
+  /**
+   * 按选项创建插件实例。
+   *
+   * @param options - 装配时传入的选项。
+   * @returns 插件实例。
+   */
   createPlugin(options?: Options): PluginInput
 }
 
@@ -85,11 +91,12 @@ export interface PluginDefinition {
 }
 
 /** 函数形态的插件定义：setup 函数附带 `manifest` 属性。 */
-export type PluginFunction = ((
-  context: PluginContext,
-) => PluginDisposer | Promise<PluginDisposer | void> | void) & {
+export type PluginFunction = {
+  /** 插件清单，声明插件 ID、版本、依赖与权限。 */
   manifest: PluginManifest
-}
+} & ((
+  context: PluginContext,
+) => PluginDisposer | Promise<PluginDisposer | void> | void)
 
 /** 插件管理器接受的插件输入形态。 */
 export type PluginInput = DesignerPlugin | PluginDefinition | PluginFunction

@@ -5,7 +5,9 @@ import { copyLoadedFonts } from './fonts'
 
 /** 页面框架内资源的加载进度：已成功加载的图片数与图片总数。 */
 export interface FrameResourceProgress {
+  /** 已成功加载的图片数（已完成且解码宽度大于 0）。 */
   loaded: number
+  /** 文档中的图片总数。 */
   total: number
 }
 

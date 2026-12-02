@@ -9,8 +9,11 @@ import { pruneElementGroups } from './element-group'
 
 /** 与一组元素关联的跨元素布局结构快照：元素组、跟随块与循环区块。 */
 export interface LayoutReferences {
+  /** 完全由目标元素构成的元素组（图层组）。 */
   elementGroups: ElementGroup[]
+  /** 完全由目标元素构成的跟随块。 */
   followBlocks: FollowBlock[]
+  /** 完全由目标元素构成的循环区块。 */
   repeatGroups: RepeatGroup[]
 }
 

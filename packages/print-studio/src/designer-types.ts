@@ -42,6 +42,7 @@ export type { DesignerMountOptions }
 
 /** 设计器模式预览的选项：预览视图中附带可交互的设计器界面。 */
 export interface DesignerPreviewOptions extends BrowserOutputOptions {
+  /** 设计器模式预览弹窗及视图行为配置。 */
   designer?: {
     /** 本次预览的弹窗尺寸、关闭行为与拖动设置。 */
     dialog?: PreviewDialogOptions
@@ -50,6 +51,7 @@ export interface DesignerPreviewOptions extends BrowserOutputOptions {
     /** 预览视图的主题外观；缺省沿用当前编辑器主题。 */
     themeMode?: ThemeMode
   }
+  /** 预览模式固定为 `'designer'`，以带设计器的交互视图打开预览。 */
   mode: 'designer'
 }
 
@@ -74,7 +76,12 @@ export interface PreviewDialogOptions {
  * - `mode: 'designer'` 时渲染附带设计器界面的预览，可继续编辑。
  */
 export type PreviewOptions =
-  | (BrowserOutputOptions & { designer?: never; mode?: 'iframe' })
+  | ({
+      /** 仅在 `mode: 'designer'` 时可用，`'iframe'` 模式下不可传入。 */
+      designer?: never
+      /** 预览模式：`'iframe'`（缺省）以纯打印视图渲染。 */
+      mode?: 'iframe'
+    } & BrowserOutputOptions)
   | DesignerPreviewOptions
 
 /**
@@ -148,7 +155,12 @@ export interface DesignerOptions extends RegistryOptions, RuntimeConfigOptions {
 }
 
 /** 实体引用：直接使用 ID，或传带 `id` 字段的对象（如实体句柄）。 */
-export type EntityReference = string | { readonly id: string }
+export type EntityReference =
+  | {
+      /** 实体的唯一标识。 */
+      readonly id: string
+    }
+  | string
 
 /** 创建元素的选项：缺省字段由元素定义的默认值补全。 */
 export type ElementOptions = Partial<ElementNode>
@@ -169,7 +181,10 @@ export type PagePatch = Partial<
   >
 >
 /** 创建页面的选项。 */
-export type PageOptions = PagePatch & { id?: string }
+export type PageOptions = {
+  /** 自定义新页面的唯一标识；省略时自动生成。 */
+  id?: string
+} & PagePatch
 /** 模板页更新补丁：模板页归属固定，不可修改 `templateId`。 */
 export type TemplatePagePatch = Omit<PagePatch, 'templateId'>
 /** 页面模板更新补丁：仅限背景、基准模板、奇偶页、名称与双面设置。 */

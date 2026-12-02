@@ -19,6 +19,7 @@ import {
   wrapTextLines,
 } from './text-layout'
 
+/** pdf-lib 模块的类型引用：提供嵌入字体图片、绘制原语等底层能力。 */
 type PdfLib = typeof import('pdf-lib')
 
 const documentFonts = new WeakMap<PDFDocument, Map<string, Promise<PDFFont>>>()
@@ -80,9 +81,13 @@ export interface PdfShapeOptions {
 
 /** 图片裁剪范围，坐标和尺寸单位为毫米。 */
 export interface PdfImageClip {
+  /** 裁剪区域高度（mm）。 */
   height: number
+  /** 裁剪区域宽度（mm）。 */
   width: number
+  /** 裁剪区域左上角横坐标（mm）。 */
   x: number
+  /** 裁剪区域左上角纵坐标（mm）。 */
   y: number
 }
 

@@ -13,9 +13,13 @@ import {
 /** 光标落脚用的零宽字符：仅作为节点边界占位，序列化时剔除 */
 const CARET_GUARD = String.fromCodePoint(0x200b)
 
+/** 变量文本编辑器中单个绑定表达式标签（chip）的展示描述。 */
 export interface VariableChipLabel {
+  /** 绑定路径或表达式是否无效；为 `true` 时以错误样式高亮显示 */
   invalid?: boolean
+  /** 标签上展示的简短文本 */
   label: string
+  /** 鼠标悬停时显示的完整提示文本 */
   title: string
 }
 

@@ -1,8 +1,14 @@
+/** 统一抽象的文本输入控件接口，兼容原生输入框、文本域及自定义变量文本编辑器。 */
 export interface TextInputControl {
+  /** 判断控件当前是否允许编辑 */
   editable(): boolean
+  /** 控件关联的底层 DOM 元素 */
   element: HTMLElement
+  /** 判断控件是否支持多行输入 */
   multiline(): boolean
+  /** 读取控件当前的文本值 */
   read(): string
+  /** 向控件写入新的文本值 */
   write(value: string): void
 }
 

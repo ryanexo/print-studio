@@ -9,20 +9,27 @@ import { clamp, round } from './units'
 
 /** 页面坐标点（mm）。 */
 export interface Point {
+  /** 水平坐标（mm），向右为正。 */
   x: number
+  /** 垂直坐标（mm），向下为正。 */
   y: number
 }
 
-/** 轴对齐矩形（mm）：x/y 为左上角。 */
+/** 轴对齐矩形（mm）：`x`/`y` 为左上角。 */
 export interface Rect {
+  /** 矩形高度（mm）。 */
   height: number
+  /** 矩形宽度（mm）。 */
   width: number
+  /** 左上角 X 坐标（mm）。 */
   x: number
+  /** 左上角 Y 坐标（mm）。 */
   y: number
 }
 
 /** 八向缩放手柄标识：四角与四边。 */
 export const HANDLE_IDS = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'] as const
+/** 八向缩放手柄标识类型，取值见 {@link HANDLE_IDS}。 */
 export type HandleId = (typeof HANDLE_IDS)[number]
 
 /** 每个缩放手柄在元素局部坐标系（u = 元素右方向, v = 元素下方向）中的方向分量 */

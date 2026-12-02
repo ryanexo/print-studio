@@ -13,10 +13,17 @@ import { styleToString } from '../../core/render/html'
 import { trans } from '../../locales/runtime'
 import { lineBorderStyle, lineGeometryStyle } from '../shared/line-style'
 
-/** 线条元素属性：颜色、线型与线宽。 */
+/**
+ * 线条元素属性：定义线条颜色、线型与线宽。
+ *
+ * 线条为点驱动元素，端点坐标保存在 `ElementNode.points` 中。
+ */
 interface LineProps {
+  /** 线条颜色（CSS 颜色字符串）；默认为 `'#333333'`。 */
   color: string
+  /** 线条线型：`'solid'` 实线、`'dashed'` 虚线、`'dotted'` 点线；默认为 `'solid'`。 */
   dash: string
+  /** 线宽，单位 mm，取值范围 `0.1`–`10`；默认为 `0.4`。 */
   strokeWidth: number
 }
 

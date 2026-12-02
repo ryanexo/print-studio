@@ -1,8 +1,10 @@
 /** 渲染进度：`completed` / `total` 为当前阶段的完成数与总数。 */
 export interface RenderProgress {
+  /** 当前阶段已完成的数量。 */
   completed: number
   /** 渲染阶段：`prepare` 准备、`resources` 资源收集、`render` 渲染、`serialize` 序列化。 */
   stage: 'prepare' | 'render' | 'resources' | 'serialize'
+  /** 当前阶段的总量。 */
   total: number
 }
 

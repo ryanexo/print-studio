@@ -11,6 +11,17 @@ import type {
 import { elementRegistry } from '../../../core/element-registry'
 import { readInspectorValue, usesVariableText } from '../../../core/inspector'
 
+/**
+ * 属性面板表单控件工厂函数类型。
+ *
+ * 根据属性字段定义、提交回调、目标元素节点及元素注册表生成对应的 `SFormSchemaItem`。
+ *
+ * @param field 属性面板字段定义
+ * @param commit 值变更完成时的提交回调
+ * @param node 当前编辑的元素节点
+ * @param elements 元素注册表（可选，默认使用全局 `elementRegistry`）
+ * @returns 对应的表单项 Schema
+ */
 export type InspectorControlFactory = (
   field: InspectorField,
   commit: () => void,

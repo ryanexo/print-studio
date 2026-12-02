@@ -6,29 +6,49 @@ import { trans } from '../../locales/runtime'
 
 /** 远程清单中的模板项：document 内联文档，或 url 指向文档 JSON（相对清单地址解析） */
 export interface RemoteTemplateManifestItem {
+  /** 可选分类，透传给模板条目。 */
   category?: string
+  /** 可选描述，透传给模板条目。 */
   description?: string
+  /** 内联文档；同时提供 `url` 时优先使用内联文档。 */
   document?: PrintDocument
+  /** 模板条目标识。 */
   id: string
+  /** 模板展示名。 */
   name: string
+  /** 文档 JSON 地址；相对清单地址解析。 */
   url?: string
 }
 
+/** 远程模板清单：`manifestUrl` 返回的 JSON 结构。 */
 export interface RemoteTemplateManifest {
+  /** 清单包含的模板项列表。 */
   templates: RemoteTemplateManifestItem[]
 }
 
+/** 远程模板库来源的配置项。 */
 export interface RemoteTemplateProviderOptions {
   /** 自定义请求（鉴权、代理、测试替身）；缺省使用全局 fetch */
   fetcher?: (url: string, init?: RequestInit) => Promise<Response>
+  /** 附加到每个请求的请求头（如鉴权令牌）。 */
   headers?: Record<string, string>
+  /** 来源的全局唯一标识。 */
   id: string
   /** 清单地址，返回 RemoteTemplateManifest JSON */
   manifestUrl: string
+  /** 来源展示名（分组标题） */
   title: () => string
 }
 
-/** 远程模板库来源：宿主通过插件 `ctx.templateLibrary.register(createRemoteTemplateProvider(...))` 接入 */
+/**
+ * 创建远程模板库来源：宿主通过插件 `ctx.templateLibrary.register(createRemoteTemplateProvider(...))` 接入。
+ *
+ * 请求失败、HTTP 状态非 2xx 或清单的 `templates` 不是数组时抛出 {@link DesignerException}；
+ * 模板条目的文档在选用时按需拉取。
+ *
+ * @param options - 来源配置项，见 {@link RemoteTemplateProviderOptions}。
+ * @returns 模板库来源。
+ */
 export function createRemoteTemplateProvider(
   options: RemoteTemplateProviderOptions,
 ): TemplateLibraryProvider {

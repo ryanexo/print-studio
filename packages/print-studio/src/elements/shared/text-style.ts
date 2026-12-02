@@ -9,22 +9,59 @@
 import { isNoColor } from '../../core/render/color'
 import { ptToPx } from '../../core/units'
 
-/** 文本元素属性：内容与排版样式；fontSize / letterSpacing 单位 pt，padding 单位 mm。 */
+/**
+ * 文本元素属性：包含文本内容与排版样式。
+ *
+ * `fontSize` 与 `letterSpacing` 单位为 pt，`padding` 单位为 mm。
+ *
+ * @example
+ * ```ts
+ * const props: TextProps = {
+ *   autoHeight: false,
+ *   background: 'transparent',
+ *   color: '#222222',
+ *   fontFamily: 'Microsoft YaHei',
+ *   fontSize: 10,
+ *   fontStyle: 'normal',
+ *   fontWeight: '400',
+ *   letterSpacing: 0,
+ *   lineHeight: 1.4,
+ *   padding: 1,
+ *   text: '收货人：{{ order.receiver }}',
+ *   textAlign: 'left',
+ *   textDecoration: 'none',
+ *   verticalAlign: 'top',
+ * }
+ * ```
+ */
 export interface TextProps {
-  /** 自动高度：元素高度跟随内容实际渲染高度（measureTextHeightMm）。 */
+  /** 自动高度开关；开启后元素高度跟随内容实际渲染高度（通过 `measureTextHeightMm` 测量）。 */
   autoHeight: boolean
+  /** 背景颜色（CSS 颜色字符串）；透明色值时不输出背景。 */
   background: string
+  /** 文本颜色（CSS 颜色字符串）。 */
   color: string
+  /** 字体名称，输出时自动附加 `sans-serif` 回退字体。 */
   fontFamily: string
+  /** 字号，单位 pt。 */
   fontSize: number
+  /** 字体风格，`'italic'` 为斜体，其余值按常规体渲染。 */
   fontStyle: string
+  /** 字重（CSS `font-weight` 值，如 `'400'`、`'700'`）；为空时回退 `'400'`。 */
   fontWeight: string
+  /** 字间距，单位 pt；为 `0` 时不输出额外字间距。 */
   letterSpacing: number
+  /** 行高倍数（无单位）；小于等于 `0` 时回退为 `1.2`。 */
   lineHeight: number
+  /** 内边距，单位 mm；大于 `0` 时生效。 */
   padding: number
+  /** 文本内容，支持绑定表达式与换行符。 */
   text: string
+  /** 水平对齐方式：`'left'` 左对齐、`'center'` 居中、`'right'` 右对齐、`'justify'` 两端对齐。 */
   textAlign: 'center' | 'justify' | 'left' | 'right'
+  /** 文本装饰线：`'none'` 无、`'underline'` 下划线、`'line-through'` 删除线。 */
   textDecoration: 'line-through' | 'none' | 'underline'
+  /** 垂直对齐方式：`'top'` 顶部对齐、`'middle'` 垂直居中、`'bottom'` 底部对齐。 */
   verticalAlign: 'bottom' | 'middle' | 'top'
 }
 

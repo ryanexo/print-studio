@@ -2,11 +2,17 @@ import { ref } from 'vue'
 
 import type { PanelDropTarget } from '../../stores/types'
 
+/** 面板拖拽停靠时的放置预览区域几何信息（视口像素坐标）。 */
 export interface DropPreview {
+  /** 预览区域高度，单位 px */
   height: number
+  /** 是否以细线插入指示条形式显示；`false` 表示高亮覆盖整个面板组 */
   insertion: boolean
+  /** 预览区域左边界相对视口左侧的距离，单位 px */
   left: number
+  /** 预览区域顶边界相对视口顶部的距离，单位 px */
   top: number
+  /** 预览区域宽度，单位 px */
   width: number
 }
 

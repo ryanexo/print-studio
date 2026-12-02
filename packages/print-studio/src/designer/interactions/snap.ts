@@ -14,22 +14,33 @@ import { getElementLayoutBounds } from '../../core/layout-bounds'
 import { getPageContentRect } from '../../core/page-layout'
 import { round } from '../../core/units'
 
+/** 吸附计算选项。 */
 export interface SnapOptions {
+  /** 元素注册表，用于计算元素的布局包围盒 */
   elements?: ElementRegistry
+  /** 网格间距，单位 mm */
   gridSize: number
+  /** 是否启用对其他可见元素边缘与中心的吸附 */
   snapElements: boolean
+  /** 是否在未命中元素或参考线时回退到网格吸附 */
   snapGrid: boolean
+  /** 是否启用对页面参考线的吸附 */
   snapGuides: boolean
+  /** 是否启用对页面页边距内容区边界的吸附 */
   snapMargins?: boolean
-  /** 吸附触发距离（mm），一般取 4px 换算 */
+  /** 吸附触发距离阈值，单位 mm（通常由 4px 按当前画布缩放换算） */
   threshold: number
 }
 
+/** 整体移动吸附的计算结果。 */
 export interface SnapResult {
+  /** 水平方向的吸附修正偏移量，单位 mm */
   dx: number
+  /** 垂直方向的吸附修正偏移量，单位 mm */
   dy: number
+  /** 命中的水平吸附目标线位置列表（页面 y 坐标，单位 mm），用于绘制吸附提示线 */
   hLines: number[]
-  /** 命中的竖直参考线（x 值），用于绘制吸附提示线 */
+  /** 命中的竖直吸附目标线位置列表（页面 x 坐标，单位 mm），用于绘制吸附提示线 */
   vLines: number[]
 }
 
@@ -142,10 +153,15 @@ export function computeSnap(
   return { dx, dy, hLines, vLines }
 }
 
+/** 调整尺寸时单边吸附的计算结果。 */
 export interface EdgeSnapResult {
+  /** 水平移动边的吸附修正偏移量，单位 mm（该轴冻结时为 0） */
   dx: number
+  /** 垂直移动边的吸附修正偏移量，单位 mm（该轴冻结时为 0） */
   dy: number
+  /** 命中的水平吸附目标线位置列表（页面 y 坐标，单位 mm），用于绘制吸附提示线 */
   hLines: number[]
+  /** 命中的竖直吸附目标线位置列表（页面 x 坐标，单位 mm），用于绘制吸附提示线 */
   vLines: number[]
 }
 
@@ -181,10 +197,15 @@ export function computeEdgeSnap(
   }
 }
 
+/** 点驱动元素单点吸附的计算结果。 */
 export interface PointSnapResult {
+  /** 命中的水平吸附目标线位置列表（页面 y 坐标，单位 mm），用于绘制吸附提示线 */
   hLines: number[]
+  /** 命中的竖直吸附目标线位置列表（页面 x 坐标，单位 mm），用于绘制吸附提示线 */
   vLines: number[]
+  /** 吸附并舍入后的页面 X 坐标，单位 mm */
   x: number
+  /** 吸附并舍入后的页面 Y 坐标，单位 mm */
   y: number
 }
 

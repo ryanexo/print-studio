@@ -4,36 +4,50 @@ import { trans } from '../locales/runtime'
 
 /** 格式化器参数的下拉选项。 */
 export interface FormatterParamOption {
+  /** 选项的本地化显示文本。 */
   label: () => string
+  /** 选中后写入表达式参数的值。 */
   value: string
 }
 
 interface FormatterParamBase {
+  /** 参数缺省或为空时使用的默认值。 */
   defaultValue: string
+  /** 参数键名，用于在界面中定位参数字段。 */
   key: string
+  /** 参数的本地化显示名。 */
   label: () => string
 }
 
 /** 格式化器参数描述：`number` 为带 min / max 的数字输入，`select` 为带 options 的下拉选择。 */
 export type FormatterParam =
-  | (FormatterParamBase & {
-      kind: 'number'
-      max: number
-      min: number
-    })
-  | (FormatterParamBase & {
+  | ({
+      /** 参数种类标记：下拉选择。 */
       kind: 'select'
+      /** 可选的选项列表。 */
       options: FormatterParamOption[]
-    })
+    } & FormatterParamBase)
+  | ({
+      /** 参数种类标记：数字输入。 */
+      kind: 'number'
+      /** 允许输入的最大值。 */
+      max: number
+      /** 允许输入的最小值。 */
+      min: number
+    } & FormatterParamBase)
 
 /**
  * 格式化修饰符的元数据：声明适用的字段类型与参数配置。
- * 运行时求值由 data-context 的格式化器负责，名称必须与其一致。
+ * 运行时求值由 `data-context` 的格式化器负责，名称必须与其一致。
  */
 export interface BindingFormatterDefinition {
+  /** 返回当前语言下的格式化器显示名称。 */
   label: () => string
+  /** 格式化器唯一标识（对应绑定表达式管道中的名称，如 `'currency'`、`'date'`）。 */
   name: string
+  /** 该格式化器接受的可配置参数定义列表。 */
   params: FormatterParam[]
+  /** 适用该格式化器的数据源字段类型列表。 */
   types: SchemaFieldType[]
 }
 

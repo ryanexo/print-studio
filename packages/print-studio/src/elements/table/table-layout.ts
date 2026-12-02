@@ -92,17 +92,19 @@ export function resolveColumnWidthsMm(
 /* 合并                                                                */
 /* ------------------------------------------------------------------ */
 
-/** 合并锚点的跨度（colspan × rowspan）。 */
+/** 合并锚点单元格的跨度信息。 */
 export interface TableMergeSpan {
+  /** 横向跨越的列数。 */
   colspan: number
+  /** 纵向跨越的行数。 */
   rowspan: number
 }
 
-/** 合并地图：锚点跨度与被覆盖单元格的快速查询结构。 */
+/** 合并查询表：记录合并锚点跨度以及被合并覆盖的非锚点单元格集合。 */
 export interface TableMergeMap {
-  /** 被合并覆盖的非锚点单元格 key（`row:col`） */
+  /** 被合并覆盖的非锚点单元格 key 集合（格式为 `row:col`）。 */
   covered: Set<string>
-  /** 锚点 key → 跨度 */
+  /** 合并锚点 key（格式为 `row:col`）到跨度的映射。 */
   spans: Map<string, TableMergeSpan>
 }
 
@@ -239,69 +241,86 @@ export function resolveSummaryValues(
 /* 布局描述（三处渲染共用的单一事实）                                     */
 /* ------------------------------------------------------------------ */
 
-/** 单元格四边实际绘制的边框样式；null 表示该边不画线。 */
+/** 单元格四边实际绘制的边框样式集合；`null` 表示该边不绘制边框线。 */
 export interface TableEdgeSet {
+  /** 底部边框样式；`null` 表示不绘制。 */
   bottom: null | TableBorderStyle
+  /** 左侧边框样式；`null` 表示不绘制。 */
   left: null | TableBorderStyle
+  /** 右侧边框样式；`null` 表示不绘制。 */
   right: null | TableBorderStyle
+  /** 顶部边框样式；`null` 表示不绘制。 */
   top: null | TableBorderStyle
 }
 
-/** 表格行类型：表头 / 表体 / 汇总。 */
+/** 表格行类型：`'header'` 表头行、`'body'` 表体数据行、`'summary'` 汇总行。 */
 export type TableRowKind = 'body' | 'header' | 'summary'
 
-/** 布局单元格：行列位置、跨度、所属列、四边边框与最终文本。 */
+/** 表格布局单元格：包含网格坐标、合并跨度、所属列定义、四边边框与最终文本。 */
 export interface TableLayoutCell {
-  /** 内容留空（blankCells 指定或超限恢复），按占位样式渲染。 */
+  /** 是否留空（由 `blankCells` 指定或超高恢复触发）；为 `true` 时按占位样式渲染。 */
   blank?: boolean
+  /** 单元格所在起始列索引（从 0 开始）。 */
   col: number
+  /** 横向跨越的列数。 */
   colSpan: number
+  /** 所属列定义。 */
   column: TableColumn
-  /** 四边实际绘制的边框样式。 */
+  /** 四边实际绘制的边框样式集合。 */
   edges: TableEdgeSet
+  /** 所属行的类型。 */
   kind: TableRowKind
-  /** 单元格样式覆盖（汇总行样式或 cellOverrides），优先级最高。 */
+  /** 单元格级样式覆盖（汇总行样式或 `cellOverrides`），优先级最高。 */
   override?: TableCellOverride
+  /** 单元格在最终布局网格中的起始行索引（从 0 开始）。 */
   row: number
+  /** 纵向跨越的行数。 */
   rowSpan: number
-  /** body 行的源数据行索引（斑马纹 / cellOverrides key）；其余为 -1 */
+  /** 表体行对应的源数据行索引（用于斑马纹与 `cellOverrides` 索引）；表头与汇总行为 `-1`。 */
   sourceRowIndex: number
+  /** 单元格最终渲染文本。 */
   text: string
 }
 
-/** 布局行：单元格列表与求值后的行高（mm）。 */
+/** 表格布局行：包含该行的单元格列表、求值后的行高与行类型。 */
 export interface TableLayoutRow {
+  /** 该行包含的可见单元格列表（已跳过被合并覆盖的单元格）。 */
   cells: TableLayoutCell[]
+  /** 求值后的行高，单位 mm。 */
   heightMm: number
+  /** 行类型。 */
   kind: TableRowKind
-  /** body 行对应的源数据行索引（斑马纹 / cellOverrides key）；其余为 -1 */
+  /** 表体行对应的源数据行索引（用于斑马纹与 `cellOverrides` 索引）；表头与汇总行为 `-1`。 */
   sourceRowIndex: number
 }
 
-/** 完整表格布局结果：列宽、总尺寸与行网格，各渲染端据此直接输出。 */
+/** 完整表格布局结果：包含列宽、总尺寸与行网格，供画布预览、HTML 与 PDF 解析器共用。 */
 export interface TableLayout {
-  /** 各列实际宽度（mm）。 */
+  /** 各列实际宽度数组，单位 mm。 */
   colWidthsMm: number[]
-  /** 表格总高度（mm）。 */
+  /** 表格总高度，单位 mm。 */
   heightMm: number
-  /** 行网格，行序 = 表头 → 顶部汇总 → 数据 → 底部汇总。 */
+  /** 布局行网格，顺序为表头 → 顶部汇总 → 表体数据 → 底部汇总。 */
   rows: TableLayoutRow[]
-  /** 各列宽度之和（mm）。 */
+  /** 各列宽度之和，单位 mm。 */
   widthMm: number
 }
 
-/** 布局求值选项：元素定界框尺寸与可选的输出控制。 */
+/** 表格布局求值选项：指定元素定界框尺寸及可选的输出控制参数。 */
 export interface TableLayoutOptions {
+  /** 表格元素定界框高度，单位 mm。 */
   elementHeightMm: number
+  /** 表格元素定界框宽度，单位 mm。 */
   elementWidthMm: number
-  /** 单个单元格的最大高度（mm）；超出时置空该单元格以保住分页块。 */
+  /** 单个单元格允许的最大高度，单位 mm；超出时将该单元格置空以保证分页块可容纳。 */
   maxCellHeightMm?: number
+  /** 单元格求值失败或超高置空时的告警回调。 */
   onWarning?: (message: string) => void
-  /** 覆盖数据行（分页块）；缺省用 props.rows */
+  /** 覆盖参与布局的表体数据行（用于分页块）；缺省时使用 `props.rows`。 */
   rows?: string[][]
-  /** 是否输出表头；缺省跟随 headerVisible。 */
+  /** 是否输出表头；缺省时跟随 `props.headerVisible`。 */
   showHeader?: boolean
-  /** 是否输出汇总行；缺省跟随 summary.enabled。 */
+  /** 是否输出汇总行；缺省时跟随 `props.summary.enabled`。 */
   showSummary?: boolean
 }
 
@@ -853,19 +872,19 @@ function resolveCellEdges(
 /* 跨页切块                                                            */
 /* ------------------------------------------------------------------ */
 
-/** 跨页切块结果：一块可独立成表的行集、尺寸与表头 / 汇总挂载信息。 */
+/** 跨页切块结果：描述单个分页块的行集、总高度与表头/汇总显示状态。 */
 export interface TableChunk {
-  /** 本块内容留空的单元格 key（`body:行:列`）。 */
+  /** 本块内容留空的单元格 key 列表（格式为 `body:行:列`）。 */
   blankCells?: string[]
-  /** 本块表格总高度（mm）。 */
+  /** 本块表格总高度，单位 mm。 */
   heightMm: number
-  /** 本块输出的行（含空白补行）。 */
+  /** 本块输出的表体行矩阵（包含空白补行）。 */
   rows: string[][]
   /** 本块是否显示表头。 */
   showHeader: boolean
   /** 本块是否显示汇总行。 */
   showSummary: boolean
-  /** 本块首行对应的源数据行索引。 */
+  /** 本块首行对应的源数据行索引（从 0 开始）。 */
   startRow: number
 }
 

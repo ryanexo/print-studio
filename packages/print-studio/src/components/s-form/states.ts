@@ -13,56 +13,109 @@ import type {
 } from './types'
 
 /**
- * 校验触发时机（与 TDesign ValidateTrigger 对齐）；
- * validateFields 的全量校验以 'all' 匹配一切规则
+ * 字段校验触发时机。
+ *
+ * - `'change'`：用户输入值变更时触发，同时作为规则未声明 `trigger` 时的默认时机。
+ * - `'blur'`：控件失焦时触发。
+ * - `'all'`：匹配全部规则（用于 `validateFields` 全量校验，或同一微任务内同时触发 `change` 与 `blur` 时合并执行）。
  */
 export type SFormValidateTrigger = 'all' | 'blur' | 'change'
 
+/**
+ * 创建表单状态存储（{@link createSFormStateStore}）所需的依赖配置，由 `SForm` 注入适配器、schema 索引与表单值访问器。
+ */
 export interface SFormStateStoreConfig {
+  /** 用于执行单字段校验规则的 UI 库适配器。 */
   adapter: SFormAdapter
   /**
-   * 依赖指定字段的其他字段（dependencies 倒排索引，SForm 从 schema 派生）
+   * 查询依赖指定字段的所有下游字段路径列表（由 schema 中各字段的 `dependencies` 倒排索引派生）。
+   *
+   * @param field - 上游字段路径。
    */
   getDependents(field: string): string[]
-  /**
-   * schema 全部字段路径（含隐藏字段）
-   */
+  /** 获取 schema 中声明的全部字段路径列表（按 schema 遍历顺序，含隐藏字段）。 */
   getFields(): string[]
   /**
-   * 字段对应的 schema 条目（rules / label / status 一等覆盖）
+   * 按字段路径查找对应的 schema 字段条目（用于读取 `rules`、`label` 等配置）。
+   *
+   * @param field - 目标字段路径。
    */
   getItem(field: string): SFormSchemaItem | undefined
+  /**
+   * 按字段路径读取当前表单中该字段的值。
+   *
+   * @param field - 目标字段路径。
+   */
   getValue(field: string): unknown
+  /** 获取当前表单的完整实时值对象，供校验上下文使用。 */
   getValues(): SFormValues
   /**
-   * 字段当前是否隐藏（隐藏字段跳过校验）
+   * 判断指定字段当前是否处于隐藏状态；隐藏字段跳过校验。
+   *
+   * @param field - 目标字段路径。
    */
   isHidden(field: string): boolean
 }
 
+/**
+ * 表单字段校验与交互状态的运行时存储实例，负责微任务合并调度、在途异步校验防竞态处理与字段状态查询。
+ */
 export interface SFormStateStore {
+  /**
+   * 清空指定字段的错误与警告消息（保留 `touched` 标记）；缺省 `fields` 时清空全部已有状态记录的字段。
+   *
+   * @param fields - 待清空校验消息的字段路径列表。
+   */
   clearFieldStates(fields?: string[]): void
-  /**
-   * 停止一切调度与在途校验（表单卸载时调用），结果不再写回
-   */
+  /** 销毁状态存储，清空待执行队列与在途校验令牌，阻止后续异步校验结果写回（组件卸载时调用）。 */
   dispose(): void
-  /**
-   * 字段 → 响应式状态（touched / validating / 消息）
-   */
+  /** 字段路径到响应式状态对象的映射表，仅在字段发生交互、校验或手动写入后建档。 */
   fieldStates: Record<string, SFormFieldState>
+  /**
+   * 获取指定字段的状态对象；尚未建档的字段返回共享只读空态。
+   *
+   * @param field - 目标字段路径。
+   */
   getFieldState(field: string): SFormFieldState
+  /**
+   * 批量检查目标字段的 `touched` 状态；`fields` 缺省时检查全部 schema 字段。
+   *
+   * @param fields - 待检查的字段路径列表。
+   * @param allTouched - 为 `true` 时要求目标字段全部被操作过才返回 `true`；缺省或为 `false` 时任一被操作即返回 `true`。
+   */
   isFieldsTouched(fields?: string[], allTouched?: boolean): boolean
+  /**
+   * 判断指定字段是否已被用户操作过；尚未建档时返回 `false`。
+   *
+   * @param field - 目标字段路径。
+   */
   isFieldTouched(field: string): boolean
   /**
-   * 控件失焦路径：调度 blur 校验
+   * 记录控件失焦事件，在当前微任务中合并调度该字段的 `blur` 校验。
+   *
+   * @param field - 目标字段路径。
    */
   markFieldBlur(field: string): void
   /**
-   * 用户输入路径：标记字段已操作并调度 change 校验（联动 dependencies）
+   * 记录控件用户输入事件，将字段 `touched` 置为 `true`，并调度本字段及全部 `dependencies` 下游字段的 `change` 校验。
+   *
+   * @param field - 目标字段路径。
    */
   markFieldInput(field: string): void
+  /** 清空全部字段状态记录、待执行触发队列与在途校验令牌。 */
   resetStates(): void
+  /**
+   * 以增量方式更新指定字段的错误消息、警告消息或 `touched` 标记（传空数组清空对应消息）；不触发规则校验。
+   *
+   * @param field - 目标字段路径。
+   * @param patch - 待合并的状态增量。
+   */
   setFieldState(field: string, patch: SFormFieldStatePatch): void
+  /**
+   * 并发执行目标可见字段的全量规则校验，并按目标字段顺序汇总返回结构化校验结果。
+   *
+   * @param options - 校验范围与模式选项。
+   */
   validateFields(options?: SFormValidateOptions): Promise<SFormValidateResult>
 }
 

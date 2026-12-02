@@ -19,11 +19,17 @@ import { PluginScope } from './plugin-scope'
 
 /** 插件在管理器中的登记记录：清单、定义或加载器、作用域与当前状态。 */
 interface PluginRecord {
+  /** 已就绪的插件定义；懒加载插件在首次启用加载成功后填充。 */
   definition?: PluginInput
+  /** 懒加载插件的定义加载函数。 */
   loader?: LazyPlugin['load']
+  /** 插件清单（安装时冻结）。 */
   readonly manifest: PluginManifest
+  /** 进行中的启用 Promise；并发 `enable` 复用同一 Promise。 */
   pending?: Promise<void>
+  /** 插件作用域；启用时创建，停用或失败时释放。 */
   scope?: PluginScope
+  /** 当前生命周期状态。 */
   status: PluginStatus
 }
 
@@ -235,8 +241,11 @@ export class PluginManager {
    *
    * @returns 异步定义或异步 `setup` 期间返回进行中的 Promise。
    */
+  /** 安装并启用内置插件（须先经 `trustHostPlugin` 登记）。 */
   use(plugin: DesignerPlugin): void
+  /** 安装并启用业务插件定义。 */
   use(plugin: PluginDefinition): Promise<void> | void
+  /** 安装并启用任意形态的插件输入。 */
   use(plugin: PluginInput): Promise<void> | void
   use<Options>(
     factory: DesignerPluginFactory<Options>,

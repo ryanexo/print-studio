@@ -170,4 +170,5 @@ export function usePanelInteractions(store: EditorStore) {
   return { cancel, captureClick, preview, startDrag, startResize }
 }
 
+/** 面板拖拽、尺寸调整及点击抑制交互句柄类型。 */
 export type PanelInteractions = ReturnType<typeof usePanelInteractions>
