@@ -18,6 +18,8 @@ pnpm add @printstack/bridge
 
 根入口和 `/studio` 均提供 ESM 和 CommonJS。`@printstack/protocol` 是 SDK 的依赖，随安装自动引入，一般无需直接使用。使用 Studio 插件时另装 `@printstack/print-studio`。
 
+不使用构建工具时，可部署包中的 `dist/browser/bridge.es.js` 或 `dist/browser/bridge.iife.js`。浏览器产物包含 Protocol 运行时，并同时提供根入口和 Studio 插件 API；IIFE 通过 `window.PrintBridge` 访问。
+
 使用前需要：
 
 1. 在运行网页的电脑上启动 Print Studio 桌面客户端，确保系统存在可用打印机。

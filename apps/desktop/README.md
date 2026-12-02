@@ -164,4 +164,6 @@ console.log('打印任务状态', result.status, result.error)
 | `pnpm --filter @printstack/desktop dist:portable` | 生成 Windows 单文件便携版，须先构建依赖 |
 | `node apps/desktop/scripts/capture-docs.mjs` | 使用已构建的客户端，在隔离数据目录重新生成本 README 截图；追加 `--preview-only` 仅重截快速打印的模板预览，不提交到系统打印队列 |
 
+网页打印端到端测试 `web-print.e2e.ts` 使用 Bridge 浏览器构建产物，默认模拟系统打印队列接收请求。可设置 `PRINT_STUDIO_E2E_EXECUTABLE` 指定已打包的桌面客户端，或设置 `PRINT_STUDIO_E2E_PRINTER` 指定真实系统打印机（会实际向打印机提交任务）。
+
 客户端基于 Electron、Vue 3 和 TypeScript：`src/main/` 负责连接、存储、队列和系统打印，`src/preload/` 提供受限的宿主接口，`src/renderer/` 实现工作区和打印界面，`src/shared/` 保存跨进程契约。开发约束和扩展方式见 [AGENTS.md](AGENTS.md)。开发模式可打开独立的开发者工具窗口；打包后可通过环境变量 `PRINT_STUDIO_DEVELOPER=1` 启用。

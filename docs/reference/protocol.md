@@ -24,6 +24,8 @@ pnpm add @printstack/protocol
 | `@printstack/protocol` | 扩展契约、`Client`、`Server`、浏览器 WebSocket 传输与进程内回环 |
 | `@printstack/protocol/node` | Node WebSocket 接入（基于 HTTP(S) 升级） |
 
+不使用构建工具时，可部署包中的 `dist/browser/protocol.es.js` 或 `dist/browser/protocol.iife.js`。两者提供根入口 API；IIFE 通过 `window.PrintProtocol` 访问，Node 入口不包含在浏览器产物中。
+
 ## 快速开始
 
 宿主注册扩展并提供能力：

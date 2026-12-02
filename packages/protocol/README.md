@@ -4,7 +4,7 @@
 
 ## 构建和发布
 
-在仓库根目录运行 `pnpm protocol:build`，或随 `pnpm build` 一起构建。`dist/es` 和 `dist/cjs` 分别包含 ESM、CommonJS 产物及对应的类型声明，发布包同时包含协议文档。
+在仓库根目录运行 `pnpm protocol:build`，或随 `pnpm build` 一起构建。`dist/es` 和 `dist/cjs` 分别包含 ESM、CommonJS 产物及对应的类型声明，发布包同时包含协议文档。`dist/browser/protocol.es.js` 和 `dist/browser/protocol.iife.js` 可直接在浏览器使用，分别提供根入口 API；IIFE 通过 `window.PrintProtocol` 访问，不包含 Node 入口。
 
 - `pnpm release:check`：运行发布包测试和独立安装验证。
 - `pnpm protocol:pack`：在 `packages/protocol/` 生成 `.tgz`，可用于本地安装验证。
