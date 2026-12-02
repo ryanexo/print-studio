@@ -6,7 +6,8 @@
     "dist"
   ],
   "scripts": {
-    "build": "vue-tsc --noEmit && vite build && node scripts/build-styles.mjs",
+    "build": "vue-tsc --noEmit && vite build && node scripts/build-styles.mjs && pnpm build:browser",
+    "build:browser": "vite build --mode browser",
     "e2e": "playwright test --config tests/playwright.config.ts",
     "typecheck": "vue-tsc --noEmit && vue-tsc --noEmit -p tests/tsconfig.json"
   },
@@ -53,6 +54,9 @@
     },
     "./design-system.css": "./dist/design-system.css",
     "./theme.css": "./dist/theme.css",
+    "./browser/print-studio.es.js": "./dist/browser/print-studio.es.js",
+    "./browser/print-studio.iife.js": "./dist/browser/print-studio.iife.js",
+    "./browser/print-studio.css": "./dist/browser/print-studio.css",
     "./vue": {
       "import": {
         "types": "./dist/es/vue.d.mts",

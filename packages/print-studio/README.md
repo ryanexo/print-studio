@@ -18,6 +18,32 @@ npm install @printstack/print-studio
 
 ---
 
+## 直接使用浏览器产物
+
+不使用 npm 构建工具时，下载并解压 `@printstack/print-studio`，部署 `dist/browser/` 目录。该目录包含浏览器 ESM 入口 `print-studio.es.js`、IIFE 入口 `print-studio.iife.js`、可选样式 `print-studio.css` 和 `assets/` 下的渲染 Worker。部署时需保留这些文件的相对路径。
+
+```html
+<link rel="stylesheet" href="./dist/browser/print-studio.css" />
+<div id="print-designer" style="height: 80vh"></div>
+
+<script type="module">
+  import { createDesigner } from './dist/browser/print-studio.es.js'
+
+  const studio = createDesigner()
+  await studio.mount({ el: '#print-designer' })
+</script>
+```
+
+IIFE 入口通过 `window.PrintStudio` 暴露同一套 API：
+
+```html
+<script src="./dist/browser/print-studio.iife.js"></script>
+<script>
+  const studio = PrintStudio.createDesigner()
+  studio.mount({ el: '#print-designer' })
+</script>
+```
+
 ## 快速开始
 
 ### 挂载设计器
