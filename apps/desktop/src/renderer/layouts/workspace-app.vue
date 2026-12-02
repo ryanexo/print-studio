@@ -16,6 +16,7 @@ import { useInteraction } from '../services/interaction'
 import DesktopPanels from './desktop-panels.vue'
 import WorkspacePageLayout from './workspace-page-layout.vue'
 import CommandPalette from './workspace/command-palette.vue'
+import WorkspaceBackground from './workspace/workspace-background.vue'
 import WorkspaceSidebar from './workspace/workspace-sidebar.vue'
 
 const sectionLabels: Record<string, string> = {
@@ -151,11 +152,13 @@ useKeyboardShortcuts(
 <template>
   <main
     :inert="Boolean(dialogRequest)"
-    class="flex h-full w-full flex-col overflow-hidden bg-app"
+    class="relative isolate flex h-full w-full flex-col overflow-hidden bg-app"
     @contextmenu="openContextMenu"
     @pointerdown="handlePointerdown"
   >
-    <div :inert="commandPaletteOpen" class="flex min-h-0 flex-1">
+    <workspace-background
+      :blocked="Boolean(dialogRequest) || commandPaletteOpen"
+    >
       <workspace-sidebar
         ref="sidebar"
         :section="section"
@@ -241,7 +244,7 @@ useKeyboardShortcuts(
           </workspace-page-layout>
         </div>
       </section>
-    </div>
+    </workspace-background>
     <command-palette
       v-if="commandPaletteOpen"
       :developer="shell.developer"
