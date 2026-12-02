@@ -1,6 +1,6 @@
 import { cloneDeep } from 'es-toolkit'
 import { defineStore } from 'pinia'
-import { onScopeDispose, ref, watch } from 'vue'
+import { onScopeDispose, ref } from 'vue'
 
 import type { ElementRegistry } from '../../core/element-registry'
 import type { RenderProgress } from '../../core/render/render-task'
@@ -30,7 +30,7 @@ import { createRenderRuntime } from '../../parser'
  *   外部任务经 `runExternal` 执行时不可暂停；
  * - `lastExecution`：最近一次任务的执行信息。
  *
- * 渲染配置（含 worker 开关）来自 config store；store 销毁时取消任务并释放渲染运行时。
+ * 渲染配置来自 config store；store 销毁时取消任务并释放渲染运行时。
  * 经聚合入口装配依赖，通过 `store.rendering.*` 命名空间访问。
  *
  * @example
@@ -64,7 +64,6 @@ export function createRenderingStore(deps: {
       config: () => deps.config.data.rendering,
       elements: deps.elements,
       parsers: deps.parsers,
-      snapshot: cloneDeep,
     })
 
     async function html(
@@ -208,15 +207,6 @@ export function createRenderingStore(deps: {
       pausedResolve = undefined
     }
 
-    watch(
-      () => deps.config.data.rendering.worker,
-      (enabled) => {
-        if (!enabled) {
-          runtime.dispose()
-        }
-      },
-      { flush: 'sync' },
-    )
     onScopeDispose(() => {
       cancel()
       runtime.dispose()

@@ -15,7 +15,7 @@ export async function renderTemplate(
         console.error('输出失败', event.context.source, event.error)
       },
     }),
-    rendering: { fonts, worker: false, workerTimeoutMs: 60000 },
+    rendering: { fonts },
   }
   const renderer: Printer = createPrinter(options)
 

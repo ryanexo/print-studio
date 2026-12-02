@@ -1,6 +1,6 @@
 # 12. 高级功能与业务集成
 
-本课汇总业务集成常用能力：挂载设计器、事件驱动、错误处理、插件与自定义元素、Worker 渲染。
+本课汇总业务集成常用能力：挂载设计器、事件驱动、错误处理、插件与自定义元素。
 
 前置：第 1 课创建的 `Designer` 实例；第 8 课的预览概念。
 
@@ -123,17 +123,6 @@ await studio.use(stampPlugin)
 ```
 
 扩展点总览见 [插件与扩展](../reference/plugins)。
-
-## Worker 渲染
-
-```ts
-const studio = createDesigner({
-  storage: false,
-  rendering: { worker: true, workerTimeoutMs: 60000 },
-})
-```
-
-开启后 HTML 渲染在 Web Worker 中执行，主线程不阻塞；需要主线程环境的元素能力自动回退，`execution.backend` 与 `reason` 可诊断（见第 10 课）。
 
 ## 业务集成检查清单
 

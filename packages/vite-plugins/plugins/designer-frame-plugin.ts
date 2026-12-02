@@ -85,10 +85,6 @@ const sharedModules: Record<string, { exports: string[]; key: string }> = {
     exports: ['DEFAULT_LOCALE', 'defaultMessages', 'i18n', 'trans'],
     key: 'locales',
   },
-  'parser/worker/worker-client': {
-    exports: ['RenderWorkerClient'],
-    key: 'workerClient',
-  },
 }
 
 function sharedRuntimePlugin(): Plugin {

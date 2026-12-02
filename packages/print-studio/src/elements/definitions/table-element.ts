@@ -1573,10 +1573,4 @@ export const tableElement = defineElement({
     await renderTablePdf(ctx, asTableProps(ctx.props))
   },
   type: 'table',
-  worker: {
-    canExpand: (node) =>
-      node.props.heightMode === 'fixed' &&
-      !(node.props.overflow as TableProps['overflow'])?.enabled,
-    html: true,
-  },
 })

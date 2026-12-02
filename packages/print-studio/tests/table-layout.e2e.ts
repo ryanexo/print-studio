@@ -283,16 +283,12 @@ test('exports invoice continuation tables at full width across multiple pages', 
     const { buildSampleInput } = await import('/@sdk/core/data-source.ts')
     const { createRenderRuntime } =
       await import('/@sdk/parser/render-runtime.ts')
-    const { createRuntimeConfig } = await import('/@sdk/core/runtime-config.ts')
     const template = await loadBuiltinDocument('invoice')
     const input = structuredClone(buildSampleInput(template))
     const invoice = input.invoice as { items: unknown[] }
     invoice.items = Array.from({ length: 3 }, () => invoice.items).flat()
     const original = JSON.stringify(template)
-    const runtime = createRenderRuntime({
-      config: () =>
-        createRuntimeConfig({ rendering: { worker: true } }).rendering,
-    })
+    const runtime = createRenderRuntime()
     try {
       const html = await runtime.html(template, input)
       const pdf = await runtime.pdf(template, input)
@@ -347,10 +343,8 @@ test('measures wrapped rows before pagination and preserves every printed row', 
     const { createElement, createPage } =
       await import('/@sdk/core/document-model.ts')
     const { expandDocument } = await import('/@sdk/core/document-expand.ts')
-    const { HtmlParser } = await import('/@sdk/parser/html/html-parser.ts')
     const { createRenderRuntime } =
       await import('/@sdk/parser/render-runtime.ts')
-    const { createRuntimeConfig } = await import('/@sdk/core/runtime-config.ts')
     registerBuiltinElements()
     const sheet = createPage(100, 100)
     const table = createElement('table', {
@@ -391,21 +385,17 @@ test('measures wrapped rows before pagination and preserves every printed row', 
       }),
     }
     const expanded = expandDocument(template, input).document
-    const runtime = createRenderRuntime({
-      config: () =>
-        createRuntimeConfig({ rendering: { worker: true } }).rendering,
-    })
+    const runtime = createRenderRuntime()
     try {
       const output = await runtime.html(template, input)
       return {
-        backend: output.execution.backend,
         bounds: expanded.pages.map((sheet) =>
           sheet.elements.every(
             (node) => node.y + node.height <= sheet.height + 0.001,
           ),
         ),
         height: table.height,
-        html: await new HtmlParser().parse(expanded),
+        html: output.html,
         rows: expanded.pages.flatMap((sheet) =>
           sheet.elements.flatMap((node) => node.props.rows),
         ),
@@ -416,7 +406,6 @@ test('measures wrapped rows before pagination and preserves every printed row', 
   })
   expect(result.rows).toHaveLength(35)
   expect(result.bounds.every(Boolean)).toBe(true)
-  expect(result.backend).toBe('main')
   expect(result.height).toBeLessThan(40)
   await page.setContent(result.html)
   for (const media of ['screen', 'print'] as const) {

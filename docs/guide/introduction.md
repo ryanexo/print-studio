@@ -17,7 +17,7 @@ Print Studio 用于制作可编辑的打印模板，注入业务数据后生成 
 - **运行环境**：现代浏览器（Chrome / Edge / Firefox / Safari）；不支持 Node SSR。
 - **模块格式**：npm 入口提供 ESM 和 CommonJS；下载 npm 包后还可以使用 `dist/browser/` 中的浏览器 ESM 或 IIFE 产物。
 
-不使用 npm 构建工具时，可下载并解压 `@printstack/print-studio`，直接部署 `dist/browser/` 目录。使用 `print-studio.es.js` 通过浏览器 ESM 接入，或使用 `print-studio.iife.js` 通过 `window.PrintStudio` 接入；设计器样式使用同目录下的 `print-studio.css`，渲染 Worker 位于 `assets/` 子目录。完整示例见[快速开始](./getting-started#直接使用浏览器产物)。
+不使用 npm 构建工具时，可下载并解压 `@printstack/print-studio`，直接部署 `dist/browser/` 目录。使用 `print-studio.es.js` 通过浏览器 ESM 接入，或使用 `print-studio.iife.js` 通过 `window.PrintStudio` 接入；设计器样式使用同目录下的 `print-studio.css`。完整示例见[快速开始](./getting-started#直接使用浏览器产物)。
 
 安装与兼容细节见[快速上手](./getting-started)。
 

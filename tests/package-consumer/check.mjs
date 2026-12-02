@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
-import { fileURLToPath, pathToFileURL } from 'node:url'
+import { fileURLToPath } from 'node:url'
 
 const require = createRequire(import.meta.url)
 const entries = {
@@ -42,70 +42,17 @@ for (const css of ['design-system.css', 'theme.css']) {
   }
 }
 
-// 校验两个入口都将 worker 定位到包内资产，并能处理完整的渲染响应。
-let workerUrl
-const previousWorker = globalThis.Worker
-class TestWorker {
-  constructor(url, options) {
-    workerUrl = new URL(url)
-    assert.equal(options.type, 'module')
-  }
-
-  postMessage({ id, task }) {
-    assert.equal(task.kind, 'html')
-    queueMicrotask(() => {
-      this.onmessage({
-        data: {
-          id,
-          ok: true,
-          output: { html: '<p>worker</p>', kind: 'html', warnings: [] },
-        },
-      })
-    })
-  }
-
-  terminate() {}
-}
-
-const studio = '@printstack/print-studio'
-const printerEntry = `${studio}/printer`
-const esmEntry = import.meta.resolve(printerEntry)
-const cjsEntry = pathToFileURL(require.resolve(printerEntry)).href
-
-globalThis.Worker = TestWorker
-try {
-  for (const { core, entry, printer: printerModule } of [
-    {
-      core: await import(`${studio}/core`),
-      entry: esmEntry,
-      printer: await import(printerEntry),
-    },
-    {
-      core: require(`${studio}/core`),
-      entry: cjsEntry,
-      printer: require(printerEntry),
-    },
-  ]) {
-    workerUrl = undefined
-    const printer = printerModule.createPrinter({ rendering: { worker: true } })
-    try {
-      const output = await printer.toHTML(core.createSeedDocument(), {})
-      assert.equal(output.execution.backend, 'worker')
-      assert.equal(output.html, '<p>worker</p>')
-      assert.ok(workerUrl, `${entry}: worker was not created`)
-      assert.equal(workerUrl.protocol, 'file:')
-      assert.ok(workerUrl.href.startsWith(new URL('../', entry).href))
-      const worker = await readFile(workerUrl)
-      assert.ok(worker.length > 0)
-    } finally {
-      printer.dispose()
-    }
-  }
-} finally {
-  if (previousWorker === undefined) {
-    delete globalThis.Worker
-  } else {
-    globalThis.Worker = previousWorker
+for (const load of [(entry) => import(entry), require]) {
+  const { createSeedDocument } = await load('@printstack/print-studio/core')
+  const { createPrinter } = await load('@printstack/print-studio/printer')
+  const printer = createPrinter()
+  try {
+    const result = await printer.toHTML(createSeedDocument(), {})
+    assert.match(result.html, /<section data-print-page/)
+    assert.deepEqual(result.warnings, [])
+  } finally {
+    printer.dispose()
   }
 }
-console.log('ESM, CommonJS, CSS and worker entries verified')
+
+console.log('ESM, CommonJS, CSS and HTML rendering verified')

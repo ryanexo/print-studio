@@ -365,5 +365,4 @@ export const qrcodeElement = defineElement({
     }
   },
   type: 'qrcode',
-  worker: { canExpand: () => true, html: false },
 })

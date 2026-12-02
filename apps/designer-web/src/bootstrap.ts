@@ -13,7 +13,6 @@ export function createApp(
 ) {
   const studio = createDesigner({
     persistPreferences: true,
-    rendering: { worker: true },
     storage: {
       get: () => localStorage.getItem(DOCUMENT_STORAGE_KEY),
       set: (document: string) =>

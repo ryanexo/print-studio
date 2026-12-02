@@ -28,8 +28,7 @@ yarn add @printstack/print-studio
 
 - `print-studio.es.js`：浏览器 ESM 入口；
 - `print-studio.iife.js`：普通 `<script>` 入口，通过 `window.PrintStudio` 暴露 API；
-- `print-studio.css`：可选的预编译样式；
-- `assets/render.worker-*.js`：渲染 Worker，需要和两个 JavaScript 文件保持相对路径。
+- `print-studio.css`：可选的预编译样式。
 
 浏览器 ESM 示例：
 

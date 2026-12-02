@@ -155,7 +155,6 @@ export const imageElement = defineElement({
     )
   },
   type: 'image',
-  worker: { canExpand: () => true, html: true },
 })
 
 /** 加载 dataURL 图片并返回自然尺寸（px）；加载失败返回 null。 */

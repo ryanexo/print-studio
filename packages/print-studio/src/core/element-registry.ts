@@ -343,13 +343,6 @@ export interface ElementDefinition {
   type: string
   /** 选择框复用未旋转的排版边界；边界须随节点矩形在各局部轴上同步缩放。 */
   useLayoutBoundsForSelection?: boolean
-  /** Worker 渲染能力声明；文档含不满足条件的元素时回退主线程渲染。 */
-  worker?: {
-    /** 判断该元素节点能否在 Web Worker 中执行文档展开。 */
-    canExpand: (node: ElementNode) => boolean
-    /** 该元素的 HTML 输出是否可在 Web Worker 中直接执行。 */
-    html: boolean
-  }
 }
 
 /**

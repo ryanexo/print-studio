@@ -11,10 +11,6 @@ export interface RuntimeConfig {
     fonts?: PrintFont[]
     /** 单张图片加载与解码的等待上限（毫秒）。 */
     imageLoadTimeoutMs: number
-    /** 是否在 Web Worker 中执行渲染。 */
-    worker: boolean
-    /** Worker 执行的超时上限（毫秒）。 */
-    workerTimeoutMs: number
   }
 }
 
@@ -31,16 +27,11 @@ export function createRuntimeConfig(
   const config: RuntimeConfig = {
     rendering: {
       imageLoadTimeoutMs: DEFAULT_IMAGE_LOAD_TIMEOUT_MS,
-      worker: false,
-      workerTimeoutMs: 60000,
       ...options.rendering,
     },
   }
 
   if (
-    typeof config.rendering.worker !== 'boolean' ||
-    !Number.isFinite(config.rendering.workerTimeoutMs) ||
-    config.rendering.workerTimeoutMs <= 0 ||
     !Number.isFinite(config.rendering.imageLoadTimeoutMs) ||
     config.rendering.imageLoadTimeoutMs <= 0
   ) {

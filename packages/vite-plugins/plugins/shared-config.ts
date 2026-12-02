@@ -36,6 +36,5 @@ export function createSharedConfig(declarationFiles = false) {
         resolvers: [TDesignResolver({ library: 'vue-next' })],
       }),
     ],
-    worker: { format: 'es' },
   })
 }
