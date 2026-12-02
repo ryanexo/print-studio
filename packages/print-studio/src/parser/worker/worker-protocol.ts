@@ -11,9 +11,13 @@ export interface RenderWorkerRequest {
   id: number
   /** 当前语言环境及其翻译资源，供 worker 内 i18n 使用。 */
   locale: {
+    /** 回退语言的代码。 */
     fallback: string
+    /** 回退语言的翻译资源。 */
     fallbackMessages: Translations
+    /** 当前语言的翻译资源。 */
     messages: Translations
+    /** 当前语言的代码。 */
     name: string
   }
   /** 渲染任务内容。 */
@@ -63,13 +67,41 @@ export interface RenderWorkerContinue {
 
 /** 渲染任务的成功输出：完整 HTML，或准备后的文档。 */
 export type RenderWorkerOutput =
-  | { document: PrintDocument; kind: 'prepare'; warnings: string[] }
-  | { html: string; kind: 'html'; warnings: string[] }
+  | {
+      /** 展开与分页准备后的打印文档。 */
+      document: PrintDocument
+      /** 输出种类标记：准备后的文档。 */
+      kind: 'prepare'
+      /** 展开过程中的告警消息。 */
+      warnings: string[]
+    }
+  | {
+      /** 渲染得到的完整 HTML 文档。 */
+      html: string
+      /** 输出种类标记：HTML。 */
+      kind: 'html'
+      /** 渲染过程中的告警消息。 */
+      warnings: string[]
+    }
 
 /** worker 对单个请求的最终响应（成功或失败）。 */
 export type RenderWorkerResponse =
-  | { error: RenderWorkerFailure; id: number; ok: false }
-  | { id: number; ok: true; output: RenderWorkerOutput }
+  | {
+      /** 失败描述。 */
+      error: RenderWorkerFailure
+      /** 对应的请求编号。 */
+      id: number
+      /** 成功标记：失败。 */
+      ok: false
+    }
+  | {
+      /** 对应的请求编号。 */
+      id: number
+      /** 成功标记：成功。 */
+      ok: true
+      /** 任务的输出内容。 */
+      output: RenderWorkerOutput
+    }
 
 /** 将异常序列化为可结构化克隆的失败描述，供 worker 与主线程之间传递。 */
 export function serializeRenderError(error: unknown): RenderWorkerFailure {

@@ -10,12 +10,16 @@ import {
   readPenPath,
 } from '../../elements/pen/geometry'
 
+/** 钢笔路径锚点上可拖动的控制点键名（`'point'`、`'incoming'` 或 `'outgoing'`）。 */
 export type PenControl = keyof PenAnchor
 
-/** 路径上距离指针最近的位置。 */
+/** 钢笔路径上距离目标坐标最近的线段命中结果。 */
 export interface PenSegmentHit {
+  /** 命中线段的起始锚点索引（闭合线段时为末锚点索引） */
   index: number
+  /** 命中点在路径坐标系中的坐标 */
   point: Point
+  /** 命中点在三次贝塞尔线段上的参数 `t`（范围 `[0, 1]`） */
   t: number
 }
 

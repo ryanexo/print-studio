@@ -32,6 +32,7 @@ export type AlignTarget = 'key' | 'page' | 'selection'
 export interface AlignItem {
   /** 轴对齐包围盒（页面局部坐标，mm）。 */
   box: Rect
+  /** 对象的元素 ID，对应 {@link AlignOffsets} 偏移表中的键。 */
   id: string
 }
 

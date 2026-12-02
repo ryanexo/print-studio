@@ -19,67 +19,94 @@ import type {
 import { trans } from '../../locales/runtime'
 
 /**
- * 单条规则的校验结果（adapter 中立契约，UI 库差异收敛在 validateField 内）
+ * 单条校验规则的执行结果，作为适配器层与状态层之间的中立契约，屏蔽不同 UI 库的校验返回差异。
  */
 export interface SFormRuleCheckResult {
+  /** 校验失败时的提示文案；适配器在返回前会补齐默认模板消息。 */
   message?: string
+  /** 该条规则是否校验通过（`true` 表示通过，`false` 表示失败）。 */
   result: boolean
-  /** 失败分级：error 阻塞提交，warning 仅提示（无 warning 标记即按 error 处理） */
+  /** 失败严重级别：`'error'` 阻塞提交，`'warning'` 仅提示而不阻塞提交；缺省按 `'error'` 处理。 */
   type?: 'error' | 'warning'
 }
 
 /**
- * itemBindings 的解析输入：FieldRenderer 从 schema 一等属性与状态层归集后传入
+ * 传给 {@link SFormAdapter.itemBindings} 的字段状态视图，由 `FieldRenderer` 汇总 schema 属性与状态层数据后传入。
  */
 export interface SFormItemBindingInput {
+  /** 字段值路径，映射为底层表单项的字段标识（如 `name`）。 */
   field: string
-  /**
-   * 手动帮助文案（恒展示，对齐 antd help 覆盖语义）
-   */
+  /** schema 配置的手动帮助文案；设置时覆盖状态层校验消息展示（优先级低于 `itemProps.help`）。 */
   help?: string
+  /** schema 配置的表单项标签文案。 */
   label?: string
-  /**
-   * 状态层派生的校验消息（展示与否由 showMessage 决定）
-   */
+  /** 状态层当前派生的错误与警告消息集合，是否在界面展示由 `showMessage` 决定。 */
   messages: SFormFieldMessages
-  /**
-   * 一等必填显示（对齐 antd Form.Item required）
-   */
+  /** schema 上显式声明的必填星号开关。 */
   required?: boolean
-  /**
-   * 表单级 requiredMark 是否已钉死（true / false）；未钉死为 undefined
-   */
+  /** 表单级 `requiredMark` 是否已固定为布尔值；未指定时为 `undefined`，供适配器判断是否依据 `rules` 补偿必填星号。 */
   requiredMarkPinned?: boolean
+  /** 字段配置的校验规则列表，供适配器判断是否含 `required` 规则以补偿必填星号。 */
   rules?: unknown[]
-  /**
-   * 是否展示校验消息（回落 formProps.showErrorMessage，默认 true）
-   */
+  /** 是否展示状态层派生的校验消息；回落表单级 `formProps.showErrorMessage`，缺省为 `true`。 */
   showMessage?: boolean
-  /**
-   * 最终解析后的校验状态（手动覆盖或自动推导，validating 直接透传）
-   */
+  /** 经手动覆盖与状态层自动推导解析后的最终校验展示状态。 */
   status?: SFormValidateStatus
 }
 
+/**
+ * `SForm` 的 UI 库适配器契约，封装底层表单容器、表单项组件、属性映射与单字段校验逻辑，可通过 `setSFormAdapter` 替换。
+ */
 export interface SFormAdapter {
+  /**
+   * 清除底层表单实例上的校验状态；缺省 `fields` 时清除全部字段。
+   *
+   * @param instance - 底层表单组件实例。
+   * @param fields - 待清除校验状态的字段路径列表。
+   */
   clearValidate(instance: unknown, fields?: string[]): void
+  /** 底层表单根容器组件（默认适配器为 TDesign `Form`）。 */
   form: Component
+  /**
+   * 将实时表单值与透传 `formProps` 转换为底层表单容器可接收的 props 对象。
+   *
+   * @param values - 表单当前实时值对象。
+   * @param props - 合并禁用与只读状态后的表单透传 props。
+   */
   formBindings(
     values: SFormValues,
     props: Record<string, unknown>,
   ): Record<string, unknown>
+  /** 底层表单项包装组件（默认适配器为 TDesign `FormItem`）。 */
   formItem: Component
+  /**
+   * 将字段状态视图与透传 `itemProps` 转换为底层表单项组件可接收的 props 对象。
+   *
+   * @param input - 当前字段的状态与基础配置视图。
+   * @param props - schema 上配置的 `itemProps` 透传属性。
+   */
   itemBindings(
     input: SFormItemBindingInput,
     props: Record<string, unknown>,
   ): Record<string, unknown>
   /**
-   * 校验单字段：按 UI 库规则语义执行全部规则，返回失败项（已补默认消息）
+   * 按底层 UI 库规则语义校验单个字段，返回包含默认提示文案的失败结果列表。
+   *
+   * @param value - 当前字段值。
+   * @param rules - 待执行的校验规则列表。
+   * @param context - 校验上下文，供跨字段校验器与默认错误消息模板使用。
    */
   validateField(
     value: unknown,
     rules: unknown[],
-    context: { field: string; label?: string; values: SFormValues },
+    context: {
+      /** 待校验字段的路径。 */
+      field: string
+      /** 字段标签文案，用于填充默认错误消息模板中的字段名占位符。 */
+      label?: string
+      /** 当前表单的实时值对象，供跨字段自定义校验器读取。 */
+      values: SFormValues
+    },
   ): Promise<SFormRuleCheckResult[]>
 }
 

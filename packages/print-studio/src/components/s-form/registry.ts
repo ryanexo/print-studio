@@ -11,10 +11,16 @@ import { reportWarning } from './diagnostics'
  */
 
 export const BUILTIN_LAYOUT_TYPES = ['grid', 'flex'] as const
+
+/**
+ * 内置布局类型标识联合类型，由 {@link BUILTIN_LAYOUT_TYPES} 派生。
+ *
+ * 内置布局的容器参数平铺在布局配置对象顶层。
+ */
 export type SFormBuiltinLayoutType = (typeof BUILTIN_LAYOUT_TYPES)[number]
 
 /**
- * 内置布局的配置参数平铺在 layout 配置上；自定义布局的参数收拢在 params 键下
+ * 判断布局类型标识是否为内置布局（`'grid'` 或 `'flex'`）。
  */
 export function isBuiltinSFormLayoutType(
   type: string,
@@ -22,10 +28,11 @@ export function isBuiltinSFormLayoutType(
   return (BUILTIN_LAYOUT_TYPES as readonly string[]).includes(type)
 }
 
+/**
+ * 注册自定义表单控件或布局组件时的可选配置。
+ */
 export interface RegisterSFormOptions {
-  /**
-   * 覆盖已存在的注册项时不告警
-   */
+  /** 覆盖已注册的同名控件或布局时是否静默允许；为 `true` 时不输出开发环境覆盖告警，缺省为 `false`。 */
   override?: boolean
 }
 

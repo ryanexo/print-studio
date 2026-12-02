@@ -11,7 +11,9 @@ import { ParserRegistry } from '../parser/types'
 
 /** 构造工作区或打印器时预先注册的输出资源。 */
 export interface PluginResources {
+  /** 返回要注册的自定义元素定义列表。 */
   elements?(): ElementDefinition[]
+  /** 返回要注册的自定义文档解析器列表。 */
   parsers?(): DocumentParser<unknown, unknown>[]
 }
 

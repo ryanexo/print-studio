@@ -6,8 +6,11 @@ import { prefixBem, resolveClassPrefix } from '../../core/bem'
 import { guardDocumentUnload } from '../services/document-unload-guard'
 import { frameShared } from './shared'
 
+/** 宿主页面与设计器 iframe 运行时之间的桥接对象。 */
 export interface DesignerFrameBridge {
+  /** 宿主与 iframe 共享的运行时依赖集合 */
   shared: typeof frameShared
+  /** 由 iframe 内脚本调用以挂载设计器或打印预览视图 */
   start(mount: typeof mountDesignerView): void
 }
 

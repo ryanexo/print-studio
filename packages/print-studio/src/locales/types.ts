@@ -1,5 +1,6 @@
 /** 译文结构：嵌套的键值树，叶子节点为文案字符串。 */
 export interface Translations {
+  /** 译文键（命名空间或词条名），值为文案字符串或下级译文对象。 */
   [key: string]: string | Translations
 }
 

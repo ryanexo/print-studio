@@ -28,7 +28,9 @@ import { elementFailureWarning } from './render/element-warning'
 export interface LoopFrame {
   /** 绑定的数组路径（如 'items'），便于诊断 */
   collectionPath: string
+  /** 当前数组元素的索引（从 0 开始）。 */
   index: number
+  /** 当前数组元素，相对绑定路径在其上取值。 */
   item: unknown
 }
 
@@ -335,8 +337,11 @@ export const EXPRESSION_PATTERN = /\{\{\s*([^{}]+?)\s*\}\}/g
 
 /** 表达式内文 `路径 | 格式:参数` 的解析结果。 */
 export interface ParsedExpression {
+  /** 格式化器的位置参数列表；无格式化段时为空数组。 */
   args: string[]
+  /** 格式化器名称（如 `number`、`date`）；表达式未带格式化段时缺省。 */
   formatter?: string
+  /** 取值路径，如 `items[0].name`、`$index`。 */
   path: string
 }
 

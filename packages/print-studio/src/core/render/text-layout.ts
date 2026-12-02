@@ -96,10 +96,15 @@ export const PDF_BUILTIN_FONT: Record<string, string> = {
 
 /** 文本样式的最小字段集，供本模块的测量与换行函数使用。 */
 export interface TextStyleLike {
+  /** CSS 字体族名称。 */
   fontFamily: string
+  /** 字号（pt）；Canvas 测量以调用方的 sizePx 参数为准。 */
   fontSize: number
+  /** 字体样式，如 `'italic'`；缺省按常规体处理。 */
   fontStyle?: string
+  /** 字重（CSS `font-weight` 值，如 400、`'bold'`）。 */
   fontWeight: number | string
+  /** 字间距（pt）；缺省按 0 处理。 */
   letterSpacing?: number
 }
 

@@ -48,15 +48,14 @@ export const EditorContextKey: InjectionKey<EditorContext> =
  * 编辑器运行时配置项：文档存储选项（不含元素 / 解析器注册表）、注册表与渲染配置。
  * `pluginPolicy` 为宿主授予业务插件的最大权限。
  */
-export type EditorRuntimeOptions = Omit<
-  DocumentStoreOptions,
-  'elements' | 'parsers'
-> &
+export type EditorRuntimeOptions = {
+  /** 生成 class 名时使用的自定义前缀。 */
+  classPrefix?: string
+  /** 宿主授予业务插件的权限上限策略。 */
+  pluginPolicy?: PluginPolicy
+} & Omit<DocumentStoreOptions, 'elements' | 'parsers'> &
   RegistryOptions &
-  RuntimeConfigOptions & {
-    classPrefix?: string
-    pluginPolicy?: PluginPolicy
-  }
+  RuntimeConfigOptions
 
 /**
  * 装配编辑器运行时：创建独立的 Pinia 实例、编辑器 store、事件总线、错误运行时、

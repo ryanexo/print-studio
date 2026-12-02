@@ -22,6 +22,7 @@ export interface AppI18nOptions {
   storage?: LocaleStorage
 }
 
+/** 单次语言切换或恢复操作使用的错误回调与持久化存储选项。 */
 type LocaleOperationOptions = Pick<AppI18nOptions, 'onError' | 'storage'>
 
 /** 单次语言包加载的结果：合并后的译文与各加载器的失败原因。 */

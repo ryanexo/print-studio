@@ -1,7 +1,10 @@
 import type { StartupStage } from '../types'
 
+/** 启动流水线中的单个阶段任务。 */
 export interface StartupTask {
+  /** 执行该阶段的初始化逻辑 */
   run(): Promise<void> | void
+  /** 任务所属的启动阶段标识 */
   stage: StartupStage
 }
 

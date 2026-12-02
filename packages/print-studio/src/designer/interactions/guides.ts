@@ -12,8 +12,9 @@ import { clamp } from '../../core/units'
 import { getStageService } from '../services/stage-service'
 import { startStagePointerDrag } from './pointer-drag'
 
+/** 启动参考线拖拽交互的选项。 */
 export interface BeginGuideDragOptions {
-  /** 未越过拖动阈值时丢弃从标尺新建的参考线。 */
+  /** 拖拽未越过移动阈值时是否丢弃该参考线（用于从标尺点击新建但未拖出的场景） */
   discardIfUnmoved?: boolean
 }
 

@@ -24,10 +24,11 @@ export interface BarcodeOptions {
 
 /** 条形码渲染结果。 */
 export interface BarcodeRenderResult {
+  /** 内容高度（CSS px）。 */
   height: number
   /** SVG 标记，width/height 属性为原始渲染尺寸（CSS px） */
   svg: string
-  /** 内容宽高（CSS px） */
+  /** 内容宽度（CSS px）。 */
   width: number
 }
 

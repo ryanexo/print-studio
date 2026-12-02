@@ -42,13 +42,23 @@ export interface DocumentParser<TOutput, TOptions = Record<string, never>> {
   render?: (
     document: PrintDocument,
     execution: {
+      /** 渲染模板时注入的实际打印数据。 */
       input?: Record<string, unknown>
+      /** 渲染进度回调，按阶段上报完成数与总数。 */
       onProgress?: (progress: RenderProgress) => void
+      /** 透传给当前解析器的格式专属选项。 */
       options?: TOptions
+      /** 外部取消信号；中止后解析器应停止执行并拒绝。 */
       signal?: AbortSignal
+      /** 暂停等待钩子；返回的 Promise 兑现后继续执行。 */
       waitIfPaused?: () => Promise<void>
     },
-  ) => Promise<{ output: TOutput; warnings: string[] }>
+  ) => Promise<{
+    /** 解析生成的最终输出产物。 */
+    output: TOutput
+    /** 展开与渲染过程中收集的告警列表。 */
+    warnings: string[]
+  }>
   /** 解析器版本号；文档按其 `parserVersion` 选择对应实现，缺省为 `1.0.0`。 */
   version?: string
 }

@@ -53,9 +53,11 @@ export interface CommandMenuEntry {
 
 /** 子菜单 / 分段选择器的归组与展示信息。 */
 export interface CommandSubmenu {
+  /** 子菜单 / 分段选择器的图标名。 */
   icon?: string
   /** 归组键：相同 id 的命令合并进同一子菜单 / 分段选择器。 */
   id: string
+  /** 子菜单 / 分段选择器的展示标题。 */
   label: string
 }
 
@@ -78,6 +80,7 @@ export interface CommandSubmenu {
 export interface CommandDefinition {
   /** 菜单勾选态（视图开关类命令） */
   checked?: (...args: unknown[]) => boolean
+  /** 菜单条目以危险样式呈现（如删除类操作） */
   danger?: boolean
   /** 菜单中此条目前插入分隔线 */
   dividerBefore?: boolean
@@ -93,6 +96,10 @@ export interface CommandDefinition {
   id: string
   /** 菜单展示标题；缺省用 title。用于随状态变化的条目（如 锁定/解锁） */
   label?: (...args: unknown[]) => string
+  /**
+   * 多条目命令的菜单条目清单：声明后命令按条目逐条展开为多个菜单项
+   * （每条目可覆盖 label / icon / args 等）；缺省生成单条。
+   */
   menuItems?: () => CommandMenuEntry[]
   /** 同组内菜单排序（小的在前） */
   order?: number
@@ -113,8 +120,10 @@ export interface CommandDefinition {
    * 声明后自动获得键盘触发能力，与菜单解耦。
    */
   shortcut?: string | string[]
+  /** 将命令归入子菜单：相同归组 id 的命令合并为同一二级菜单。 */
   submenu?: CommandSubmenu
   /** 默认标题（菜单 / 日志展示） */
   title: string
+  /** 命令关联的工具项；声明后工具栏据此渲染按钮并响应工具激活。 */
   tool?: ToolItem
 }

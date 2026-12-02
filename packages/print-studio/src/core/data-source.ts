@@ -146,10 +146,13 @@ export function sampleFromField(field: DataSourceField): unknown {
 export interface FieldPathOption {
   /** array 元素内的相对路径列表（表格列绑定用） */
   children?: FieldPathOption[]
+  /** 是否为数组字段（可作为循环区块等集合绑定的目标）。 */
   isCollection: boolean
+  /** 字段展示名：优先 label，缺省为字段名。 */
   label: string
   /** 绑定路径（不含数据源根键），如 'customer.name' */
   path: string
+  /** 字段的 schema 数据类型。 */
   type: SchemaFieldType
 }
 

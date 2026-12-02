@@ -93,24 +93,33 @@ export interface ElementOverflowResult {
 
 /** 元素最小尺寸计算上下文。 */
 export interface ElementMinSizeContext {
+  /** 待计算最小尺寸的元素节点。 */
   node: ElementNode
+  /** 归一化后的元素属性。 */
   props: Record<string, unknown>
 }
 
-/** 内容自适应尺寸上下文：声明 measureSize 的元素在属性变化后按内容修正节点尺寸 */
+/** 内容自适应尺寸上下文：声明 `measureSize` 的元素在属性变化后按内容修正节点尺寸。 */
 export interface ElementMeasureContext {
-  /** 设计态保留用户尺寸；预览态测量示例数据；输出态使用解析后的实际内容尺寸。 */
+  /** 测量模式：`'design'` 保留用户尺寸，`'preview'` 测量示例数据，`'render'` 使用解析后的实际内容尺寸。 */
   mode?: 'design' | 'preview' | 'render'
+  /** 待测量的元素节点。 */
   node: ElementNode
+  /** 归一化后的元素属性。 */
   props: Record<string, unknown>
 }
 
-/** 打印跨页上下文：文档展开时对声明 paginate 的元素按可用页高切块 */
+/** 打印跨页上下文：文档展开时对声明 `paginate` 的元素按可用页高切块。 */
 export interface ElementPaginateContext {
+  /** 按切块序号获取对应延续页的页面布局；省略时所有切块沿用 `page`。 */
   getPage?: (chunkIndex: number) => PageLayout
+  /** 待分页的元素节点。 */
   node: ElementNode
+  /** 当前所在页面的布局信息（含尺寸与可用内容区）。 */
   page: PageLayout
+  /** 归一化后的元素属性。 */
   props: Record<string, unknown>
+  /** 分页过程中的告警收集器。 */
   warnings: WarningCollector
 }
 
@@ -185,89 +194,105 @@ export interface FileDropCapability {
   }) => Partial<ElementNode> | Promise<Partial<ElementNode>>
 }
 
+/**
+ * 元素定义：描述一种打印元素的属性结构、设计器交互能力与 HTML / PDF 输出能力。
+ *
+ * 通过 {@link defineElement} 声明并注册到 {@link ElementRegistry} 后，
+ * 工具栏、属性面板、画布渲染及解析器将统一接管该类型元素。
+ */
 export interface ElementDefinition {
-  /** 固定宽高比（宽 / 高）；声明后调整尺寸按该比例约束 */
+  /** 固定宽高比（宽 / 高）；声明后调整尺寸按该比例约束。 */
   aspectRatio?: number
-  /** 当前实例是否启用分页；用于流式布局识别，缺省随 paginate 能力启用。 */
+  /** 当前实例是否启用分页；用于流式布局识别，缺省随 `paginate` 能力启用。 */
   canPaginate?: (node: ElementNode) => boolean
   /** 是否允许用户主动重置自动尺寸。 */
   canResetAutoSize?: (node: ElementNode) => boolean
-  /** 创建实例时的类型专属属性 */
+  /** 创建实例时的类型专属默认属性。 */
   createProps: () => Record<string, unknown>
-  /** 拖拽创建时的默认尺寸（mm） */
-  defaultSize: { height: number; width: number }
-  /** 文件拖放创建能力，见 {@link FileDropCapability} */
+  /** 拖拽或点击创建时的默认尺寸（mm）。 */
+  defaultSize: {
+    /** 默认高度（mm）。 */
+    height: number
+    /** 默认宽度（mm）。 */
+    width: number
+  }
+  /** 文件拖放创建能力，见 {@link FileDropCapability}。 */
   fileDrop?: FileDropCapability
-  /** 页面毫米坐标中的排版 AABB；未声明或返回 undefined 时使用旋转后的节点矩形。 */
+  /** 页面毫米坐标中的排版包围盒；未声明或返回 `undefined` 时使用旋转后的节点矩形。 */
   getLayoutBounds?: (node: ElementNode) => Rect | undefined
   /**
-   * 元素的固有最小尺寸（mm）：画布缩放手柄 / 多选整体缩放的下限，
-   * 例如表格不能缩小到行内容高度以下。未提供时使用全局默认最小值。
+   * 元素的固有最小尺寸（mm）：画布缩放手柄与多选整体缩放的下限。
+   * 未提供时使用全局默认最小值。
    */
   getMinSize?: (ctx: ElementMinSizeContext) => { height: number; width: number }
-  /** 声明渲染所需资源（字体、图片等），输出前统一收集 */
+  /** 声明渲染所需资源（字体、图片等），输出前统一收集。 */
   getResources?: (ctx: ElementMeasureContext) => RenderResources
-  /** 图标名称，见 designer/components/ui/icons.ts */
+  /** 图标名称，对应设计器内置图标表。 */
   icon: string
-  /** 双击是否进入画布内联编辑（文本类元素） */
+  /** 画布双击内联编辑能力（文本类元素）。 */
   inlineEditable?: InlineEditCapability
-  /** 属性面板 Schema */
+  /** 属性面板与元素设置弹窗的字段分区 Schema。 */
   inspectorSections: InspectorSection[]
-  /** 显示名称（工具栏 / 图层面板 / 属性面板） */
+  /** 元素显示名称（用于工具栏、图层面板与属性面板）。 */
   label: string
   /**
-   * 内容自适应尺寸：声明后创建元素、属性更新与文档展开（绑定求值后）
-   * 按返回值修正节点宽高（如表格 auto 高度模式跟随行数 / 字号变化）。
-   * 返回空对象表示保持不变。
+   * 内容自适应尺寸：创建元素、属性更新与文档展开（绑定求值后）按返回值修正节点宽高。
+   * 返回空对象表示保持当前尺寸。
    */
   measureSize?: (
     ctx: ElementMeasureContext,
   ) => Partial<Pick<ElementNode, 'height' | 'width'>>
-  /**
-   * 属性归一化：反序列化与创建实例时调用（幂等）。
-   * 元素自行补全默认值并校验配置。
-   */
+  /** 属性归一化钩子：反序列化与创建实例时幂等调用，补全默认值并校验配置。 */
   normalizeProps?: (props: Record<string, unknown>) => Record<string, unknown>
-  /** 工具栏排序，越小越靠前 */
+  /** 工具栏排序权重，数值越小越靠前。 */
   order: number
+  /**
+   * 内容溢出延续处理：判断当前页剩余空间不足时，将超出内容转交至页面模板中的承接元素。
+   * 返回 `null` 表示未溢出或按常规分页处理。
+   */
   overflow?: (ctx: ElementOverflowContext) => ElementOverflowResult | null
-  /** 声明元素持有的页面扩展资源，供复制及生命周期管理复用。 */
+  /** 声明元素托管的页面模板扩展资源，供复制、删除与属性面板同步生命周期。 */
   pageExtensions?: {
+    /** 复制或迁移元素时，将内部引用重绑定到新的页面模板与目标元素 ID。 */
     rebind: (
       node: ElementNode,
       purpose: string,
       templateId: string,
       elementId: string,
     ) => void
+    /** 文档变更或加载后校准托管模板与元素间的一致性。 */
     reconcile?: (document: PrintDocument, node: ElementNode) => void
+    /** 返回当前元素引用的全部页面模板扩展资源列表。 */
     references: (
       node: ElementNode,
     ) => { elementId: string; purpose: string; templateId: string }[]
+    /** 由源元素派生或同步承接目标元素的展示状态。 */
     resolveTarget?: (
       source: ElementNode,
       target: ElementNode,
       purpose: string,
     ) => ElementNode
+    /** 返回在模板编辑模式下展示给承接目标元素的专属属性面板字段。 */
     targetInspectorFields?: (purpose: string) => InspectorField[]
   }
   /**
    * 打印跨页能力：文档展开阶段按可用页高把元素切成多块，块 0 留在原页，
-   * 其余块生成延续页，跨页公共内容由页面模板提供。返回 null 表示不分页。
+   * 其余块生成延续页，跨页公共内容由页面模板提供。返回 `null` 表示不分页。
    */
   paginate?: (ctx: ElementPaginateContext) => ElementPaginateChunk[] | null
-  /** 点驱动能力（见 PointBasedCapability）：未声明时元素为定界框几何 */
+  /** 点驱动能力（见 {@link PointBasedCapability}）；未声明时元素为定界框几何。 */
   pointBased?: PointBasedCapability
-  /** 画布内的设计时预览组件 */
+  /** 画布内的设计时预览 Vue 组件。 */
   previewComponent?: unknown
-  /** 设计时静态预览中跳过文档变量解析的 props 键 */
+  /** 设计时静态预览中跳过文档变量解析的 `props` 键名列表。 */
   previewExpressionKeys?: readonly string[]
-  /** 分页失败后尝试一次专属恢复；未声明或恢复失败时跳过元素。 */
+  /** 分页失败后尝试一次专属恢复；未声明或恢复失败时跳过该元素。 */
   recoverPagination?: (
     ctx: ElementPaginateContext,
     error: unknown,
   ) => ElementPaginateChunk[] | null
   /**
-   * 元素专属结构化绑定：求值绑定并返回最终 props；skipKeys 交给通用
+   * 元素专属结构化绑定：求值绑定并返回最终 `props`；`skipKeys` 交给通用
    * 表达式解析跳过，避免对已生成的数据重复求值。
    */
   resolveBindings?: (ctx: {
@@ -277,11 +302,16 @@ export interface ElementDefinition {
   }) => { props: Record<string, unknown>; skipKeys?: ReadonlySet<string> }
   /** 独立画布预览属性；声明后跳过数据绑定和表达式求值。 */
   resolvePreviewProps?: (ctx: ElementMinSizeContext) => Record<string, unknown>
-  /** 元素设置弹窗配置：`layout: 'workspace'` 以工作区形态打开，`basicTab` 自定义"基础"设置页标题。 */
-  settingsDialog?: { basicTab?: string; layout: 'workspace' }
-  /** 主工具快捷键（无修饰键） */
+  /** 元素设置弹窗配置。 */
+  settingsDialog?: {
+    /** 自定义「基础」设置页的 Tab 标题。 */
+    basicTab?: string
+    /** 弹窗布局模式：`'workspace'` 以宽幅工作区形态打开。 */
+    layout: 'workspace'
+  }
+  /** 主工具快捷键（无修饰键的单键标识）。 */
   shortcut?: string
-  /** 未旋转的元素在单选底边自由缩放时，提供阈值内的目标高度（mm）。 */
+  /** 未旋转的元素在单选底边自由缩放时，提供阈值内的吸附目标高度（mm）。 */
   snapResizeHeight?: (ctx: {
     height: number
     node: ElementNode
@@ -291,30 +321,33 @@ export interface ElementDefinition {
   }) => number | undefined
   /**
    * 输出该元素的 HTML 片段（元素内部内容，不含定位外壳）。
-   * 必须是合法的 XHTML 片段（标签闭合、属性引号），因为 PDF 解析器
-   * 会通过 foreignObject 把这段 HTML 光栅化以支持旋转元素。
+   * 必须是合法的 XHTML 片段（标签闭合、属性引号），供旋转元素光栅化复用。
    */
   toHtml: (ctx: HtmlElementContext) => string
-  /** 为 false 时只注册元素，不生成画布创建工具。 */
+  /** 为 `false` 时只注册元素，不在工具栏生成画布创建工具。 */
   toolEnabled?: boolean
-  /** 与该元素对应的创建工具及选中状态的提示。 */
-  toolHints?: { create?: string; edit?: string }
-  /** 工具选项栏快捷字段，按 key 顺序复用 inspectorSections 中的字段。 */
+  /** 工具提示栏针对该元素的操作提示文案。 */
+  toolHints?: {
+    /** 选中该元素创建工具时的操作提示。 */
+    create?: string
+    /** 在画布上选中该元素编辑时的操作提示。 */
+    edit?: string
+  }
+  /** 工具选项栏快捷字段，按 `key` 顺序复用 `inspectorSections` 中的字段。 */
   toolOptions?: readonly string[]
-  /** 绘制未旋转元素；旋转元素由解析器统一光栅化。 */
+  /** 绘制未旋转元素到 PDF 页面；旋转元素由解析器统一光栅化。 */
   toPdf: (ctx: PdfElementContext) => Promise<void> | void
-  /** 覆盖属性面板「变换」区块的字段；缺省使用通用变换字段 */
+  /** 覆盖属性面板「变换」区块的字段；缺省使用通用变换字段。 */
   transformFields?: InspectorField[]
-  /** 全局唯一类型标识 */
+  /** 全局唯一元素类型标识。 */
   type: string
   /** 选择框复用未旋转的排版边界；边界须随节点矩形在各局部轴上同步缩放。 */
   useLayoutBoundsForSelection?: boolean
-  /**
-   * Worker 渲染能力声明：`canExpand` 判断节点能否在 Worker 中展开，
-   * `html` 声明输出是否可直接复用 HTML；文档含不满足条件的元素时回退主线程渲染。
-   */
+  /** Worker 渲染能力声明；文档含不满足条件的元素时回退主线程渲染。 */
   worker?: {
+    /** 判断该元素节点能否在 Web Worker 中执行文档展开。 */
     canExpand: (node: ElementNode) => boolean
+    /** 该元素的 HTML 输出是否可在 Web Worker 中直接执行。 */
     html: boolean
   }
 }
@@ -340,8 +373,11 @@ export function cloneElementDefinition(
   return Object.defineProperties({} as ElementDefinition, descriptors)
 }
 
+/** 注册表内部维护的元素注册链表节点。 */
 interface ElementRegistration {
+  /** 当前生效的元素定义。 */
   definition: ElementDefinition
+  /** 被当前注册覆盖的前一个定义节点。 */
   previous?: ElementRegistration
 }
 

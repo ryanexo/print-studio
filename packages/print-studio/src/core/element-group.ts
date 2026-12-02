@@ -23,7 +23,9 @@ export type GroupTreeNode = GroupTreeElement | GroupTreeGroup
 
 /** 分组树中的元素叶子。 */
 export interface GroupTreeElement {
+  /** 节点种类标记：元素叶子。 */
   kind: 'element'
+  /** 叶子对应的元素节点。 */
   node: ElementNode
 }
 
@@ -31,13 +33,17 @@ export interface GroupTreeElement {
 export interface GroupTreeGroup {
   /** 子节点，顺序与 elements 一致：索引 0 在最底层 */
   children: GroupTreeNode[]
+  /** 组节点对应的元素组定义。 */
   group: ElementGroup
+  /** 节点种类标记：组。 */
   kind: 'group'
 }
 
 /** 树节点的定位键：元素或组 id。 */
 export interface GroupTreeKey {
+  /** 元素或组的 id。 */
   id: string
+  /** 键指向的节点种类。 */
   kind: 'element' | 'group'
 }
 
@@ -46,11 +52,37 @@ export type GroupMovePlacement = 'above' | 'below' | 'inside'
 
 /** 图层面板等展示用的行：自上而下，含缩进层级 */
 export type GroupDisplayRow =
-  | { depth: number; group: ElementGroup; kind: 'group'; parentId?: string }
-  | { depth: number; kind: 'element'; node: ElementNode; parentId?: string }
+  | {
+      /** 行的缩进层级，根级为 0。 */
+      depth: number
+      /** 组行对应的元素组定义。 */
+      group: ElementGroup
+      /** 行种类标记：组。 */
+      kind: 'group'
+      /** 父组 id；根级行缺省。 */
+      parentId?: string
+    }
+  | {
+      /** 行的缩进层级，根级为 0。 */
+      depth: number
+      /** 行种类标记：元素。 */
+      kind: 'element'
+      /** 行对应的元素节点。 */
+      node: ElementNode
+      /** 父组 id；根级行缺省。 */
+      parentId?: string
+    }
 
 /** 叠放调整模式：置顶 / 置底（edge）或相对偏移（offset）。 */
-export type GroupReorderMode = { edge: 'back' | 'front' } | { offset: number }
+export type GroupReorderMode =
+  | {
+      /** 叠放目标边缘：`front` 置顶，`back` 置底。 */
+      edge: 'back' | 'front'
+    }
+  | {
+      /** 相对当前位置移动的步数，正值朝顶层方向。 */
+      offset: number
+    }
 
 /* ------------------------------------------------------------------ */
 /* 校验与修复                                                          */

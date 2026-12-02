@@ -36,31 +36,55 @@ import { registerInspectorControl } from '../components/forms/inspector-schema'
 import TableInspectorControl from '../components/forms/table-inspector-control.vue'
 import VariableTextField from '../components/variable-text/variable-text-field.vue'
 
-/* 类型层注册：与运行时 registerSFormComponent 成对，schema 获得精确 props 提示 */
+/**
+ * 类型层注册：与运行时 `registerSFormComponent` 成对，
+ * 使对话框 schema 获得精确的组件与 props 类型提示。
+ */
 declare module '../../components/s-form/types' {
+  /** 设计器专属控件注册：键为 schema 字段的 `type`，值为对应的 Vue 组件。 */
   interface SFormComponentRegistry {
+    /** 布尔开关字段。 */
     booleanField: typeof FieldBoolean
+    /** 图片字段。 */
     imageField: typeof FieldImage
+    /** 表格边框组合编辑字段：边框模式与外框、内线、四边独立设置。 */
     tableBordersField: typeof FieldTableBorders
+    /** 表格续排布局字段。 */
     tableContinuationLayoutField: typeof FieldTableContinuationLayout
+    /** 表格数据预览字段（只读）。 */
     tableDataPreview: typeof FieldDataPreview
+    /** 表格结构化编辑字段：列定义、默认数据与汇总配置。 */
     tableField: typeof TableInspectorControl
+    /** 表格继承样式字段：字体、字号、内边距等继承回退取值。 */
     tableInheritedStyleField: typeof FieldTableInheritedStyle
+    /** 支持内嵌变量（原子节点）与格式化修饰符的文本输入字段。 */
     variableTextField: typeof VariableTextField
   }
+  /** 行内取色控件：复用属性面板取色字段。 */
   interface SFormComponentRegistry extends DeclareSFormComponent<
     'colorField',
     {
+      /** 是否显示设为透明的按钮。 */
       allowNone?: boolean
+      /** 是否禁用取色操作。 */
       disabled?: boolean
+      /** 当前色值。 */
       modelValue?: string
+      /** 色值提交后的回调。 */
       onCommit?: () => void
+      /** 重置按钮写入的色值。 */
       resetValue?: string
     }
   > {}
+  /** 循环区块的集合绑定入口控件：点击后由宿主拉起数据绑定选择器回填。 */
   interface SFormComponentRegistry extends DeclareSFormComponent<
     'collectionPicker',
-    { modelValue?: string; onOpen?: () => void }
+    {
+      /** 当前绑定的集合键。 */
+      modelValue?: string
+      /** 点击控件时触发，宿主据此拉起绑定选择器。 */
+      onOpen?: () => void
+    }
   > {}
 }
 

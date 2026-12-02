@@ -9,8 +9,31 @@
  * 接入统一日志采集 / 监控上报，实现与输出媒介解耦。
  */
 
+/**
+ * `s-form` 诊断输出通道契约，用于承接运行期错误与开发期告警。
+ *
+ * 默认实现输出至 `console`，可通过 {@link setSFormDiagnostics} 替换为自定义日志或监控上报通道。
+ *
+ * @example
+ * ```ts
+ * setSFormDiagnostics({
+ *   error: (message) => logger.error(message),
+ *   warn: (message) => logger.warn(message),
+ * })
+ * ```
+ */
 export interface SFormDiagnostics {
+  /**
+   * 输出严重错误（如数据正确性问题或非法调用时序），在全环境经 {@link reportError} 转发。
+   *
+   * @param message - 错误描述信息。
+   */
   error(message: string): void
+  /**
+   * 输出开发期告警（如重复注册覆盖或插槽缺失），仅在开发环境经 {@link reportWarning} 转发。
+   *
+   * @param message - 告警描述信息。
+   */
   warn(message: string): void
 }
 

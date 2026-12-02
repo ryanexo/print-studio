@@ -5,13 +5,17 @@ import { trans } from '../../locales/runtime'
  * 右键菜单条目均由它派生；扩展换色 = 改表或注册同 id 命令整体替换。
  */
 
+/** 画布（页面外区域）背景颜色预设标识；`'custom'` 表示用户自定义颜色。 */
 export type CanvasBackgroundId =
   'black' | 'custom' | 'dark-gray' | 'default' | 'light-gray' | 'medium-gray'
 
+/** 画布背景预设配置项。 */
 export interface CanvasBackgroundPreset {
-  /** 最终 CSS 颜色值（default 指向主题 token，随主题联动） */
+  /** 最终 CSS 颜色值（`'default'` 指向主题 CSS 变量，随主题联动） */
   color: string
+  /** 预设唯一标识 */
   id: CanvasBackgroundId
+  /** 预设在界面中的显示名称 */
   label: string
 }
 

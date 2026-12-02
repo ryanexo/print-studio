@@ -12,8 +12,11 @@ import type { CommandDefinition, CommandGroup } from './types'
 import { getEventBus } from '../../core/events'
 import { trans } from '../../locales/runtime'
 
+/** 注册表内的命令登记：当前定义与被替换的前一登记，构成同 id 替换链。 */
 interface CommandRegistration {
+  /** 当前生效的命令定义。 */
   definition: CommandDefinition
+  /** 被本登记替换的前一登记；本登记移除时恢复。 */
   previous?: CommandRegistration
 }
 
@@ -81,16 +84,19 @@ export class CommandRegistry {
     return true
   }
 
+  /** 按 id 读取命令定义；未注册返回 `undefined`。 */
   get(id: string): CommandDefinition | undefined {
     this.trackVersion()
     return this.commands.get(id)?.definition
   }
 
+  /** 查询命令是否已注册。 */
   has(id: string): boolean {
     this.trackVersion()
     return this.commands.has(id)
   }
 
+  /** 全部已注册命令的 id 列表（注册顺序）。 */
   ids(): string[] {
     this.trackVersion()
     return [...this.commands.keys()]
@@ -153,7 +159,7 @@ export class CommandRegistry {
     this.touch()
   }
 
-  /** 批量注册 */
+  /** 批量注册命令；同 id 已存在时整条替换，完成后统一广播变化。 */
   registerAll(definitions: CommandDefinition[]): void {
     for (const definition of definitions) {
       this.commands.set(definition.id, { definition })

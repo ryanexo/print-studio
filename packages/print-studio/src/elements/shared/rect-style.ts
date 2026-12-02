@@ -2,7 +2,11 @@ import type { ShapeProps } from './shape-props'
 
 import { isNoColor } from '../../core/render/color'
 
+/**
+ * 矩形元素的样式属性，继承通用图形属性（填充、描边、线宽、线型）并扩展圆角半径。
+ */
 export interface RectStyleProps extends ShapeProps {
+  /** 圆角半径，单位 mm；缺省或小于等于 `0` 时渲染为直角。 */
   radius?: number
 }
 

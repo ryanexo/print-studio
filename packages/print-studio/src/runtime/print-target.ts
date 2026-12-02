@@ -3,16 +3,36 @@ import { cloneDeep } from 'es-toolkit'
 import type { PrintDocument } from '../core/types'
 import type { BrowserOutputOptions } from './browser-output'
 
-/** 通过 `@printstack/print-studio/printer` 的模块扩充声明目标选项和结果。 */
+/**
+ * 打印目标类型映射表。
+ *
+ * 第三方目标可通过对 `@printstack/print-studio/printer` 做 TypeScript 模块扩充（`declare module`）
+ * 声明自身的 `options` 与 `result` 类型，使 `print()` 自动获得强类型提示。
+ */
 export interface PrintTargetTypes {
-  browser: { options: BrowserOutputOptions; result: { warnings: string[] } }
+  /** 内置浏览器打印目标（经由 `window.print()` 输出）。 */
+  browser: {
+    /** 浏览器打印目标接受的选项。 */
+    options: BrowserOutputOptions
+    /** 浏览器打印目标返回的结果。 */
+    result: {
+      /** 渲染及打印过程中的告警列表。 */
+      warnings: string[]
+    }
+  }
 }
 
 /** 传给打印目标的模板与数据快照。 */
 export interface PrintTargetRequest {
+  /** 待打印文档的深拷贝快照。 */
   document: PrintDocument
+  /** 注入模板的打印数据深拷贝快照。 */
   input: Record<string, unknown>
-  options: PrintTargetOptions<string> & { target: string }
+  /** 本次调用的打印选项，包含已解析的 `target` 标识。 */
+  options: {
+    /** 已确定的目标打印标识。 */
+    target: string
+  } & PrintTargetOptions<string>
 }
 
 /** 按单次调用选项或实例默认配置调用的打印目标。 */
@@ -25,11 +45,13 @@ export interface PrintTarget<Result = unknown> {
   print(request: PrintTargetRequest): Promise<Result>
 }
 
-/** 打印选项由目标标识决定。 */
-export type PrintTargetOptions<T extends string> =
-  (T extends keyof PrintTargetTypes
-    ? PrintTargetTypes[T]['options']
-    : Record<string, unknown>) & { target?: T }
+/** 打印选项类型：按目标标识 `T` 从 {@link PrintTargetTypes} 推导对应选项，并附带可选目标标识。 */
+export type PrintTargetOptions<T extends string> = {
+  /** 指定要调用的打印目标标识；省略时使用实例默认目标或 `'browser'`。 */
+  target?: T
+} & (T extends keyof PrintTargetTypes
+  ? PrintTargetTypes[T]['options']
+  : Record<string, unknown>)
 
 /** 打印结果由显式目标标识决定。 */
 export type PrintTargetResult<T extends string> =
