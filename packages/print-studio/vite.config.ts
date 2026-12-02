@@ -20,9 +20,39 @@ function isLibExternal(id: string): boolean {
   })
 }
 
-export default mergeConfig(
-  createSharedConfig(),
-  mergeConfig(
+export default defineConfig(({ mode }) => {
+  const commonConfig = mergeConfig(
+    createSharedConfig(),
+    defineConfig({
+      base: './',
+      define: { 'process.env.NODE_ENV': JSON.stringify('production') },
+      plugins: [designerFramePlugin(), scopedCssPlugin()],
+    }),
+  )
+
+  if (mode === 'browser') {
+    return mergeConfig(
+      commonConfig,
+      defineConfig({
+        build: {
+          lib: {
+            cssFileName: 'print-studio',
+            entry: 'src/index.ts',
+            fileName(format) {
+              return `print-studio.${format}.js`
+            },
+            formats: ['es', 'iife'],
+            name: 'PrintStudio',
+          },
+          outDir: 'dist/browser',
+          rolldownOptions: { output: { codeSplitting: false } },
+        },
+      }),
+    )
+  }
+
+  return mergeConfig(
+    commonConfig,
     createLibraryConfig({
       declarations: {
         copyDtsFiles: true,
@@ -42,10 +72,5 @@ export default mergeConfig(
         },
       },
     }),
-    defineConfig({
-      base: './',
-      define: { 'process.env.NODE_ENV': JSON.stringify('production') },
-      plugins: [designerFramePlugin(), scopedCssPlugin()],
-    }),
-  ),
-)
+  )
+})

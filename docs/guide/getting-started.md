@@ -22,10 +22,48 @@ yarn add @printstack/print-studio
 
 :::
 
+### 直接使用浏览器产物
+
+不使用 npm 构建工具时，下载并解压 `@printstack/print-studio`，将 `dist/browser/` 目录部署到静态资源目录。该目录包含：
+
+- `print-studio.es.js`：浏览器 ESM 入口；
+- `print-studio.iife.js`：普通 `<script>` 入口，通过 `window.PrintStudio` 暴露 API；
+- `print-studio.css`：可选的预编译样式；
+- `assets/render.worker-*.js`：渲染 Worker，需要和两个 JavaScript 文件保持相对路径。
+
+浏览器 ESM 示例：
+
+```html
+<link rel="stylesheet" href="./dist/browser/print-studio.css" />
+<div id="print-designer" style="height: 80vh"></div>
+
+<script type="module">
+  import { createDesigner } from './dist/browser/print-studio.es.js'
+
+  const studio = createDesigner()
+  await studio.mount({ el: '#print-designer' })
+</script>
+```
+
+普通 `<script>` 示例：
+
+```html
+<link rel="stylesheet" href="./dist/browser/print-studio.css" />
+<div id="print-designer" style="height: 80vh"></div>
+
+<script src="./dist/browser/print-studio.iife.js"></script>
+<script>
+  const studio = PrintStudio.createDesigner()
+  studio.mount({ el: '#print-designer' })
+</script>
+```
+
+浏览器产物已经包含运行时依赖；部署时复制整个 `dist/browser/` 目录，并保留 `assets/` 相对路径。设计器容器需要设置明确高度。
+
 ### 环境要求与兼容范围
 
 - **浏览器**：Chrome / Edge / Firefox / Safari 现代版本；系统打印行为由浏览器决定，建议按目标浏览器实际验收。
-- **模块格式**：提供 ESM 和 CommonJS 入口；浏览器功能须在客户端运行。
+- **模块格式**：npm 入口提供 ESM 和 CommonJS；下载 npm 包后还可以直接使用 `dist/browser/` 中的浏览器 ESM 或 IIFE 产物。
 - **移动端**：可打开文档；设计器需要足够的容器宽高。
 - **Node.js / SSR**：模板渲染依赖浏览器环境，不在服务端直接运行；服务端输出需以无头浏览器等宿主承载。
 - **PDF / 图片 / 字体**：浏览器资源加载与跨域策略参与输出结果，需用实际资源验证。

@@ -9,6 +9,7 @@ export default mergeConfig(
   createSharedConfig(),
   defineConfig({
     plugins: [designerFramePlugin()],
+    publicDir: 'dist/browser',
     resolve: {
       alias: [
         {
