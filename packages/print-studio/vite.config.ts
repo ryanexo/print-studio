@@ -1,4 +1,5 @@
 import {
+  createBrowserLibraryConfig,
   createLibraryConfig,
   createSharedConfig,
   designerFramePlugin,
@@ -33,20 +34,11 @@ export default defineConfig(({ mode }) => {
   if (mode === 'browser') {
     return mergeConfig(
       commonConfig,
-      defineConfig({
-        build: {
-          lib: {
-            cssFileName: 'print-studio',
-            entry: 'src/index.ts',
-            fileName(format) {
-              return `print-studio.${format}.js`
-            },
-            formats: ['es', 'iife'],
-            name: 'PrintStudio',
-          },
-          outDir: 'dist/browser',
-          rolldownOptions: { output: { codeSplitting: false } },
-        },
+      createBrowserLibraryConfig({
+        cssFileName: 'print-studio',
+        entry: 'src/index.ts',
+        fileName: 'print-studio',
+        name: 'PrintStudio',
       }),
     )
   }

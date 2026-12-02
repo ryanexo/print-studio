@@ -30,6 +30,7 @@ const mocks = vi.hoisted(() => {
     loadFile: vi.fn(),
     loadURL: vi.fn(),
     pdfReady: true,
+    pdfRequestFilter: vi.fn(),
     print: vi.fn(),
     printToPDF: vi.fn(),
     windows: 0,
@@ -78,8 +79,13 @@ vi.mock('electron', () => {
       }
     },
     session: {
-      fromPartition() {
-        return { webRequest: { onBeforeRequest() {} } }
+      fromPartition(partition: string) {
+        return {
+          webRequest: {
+            onBeforeRequest:
+              partition === 'print-pdf' ? mocks.pdfRequestFilter : vi.fn(),
+          },
+        }
       },
     },
   }
@@ -249,7 +255,7 @@ describe('Electron printer enumeration', () => {
     )
   })
 
-  it('reuses the render window across preparations and rebuilds after failures', async () => {
+  it('creates an isolated render window for each preparation', async () => {
     const layout = {
       pages: 1,
       sheet: { height: 792, width: 612 },
@@ -263,16 +269,18 @@ describe('Electron printer enumeration', () => {
     const executor = createElectronExecutor('render.html')
     await executor.prepare(printRequest())
     await executor.prepare(printRequest())
-    expect(mocks.loadFile).toHaveBeenCalledOnce()
-    expect(mocks.windows).toBe(1)
+    expect(mocks.loadFile).toHaveBeenCalledTimes(2)
+    expect(mocks.windows).toBe(2)
+    expect(mocks.destroy).toHaveBeenCalledTimes(2)
 
     await expect(executor.prepare(printRequest())).rejects.toThrow(
       'Rendering timed out',
     )
-    expect(mocks.destroy).toHaveBeenCalledOnce()
+    expect(mocks.destroy).toHaveBeenCalledTimes(3)
     await executor.prepare(printRequest())
-    expect(mocks.loadFile).toHaveBeenCalledTimes(2)
-    expect(mocks.windows).toBe(2)
+    expect(mocks.loadFile).toHaveBeenCalledTimes(4)
+    expect(mocks.windows).toBe(4)
+    expect(mocks.destroy).toHaveBeenCalledTimes(4)
   })
 
   it('fails fast when the rendered content exceeds the size limit', async () => {
@@ -426,6 +434,45 @@ describe('Electron printer enumeration', () => {
     expect(prepared.pages).toBe(1)
     expect(mocks.printToPDF).toHaveBeenCalledOnce()
     expect(mocks.loadFile).not.toHaveBeenCalled()
+  })
+
+  it('keeps an identical PDF available until all active submissions finish', async () => {
+    const callbacks: ((success: boolean) => void)[] = []
+    mocks.print.mockImplementation((_options, callback) => {
+      callbacks.push(callback)
+    })
+    const executor = createElectronExecutor('render.html')
+    const request = await pdfRequest()
+    const prepared = await executor.prepare(request)
+    const url = `data:application/pdf;base64,${prepared.content}`
+    const filter = mocks.pdfRequestFilter.mock.calls[0][0]
+    const response = vi.fn()
+    filter({ url }, response)
+    expect(response).toHaveBeenLastCalledWith({ cancel: true })
+
+    const first = executor.submit(prepared, request)
+    const second = executor.submit(prepared, request)
+    await vi.waitFor(() => expect(callbacks).toHaveLength(2))
+    filter({ url }, response)
+    expect(response).toHaveBeenLastCalledWith({ cancel: false })
+    callbacks[0](true)
+    await first
+    filter({ url }, response)
+    expect(response).toHaveBeenLastCalledWith({ cancel: false })
+    callbacks[1](true)
+    await second
+    filter({ url }, response)
+    expect(response).toHaveBeenLastCalledWith({ cancel: true })
+    expect(mocks.windows).toBe(2)
+    expect(mocks.destroy).toHaveBeenCalledTimes(2)
+  })
+
+  it('does not create a pending render window after disposal', async () => {
+    const executor = createElectronExecutor('render.html')
+    const pending = executor.prepare(printRequest())
+    executor.dispose()
+    await expect(pending).rejects.toThrow('Print executor is disposed')
+    expect(mocks.windows).toBe(0)
   })
 
   it('does not print a PDF before the viewer is ready', async () => {

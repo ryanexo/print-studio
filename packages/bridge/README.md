@@ -10,6 +10,8 @@ npm install @printstack/bridge
 
 根入口和 `/studio` 均提供 ESM 和 CommonJS。`@printstack/bridge` 和 `@printstack/protocol` 是分别发布的 npm 包。协议包是客户端的依赖，安装客户端时由包管理器自动安装；一般使用打印 SDK 无需直接引入协议包。使用 Studio 插件时还需安装 `@printstack/print-studio`。
 
+不使用构建工具时，可部署包中的 `dist/browser/bridge.es.js` 或 `dist/browser/bridge.iife.js`。浏览器产物包含 Protocol 运行时，并同时提供根入口和 Studio 插件 API；IIFE 通过 `window.PrintBridge` 访问。
+
 在运行网页的电脑上启动 Print Studio 桌面客户端。默认连接地址为 `ws://127.0.0.1:17890/v1`；首次连接时按照桌面提示授权。桌面启用配对码模式时，先在桌面「网页配对」生成一次性配对码，参见[连接与配对](#连接与配对)。
 
 ## 快速开始：连接后打印

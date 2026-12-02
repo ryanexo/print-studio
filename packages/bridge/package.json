@@ -25,11 +25,14 @@
         "types": "./dist/cjs/studio.d.cts",
         "default": "./dist/cjs/studio.cjs"
       }
-    }
+    },
+    "./browser/bridge.es.js": "./dist/browser/bridge.es.js",
+    "./browser/bridge.iife.js": "./dist/browser/bridge.iife.js"
   },
   "scripts": {
-    "build": "vite build",
-    "typecheck": "tsc -p tsconfig.json --noEmit"
+    "build": "vite build && pnpm build:browser",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "build:browser": "vite build --mode browser"
   },
   "dependencies": {
     "@printstack/protocol": "workspace:*"
@@ -51,5 +54,8 @@
   "publishConfig": {
     "registry": "https://registry.npmjs.org/",
     "access": "public"
-  }
+  },
+  "main": "./dist/cjs/index.cjs",
+  "module": "./dist/es/index.js",
+  "types": "./dist/es/index.d.mts"
 }

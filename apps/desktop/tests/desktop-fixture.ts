@@ -17,7 +17,11 @@ const desktopRequire = createRequire(join(desktopDirectory, 'package.json'))
 
 /** 提供使用独立配置和连接端口的桌面客户端，测试结束后回收应用及用户数据。 */
 export const test = base.extend<{
-  desktop: { app: ElectronApplication; port: number }
+  desktop: {
+    readonly app: ElectronApplication
+    port: number
+    restart(): Promise<ElectronApplication>
+  }
 }>({
   // oxlint-disable-next-line no-empty-pattern -- Playwright 通过解构参数识别 fixture 依赖。
   desktop: async ({}, use) => {
@@ -26,14 +30,17 @@ export const test = base.extend<{
     )
     const port = await selectSmokePort()
     await prepareSmokeProfile(profile.path, port)
-    const app = await electron.launch({
-      args: ['.', `--user-data-dir=${profile.path}`],
-      cwd: desktopDirectory,
-      executablePath: desktopRequire('electron') as string,
-    })
-    try {
-      await use({ app, port })
-    } finally {
+    const executable = process.env.PRINT_STUDIO_E2E_EXECUTABLE
+    const args = [`--user-data-dir=${profile.path}`]
+    if (!executable) args.unshift('.')
+    const launch = () =>
+      electron.launch({
+        args,
+        cwd: desktopDirectory,
+        executablePath: executable ?? (desktopRequire('electron') as string),
+      })
+    let app = await launch()
+    const close = async () => {
       try {
         await app.evaluate(({ BrowserWindow }) => {
           for (const window of BrowserWindow.getAllWindows()) {
@@ -43,6 +50,21 @@ export const test = base.extend<{
       } finally {
         await app.close()
       }
+    }
+    try {
+      await use({
+        get app() {
+          return app
+        },
+        port,
+        async restart() {
+          await close()
+          app = await launch()
+          return app
+        },
+      })
+    } finally {
+      await close()
     }
   },
 })

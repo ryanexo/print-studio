@@ -26,11 +26,14 @@
         "types": "./dist/cjs/node.d.cts",
         "default": "./dist/cjs/node.cjs"
       }
-    }
+    },
+    "./browser/protocol.es.js": "./dist/browser/protocol.es.js",
+    "./browser/protocol.iife.js": "./dist/browser/protocol.iife.js"
   },
   "scripts": {
-    "build": "vite build",
-    "typecheck": "tsc -p tsconfig.json --noEmit"
+    "build": "vite build && pnpm build:browser",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "build:browser": "vite build --mode browser"
   },
   "dependencies": {
     "ws": "^8.23.1"
@@ -45,5 +48,8 @@
   "publishConfig": {
     "registry": "https://registry.npmjs.org/",
     "access": "public"
-  }
+  },
+  "main": "./dist/cjs/index.cjs",
+  "module": "./dist/es/index.js",
+  "types": "./dist/es/index.d.mts"
 }
