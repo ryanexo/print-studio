@@ -3,8 +3,9 @@ import type { RenderProgress } from '../core/render/render-task'
 import type { ResourceExecutionOptions } from '../core/render/resource-task'
 import type { RuntimeConfig } from '../core/runtime-config'
 import type { PrintDocument } from '../core/types'
-import type { HtmlParseOptions } from './html/html-parser'
-import type { PdfParseOptions } from './pdf/pdf-parser'
+import type { ParserRegistry } from './types'
+import type { HtmlParseOptions } from './v1.0.0/html-parser'
+import type { PdfParseOptions } from './v1.0.0/pdf-parser'
 
 import { DesignerException } from '../core/errors'
 import {
@@ -15,12 +16,10 @@ import { runResourceTask } from '../core/render/resource-task'
 import { createRuntimeConfig } from '../core/runtime-config'
 import { createBuiltinElementRegistry } from '../elements'
 import { trans } from '../locales/runtime'
-import { HtmlParser } from './html/html-parser'
 import { normalizeDocument } from './normalize-document'
-import { PdfParser } from './pdf/pdf-parser'
-import { prepareDocument } from './prepare-document'
 import { prepareResources } from './prepare-resources'
-import { ParserRegistry } from './types'
+import { createBuiltinParserRegistry } from './registry'
+import { prepareDocument } from './v1.0.0/prepare-document'
 
 /** 渲染执行选项：在资源任务选项（取消信号、超时）基础上增加进度与暂停控制。 */
 export interface RenderExecutionOptions extends ResourceExecutionOptions {
@@ -63,13 +62,7 @@ export interface RenderRuntimeOptions {
 export function createRenderRuntime(options: RenderRuntimeOptions = {}) {
   const elements = options.elements ?? createBuiltinElementRegistry()
   const parsers =
-    options.parsers ??
-    (() => {
-      const registry = new ParserRegistry()
-      registry.register(new HtmlParser(elements))
-      registry.register(new PdfParser(elements))
-      return registry
-    })()
+    options.parsers ?? createBuiltinParserRegistry(elements).registry
   const pending = new Set<AbortController>()
 
   async function execute(

@@ -11,7 +11,7 @@ import { resolveTableCellStyle } from '../../elements/table/table-cell-style'
 import { buildTableLayout } from '../../elements/table/table-layout'
 import { renderTableHtml } from '../../elements/table/table-render'
 import { normalizeTableProps } from '../../elements/table/table-style'
-import { HtmlParser } from '../../parser/html/html-parser'
+import { HtmlParser } from '../../parser/v1.0.0/html-parser'
 import { expandDocument } from '../document-expand'
 import {
   createElement,

@@ -47,6 +47,25 @@ afterEach(() => {
 })
 
 describe('file menu and layer renaming regressions', () => {
+  it('enables template detachment only for the targeted page with a template', () => {
+    const store = ctx.store()
+    const first = store.page.active
+    const second = store.page.add(first.width, first.height)
+    if (!second) {
+      throw new Error('Missing second page')
+    }
+    const template = store.template.create()
+    store.template.applyToPages([first.id], template.id)
+    store.template.detach(second.id)
+    const command = ctx.commands.get('page.detachTemplate')
+    expect(command?.enabled?.(first.id)).toBe(true)
+    expect(command?.enabled?.(second.id)).toBe(false)
+    store.template.detach(first.id)
+    expect(command?.enabled?.(first.id)).toBe(false)
+    store.history.undo()
+    expect(command?.enabled?.(first.id)).toBe(true)
+  })
+
   it('commits continuous template color edits once and makes background reset undoable', async () => {
     const store = ctx.store()
     const template = store.template.create()

@@ -1,10 +1,18 @@
 import type { ElementRegistry } from '../core/element-registry'
 
 import { createBuiltinElementRegistry } from '../elements'
-import { HtmlParser } from './html/html-parser'
-import { PdfParser } from './pdf/pdf-parser'
 import { ParserRegistry } from './types'
+import { HtmlParser } from './v1.0.0/html-parser'
+import { PdfParser } from './v1.0.0/pdf-parser'
 
+/** 创建绑定到指定元素注册表的内置解析器，供各输出入口统一装配。
+ *
+ * @example
+ * ```ts
+ * const { registry } = createBuiltinParserRegistry(elements)
+ * const parser = registry.get('html')
+ * ```
+ */
 export function createBuiltinParserRegistry(
   elements = createBuiltinElementRegistry(),
 ) {

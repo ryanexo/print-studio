@@ -75,7 +75,8 @@
 - 节点矩形不足以表达排版边界时，在元素定义中实现 `getLayoutBounds(node)`，返回页面毫米坐标中的轴对齐包围盒。循环区块、跟随块、对齐、吸附和多选整体包围盒共用核心排版边界计算。局部绘制边界随节点宽高同步缩放的元素，可声明 `useLayoutBoundsForSelection: true` 供悬停框和单选框复用。
 - 元素差异通过定义及能力钩子表达，禁止添加 `if (type === 'xxx')` 分支。
 - 元素属性统一通过 `core/element-props.ts` 合并 `createProps()` 默认值并执行 `normalizeProps`；创建、导入与输出共用。缺失及 `undefined` 使用默认值，嵌套配置由元素的幂等 `normalizeProps` 补全；输出必须在资源收集、尺寸测量与 worker 分发之前归一化，不在组件或字体处理器中另设默认值。
-- 新解析器实现 `DocumentParser` 接口，并通过 `parserRegistry.register(...)` 注册。国际化统一复用 `src/locales/runtime.ts` 的全局 vue-i18n 实例；该依赖不要求挂载 Vue 应用。
+- 内置解析器按完整版本号放在 `parser/v<版本号>/`；初始版本的 HTML、PDF 和文档准备逻辑位于 `parser/v1.0.0/`。归一化、资源准备及核心渲染能力仍为共享逻辑，修改时须评估对各版本的影响。
+- 内置解析器统一在 `parser/registry.ts` 装配；自定义解析器实现 `DocumentParser` 接口，通过 `DesignerOptions` / `PrinterOptions` 的 `parsers` 或共享 `resources` 注册。国际化统一复用 `src/locales/runtime.ts` 的全局 vue-i18n 实例；该依赖不要求挂载 Vue 应用。
 - 解析器只依赖核心契约与渲染能力，不依赖设计器或 Vue 组件。
 - 注册机制、能力说明和使用示例见官方文档「插件与扩展」章节（`/studio/plugins-and-extensions`）。
 

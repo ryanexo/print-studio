@@ -24,6 +24,7 @@ import { useEditorContext } from '../../context/editor-context'
 import { useInspectorLayout } from '../../context/inspector-layout'
 import BindingPicker from '../binding/binding-picker.vue'
 import DesignerField from '../forms/designer-field.vue'
+import ValidatedNumberField from '../forms/validated-number-field.vue'
 import HintText from '../ui/hint-text.vue'
 import Icon from '../ui/icon.vue'
 import VariableTextField from '../variable-text/variable-text-field.vue'
@@ -543,7 +544,7 @@ function applyColumnBinding(path: string): void {
                     }
                   "
                 />
-                <t-input-number
+                <validated-number-field
                   v-model="column.width"
                   theme="normal"
                   :min="0.2"
@@ -586,7 +587,7 @@ function applyColumnBinding(path: string): void {
                   <hint-text v-if="!activeFormat.selected" variant="danger">
                     {{ trans('designer.variableText.incompatibleFormatter') }}
                   </hint-text>
-                  <t-input-number
+                  <validated-number-field
                     v-else-if="
                       activeFormat.selected === 'number' ||
                       activeFormat.selected === 'thousand' ||
@@ -666,7 +667,7 @@ function applyColumnBinding(path: string): void {
                 :stacked="!embedded"
                 :label="trans('designer.fieldTable.minWidthTitle')"
               >
-                <t-input-number
+                <validated-number-field
                   :model-value="column.minWidthMm ?? 0"
                   theme="normal"
                   :min="0"
@@ -685,7 +686,7 @@ function applyColumnBinding(path: string): void {
                 :stacked="!embedded"
                 :label="trans('designer.fieldTable.maxWidthTitle')"
               >
-                <t-input-number
+                <validated-number-field
                   :model-value="column.maxWidthMm ?? 0"
                   theme="normal"
                   :min="0"

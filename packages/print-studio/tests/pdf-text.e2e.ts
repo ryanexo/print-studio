@@ -133,7 +133,7 @@ test('exports opacity, clipped images and visible rotated content', async ({
     const { createElement, createPage } =
       await import('/@sdk/core/document-model.ts')
     const { loadPdfLib } = await import('/@sdk/core/render/pdf-lib-loader.ts')
-    const { PdfParser } = await import('/@sdk/parser/pdf/pdf-parser.ts')
+    const { PdfParser } = await import('/@sdk/parser/v1.0.0/pdf-parser.ts')
     const pdfLib = await loadPdfLib()
     registerBuiltinElements()
     const canvas = document.createElement('canvas')

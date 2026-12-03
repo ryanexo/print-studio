@@ -161,6 +161,8 @@ interface PreferenceStorage {
 }
 ```
 
-## InspectorField 布局提示
+## InspectorField
 
 属性面板字段 `InspectorField` 可选声明 `presentation: 'group' | 'inset'`：`'group'` 以标题加全宽子字段展示复合控件；`'inset'` 增加独立边框以区分多层嵌套配置；缺省时沿用默认行布局。
+
+`number` 字段只接受有限数值，并校验可选的 `min` / `max`。`feedback(candidate, previous)` 返回 `error` 时，属性面板和工具选项栏拒绝该输入；批量编辑中任一目标校验失败，整批保持原值。`help` 和 `info` 用于展示提示，不阻止编辑。

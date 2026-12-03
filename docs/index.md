@@ -1,20 +1,27 @@
 ---
 layout: home
-
-hero:
-  name: Print Studio
-  text: Web 打印，从此简单
-  tagline: 轻量级 Web 打印解决方案：可视化设计模板、绑定业务数据，即可预览、打印并导出 HTML / PDF。
-  actions:
-    - theme: brand
-      text: 快速开始
-      link: ./getting-started/quick-start
-    - theme: alt
-      text: 在线 Playground
-      link: ./playground/index.html
-      target: _blank
-      rel: 'noopener'
 ---
+
+<div class="ps-hero">
+<div class="ps-hero__glow" aria-hidden="true"></div>
+<div class="ps-hero__inner">
+<div class="ps-hero__copy">
+<h1 class="ps-hero__name">Print Studio</h1>
+<p class="ps-hero__text">Web 打印，从此简单</p>
+<p class="ps-hero__tagline">轻量级 Web 打印解决方案：可视化设计模板、绑定业务数据，即可预览、打印并导出 HTML / PDF。</p>
+<div class="ps-hero__actions"><a class="ps-hero__action ps-hero__action--brand" href="./getting-started/quick-start">快速开始</a><a class="ps-hero__action ps-hero__action--alt" href="./playground/index.html" rel="noopener" target="_blank">在线 Playground ↗</a></div>
+</div>
+<div class="ps-hero__visual">
+<div class="ps-hero__window">
+<div class="ps-hero__bar"><span class="ps-hero__dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="ps-hero__title">Print Studio 可视化设计器</span></div>
+<img alt="Print Studio 可视化设计器：海报模板、mm 标尺画布、图层面板与属性检查器" class="ps-hero__shot" height="1000" src="/images/designer-hero.png" width="1440" />
+</div>
+<span class="ps-hero__chip ps-hero__chip--top">所见即所得 · mm 精确排版</span>
+<span class="ps-hero__chip ps-hero__chip--left" v-pre>数据绑定 {{ order.customer }}</span>
+<span class="ps-hero__chip ps-hero__chip--right">HTML / PDF · 自动分页</span>
+</div>
+</div>
+</div>
 
 <div class="ps-home">
 
@@ -136,12 +143,4 @@ hero:
 
 </div>
 
-<div class="ps-home-cta">
-
-### 使用 Print Studio 开始构建
-
-准备好迎接一个所见即所得的打印模板开发体验
-
-[开始使用](./getting-started/)
-
-</div>
+<div class="ps-home-cta-wrap"><a class="ps-home-cta" href="./getting-started/quick-start"><span class="ps-home-cta__eyebrow">GET STARTED</span><h3>使用 Print Studio 开始构建</h3><p>准备好迎接一个所见即所得的打印模板开发体验</p><span class="ps-home-cta__action">进入快速开始 <span aria-hidden="true">→</span></span></a></div>

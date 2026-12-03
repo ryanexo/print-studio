@@ -1,6 +1,6 @@
 import type { VueWrapper } from '@vue/test-utils'
 
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, disposePinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { nextTick, toRaw } from 'vue'
@@ -155,6 +155,56 @@ describe('table settings', () => {
     await nextTick()
     expect(node.props.headerFontSize).toBeUndefined()
     expect(control.text()).toContain('当前：18')
+  })
+
+  it('restores invalid inherited style values and displays their error', async () => {
+    const node = ctx.store().element.add('table')
+    const field = tableElement.inspectorSections
+      .flatMap((section) => section.fields)
+      .find((entry) => entry.key === 'headerFontSize')
+    if (!node || !field) {
+      throw new Error('Missing table field')
+    }
+    const wrapper = mount(InspectorField, { props: { field, node } })
+    wrappers.push(wrapper)
+    wrapper
+      .getComponent(FieldInheritanceMode)
+      .vm.$emit('update:modelValue', false)
+    await nextTick()
+    const original = node.props.headerFontSize
+    const input = wrapper.get('.t-input-number input')
+    await input.setValue('100')
+    await input.trigger('blur')
+    await flushPromises()
+    expect(node.props.headerFontSize).toBe(original)
+    expect(
+      (wrapper.get('.t-input-number input').element as HTMLInputElement).value,
+    ).toBe(String(original))
+    expect(wrapper.get('.t-tips.t-is-error').text()).toContain('小于或等于 60')
+  })
+
+  it('restores invalid column widths before committing the table draft', async () => {
+    const { node, wrapper } = mountStructure()
+    const original = (node.props.columns as { width: number }[])[0].width
+    const input = wrapper.get(
+      '[data-test-part="field-table__width"] .t-input-number input',
+    )
+    await input.setValue('0')
+    await input.trigger('blur')
+    await flushPromises()
+    expect((node.props.columns as { width: number }[])[0].width).toBe(original)
+    expect(
+      (
+        wrapper.get(
+          '[data-test-part="field-table__width"] .t-input-number input',
+        ).element as HTMLInputElement
+      ).value,
+    ).toBe(String(original))
+    expect(
+      wrapper
+        .get('[data-test-part="field-table__width"] .t-tips.t-is-error')
+        .text(),
+    ).toContain('大于或等于 0.2')
   })
 
   it('classifies common styles and shows effective header defaults', () => {

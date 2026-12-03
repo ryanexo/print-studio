@@ -9,7 +9,9 @@ import { h, nextTick } from 'vue'
 import { ErrorBoundary } from '../../components/error-fallback'
 // @vitest-environment jsdom
 import { registerBuiltinElements } from '../../elements'
+import { qrcodeElement } from '../../elements/definitions/qrcode-element'
 import { tableElement } from '../../elements/definitions/table-element'
+import ToolOptionField from '../components/bars/tool-option-field.vue'
 import FieldBoolean from '../components/fields/field-boolean.vue'
 import FieldColor from '../components/fields/field-color.vue'
 import FieldImage from '../components/fields/field-image.vue'
@@ -53,6 +55,153 @@ afterEach(() => {
 })
 
 describe('designer form controls', () => {
+  it('restores an invalid number on blur and shows the form item error', async () => {
+    const store = ctx.store()
+    const node = store.element.add('text')
+    if (!node) {
+      throw new Error('Missing text element')
+    }
+    const original = node.props.fontSize
+    const wrapper = mount(InspectorField, {
+      props: {
+        field: {
+          key: 'fontSize',
+          label: '字号',
+          max: 40,
+          min: 4,
+          type: 'number',
+        },
+        node,
+        onCommit: store.history.commit,
+      },
+    })
+    wrappers.push(wrapper)
+    const input = wrapper.get('input')
+    await input.setValue('100')
+    expect(node.props.fontSize).toBe(original)
+    await input.trigger('blur')
+    await flushPromises()
+    expect((wrapper.get('input').element as HTMLInputElement).value).toBe(
+      String(original),
+    )
+    expect(wrapper.get('.t-tips.t-is-error [role="alert"]').text()).toContain(
+      '小于或等于 40',
+    )
+    expect(node.props.fontSize).toBe(original)
+
+    await wrapper.get('input').setValue('24')
+    await wrapper.get('input').trigger('blur')
+    await flushPromises()
+    expect(node.props.fontSize).toBe(24)
+    expect(wrapper.get('.t-form__item').text()).not.toContain('小于或等于 40')
+  })
+
+  it('preserves each selected value when a batch number is invalid', async () => {
+    const store = ctx.store()
+    const first = store.element.add('text')
+    const second = store.element.add('text')
+    if (!first || !second) {
+      throw new Error('Missing text elements')
+    }
+    store.element.updateProps(second.id, { fontSize: 30 })
+    const previous = [first.props.fontSize, second.props.fontSize]
+    const wrapper = mount(InspectorField, {
+      props: {
+        field: { key: 'fontSize', label: '字号', min: 4, type: 'number' },
+        node: first,
+        nodes: [first, second],
+      },
+    })
+    wrappers.push(wrapper)
+    await wrapper.get('input').setValue('1')
+    await wrapper.get('input').trigger('blur')
+    await flushPromises()
+    expect([first.props.fontSize, second.props.fontSize]).toEqual(previous)
+    expect(wrapper.get('.t-form__item').text()).toContain('大于或等于 4')
+    expect((wrapper.get('input').element as HTMLInputElement).value).toBe('')
+  })
+
+  it('clears rejected drafts when the target selection changes', async () => {
+    const store = ctx.store()
+    const first = store.element.add('text')
+    const second = store.element.add('text')
+    if (!first || !second) {
+      throw new Error('Missing text elements')
+    }
+    const wrapper = mount(InspectorField, {
+      props: {
+        field: { key: 'fontSize', label: '字号', min: 4, type: 'number' },
+        node: first,
+      },
+    })
+    wrappers.push(wrapper)
+    await wrapper.get('input').setValue('1')
+    await wrapper.get('input').trigger('blur')
+    expect(wrapper.get('[role="alert"]').text()).toContain('大于或等于 4')
+
+    await wrapper.setProps({ node: second })
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+    expect(wrapper.get('input').element.value).toBe(
+      String(second.props.fontSize),
+    )
+  })
+
+  it('shows an invalid tool option error without changing its element', async () => {
+    const store = ctx.store()
+    const node = store.element.add('text')
+    if (!node) {
+      throw new Error('Missing text element')
+    }
+    const original = node.props.fontSize
+    const wrapper = mount(ToolOptionField, {
+      props: {
+        defaults: false,
+        field: {
+          key: 'fontSize',
+          label: '字号',
+          max: 40,
+          min: 4,
+          type: 'number',
+        },
+        node,
+        nodes: [node],
+      },
+    })
+    wrappers.push(wrapper)
+    await wrapper.get('input').setValue('100')
+    await wrapper.get('input').trigger('blur')
+    await flushPromises()
+    expect(node.props.fontSize).toBe(original)
+    expect((wrapper.get('input').element as HTMLInputElement).value).toBe(
+      String(original),
+    )
+    expect(wrapper.get('.t-tips.t-is-error').text()).toContain('小于或等于 40')
+  })
+
+  it('restores invalid QR content and reports its validation feedback', async () => {
+    const store = ctx.store()
+    const node = store.element.add('qrcode')
+    const field = qrcodeElement.inspectorSections[0].fields.find(
+      (item) => item.key === 'value',
+    )
+    if (!node || !field) {
+      throw new Error('Missing QR field')
+    }
+    const original = node.props.value
+    const wrapper = mount(InspectorField, { props: { field, node } })
+    wrappers.push(wrapper)
+    const editor = wrapper.get('[contenteditable="true"]')
+    editor.element.textContent = ''
+    await editor.trigger('input')
+    await editor.trigger('blur')
+    await flushPromises()
+    expect(node.props.value).toBe(original)
+    expect(wrapper.get('.t-tips.t-is-error').text()).toContain('请输入编码内容')
+    expect(wrapper.get('[contenteditable="true"]').text()).toContain(
+      String(original),
+    )
+  })
+
   it('renders hint text as a non-closable alert with the matching theme', async () => {
     const wrapper = mount(HintText, { props: { text: 'Hint' } })
     wrappers.push(wrapper)

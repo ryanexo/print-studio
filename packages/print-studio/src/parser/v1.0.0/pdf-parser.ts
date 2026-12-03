@@ -26,7 +26,10 @@ import { escapeHtml, styleToString } from '../../core/render/html'
 import { imageToDataUrl, loadImageElement } from '../../core/render/image'
 import { PdfDraw, RASTER_PX_PER_MM } from '../../core/render/pdf-draw'
 import { loadPdfLib } from '../../core/render/pdf-lib-loader'
-import { waitIfRenderPaused, yieldRenderTask } from '../../core/render/render-task'
+import {
+  waitIfRenderPaused,
+  yieldRenderTask,
+} from '../../core/render/render-task'
 import { mmToPt, mmToPx, round } from '../../core/units'
 import { trans } from '../../locales/runtime'
 
