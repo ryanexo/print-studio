@@ -1,4 +1,4 @@
-import type { Download } from '@playwright/test'
+import type { Download, Page } from '@playwright/test'
 
 import { expect, test } from '@playwright/test'
 import { loadBuiltinDocument } from '@printstack/print-studio'
@@ -13,6 +13,11 @@ async function readDownload(download: Download) {
     chunks.push(Buffer.from(chunk))
   }
   return Buffer.concat(chunks)
+}
+
+function openCasePreview(page: Page, example: string) {
+  const params = new URLSearchParams({ example, mode: 'preview' })
+  return page.goto(`/playground/index.html?${params}`)
 }
 
 test('独立设计器首次打开欢迎模板并恢复保存的文档', async ({ page }) => {
@@ -60,7 +65,7 @@ test('独立设计器在替换有内容的文档前请求确认', async ({ page 
 test('首例可保存恢复，且页面卸载后可以重新创建', async ({ page }) => {
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
-  await page.goto('/playground/index.html')
+  await openCasePreview(page, 'workspace')
   const designer = page.frameLocator('iframe[title="Print Studio"]')
   await expect(
     page.getByRole('button', { exact: true, name: '保存模板' }),
@@ -102,7 +107,7 @@ for (const scenario of [
   { id: 'pages', minimumPages: 2, text: '商品-45' },
 ]) {
   test(`输出实际结果：${scenario.id}`, async ({ page }) => {
-    await page.goto('/playground/index.html?example=output')
+    await openCasePreview(page, 'output')
     await page.getByLabel('数据场景').selectOption(scenario.id)
     await page.getByRole('button', { name: '运行 HTML' }).click()
     await expect(page.getByRole('status')).toContainText('运行完成；告警 0 条')
@@ -145,7 +150,7 @@ for (const scenario of [
 }
 
 test('预览可关闭并重新打开，PDF 下载包含实际文件', async ({ page }) => {
-  await page.goto('/playground/index.html?example=output')
+  await openCasePreview(page, 'output')
   const container = page.getByTestId('preview-container')
   const openIframePreview = page.getByRole('button', {
     exact: true,
@@ -169,7 +174,7 @@ test('预览可关闭并重新打开，PDF 下载包含实际文件', async ({ p
 })
 
 test('自定义属性、布局面板和分页输出', async ({ page }) => {
-  await page.goto('/playground/index.html?example=extension')
+  await openCasePreview(page, 'extension')
   const designer = page.frameLocator('iframe[title="Print Studio"]')
   await expect(
     designer.getByText('当前选中 1 个元素', { exact: true }),
@@ -217,7 +222,7 @@ test('自定义属性、布局面板和分页输出', async ({ page }) => {
 })
 
 test('无效打印数据可修正后重新运行', async ({ page }) => {
-  await page.goto('/playground/index.html?example=output')
+  await openCasePreview(page, 'output')
   const input = page.getByRole('textbox', { name: '打印数据（JSON）' })
   await input.fill('[]')
   await page.getByRole('button', { name: '运行 HTML' }).click()
@@ -232,13 +237,20 @@ test('无效打印数据可修正后重新运行', async ({ page }) => {
 
 test('文档容器可重置，导航离开后移除运行容器', async ({ page }) => {
   await page.goto('/getting-started/quick-start')
-  await page
-    .locator('iframe[title="嵌入设计器与保存恢复演示"]')
-    .scrollIntoViewIfNeeded()
-  const demo = page.frameLocator('iframe[title="嵌入设计器与保存恢复演示"]')
+  const demoFrame = page.locator('iframe[title="嵌入设计器与保存恢复演示"]')
+  await demoFrame.scrollIntoViewIfNeeded()
+  const demo = demoFrame.contentFrame()
   await expect(
     demo.getByRole('button', { exact: true, name: '保存模板' }),
   ).toBeVisible({ timeout: 60000 })
+  const card = page.locator('.ps-code-demo').filter({ has: demoFrame })
+  await expect(card.locator('pre.shiki .line').first()).toContainText('import')
+  const code = await card.locator('.ps-code-demo__code').boundingBox()
+  const frame = await demoFrame.boundingBox()
+  if (!code || !frame) {
+    throw new Error('未找到代码区或预览区')
+  }
+  expect(code.x + code.width).toBeLessThanOrEqual(frame.x + 1)
   await demo.getByRole('button', { exact: true, name: '保存模板' }).click()
   await expect(demo.getByText('模板已保存', { exact: true })).toBeVisible()
   await page
@@ -283,7 +295,7 @@ for (const runner of [
   test(`案例可运行：${runner.id}`, async ({ page }) => {
     const errors: string[] = []
     page.on('pageerror', (error) => errors.push(error.message))
-    await page.goto(`/playground/index.html?example=${runner.id}`)
+    await openCasePreview(page, runner.id)
     await page.getByRole('button', { exact: true, name: runner.button }).click()
     await expect(page.getByRole('status')).toContainText(runner.status, {
       timeout: 30000,
@@ -292,23 +304,20 @@ for (const runner of [
   })
 }
 
-// CodeDemo 使用同一 ID 构建预览与编辑链接，
-// 若注册表缺少对应条目会静默回落到首个案例，此处校验切换器回显正确。
+// 从编辑器切换器确认这些文档预览 ID 仍指向对应的源码示例。
 for (const alias of [
-  { id: 'quick-start', label: '快速上手' },
-  { id: 'data-binding', label: '数据绑定演示' },
-  { id: 'order-full', label: '完整订单工作流' },
-  { id: 'mount-designer', label: '设计器挂载演示' },
-  { id: 'preview', label: '打印预览两种模式' },
+  { id: 'quick-start', label: '快速开始：第一张模板' },
+  { id: 'data-binding', label: '数据源与表达式绑定' },
+  { id: 'order-full', label: '销售订单' },
+  { id: 'mount-designer', label: '挂载可视化设计器' },
+  { id: 'preview', label: '打印预览：两种模式' },
   { id: 'print', label: '浏览器打印' },
 ]) {
   test(`案例 id 正确解析：${alias.id}`, async ({ page }) => {
-    await page.goto(`/playground/index.html?example=${alias.id}`)
+    await page.goto(`/playground/index.html?mode=editor&example=${alias.id}`)
+    await expect(page.locator('.ps-pg-editor__select')).toHaveValue(alias.id)
     await expect(
-      page.locator('select[data-test-part="pg-select"]'),
-    ).toHaveValue(alias.id)
-    await expect(
-      page.locator('select[data-test-part="pg-select"] option:checked'),
+      page.locator('.ps-pg-editor__select option:checked'),
     ).toHaveText(alias.label)
   })
 }
@@ -318,7 +327,7 @@ test('designer 预览在直接调用和文档嵌套时不滚动宿主页面', as
     await page.goto(
       embedded
         ? '/output/preview-and-print'
-        : '/playground/index.html?example=preview',
+        : '/playground/index.html?example=preview&mode=preview',
     )
     if (!embedded) {
       await page.evaluate(() => {
@@ -354,7 +363,7 @@ test('designer 预览在直接调用和文档嵌套时不滚动宿主页面', as
 test('预览案例支持遮罩、容器与 designer 模式并正确释放', async ({ page }) => {
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
-  await page.goto('/playground/index.html?example=preview')
+  await openCasePreview(page, 'preview')
   const container = page.getByTestId('preview-container')
 
   await page
@@ -383,7 +392,7 @@ test('预览案例支持遮罩、容器与 designer 模式并正确释放', asyn
 test('打印案例可提交打印任务', async ({ page }) => {
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
-  await page.goto('/playground/index.html?example=print')
+  await openCasePreview(page, 'print')
   await page
     .getByRole('button', { exact: true, name: '调起浏览器打印对话框' })
     .click()
@@ -396,7 +405,7 @@ test('打印案例可提交打印任务', async ({ page }) => {
 test('纯输出案例可反序列化并下载 PDF', async ({ page }) => {
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
-  await page.goto('/playground/index.html?example=renderer')
+  await openCasePreview(page, 'renderer')
   const downloading = page.waitForEvent('download')
   await page
     .getByRole('button', { exact: true, name: '反序列化模板并输出 HTML / PDF' })
@@ -429,7 +438,7 @@ test('纯输出编辑案例显示模板内容', async ({ page }) => {
 test('事件案例可输出事件日志', async ({ page }) => {
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
-  await page.goto('/playground/index.html?example=events')
+  await openCasePreview(page, 'events')
   await page.getByRole('button', { exact: true, name: '新增页面' }).click()
   const log = page.locator('pre')
   await expect(log).toContainText('page:added', { timeout: 15000 })
@@ -440,7 +449,7 @@ test('事件案例可输出事件日志', async ({ page }) => {
 test('命令式挂载案例可挂载与卸载设计器', async ({ page }) => {
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
-  await page.goto('/playground/index.html?example=mount')
+  await openCasePreview(page, 'mount')
   await page.getByRole('button', { exact: true, name: '挂载设计器' }).click()
   await expect(
     page.getByText('设计器已挂载；控制台输出状态快照', { exact: true }),
@@ -455,7 +464,7 @@ test('命令式挂载案例可挂载与卸载设计器', async ({ page }) => {
 test('插件与自定义元素案例可添加元素并输出', async ({ page }) => {
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
-  await page.goto('/playground/index.html?example=customization')
+  await openCasePreview(page, 'customization')
   await page.getByRole('button', { exact: true, name: '添加品牌色块' }).click()
   await expect(page.getByRole('status')).toContainText('已添加品牌色块')
   await page.getByRole('button', { exact: true, name: '输出 HTML' }).click()
@@ -468,7 +477,7 @@ test('插件与自定义元素案例可添加元素并输出', async ({ page }) 
 test('设计器状态案例实时更新状态面板', async ({ page }) => {
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
-  await page.goto('/playground/index.html?example=state')
+  await openCasePreview(page, 'state')
   await expect(page.getByTestId('state-dirty')).toHaveText('否', {
     timeout: 30000,
   })
@@ -482,8 +491,9 @@ test('设计器状态案例实时更新状态面板', async ({ page }) => {
   expect(errors).toEqual([])
 })
 
-test('Playground 编辑模式可运行示例并输出控制台日志', async ({ page }) => {
-  await page.goto('/playground/index.html?mode=editor&example=quick-start')
+test('Playground 默认同时展示代码、运行预览和控制台日志', async ({ page }) => {
+  await page.goto('/playground/index.html')
+  await expect(page.getByLabel('示例')).toHaveValue('quick-start')
   const code = page.locator('[data-test-part="pg-monaco"] .view-line')
   await expect(code.first()).toContainText('createDesigner', {
     timeout: 30000,
@@ -500,7 +510,43 @@ test('Playground 编辑模式可运行示例并输出控制台日志', async ({ 
   ).toContainText('模板 JSON')
 })
 
-// 案例与示例统一：全部案例 id 在编辑模式都有可运行的同名示例。
+test('窄屏 Playground 可切换文件且保留运行预览', async ({ page }) => {
+  await page.setViewportSize({ height: 800, width: 390 })
+  await page.goto('/playground/index.html?example=shelf-label')
+  await page.getByRole('button', { exact: true, name: 'main.js' }).click()
+  await expect(page.locator('.monaco-editor')).toHaveAttribute(
+    'data-uri',
+    'file:///project/main.js',
+  )
+  await expect(
+    page
+      .frameLocator('iframe[title="Playground 运行预览"]')
+      .locator('[data-print-page]')
+      .first(),
+  ).toBeVisible({ timeout: 60000 })
+})
+
+test('源码预览在窄屏和宽屏均占满可用网格', async ({ page }) => {
+  await page.goto(
+    '/playground/index.html?mode=preview&source=1&example=quick-start',
+  )
+  const runner = page.locator('iframe[title="Playground 运行预览"]')
+  await expect(runner.contentFrame().locator('[data-print-page]')).toBeVisible({
+    timeout: 60000,
+  })
+  await expect(page.locator('.monaco-editor')).toHaveCount(0)
+  for (const width of [390, 1100]) {
+    await page.setViewportSize({ height: 720, width })
+    await expect
+      .poll(async () => {
+        const box = await runner.boundingBox()
+        return box !== null && box.width > width * 0.9 && box.height > 600
+      })
+      .toBe(true)
+  }
+})
+
+// 案例与示例统一：以下案例在编辑模式都有可运行的同名示例。
 // 无错误案例验证运行完成后控制台输出关键日志；设计器/事件类案例验证关键交互。
 for (const example of [
   { id: 'code-first', log: 'HTML 已生成' },
@@ -541,26 +587,6 @@ test('编辑模式事件示例可触发事件日志', async ({ page }) => {
   // 事件日志展示在沙箱内的日志面板，不走宿主控制台
   await expect(runner.locator('pre')).toContainText('page:added', {
     timeout: 30000,
-  })
-  expect(errors).toEqual([])
-})
-
-test('案例页提供查看代码入口并跳转同名编辑示例', async ({ page }) => {
-  const errors: string[] = []
-  page.on('pageerror', (error) => errors.push(error.message))
-  await page.goto('/playground/index.html?example=document')
-  const viewCode = page.locator('[data-test-part="view-code"]')
-  await expect(viewCode).toHaveText('查看代码')
-  await expect(viewCode).toHaveAttribute(
-    'href',
-    '?mode=editor&example=document',
-  )
-  // 新窗口打开即为同 id 的编辑模式示例
-  await page.goto('/playground/index.html?mode=editor&example=document')
-  await expect(
-    page.locator('[data-test-part="pg-editor__status"]'),
-  ).toContainText('运行完成', {
-    timeout: 60000,
   })
   expect(errors).toEqual([])
 })
@@ -724,8 +750,11 @@ for (const example of [
         'docs/examples/snippets/shelf-label.ts',
         'utf8',
       )
-      await page.getByRole('button', { name: '展开代码' }).click()
-      const code = page.locator('.ps-code-demo__shiki pre')
+      const code = page.locator('.ps-code-demo pre.shiki')
+      await expect(code).toBeVisible()
+      await expect(
+        page.getByRole('button', { exact: true, name: 'shelf-label.ts' }),
+      ).toHaveAttribute('aria-pressed', 'true')
       await page.getByRole('button', { exact: true, name: 'main.js' }).click()
       await expect(code).toContainText('./shelf-label')
       await page

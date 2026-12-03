@@ -1,27 +1,19 @@
 <script setup lang="ts">
-import {
-  CodeIcon,
-  CopyIcon,
-  PlayCircleIcon,
-  RefreshIcon,
-} from 'tdesign-icons-vue-next'
+import { CopyIcon, PlayCircleIcon, RefreshIcon } from 'tdesign-icons-vue-next'
 import { Button as TButton, Tooltip as TTooltip } from 'tdesign-vue-next'
 import { useData, withBase } from 'vitepress'
-import { computed, onScopeDispose, ref, watch } from 'vue'
+import { computed, onMounted, onScopeDispose, ref, watch } from 'vue'
 
 import { findEditorExample } from '../../../playground/editor/editor-examples'
 
 /**
- * CodeDemo：TDesign 风格的文档示例卡片。
- * - 上方：实时预览区（复用 Playground 预览模式）
- * - 右下角：重置预览、复制代码、在 Playground 中打开、展开/收起代码（默认折叠）
- * - 下方：折叠代码区（使用 Shiki 官方高亮 + 行号，可切换文件）
+ * 文档示例卡片同时展示源码和 Playground 预览，窄屏时改为上下排列。
  */
 const props = withDefaults(
   defineProps<{
     /** 可选描述 */
     description?: string
-    /** 预览区高度（像素） */
+    /** 分栏区高度（像素） */
     height?: number
     /** 示例 ID，对应 editor-examples.ts 中的 id */
     id: string
@@ -44,7 +36,6 @@ const fileNames = computed(() =>
   example.value ? Object.keys(example.value.files) : [],
 )
 const activeFile = ref('')
-const codeExpanded = ref(false)
 const copied = ref(false)
 const frameKey = ref(0)
 const highlightedHtml = ref('')
@@ -90,39 +81,38 @@ watch(
   { immediate: true },
 )
 
-watch(
-  [codeExpanded, currentCode, activeFile, isDark],
-  async ([expanded, code, file, dark], _, onCleanup) => {
-    let stale = false
-    onCleanup(() => {
-      stale = true
-    })
-    highlightedHtml.value = ''
-    if (!expanded || !code) {
-      return
-    }
-    try {
-      const { codeToHtml } = await import('shiki')
-      const html = await codeToHtml(code, {
-        lang: detectLang(file),
-        theme: dark ? 'github-dark' : 'github-light',
+onMounted(() => {
+  watch(
+    [currentCode, activeFile, isDark],
+    async ([code, file, dark], _, onCleanup) => {
+      let stale = false
+      onCleanup(() => {
+        stale = true
       })
-      if (!stale) {
-        highlightedHtml.value = html
+      highlightedHtml.value = ''
+      if (!code) {
+        return
       }
-    } catch {
-      // 高亮不可用时保留原始源码。
-    }
-  },
-)
+      try {
+        const { codeToHtml } = await import('shiki')
+        const html = await codeToHtml(code, {
+          lang: detectLang(file),
+          theme: dark ? 'github-dark' : 'github-light',
+        })
+        if (!stale) {
+          highlightedHtml.value = html
+        }
+      } catch {
+        // 高亮不可用时保留原始源码。
+      }
+    },
+    { immediate: true },
+  )
+})
 
 onScopeDispose(() => {
   clearTimeout(copyTimer)
 })
-
-function toggleCode() {
-  codeExpanded.value = !codeExpanded.value
-}
 
 function reloadPreview() {
   frameKey.value += 1
@@ -136,7 +126,6 @@ async function copyCode() {
   } catch {
     copied.value = false
     copyError.value = true
-    codeExpanded.value = true
   }
   clearTimeout(copyTimer)
   copyTimer = window.setTimeout(() => {
@@ -155,20 +144,25 @@ async function copyCode() {
       </p>
     </div>
 
-    <div class="ps-code-demo__preview">
-      <ClientOnly>
-        <iframe
-          :key="frameKey"
-          class="ps-code-demo__iframe"
-          :src="previewSrc"
-          :style="{ height: `${props.height}px` }"
-          :title="displayTitle"
-          loading="lazy"
-        ></iframe>
-      </ClientOnly>
-    </div>
-
     <div class="ps-code-demo__toolbar">
+      <div
+        v-if="fileNames.length > 1"
+        class="ps-code-demo__files"
+        role="group"
+        aria-label="示例文件"
+      >
+        <TButton
+          v-for="file in fileNames"
+          :key="file"
+          :aria-pressed="activeFile === file"
+          :theme="activeFile === file ? 'primary' : 'default'"
+          variant="text"
+          size="small"
+          @click="activeFile = file"
+        >
+          {{ file }}
+        </TButton>
+      </div>
       <div class="ps-code-demo__actions">
         <TTooltip content="重置预览">
           <TButton
@@ -211,59 +205,42 @@ async function copyCode() {
             Playground
           </TButton>
         </TTooltip>
-
-        <TTooltip
-          v-if="hasEditorCode"
-          :content="codeExpanded ? '收起代码' : '展开代码'"
-        >
-          <TButton
-            :variant="codeExpanded ? 'outline' : 'text'"
-            :theme="codeExpanded ? 'primary' : 'default'"
-            size="small"
-            :aria-label="codeExpanded ? '收起代码' : '展开代码'"
-            :aria-expanded="codeExpanded"
-            @click="toggleCode"
-          >
-            <template #icon><CodeIcon /></template>
-            {{ codeExpanded ? '收起代码' : '查看代码' }}
-          </TButton>
-        </TTooltip>
       </div>
     </div>
 
     <p v-if="copyError" role="status" class="ps-code-demo__desc">
-      无法访问剪贴板，请手动复制下方代码。
+      无法访问剪贴板，请在代码区手动复制。
     </p>
-    <div v-if="codeExpanded" class="ps-code-demo__code">
-      <div
-        v-if="fileNames.length > 1"
-        class="ps-code-demo__files"
-        role="group"
-        aria-label="示例文件"
-      >
-        <TButton
-          v-for="file in fileNames"
-          :key="file"
-          :aria-pressed="activeFile === file"
-          :theme="activeFile === file ? 'primary' : 'default'"
-          variant="text"
-          size="small"
-          @click="activeFile = file"
-        >
-          {{ file }}
-        </TButton>
+
+    <div
+      class="ps-code-demo__body"
+      :style="{ '--ps-demo-height': `${props.height}px` }"
+    >
+      <div class="ps-code-demo__code">
+        <!-- eslint-disable vue/no-v-html -- Shiki 对示例源码中的 HTML 字符进行转义。 -->
+        <div
+          v-if="highlightedHtml"
+          class="ps-code-demo__shiki"
+          v-html="highlightedHtml"
+        ></div>
+        <pre
+          v-else
+          class="ps-code-demo__fallback"
+        ><code>{{ currentCode }}</code></pre>
+        <!-- eslint-enable vue/no-v-html -->
       </div>
-      <!-- eslint-disable vue/no-v-html -- Shiki 对示例源码中的 HTML 字符进行转义。 -->
-      <div
-        v-if="highlightedHtml"
-        class="ps-code-demo__shiki"
-        v-html="highlightedHtml"
-      ></div>
-      <pre
-        v-else
-        class="ps-code-demo__shiki"
-      ><code>{{ currentCode }}</code></pre>
-      <!-- eslint-enable vue/no-v-html -->
+
+      <div class="ps-code-demo__preview">
+        <ClientOnly>
+          <iframe
+            :key="frameKey"
+            class="ps-code-demo__iframe"
+            :src="previewSrc"
+            :title="displayTitle"
+            loading="lazy"
+          ></iframe>
+        </ClientOnly>
+      </div>
     </div>
   </div>
 </template>
@@ -295,50 +272,59 @@ async function copyCode() {
   color: var(--vp-c-text-2);
 }
 
-.ps-code-demo__preview {
-  background: var(--vp-c-bg);
-}
-
-.ps-code-demo__iframe {
-  display: block;
-  width: 100%;
-  border: 0;
-  background: var(--vp-c-bg);
-}
-
 .ps-code-demo__toolbar {
   display: flex;
-  justify-content: flex-end;
+  flex-wrap: wrap;
   align-items: center;
-  padding: 6px 12px;
-  border-top: 1px solid var(--vp-c-divider);
+  justify-content: space-between;
+  gap: 4px;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--vp-c-divider);
   background: var(--vp-c-bg-soft);
+}
+
+.ps-code-demo__files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
 }
 
 .ps-code-demo__actions {
   display: flex;
   align-items: center;
   gap: 4px;
+  margin-left: auto;
+}
+
+.ps-code-demo__body {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  height: var(--ps-demo-height);
 }
 
 .ps-code-demo__code {
-  border-top: 1px solid var(--vp-c-divider);
-  /* 展开后固定最大高度，长代码在容器内滚动查看，不无限拉高页面 */
-  max-height: 480px;
-  overflow-y: auto;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  border-right: 1px solid var(--vp-c-divider);
+  background: var(--vp-c-bg);
 }
 
-.ps-code-demo__files {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  background: var(--vp-c-bg-soft);
-  border-bottom: 1px solid var(--vp-c-divider);
+.ps-code-demo__preview {
+  min-width: 0;
+  min-height: 0;
+  background: var(--vp-c-bg);
 }
 
+.ps-code-demo__iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: var(--vp-c-bg);
+}
+
+.ps-code-demo__fallback,
 .ps-code-demo__shiki :deep(pre.shiki) {
   margin: 0;
   padding: 14px 0;
@@ -348,6 +334,7 @@ async function copyCode() {
   line-height: 1.6;
 }
 
+.ps-code-demo__fallback > code,
 .ps-code-demo__shiki :deep(code) {
   display: block;
   padding: 0;
@@ -372,5 +359,23 @@ async function copyCode() {
   color: var(--vp-c-text-3);
   border-right: 1px solid var(--vp-c-divider);
   user-select: none;
+}
+
+/* 窄屏退化为上下堆叠：代码区限高滚动，预览区保持原高度 */
+@media (max-width: 960px) {
+  .ps-code-demo__body {
+    grid-template-columns: minmax(0, 1fr);
+    height: auto;
+  }
+
+  .ps-code-demo__code {
+    max-height: 320px;
+    border-right: 0;
+    border-bottom: 1px solid var(--vp-c-divider);
+  }
+
+  .ps-code-demo__preview {
+    height: var(--ps-demo-height);
+  }
 }
 </style>

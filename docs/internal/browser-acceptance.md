@@ -9,7 +9,7 @@
 ```bash
 pnpm install
 pnpm exec playwright install chromium
-pnpm build
+pnpm docs:build
 pnpm docs:test
 ```
 
@@ -32,7 +32,7 @@ pnpm docs:test
 
 ## 人工验收
 
-在[示例练习](../playground/index.html)的新窗口中完成以下操作，并记录操作系统、浏览器版本和库版本：
+在[快速开始](../getting-started/quick-start#在线演示)的「嵌入设计器与保存恢复演示」中完成以下操作，并记录操作系统、浏览器版本和库版本：
 
 1. 修改文本、保存、再次修改和恢复，核对画布和“未保存”标记。
 2. 预览真实数据，关闭后继续编辑；多次进入和离开宿主路由，确认没有残留预览或重复回调。
