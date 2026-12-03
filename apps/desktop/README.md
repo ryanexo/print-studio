@@ -129,7 +129,7 @@ pnpm desktop
 pnpm add @printstack/bridge
 ```
 
-先按[网页打印接入教程](https://print-studio-docs.github.io/reference/bridge)创建 `print-client.ts` 并注册配对中间件，然后提交第一单 HTML 打印：
+先按[桌面打印桥接教程](https://print-studio-docs.github.io/output/desktop-bridge)创建 `print-client.ts` 并注册配对中间件，然后提交第一单 HTML 打印：
 
 ```ts
 import { client } from './print-client'
@@ -144,7 +144,7 @@ console.log('打印任务状态', result.status, result.error)
 
 配对码 120 秒内有效，使用一次后失效；桌面拒绝授权或撤销授权后需要重新授权，启用配对码模式时还需输入有效的配对码。提交过程中撤销授权可能使本次提交结果未知，重新配对后不能仅凭旧幂等键判断可以安全重试，应先确认桌面任务记录或业务状态。打印模板由 Print Studio 设计器创建，设计器也可以通过 `createPrintPlugin` 直接注册桌面打印目标，见 [Bridge SDK 的 Print Studio 集成](../../packages/bridge/README.md)。
 
-详细 API（打印机与任务查询、幂等重试、错误码、自定义存储与传输）见 [Bridge SDK](../../packages/bridge/README.md) 与[桌面打印连接](https://print-studio-docs.github.io/reference/client)；自行实现客户端时参照 [Print Protocol v1](../../packages/protocol/docs/protocol.md)。
+详细 API（打印机与任务查询、幂等重试、错误码、自定义存储与传输）见 [Bridge SDK](../../packages/bridge/README.md) 与[桌面桥接 API](https://print-studio-docs.github.io/api/bridge)；自行实现客户端时参照 [Print Protocol v1](../../packages/protocol/docs/protocol.md)。
 
 ---
 

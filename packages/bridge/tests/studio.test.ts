@@ -77,10 +77,9 @@ it('routes the Studio command and headless printer without rendering a desktop t
       name: 'PrintClientError',
     })
     expect(submit).toHaveBeenCalledTimes(2)
-    const browser = studio.print(
-      {},
-      { signal: AbortSignal.abort(), target: 'browser' },
-    )
+    await studio.plugins.uninstall('print-client')
+    await studio.plugins.use(createPrintPlugin({ client }))
+    const browser = studio.print({}, { signal: AbortSignal.abort() })
     await expect(browser).rejects.toThrow()
     expect(submit).toHaveBeenCalledTimes(2)
     client.dispose()

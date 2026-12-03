@@ -51,6 +51,8 @@ async function transpileTs(
   const models = new Map<string, editor.ITextModel>()
   const generation = ++transpileGeneration
   try {
+    const { configureMonacoWorkers } = await import('./monaco-workers')
+    configureMonacoWorkers()
     const monaco = await import('monaco-editor')
     for (const [name, code] of Object.entries(files)) {
       if (!name.endsWith('.ts')) {
@@ -99,7 +101,7 @@ async function waitForEmit(
       new Promise<never>((_, reject) => {
         timeout = window.setTimeout(() => {
           reject(new Error(`TypeScript 转译超时：${name}`))
-        }, 15000)
+        }, 60000)
       }),
     ])
   } finally {

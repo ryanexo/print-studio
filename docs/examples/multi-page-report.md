@@ -1,43 +1,46 @@
 # 多页报表
 
-月度报表场景：80 行数据跨页表格 + **每页小计** + 页码，演示 `summary.scope: 'eachPage'` 与页面模板协作。
+月度财务与经营报表场景：A4 纵向 80 行明细跨页表格，配合页面模板页眉页码、斑马纹、固定每页 24 行与**每页小计（`summary.scope: 'eachPage'`）**。
 
-<PlaygroundEmbed example="multi-page-report" title="HTML 输出预览" :height="760" />
+## 在线演示
 
-## 完整代码
+<CodeDemo source-preview id="multi-page-report" title="多页销售报表（跨页重复表头 + 每页小计）" :height="720" />
 
-将以下代码分别粘贴到 Playground 中的 `multi-page-report.ts` 和 `main.js`，运行即可查看 HTML 输出。
-
-`multi-page-report.ts`：
-
-<<< ./snippets/multi-page-report.ts
-
-`main.js`：
-
-<<< ./snippets/multi-page-report-main.js
-
-## 示例数据
+## 示例输入数据
 
 ```ts
-{
+interface ReportRow {
+  date: string
+  channel: string
+  orders: number
+  amount: number
+}
+
+const monthlyReportInput: {
+  report: { title: string; period: string }
+  rows: ReportRow[]
+} = {
   report: { title: '月度销售报表', period: '2026-01' },
-  rows: [/* 80 行：date / channel / orders / amount */],
+  rows: Array.from({ length: 80 }, (_, index) => ({
+    date: `2026-01-${String((index % 28) + 1).padStart(2, '0')}`,
+    channel: index % 2 === 0 ? '线上商城' : '线下门店',
+    orders: 10 + (index % 15),
+    amount: 1200 + index * 35.5,
+  })),
 }
 ```
 
-## 关键 API 讲解
+## 关键实现讲解
 
-| API | 用途 |
+| API / 配置 | 用途 |
 | --- | --- |
-| `pagination.crossPage: true` | 80 行跨页续排；`fixedRows: true` 和 `rowsPerPage: 24` 将每页明细限制为最多 24 行 |
-| `pagination.repeatHeader: true` | 延续页重复表头 |
-| `summary.scope: 'eachPage'` | **每页**小计（对比 `lastPage` 全量合计） |
-| `stripe: true` | 斑马纹 |
-| `borders.mode: 'horizontal'` | 仅横向线 + 加粗表头底线 |
-| <span v-pre>`{{ $document.pageNumber }} / {{ $document.pageCount }}`</span> | 页脚页码（页面模板内） |
+| `pagination.crossPage: true` + `fixedRows: true` + `rowsPerPage: 24` | 80 行数据跨页续排，每页最多 24 行明细 |
+| `pagination.repeatHeader: true` | 延续页自动重复表头 |
+| `summary.scope: 'eachPage'` | 每一页底部自动计算当页小计（对比 `'lastPage'` 为末页全量合计） |
+| `stripe: true` + `borders.mode: 'horizontal'` | 斑马纹与仅横向分隔线 + 加粗表头底线，提升长报表可读性 |
+| <span v-pre>`{{ $document.pageNumber }} / {{ $document.pageCount }}`</span> | 置于页面模板页脚，跨页自动更新页码 |
 
-## 要点
+## 注意事项
 
-- 报表标题与页码放**页面模板**：跨页自动出现。
-- 每页小计与全量合计由 `summary.scope` 二选一：`'eachPage'` 每页小计、`'lastPage'` 全量合计。
-- 金额列 `format: { type: 'thousand', digits: 2 }` 千分位。
+- 报表标题与页码应放在**页面模板**中，才能在跨页产生的每一页自动出现。
+- 金额列配置 `format: { type: 'thousand', digits: 2 }` 后，求和汇总行会自动沿用千分位与小数位格式。

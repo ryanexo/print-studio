@@ -1,8 +1,11 @@
 import { mount } from '@vue/test-utils'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, expectTypeOf, it, vi } from 'vitest'
 import { defineComponent, effectScope, h, nextTick, provide } from 'vue'
 
-import type { PrintTargetRequest } from '../../runtime/print-target'
+import type {
+  PrintTargetId,
+  PrintTargetRequest,
+} from '../../runtime/print-target'
 
 // @vitest-environment jsdom
 import { registerBuiltinElements } from '../../elements'
@@ -201,6 +204,7 @@ describe('designer facade', () => {
   })
 
   it('dispatches the print command to the plugin with snapshots and restores browser output on uninstall', async () => {
+    expectTypeOf<PrintTargetId>().toBeNever()
     const studio = createStudio()
     const context = getDesignerContext(studio)
     const listener = vi.fn()
@@ -242,12 +246,15 @@ describe('designer facade', () => {
       const browserPrint = vi
         .spyOn(context.output, 'print')
         .mockResolvedValue([])
-      await expect(studio.print(input, { target: 'browser' })).resolves.toEqual(
-        { warnings: [] },
+      // @ts-expect-error Studio 未声明任何显式目标；同时验证运行时不会回退到默认目标。
+      const unregistered = studio.print(input, { target: 'browser' })
+      await expect(unregistered).rejects.toThrow(
+        'Print target is not registered: browser',
       )
+      expect(browserPrint).not.toHaveBeenCalled()
       await studio.plugins.uninstall('test-printer')
       await expect(studio.print(input)).resolves.toEqual({ warnings: [] })
-      expect(browserPrint).toHaveBeenCalledTimes(2)
+      expect(browserPrint).toHaveBeenCalledOnce()
       expect(print).toHaveBeenCalledOnce()
     } finally {
       off()

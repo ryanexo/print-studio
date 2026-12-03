@@ -6,7 +6,7 @@ const converters = [
     description:
       '将 hiprint JSON 模板转换为 Print Studio 文档，继续编辑与打印。',
     format: 'JSON → JSON',
-    href: '/guide/template-converters/hiprint',
+    href: '/studio/hiprint-converter',
     icon: 'H',
     name: 'hiprint',
     number: '01',
@@ -18,7 +18,7 @@ const converters = [
   <div class="ps-converter-directory">
     <header class="ps-converter-directory__header">
       <span class="ps-converter-directory__eyebrow">TEMPLATE CONVERTERS</span>
-      <h1>模板转换器</h1>
+      <h2>模板转换器</h2>
       <p>选择原有模板的格式，转换为 Print Studio 文档，延续已有的打印工作。</p>
     </header>
 
@@ -111,9 +111,11 @@ const converters = [
   font-weight: 700;
   letter-spacing: 0.12em;
 }
-.ps-converter-directory__header h1 {
+.ps-converter-directory__header h2 {
   margin: 14px 0 12px;
-  font-size: clamp(32px, 5vw, 46px);
+  padding: 0;
+  border: 0;
+  font-size: clamp(26px, 4vw, 36px);
   letter-spacing: -0.04em;
 }
 .ps-converter-directory__header p {
@@ -161,13 +163,13 @@ const converters = [
     border-color 0.2s ease,
     box-shadow 0.2s ease;
 }
-a.converter-directory__card:hover,
-a.converter-directory__card:focus-visible {
+a.ps-converter-directory__card:hover,
+a.ps-converter-directory__card:focus-visible {
   transform: translateY(-4px);
   border-color: var(--vp-c-brand-1);
   box-shadow: 0 14px 34px rgba(39, 93, 171, 0.14);
 }
-a.converter-directory__card:focus-visible {
+a.ps-converter-directory__card:focus-visible {
   outline: 2px solid var(--vp-c-brand-1);
   outline-offset: 3px;
 }

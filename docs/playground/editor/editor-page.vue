@@ -1,5 +1,12 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import {
+  computed,
+  defineAsyncComponent,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  watch,
+} from 'vue'
 
 import type { OutputActions, RunnerLog } from './runner-frame.vue'
 
@@ -7,22 +14,28 @@ import { useKeyboardShortcuts } from '../../../packages/print-studio/src/composa
 import sandboxHtml from '../public/runner.html?raw'
 import { downloadBlob } from '../snippets/output'
 import { editorExamples } from './editor-examples'
-import MonacoView from './monaco-view.vue'
 import { createEditorState } from './project'
 import RunnerFrame from './runner-frame.vue'
 
+const MonacoView = defineAsyncComponent(() => import('./monaco-view.vue'))
 const params = new URLSearchParams(window.location.search)
+const props = defineProps<{
+  exampleId: string
+  previewOnly: boolean
+}>()
 const store = createEditorState()
 const { state } = store
 
 const runnerRef = ref<InstanceType<typeof RunnerFrame>>()
 const logs = ref<RunnerLog[]>([])
 const errorCount = ref(0)
-const consoleOpen = ref(params.get('embed') !== '1')
-const layout = ref<'editor' | 'preview' | 'split'>('split')
+const consoleOpen = ref(!props.previewOnly && params.get('embed') !== '1')
+const layout = ref<'editor' | 'preview' | 'split'>(
+  props.previewOnly ? 'preview' : 'split',
+)
 const fileInput = ref<HTMLInputElement>()
 const initialLoaded = ref(false)
-const editorReady = ref(false)
+const editorReady = ref(props.previewOnly)
 const outputActions = ref<OutputActions>()
 const lastStatus = ref<'done' | 'error' | 'idle' | 'running'>('idle')
 const isChangingExample = ref(false)
@@ -219,9 +232,15 @@ watch(
 )
 
 onMounted(async () => {
-  const example = params.get('example') ?? 'quick-start'
-  await store.loadExample(example)
-  store.watchPersist()
+  try {
+    await store.loadExample(props.exampleId, props.previewOnly)
+  } catch (error) {
+    onRunError(error)
+    return
+  }
+  if (!props.previewOnly) {
+    store.watchPersist()
+  }
   initialLoaded.value = true
   store.setSandboxFile('index.html', sandboxHtml)
   if (editorReady.value) {
@@ -237,7 +256,7 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="ps-pg-editor">
-    <header class="ps-pg-editor__toolbar">
+    <header v-if="!previewOnly" class="ps-pg-editor__toolbar">
       <div class="ps-pg-editor__brand">
         <span class="ps-pg-editor__logo" aria-hidden="true">P</span>
         <span class="ps-pg-editor__name">Print Studio Playground</span>
@@ -342,7 +361,7 @@ onBeforeUnmount(() => {
     </header>
 
     <div class="ps-pg-editor__main" :class="`ps-pg-editor__main--${layout}`">
-      <aside class="ps-pg-editor__files">
+      <aside v-if="!previewOnly" class="ps-pg-editor__files">
         <div class="ps-pg-editor__files-head">
           <span>文件</span>
           <button
@@ -401,6 +420,7 @@ onBeforeUnmount(() => {
       </aside>
 
       <section
+        v-if="!previewOnly"
         v-show="layout !== 'preview'"
         data-test-part="pg-editor__code"
         class="ps-pg-editor__code"
@@ -418,7 +438,7 @@ onBeforeUnmount(() => {
 
       <section v-show="layout !== 'editor'" class="ps-pg-editor__preview">
         <div class="ps-pg-editor__preview-head">
-          <span>预览</span>
+          <span role="status">{{ previewOnly ? statusText : '预览' }}</span>
         </div>
         <div class="ps-pg-editor__preview-body">
           <RunnerFrame

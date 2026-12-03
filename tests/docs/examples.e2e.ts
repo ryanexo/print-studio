@@ -231,23 +231,30 @@ test('无效打印数据可修正后重新运行', async ({ page }) => {
 })
 
 test('文档容器可重置，导航离开后移除运行容器', async ({ page }) => {
-  await page.goto('/guide/getting-started')
-  await page.locator('iframe[title="快速上手演示"]').scrollIntoViewIfNeeded()
-  const demo = page.frameLocator('iframe[title="快速上手演示"]')
+  await page.goto('/getting-started/quick-start')
+  await page
+    .locator('iframe[title="嵌入设计器与保存恢复演示"]')
+    .scrollIntoViewIfNeeded()
+  const demo = page.frameLocator('iframe[title="嵌入设计器与保存恢复演示"]')
   await expect(
     demo.getByRole('button', { exact: true, name: '保存模板' }),
   ).toBeVisible({ timeout: 60000 })
   await demo.getByRole('button', { exact: true, name: '保存模板' }).click()
   await expect(demo.getByText('模板已保存', { exact: true })).toBeVisible()
   await page
-    .getByRole('button', { exact: true, name: '重置运行状态' })
+    .getByRole('button', { exact: true, name: '重置预览' })
     .first()
     .click()
   await expect(
     demo.getByText('可以编辑、保存或预览', { exact: false }),
   ).toBeVisible()
-  await page.getByRole('link', { exact: true, name: '教程' }).first().click()
-  await expect(page.locator('iframe[title="快速上手演示"]')).toHaveCount(0)
+  await page
+    .getByRole('link', { exact: true, name: '模板与设计' })
+    .first()
+    .click()
+  await expect(
+    page.locator('iframe[title="嵌入设计器与保存恢复演示"]'),
+  ).toHaveCount(0)
 })
 
 for (const runner of [
@@ -285,7 +292,7 @@ for (const runner of [
   })
 }
 
-// DemoFrame 文档页用这些 id 同时构造预览与编辑链接（与 editor-examples 同 id），
+// CodeDemo 使用同一 ID 构建预览与编辑链接，
 // 若注册表缺少对应条目会静默回落到首个案例，此处校验切换器回显正确。
 for (const alias of [
   { id: 'quick-start', label: '快速上手' },
@@ -309,7 +316,9 @@ for (const alias of [
 test('designer 预览在直接调用和文档嵌套时不滚动宿主页面', async ({ page }) => {
   for (const embedded of [false, true]) {
     await page.goto(
-      embedded ? '/tutorial/preview' : '/playground/index.html?example=preview',
+      embedded
+        ? '/output/preview-and-print'
+        : '/playground/index.html?example=preview',
     )
     if (!embedded) {
       await page.evaluate(() => {
@@ -319,7 +328,9 @@ test('designer 预览在直接调用和文档嵌套时不滚动宿主页面', as
       })
     }
     const example = embedded
-      ? page.frameLocator('iframe[title="第 8 课：打印预览两种模式"]')
+      ? page.frameLocator(
+          'iframe[title="轻量 iframe 预览与独立完整打印预览演示"]',
+        )
       : page
     const button = example.getByRole('button', {
       exact: true,
@@ -669,7 +680,6 @@ for (const example of [
     text: 'CK-2026-0118',
   },
   {
-    file: 'order.ts',
     id: 'sales-order',
     text: 'SO-2026-001',
   },
@@ -702,39 +712,41 @@ for (const example of [
   test(`业务案例可运行并显示 HTML 输出：${example.id}`, async ({ page }) => {
     test.setTimeout(90000)
     await page.goto(`/examples/${example.id}.html`)
-    const embed = page.locator('iframe[src*="mode=editor"]')
+    const embed = page.locator('iframe[src*="mode=preview"]')
     await embed.scrollIntoViewIfNeeded()
     const playground = embed.contentFrame()
-    await expect(
-      playground.locator('[data-test-part="pg-editor__status"]'),
-    ).toContainText('运行完成', {
+    await expect(playground.getByRole('status')).toContainText('运行完成', {
       timeout: 60000,
     })
-    await expect(
-      playground.getByRole('button', { exact: true, name: '分栏' }),
-    ).toHaveAttribute('data-active', 'true')
-    await expect(
-      playground.locator('[data-test-part="pg-editor__code"]'),
-    ).toBeVisible()
-    await expect(playground.locator('.monaco-editor')).toHaveAttribute(
-      'data-uri',
-      `file:///project/${example.file ?? `${example.id}.ts`}`,
-    )
+    await expect(playground.locator('.monaco-editor')).toHaveCount(0)
     if (example.id === 'shelf-label') {
       const source = await readFile(
         'docs/examples/snippets/shelf-label.ts',
         'utf8',
       )
-      const downloading = page.waitForEvent('download')
-      await playground
-        .getByRole('button', { exact: true, name: '导出' })
+      await page.getByRole('button', { name: '展开代码' }).click()
+      const code = page.locator('.ps-code-demo__shiki pre')
+      await page.getByRole('button', { exact: true, name: 'main.js' }).click()
+      await expect(code).toContainText('./shelf-label')
+      await page
+        .getByRole('button', { exact: true, name: 'shelf-label.ts' })
         .click()
-      const download = await downloading
-      expect(download.suggestedFilename()).toBe('shelf-label.ts')
-      const code = await readDownload(download)
-      expect(code.toString().replaceAll('\r\n', '\n')).toBe(
-        source.replaceAll('\r\n', '\n'),
+      await expect
+        .poll(async () => (await code.innerText()).trimEnd())
+        .toBe(source.replaceAll('\r\n', '\n').trimEnd())
+      const link = page.getByRole('link', { name: '在 Playground 中打开' })
+      await expect(link).toHaveAttribute(
+        'href',
+        /mode=editor&example=shelf-label$/,
       )
+      const opened = page.waitForEvent('popup')
+      await link.click()
+      const editor = await opened
+      await expect(editor.locator('.monaco-editor')).toHaveAttribute(
+        'data-uri',
+        'file:///project/shelf-label.ts',
+      )
+      await editor.close()
     }
     const runner = playground.frameLocator(
       'iframe[title="Playground 运行预览"]',

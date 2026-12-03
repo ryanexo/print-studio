@@ -1,0 +1,166 @@
+# 核心类型定义
+
+本页汇总 Print Studio 常用公开 TypeScript 类型。单位统一约定：位置、尺寸、边距与线宽为 **mm**，字号为 **pt**，旋转为 **度**，原点位于页面左上角。
+
+导入来源：`RepeatGroup`、`FollowBlock`、`LayoutTarget`、`SchemaFieldType`、`InspectorField`、`PageMargins`、`Guide`、`ElementGroup`、`PAGE_PRESETS` 与 `DesignerException` 从 `@printstack/print-studio/core` 导入；其余实例、输出与扩展类型从 `@printstack/print-studio` 导入。
+
+## PrintDocument
+
+```ts
+interface PrintDocument {
+  name: string
+  version: string // DOCUMENT_VERSION = '1.0'
+  pages: PageNode[]
+  dataSources?: DataSource[]
+  templates?: PageTemplate[] // 含内置空白模板
+  repeatGroups?: RepeatGroup[]
+  followBlocks?: FollowBlock[]
+  elementGroups?: ElementGroup[] // 图层分组，仅编辑态成员关系
+  parserVersion?: string // 省略时默认 INITIAL_PARSER_VERSION ('1.0.0')
+}
+```
+
+## PageNode
+
+```ts
+interface PageNode {
+  id: string
+  name: string
+  width: number // mm
+  height: number // mm；width > height 即横版
+  background: string // 默认 '#ffffff'
+  elements: ElementNode[] // 索引 0 在最底层
+  guides: Guide[] // 编辑参考线，不参与输出
+  margins?: PageMargins // { top, right, bottom, left }，单位 mm
+  position?: { x: number; y: number } // 页面在画布空间位置（mm，非负保留两位小数）
+  templateId?: string // 缺省使用内置空白模板；'template-none' 表示不使用模板
+}
+```
+
+## ElementNode
+
+```ts
+interface ElementNode {
+  id: string
+  type: string // 对应 ElementDefinition.type，如 'text' | 'table' | 'pen-path'
+  name: string // 图层面板名称
+  x: number // mm
+  y: number // mm
+  width: number // mm
+  height: number // mm
+  rotation: number // 度，绕中心顺时针；点驱动线条恒为 0
+  opacity: number // 0–1
+  visible: boolean
+  locked: boolean
+  props: Record<string, unknown> // 元素专属属性，见内置元素参考
+  bindings?: Record<string, string> // 结构化绑定，如 { rows: 'items' }
+  points?: Point[] // 点驱动元素（如线条）的页面坐标顶点
+}
+```
+
+## DataSource
+
+```ts
+type SchemaFieldType =
+  'array' | 'boolean' | 'date' | 'number' | 'object' | 'string'
+
+interface DataSource {
+  key: string // 绑定表达式首段 = input 顶层键
+  label: string
+  description?: string
+  type: SchemaFieldType // 根值类型；object / array 时通过 schema 描述结构
+  schema?: DataSourceField[]
+  sampleData?: unknown
+}
+
+interface DataSourceField {
+  name: string
+  type: SchemaFieldType
+  label?: string
+  children?: DataSourceField[]
+}
+```
+
+## PageTemplate
+
+```ts
+interface PageTemplate {
+  id: string
+  name: string
+  page: PageNode // 模板内容容器，约定 page.id === template.id
+  background?: string
+  baseTemplateId?: string // 母版继承链
+  builtin?: boolean // 内置空白模板不可删除
+  facingPages?: boolean // 双面排版开关
+  evenPage?: PageNode
+  oddPages?: boolean // 默认 true
+  evenPages?: boolean // 默认 true
+  owner?: { elementId: string; purpose: string } // purpose: 'overflow' 用于表尾溢出延续
+  requiredElements?: Array<{ elementId: string; type: string }>
+}
+```
+
+## RepeatGroup 与 FollowBlock
+
+```ts
+interface RepeatGroup {
+  id: string
+  name: string
+  pageId: string
+  elementIds: string[]
+  collection: string // 裸数组路径
+  direction: 'grid' | 'page' | 'vertical'
+  columns: number
+  gapX: number // mm
+  gapY: number // mm
+  positionMode?: 'fixed' | 'flow'
+}
+
+interface FollowBlock {
+  id: string
+  name: string
+  pageId: string
+  elementIds: string[]
+  target: LayoutTarget
+  gap: number // mm
+}
+
+type LayoutTarget =
+  | { id: string; kind: 'element' }
+  | { id: string; kind: 'followBlock' }
+  | { id: string; kind: 'repeatGroup' }
+```
+
+## 句柄、渲染字体与存储契约
+
+```ts
+type EntityReference = string | { readonly id: string }
+
+interface TemplatePageHandle {
+  readonly id: string
+  readonly data: PageNode | undefined
+  readonly elements: ElementsFacade
+  update(patch: TemplatePagePatch): void
+}
+
+interface PrintFont {
+  family: string // 必填，须与元素 fontFamily 精确匹配
+  url: string // 必填
+  style?: string // 默认 'normal'
+  weight?: string // 默认 'normal'
+}
+
+interface DocumentStorage {
+  get(): string | null
+  set(document: string): void
+}
+
+interface PreferenceStorage {
+  get(key: string): string | null
+  set(key: string, value: string): void
+}
+```
+
+## InspectorField 布局提示
+
+属性面板字段 `InspectorField` 可选声明 `presentation: 'group' | 'inset'`：`'group'` 以标题加全宽子字段展示复合控件；`'inset'` 增加独立边框以区分多层嵌套配置；缺省时沿用默认行布局。

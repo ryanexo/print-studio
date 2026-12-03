@@ -1,25 +1,24 @@
 # 销售订单
 
-完整单据场景：A4 纵向，公司抬头页面模板 + 45 行跨页明细 + 全量合计 + 跟随签字区 + 标签页循环平铺。是最综合的单据案例。
+完整企业单据场景：A4 纵向双页模板，集成了共用公司抬头与页码的页面模板、45 行自动跨页明细表、末页全量合计、动态跟随签字区，以及第二页 3 列商品标签网格平铺。
 
-<PlaygroundEmbed example="order-full" title="HTML 输出预览" :height="760" />
+## 在线演示
 
-## 完整代码
+<CodeDemo source-preview id="order-full" title="销售订单（跨页明细 + 末页合计 + 跟随签字 + 标签页）" :height="720" />
 
-将以下代码分别粘贴到 Playground 中的 `order.ts` 和 `main.js`，运行即可查看 HTML 输出。
-
-`order.ts`：
-
-<<< ./snippets/order.ts
-
-`main.js`：
-
-<<< ./snippets/sales-order-main.js
-
-## 示例数据
+## 示例输入数据
 
 ```ts
-export const orderInput = {
+interface OrderItem {
+  name: string
+  quantity: number
+  amount: number
+}
+
+const orderInput: {
+  order: { number: string; customer: string }
+  items: OrderItem[]
+} = {
   order: { number: 'SO-2026-001', customer: '示例客户' },
   items: Array.from({ length: 45 }, (_, index) => ({
     name: `商品 ${index + 1}`,
@@ -29,19 +28,18 @@ export const orderInput = {
 }
 ```
 
-## 关键 API 讲解
+## 关键实现讲解
 
-| API | 用途 |
+| API / 配置 | 用途 |
 | --- | --- |
-| `template.create / apply` | 公司抬头与页码跨页共用，渲染在内容层之下 |
-| `bindings: { rows: 'items' }` | 表格结构化绑定数组 |
-| `pagination.crossPage + repeatHeader` | 45 行自动分页且延续页带表头 |
-| `summary.scope: 'lastPage'` | 末页全量合计（`'eachPage'` 为每页小计） |
-| `followBlock.create` | 签字区始终跟随表格末尾，`gap: 5` mm |
-| `repeatGroup.create({ direction: 'grid' })` | 标签页 3 列平铺 |
+| `studio.template.create()` / `apply()` | 公司抬头与页码置于页面模板，跨页自动复用且位于内容层下方 |
+| `bindings: { rows: 'items' }` | 表格结构化绑定商品明细数组 |
+| `pagination.crossPage` + `repeatHeader` | 45 行明细自动跨页续排，延续页自动重复表头 |
+| `summary.scope: 'lastPage'` | 仅在明细最后一行输出全量合计 |
+| `studio.followBlock.create()` | 签字区始终紧跟表格最终底边，保持 `gap: 5` mm 间距 |
+| `studio.repeatGroup.create({ direction: 'grid' })` | 商品标签页 3 列网格自动平铺与分页 |
 
-## 要点
+## 注意事项
 
-- `renderOrder()` 演示「构建 → 取文档快照 → 重开实例装载 → 输出」的完整生命周期，对应业务上「设计态」与「运行态」分离。
-- `initialDocument` 装载已有文档时实例不重复构建模板。
-- 合计行对金额列求和（列索引 `'2'`），首列改为固定文本「合计」——`columns` 键为列索引字符串。
+- 本案例演示了「构建模板 → 读取文档快照 → 新实例通过 `initialDocument` 装载 → 执行输出」的完整过程，对应业务上设计态与运行态的分离。
+- `summary.columns` 的键为列索引字符串（例如 `'0'` 设为固定文案 `'合计'`，`'2'` 设为 `'sum'`）。

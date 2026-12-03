@@ -37,7 +37,7 @@
     "bridge:publish": "pnpm bridge:build && pnpm --dir packages/bridge publish",
     "bridge:publish:dry-run": "pnpm bridge:build && pnpm --dir packages/bridge publish --dry-run --no-git-checks",
     "packages:verify": "pnpm bridge:build && node scripts/verify-packages.mjs",
-    "release:check": "pnpm test packages/print-studio/src packages/protocol/tests packages/bridge/tests packages/vite-plugins/tests && pnpm --filter @printstack/print-studio typecheck && pnpm --filter @printstack/protocol typecheck && pnpm --filter @printstack/bridge typecheck && pnpm packages:verify"
+    "release:check": "pnpm bridge:build && pnpm test packages/print-studio/src packages/protocol/tests packages/bridge/tests packages/vite-plugins/tests && pnpm --filter @printstack/print-studio typecheck && pnpm --filter @printstack/protocol typecheck && pnpm --filter @printstack/bridge typecheck && pnpm packages:verify"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

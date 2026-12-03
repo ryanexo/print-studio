@@ -3,8 +3,7 @@ import type * as Monaco from 'monaco-editor'
 
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
-import EditorWorker from './editor-worker.js?worker'
-import TsWorker from './ts-worker.js?worker'
+import { configureMonacoWorkers } from './monaco-workers'
 
 const props = defineProps<{
   content: string
@@ -99,24 +98,11 @@ function syncModels() {
 }
 
 async function initializeEditor() {
+  configureMonacoWorkers()
   const loadedMonaco = await import('monaco-editor')
   if (isDisposed) {
     return
   }
-  const selfWindow = self as unknown as {
-    MonacoEnvironment?: { getWorker: (id: string, label: string) => Worker }
-  }
-  if (!selfWindow.MonacoEnvironment) {
-    selfWindow.MonacoEnvironment = {
-      getWorker(_id, label) {
-        if (label === 'typescript' || label === 'javascript') {
-          return new TsWorker()
-        }
-        return new EditorWorker()
-      },
-    }
-  }
-
   const { libDeclarations } = await import('./lib-declarations')
   if (isDisposed || !container.value) {
     return

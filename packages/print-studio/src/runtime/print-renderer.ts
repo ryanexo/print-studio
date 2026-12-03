@@ -13,7 +13,11 @@ import type {
 import type { ParserRegistry } from '../parser/types'
 import type { BrowserOutputOptions } from './browser-output'
 import type {
+  BrowserPrintResult,
+  DefaultPrintOptions,
+  PrintRouteOptions,
   PrintTarget,
+  PrintTargetId,
   PrintTargetOptions,
   PrintTargetResult,
 } from './print-target'
@@ -56,15 +60,24 @@ export interface PrinterOptions extends RegistryOptions, RuntimeConfigOptions {
  * }
  * ```
  */
-export function createPrinter(options: PrinterOptions = {}) {
-  const targets = [...(options.printTargets ?? [])]
+export function createPrinter<
+  Options extends PrinterOptions = PrinterOptions & {
+    printTargets?: undefined
+  },
+>(options?: Options) {
+  type DefaultResult = Options extends PrinterOptions & {
+    printTargets?: undefined
+  }
+    ? BrowserPrintResult
+    : unknown
+  const targets = [...(options?.printTargets ?? [])]
   validatePrintTargets(targets)
   const config = createRuntimeConfig(options)
-  const errors = options.errors ?? createErrorRuntime()
+  const errors = options?.errors ?? createErrorRuntime()
   const registries: { elements: ElementRegistry; parsers: ParserRegistry } =
     createRegistries({
       ...options,
-      builtinElements: options.elements ? [] : builtinElements,
+      builtinElements: options?.elements ? [] : builtinElements,
     })
   const { elements, parsers } = registries
   const runtime = createRenderRuntime({
@@ -141,22 +154,22 @@ export function createPrinter(options: PrinterOptions = {}) {
     )
   }
 
-  /** 调用指定目标，例如 `printer.print(template, data, { target: 'browser' })`。 */
-  function print<T extends string>(
+  /** 调用插件声明的打印目标。 */
+  function print<T extends PrintTargetId>(
     template: PrintDocument,
     data: Record<string, unknown>,
-    options: PrintTargetOptions<NoInfer<T>> & { target: T },
+    options: NoInfer<PrintTargetOptions<T>> & { target: T },
   ): Promise<PrintTargetResult<T>>
-  /** 调用实例默认打印目标，结果由该目标决定。 */
+  /** 调用实例默认打印目标；无默认目标时调起浏览器打印。 */
   function print(
     template: PrintDocument,
     data: Record<string, unknown>,
-    options?: BrowserOutputOptions & { target?: undefined },
-  ): Promise<unknown>
+    options?: DefaultPrintOptions,
+  ): Promise<DefaultResult>
   function print(
     template: PrintDocument,
     data: Record<string, unknown>,
-    outputOptions?: BrowserOutputOptions & { target?: string },
+    outputOptions?: PrintRouteOptions,
   ) {
     return execute('runtime.print', () =>
       routePrint(targets, template, data, outputOptions, (options) =>

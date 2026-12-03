@@ -2,7 +2,7 @@
 
 Print Studio 是一个开源打印模板设计与输出库。通过可视化设计器创建模板、绑定业务数据，即可预览、打印或导出 HTML 和 PDF。它既可以作为独立应用使用，也可以嵌入业务系统，适用于标签、面单、订单和报表等场景。
 
-[在线体验](https://print-studio-docs.github.io/playground/index.html) · [快速开始](https://print-studio-docs.github.io/guide/getting-started) · [完整文档](https://print-studio-docs.github.io/) · [官方QQ群1128218276](https://qm.qq.com/q/NZeGxPpT6C)
+[在线体验](https://print-studio-docs.github.io/playground/index.html) · [快速开始](https://print-studio-docs.github.io/getting-started/quick-start) · [完整文档](https://print-studio-docs.github.io/) · [官方QQ群1128218276](https://qm.qq.com/q/NZeGxPpT6C)
 
 ![Print Studio 可视化设计器](docs/public/images/designer-first-example.png)
 
@@ -114,11 +114,11 @@ export async function exportOrderPdf(template, orderNo) {
 }
 ```
 
-页面或组件卸载时调用 `printer.dispose()`，不要在提交打印任务后立即销毁实例。保存、加载模板及打印数据的完整接入方式见[快速开始](https://print-studio-docs.github.io/guide/getting-started)和[纯输出运行时](https://print-studio-docs.github.io/reference/renderer)。
+页面或组件卸载时调用 `printer.dispose()`，不要在提交打印任务后立即销毁实例。保存、加载模板及打印数据的完整接入方式见[快速开始](https://print-studio-docs.github.io/getting-started/quick-start)和[纯输出运行时](https://print-studio-docs.github.io/output/headless-printer)。
 
 发布包的 `dist/es` 和 `dist/cjs` 分别提供 ESM 和 CommonJS，模板渲染依赖浏览器环境；服务端输出需要无头浏览器等宿主。更多安装与兼容性说明见 [packages/print-studio/README.md](packages/print-studio/README.md)。
 
-从 hiprint 迁移已有模板时，可使用[模板转换器](https://print-studio-docs.github.io/guide/template-converter)或调用 `@printstack/print-studio` 的 `convertHiprintTemplate`。
+从 hiprint 迁移已有模板时，可使用[模板格式与迁移](https://print-studio-docs.github.io/studio/template-migration)中的在线转换器或调用 `@printstack/print-studio` 的 `convertHiprintTemplate`。
 
 ## 命令
 
@@ -152,6 +152,12 @@ export async function exportOrderPdf(template, orderNo) {
 | `pnpm bridge:pack` / `pnpm bridge:publish:dry-run` / `pnpm bridge:publish` | 在包根目录打包、预检或发布 `@printstack/bridge` |
 | `pnpm print-studio:pack` / `pnpm print-studio:publish` / `pnpm print-studio:publish:dry-run` | 将 Print Studio 发行产物打包为包根目录下的 `.tgz`，或正式发布／预检 |
 
+## 自动发布 npm 包
+
+推送到 `master` 时，GitHub Actions 检查 `@printstack/protocol`、`@printstack/print-studio` 和 `@printstack/bridge` 的当前版本；npm 中不存在的版本在发布验证通过后依次发布。已发布版本会跳过，发布失败后可在 Actions 中重新运行 **Publish npm packages**，也可手动触发该工作流。只有修改对应包的 `package.json` 版本才能发布新版本。稳定版使用 `latest`，预发布版使用 `next`；低于相应标签当前版本的未发布版本会报错，避免标签回退。`bridge` 使用 `workspace:*` 依赖，发布时会转换为当前工作区版本；上游版本变更需要时应同步升级并发布 `bridge`。
+
+自动发布使用 npm Trusted Publishing，不使用 GitHub npm token。须先在 npm 上创建包并为每个包配置 GitHub Actions Trusted Publisher：owner 为 `ryanexo`、repository 为 `print-studio`、workflow filename 为 `publish-npm.yml`，允许 `npm publish`。配置后需在两天内完成首次成功发布；首次发布尚不存在的包需使用有发布权限的 npm 账号单独完成。当前仓库为私有仓库，不生成 npm provenance。
+
 ## 项目结构
 
 | 路径                     | 说明                                           |
@@ -167,9 +173,8 @@ export async function exportOrderPdf(template, orderNo) {
 
 ## 文档
 
-- [循序渐进教程](https://print-studio-docs.github.io/tutorial/)：设计模板、绑定数据、预览和输出。
-- [API 参考](https://print-studio-docs.github.io/reference/studio)：设计器、输出、元素及数据绑定。
-- [插件与扩展](https://print-studio-docs.github.io/reference/plugins)：扩展元素、解析器、命令和面板。
-- [打印桥接](https://print-studio-docs.github.io/reference/bridge)：网页打印 SDK 的安装、接入、参数与扩展。
-- [打印协议](https://print-studio-docs.github.io/reference/protocol)：连接、RPC 与扩展契约。
-- [业务案例](https://print-studio-docs.github.io/examples/product-label)：标签、面单、单据与批量导出示例。
+- [开始使用](https://print-studio-docs.github.io/getting-started/)：产品概览、安装配置、快速开始与完整接入流程。
+- [模板与设计](https://print-studio-docs.github.io/studio/)：文档页面、九种元素、数据绑定、分页布局、Vue 集成与插件扩展。
+- [打印与输出](https://print-studio-docs.github.io/output/)：预览打印、HTML/PDF 批量导出、纯输出运行时、桌面桥接与通信协议。
+- [API 参考](https://print-studio-docs.github.io/api/)：设计器、打印器、内置元素、桥接与协议完整接口参考。
+- [业务案例](https://print-studio-docs.github.io/examples/)：标签、面单、单据、报表批量导出示例、最佳实践与常见问题。

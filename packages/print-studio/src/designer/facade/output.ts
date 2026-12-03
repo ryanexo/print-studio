@@ -1,12 +1,18 @@
-import type { HtmlResult, PdfResult, PreviewOptions } from '../../designer-types'
+import type {
+  HtmlResult,
+  PdfResult,
+  PreviewOptions,
+} from '../../designer-types'
 import type {
   HtmlParseOptions,
   PdfParseOptions,
   RenderExecutionOptions,
 } from '../../parser'
-import type { BrowserOutputOptions } from '../../runtime/browser-output'
 import type { createDocumentOutput } from '../../runtime/document-output'
 import type {
+  DefaultPrintOptions,
+  PrintRouteOptions,
+  PrintTargetId,
   PrintTargetOptions,
   PrintTargetResult,
 } from '../../runtime/print-target'
@@ -45,19 +51,16 @@ export function createOutputFacade(access: FacadeAccess) {
     )
   }
 
-  /** 经输出命令调用显式或默认的打印目标。 */
-  function print<T extends string>(
+  /** 经输出命令调用插件声明的打印目标。 */
+  function print<T extends PrintTargetId>(
     input: Record<string, unknown> | undefined,
-    options: PrintTargetOptions<NoInfer<T>> & { target: T },
+    options: NoInfer<PrintTargetOptions<T>> & { target: T },
   ): Promise<PrintTargetResult<T>>
   function print(
     input?: Record<string, unknown>,
-    options?: BrowserOutputOptions & { target?: undefined },
+    options?: DefaultPrintOptions,
   ): Promise<unknown>
-  function print(
-    input?: Record<string, unknown>,
-    options?: BrowserOutputOptions & { target?: string },
-  ) {
+  function print(input?: Record<string, unknown>, options?: PrintRouteOptions) {
     return access.command<Promise<unknown>>('output.print', input, options)
   }
 

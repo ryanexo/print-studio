@@ -8,7 +8,6 @@ release
 .zcode
 
 *.zip
-docs/api/
 docs/.vitepress/cache/
 docs/.vitepress/dist/
 docs/public/playground/

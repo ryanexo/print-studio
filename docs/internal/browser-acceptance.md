@@ -40,4 +40,4 @@ pnpm docs:test
 4. 导出 PDF，逐页检查中文、图片、分页表头与末条商品；对比 HTML 预览。
 5. 调用浏览器打印，确认纸张、缩放、边距、背景与实际设备出纸。取消打印后应可以继续编辑。
 
-自动测试当前以 Chromium 为基线，不能替代 Firefox、Safari、移动端、实际打印设备及真实路由宿主的验收。兼容范围见[快速上手](../guide/getting-started#环境要求与兼容范围)。
+自动测试当前以 Chromium 为基线，不能替代 Firefox、Safari、移动端、实际打印设备及真实路由宿主的验收。兼容范围见[安装与环境配置](../getting-started/installation#环境要求)。

@@ -6,7 +6,7 @@ export interface PlaygroundExample {
   component: Component
   /** true 时内容铺满视口且不出现页面级滚动（设计器类案例） */
   fill: boolean
-  /** URL 中 `?example=` 使用的标识，与指南页 ExampleFrame 的 example prop 一致 */
+  /** URL 中 `?example=` 使用的标识，与 CodeDemo 的 id 一致 */
   id: string
   /** 顶部切换器展示的中文名称 */
   label: string

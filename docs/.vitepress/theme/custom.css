@@ -81,22 +81,16 @@
 
 /* ---- 表格：TDesign 扁平表格 ---- */
 .vp-doc table {
-  display: table;
-  width: 100%;
+  display: block;
+  max-width: 100%;
   margin: 16px 0;
   border-collapse: collapse;
   font-size: 13.5px;
-  overflow: visible;
-}
-.vp-doc .vp-doc__container table,
-.vp-doc div[class*='vp-doc'] table {
-  display: table;
 }
 .vp-doc table th,
 .vp-doc table td {
   padding: 9px 12px;
   border: 1px solid var(--vp-c-divider);
-  text-align: left;
   vertical-align: top;
 }
 .vp-doc table thead th {
@@ -361,9 +355,53 @@
   max-width: 100% !important;
 }
 
+/* ---- 全站代码块统一样式：与 CodeDemo 保持一致（白底/深色底 + 细边框 + 行号） ---- */
+.vp-doc div[class*='language-'] {
+  background-color: var(--vp-c-bg);
+  border: 1px solid var(--vp-c-divider);
+  border-radius: 8px;
+}
+.vp-doc div[class*='language-'].line-numbers-mode .line-numbers-wrapper {
+  border-right: 1px solid var(--vp-c-divider);
+  color: var(--vp-c-text-3);
+}
+
+/* ---- TDesign 表格在 VitePress .vp-doc 中的样式隔离（避免双层粗边框） ---- */
+.vp-doc .ps-td-table-wrap .t-table {
+  border-radius: 6px;
+}
+.vp-doc .ps-td-table-wrap .t-table__content {
+  border: 1px solid var(--td-component-border);
+  border-radius: 6px;
+}
+.vp-doc .ps-td-table-wrap table {
+  display: table;
+  width: 100%;
+  margin: 0;
+  border-collapse: collapse;
+  overflow: visible;
+}
+.vp-doc .ps-td-table-wrap tr {
+  background-color: transparent;
+  border: none;
+}
+.vp-doc .ps-td-table-wrap th,
+.vp-doc .ps-td-table-wrap td {
+  border: none;
+  border-bottom: 1px solid var(--td-component-border);
+  border-right: 1px solid var(--td-component-border);
+}
+.vp-doc .ps-td-table-wrap th:last-child,
+.vp-doc .ps-td-table-wrap td:last-child {
+  border-right: none;
+}
+.vp-doc .ps-td-table-wrap tbody tr:last-child td {
+  border-bottom: none;
+}
+
 /* ---- 移动端适配：宽表格横向滚动 ---- */
 @media (max-width: 768px) {
-  .vp-doc table {
+  .vp-doc table:not(.t-table__content table) {
     display: block;
     overflow-x: auto;
     white-space: normal;

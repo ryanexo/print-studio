@@ -1,0 +1,126 @@
+# 桌面桥接接口
+
+<ApiDoc name="@printstack/bridge" kind="module">
+  提供网页端桌面打印客户端（<code>createPrintClient</code>）、共享打印与配对契约（<code>printClientContract</code> / <code>pairingContract</code>）、宿主注册入口（<code>registerPrintClient</code>）及 Print Studio 集成子入口（<code>@printstack/bridge/studio</code>）。
+</ApiDoc>
+
+## 创建客户端 createPrintClient()
+
+```ts
+import { createPrintClient, DEFAULT_URL } from '@printstack/bridge'
+import type { PrintClient, PrintClientOptions } from '@printstack/bridge'
+
+const client: PrintClient = createPrintClient({
+  account: '订单工作台',
+  url: DEFAULT_URL, // 'ws://127.0.0.1:17890/v1'
+})
+```
+
+<ApiParams
+  label="PrintClientOptions"
+  :rows="[
+    { name: 'account', type: 'string', default: &quot;'Web Print'&quot;, description: '桌面授权确认弹窗展示的账号名称（非空，最长 128 字符）' },
+    { name: 'url', type: 'string', default: &quot;'ws://127.0.0.1:17890/v1'&quot;, description: '本地桌面打印服务 WebSocket 地址' },
+    { name: 'storage', type: &quot;Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> | null&quot;, default: 'localStorage', description: '凭据持久化存储；传 null 时仅在实例内存保存' },
+    { name: 'open', type: 'TransportOpener', description: '自定义传输连接器；返回的传输对象须同步实现 bufferedBytes()' },
+    { name: 'maxSendBufferBytes', type: 'number', default: '10485760 (10 MiB)', description: '本地单连接发送缓冲上限，超限关闭连接' },
+    { name: 'timers', type: 'Timers', description: '自定义计时器实现（用于单测注入虚拟时钟）' },
+  ]"
+/>
+
+## PrintClient 实例成员
+
+<ApiParams
+  label="成员"
+  :rows="[
+    { name: 'state', type: 'PrintClientState', description: '当前连接状态（5 态之一）' },
+    { name: 'connect()', type: '() => Promise<void>', description: '按需建立连接并完成授权；并发调用共享同一授权等待批次' },
+    { name: 'test(options?)', type: '(options?: PrintClientTestOptions) => Promise<void>', description: '通过独立临时连接探测协议与 print v1 扩展兼容性，默认总超时 10000ms，不触发授权' },
+    { name: 'pair(code)', type: '(code: string) => Promise<void>', description: '校验六位数字配对码并向桌面提交配对请求' },
+    { name: 'on(event, listener)', type: '(event, listener) => () => void', description: &quot;订阅 'state.changed' 或 'authorization.required'（同步通知，不等待 Promise），返回注销函数&quot; },
+    { name: 'use(stage, middleware)', type: '(stage, middleware) => () => void', description: &quot;注册 'authorization.required' 异步中间件，挂起当前授权批次直到完成 pair()&quot; },
+    { name: 'disconnect()', type: '() => void', description: '主动断开连接并停止自动重连，后续可再次 connect()' },
+    { name: 'dispose()', type: '() => void', description: '断开连接并永久释放实例，释放后不可再用' },
+    { name: 'print(input)', type: '(input: PrintInput) => Promise<PrintJob>', description: '提交模板（document + input）、HTML 或 PDF 任务' },
+    { name: 'printHTML(html, options?)', type: '(html: string, options?: SubmitOptions) => Promise<PrintJob>', description: '提交 UTF-8 HTML 字符串打印任务' },
+    { name: 'printPDF(pdf, options?)', type: '(pdf: Blob | ArrayBuffer | Uint8Array, options?: SubmitOptions) => Promise<PrintJob>', description: '提交 PDF 二进制打印任务' },
+    { name: 'printers.list()', type: '() => Promise<Printer[]>', description: '获取桌面可用打印机列表（含 id、displayName、description、isDefault、options?）' },
+    { name: 'jobs.get(id)', type: '(id: string) => Promise<PrintJob>', description: '按当前授权主体查询单条任务快照' },
+    { name: 'jobs.list(options?)', type: '(options?: { status?: JobStatus; limit?: number }) => Promise<PrintJob[]>', description: '查询当前授权主体任务列表（limit 范围 1–1000）' },
+    { name: 'jobs.cancel(id)', type: '(id: string) => Promise<PrintJob>', description: '请求取消尚未提交至系统队列的任务' },
+    { name: 'jobs.wait(id, options?)', type: '(id: string, options?: { intervalMs?: number; timeoutMs?: number; signal?: AbortSignal }) => Promise<PrintJob>', description: '轮询至终态（默认 500ms 间隔、60000ms 超时）；超时或中止不会取消桌面任务' },
+  ]"
+/>
+
+## 提交参数 SubmitOptions 与 PrintSettings
+
+<ApiParams
+  label="SubmitOptions"
+  :rows="[
+    { name: 'copies', type: 'number', default: '1', description: '打印份数（正整数，桌面默认上限 100）' },
+    { name: 'printerId', type: 'string', description: '目标打印机 ID（取自 printers.list()）；省略时由桌面决定' },
+    { name: 'idempotencyKey', type: 'string', description: '幂等键（1–128 字符）；省略时自动生成' },
+    { name: 'options', type: 'PrintSettings', description: '纸张、方向、双面、灰度、页码范围与缩放配置，见下表' },
+  ]"
+/>
+
+| `PrintSettings` 字段 | 可选值 | 省略默认行为 |
+| --- | --- | --- |
+| `mode` | `'preview' \| 'silent'` | `'preview'`（桌面预览确认） |
+| `paperName` | `'A0'`–`'A6'`、`'Legal'`、`'Letter'`、`'Tabloid'` | 使用源文档纸张 |
+| `orientation` | `'portrait' \| 'landscape'` | 使用源文档方向 |
+| `duplex` | `'none' \| 'long-edge' \| 'short-edge'` | 单面 |
+| `grayscale` | `boolean` | 彩色 |
+| `pageRanges` | `{ from: number; to: number }[]` | 全部页（1 起含两端） |
+| `pageParity` | `'all' \| 'odd' \| 'even'` | 全部页 |
+| `scaling` | `{ mode: 'fit' \| 'actual' \| 'shrink' }` 或 `{ mode: 'custom'; percent: number }` | 实际大小（`percent` 范围 10–200 整数） |
+
+预检常量：`MAX_SUBMIT_BYTES`（可提交 JSON 上限）与 `MAX_DIRECT_BYTES`（直接 HTML/PDF 编码前字节上限），默认协议单条消息上限 5 MiB；提交本地请求超时 120 秒。
+
+## 任务模型 PrintJob 与状态
+
+| `JobStatus`    | 终态 | 含义                                           |
+| -------------- | ---- | ---------------------------------------------- |
+| `'queued'`     | 否   | 已进入桌面队列等待处理                         |
+| `'rendering'`  | 否   | 桌面端正在渲染模板                             |
+| `'previewing'` | 否   | 等待操作员在桌面确认预览                       |
+| `'submitting'` | 否   | 正在提交至操作系统打印队列                     |
+| `'submitted'`  | 是   | 系统打印队列已接收（不代表物理出纸）           |
+| `'canceled'`   | 是   | 提交前被取消，或系统报告取消                   |
+| `'failed'`     | 是   | 处理失败，读取 `job.error` 与 `job.warnings`   |
+| `'unknown'`    | 是   | 提交结果无法确认，核查设备队列后再决定是否重打 |
+
+`PrintJob` 字段：`id`、`status`、`printerName`、`source`、`sequence`、`createdAt`、`updatedAt`、`warnings: string[]`、`error?: string`（不包含原始打印内容）。
+
+## Print Studio 集成子入口 @printstack/bridge/studio
+
+| 导出 | 签名 | 用途 |
+| --- | --- | --- |
+| `createPrintPlugin` | `(options: PrintPluginOptions) => PluginDefinition` | 为 `Designer` 注册 `desktop` 打印目标（支持 `defaultTarget: 'desktop'`） |
+| `createPrintTarget` | `(options: PrintPluginOptions) => PrintTarget` | 为 `createPrinter({ printTargets })` 注册 `desktop` 打印目标 |
+
+导入 `@printstack/bridge/studio` 会自动通过模块声明合并为 `@printstack/print-studio/printer` 的 `PrintTargetTypes` 注入 `desktop: { options: DesktopPrintOptions; result: PrintJob }`。
+
+## 宿主注册 registerPrintClient()
+
+自建非桌面打印宿主时，使用 `registerPrintClient(server, handlers)` 在 `@printstack/protocol` 的 `Server` 上一次性注册 `pairing` v1（`pairing.pair`，`negotiated` 访问级）与 `print` v1（`print.printers.list`、`print.jobs.submit/get/list/cancel`，`authenticated` 访问级）契约。
+
+## 错误码参考
+
+客户端同步与异步失败均抛出 `PrintClientError`（运行时全集导出为 `PRINT_CLIENT_ERROR_CODES`），提交失败在生成幂等键后附带 `error.idempotencyKey`：
+
+| 错误码 | 说明与建议动作 |
+| --- | --- |
+| `CONNECT_FAILED` | 无法连接桌面 WebSocket 服务；检查客户端是否启动、端口与 TLS |
+| `PAIRING_CODE_REQUIRED` / `PAIRING_INVALID` | 需输入配对码，或码格式错误/过期/超限 |
+| `PAIRING_IN_PROGRESS` | 已有不同配对码的请求在途 |
+| `AUTHENTICATION_REQUIRED` / `AUTHENTICATION_FAILED` / `ALREADY_AUTHENTICATED` | 未认证、凭据被拒或重复认证 |
+| `PROTOCOL_MISMATCH` | 网页 SDK 与桌面端契约版本不匹配，需同步升级 |
+| `INVALID_PARAMS` / `MESSAGE_TOO_LARGE` | 参数非法或超过消息字节上限 |
+| `PRINTER_UNAVAILABLE` / `PRINTER_SELECTION_CANCELLED` | 目标打印机不可用或用户在桌面取消选择 |
+| `QUEUE_FULL` / `SERVER_BUSY` / `CLIENT_OVERLOADED` | 队列或并发容量满载，稍后按幂等规范重试 |
+| `IDEMPOTENCY_CONFLICT` | 同一 `idempotencyKey` 携带了不同的打印请求内容或参数 |
+| `JOB_NOT_FOUND` / `JOB_NOT_CANCELLABLE` | 任务不存在，或已超出可取消阶段 |
+| `REQUEST_TIMEOUT` / `CLOSED` / `NOT_CONNECTED` / `REQUEST_CANCELLED` | 超时、断线、未连接或调用被 AbortSignal 中止 |
+| `HANDSHAKE_REQUIRED` / `INVALID_REQUEST` / `METHOD_NOT_FOUND` | 协议帧或握手状态违规 |
+| `INTERNAL_ERROR` | 未预料异常或未知对端错误码；检查 `error.cause` 与桌面日志 |

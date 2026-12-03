@@ -2,7 +2,7 @@
 import { playgroundExamples } from '../example-registry'
 
 const props = defineProps<{
-  /** 嵌入文档站 iframe 时隐藏自带头部，由文档侧 ExampleFrame 提供操作 */
+  /** 嵌入文档站 iframe 时隐藏自带头部，由文档侧 CodeDemo 提供操作 */
   embedded?: boolean
   /** 当前案例 id，用于切换器回显 */
   example: string

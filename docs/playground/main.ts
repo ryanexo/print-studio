@@ -2,25 +2,35 @@ import { createApp, defineAsyncComponent, h } from 'vue'
 
 import './styles.css'
 import AppShell from './cases/app-shell.vue'
-import { resolvePlaygroundExample } from './example-registry'
+import {
+  findPlaygroundExample,
+  resolvePlaygroundExample,
+} from './example-registry'
 
 const params = new URLSearchParams(window.location.search)
-const embedded = params.has('embed')
+const mode = params.get('mode')
+const exampleId = params.get('example')
+const previewOnly = mode === 'preview'
+const sourcePreview = previewOnly && params.has('source')
+const entry = previewOnly
+  ? findPlaygroundExample(exampleId ?? '')
+  : resolvePlaygroundExample(exampleId)
+const EditorPage = defineAsyncComponent(
+  () => import('./editor/editor-page.vue'),
+)
 
-// 编辑模式：独立布局，不经过 AppShell 与案例切换器
-if (params.get('mode') === 'editor') {
-  const EditorPage = defineAsyncComponent(
-    () => import('./editor/editor-page.vue'),
-  )
-  createApp({ render: () => h(EditorPage) }).mount('#app')
-} else {
-  const entry = resolvePlaygroundExample(params.get('example'))
-  createApp({
-    render: () =>
-      h(
-        AppShell,
-        { example: entry.id, embedded },
-        { default: () => h(entry.component) },
-      ),
-  }).mount('#app')
-}
+createApp({
+  render() {
+    if (mode === 'editor' || sourcePreview || !entry) {
+      return h(EditorPage, {
+        exampleId: exampleId ?? 'quick-start',
+        previewOnly,
+      })
+    }
+    return h(
+      AppShell,
+      { embedded: previewOnly || params.has('embed'), example: entry.id },
+      { default: () => h(entry.component) },
+    )
+  },
+}).mount('#app')

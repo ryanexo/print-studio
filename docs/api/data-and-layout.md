@@ -1,0 +1,95 @@
+# 数据与布局
+
+本页涵盖 `Designer` 实例的数据源（`studio.dataSource`）、页面模板（`studio.template`）、循环区块（`studio.repeatGroup`）与跟随块（`studio.followBlock`）完整 API。
+
+## 数据源管理 studio.dataSource
+
+<ApiParams
+  label="成员"
+  :rows="[
+    { name: 'dataSource.list', type: 'DataSource[]', description: '全部数据源只读快照数组' },
+    { name: 'dataSource.get(keyOrObject)', type: '(ref: string | { key: string }) => DataSource | undefined', description: '按 key 查询数据源' },
+    { name: 'dataSource.upsert(source, originalKey?)', type: '(source: DataSource, originalKey?: string) => void', description: '新增、更新或重命名数据源；传入 originalKey 时执行重命名' },
+    { name: 'dataSource.remove(keyOrObject)', type: '(ref: string | { key: string }) => void', description: '按 key 删除数据源' },
+  ]"
+/>
+
+### 两种绑定形态与格式化器
+
+- **字符串表达式**：内嵌 <span v-pre>`{{ 路径 | 格式化:参数 }}`</span>，支持嵌套对象（`order.customer.name`）和数组索引（`items[0].name`）。
+- **结构化绑定**：表格 `bindings: { rows: 'items' }` 与循环区块 `collection: 'items'` 均填写不带花括号的裸路径；循环成员内可直接使用行字段、`$index`（0 起）与 `$rowNumber`（1 起）。
+- **内置格式化器**（注册于 `bindingFormatterRegistry`）：`number:<digits>`、`thousand:<digits>`、`currency:<symbol>:<digits>`、`date:<pattern>`、`upper`、`lower`。
+- **内置文档变量**：`$document.pageNumber`、`$document.pageCount`、`$document.documentName`、`$document.pageName`、`$document.now`。
+
+## 页面模板 studio.template
+
+页面模板（`PageTemplate`）是文档内部的多页母版，支持继承（`baseTemplateId`）、双面奇偶页（`facingPages` + `evenPage`）与表尾溢出延续（`owner: { purpose: 'overflow' }`）。独立读取文档时可从 `@printstack/print-studio/core` 导入 `resolveDocumentTemplate(document, page, pageNumber?)` 获取页面实际生效的模板。
+
+<ApiParams
+  label="成员"
+  :rows="[
+    { name: 'template.list', type: 'TemplateHandle[]', description: '全部页面模板句柄数组' },
+    { name: 'template.get(ref)', type: '(ref: EntityReference) => TemplateHandle | undefined', description: '查询页面模板句柄' },
+    { name: 'template.create(options?)', type: '(options?: { id?: string; name?: string }) => TemplateHandle', description: '创建新的页面模板' },
+    { name: 'template.import(source)', type: '(source: PageTemplate) => TemplateHandle', description: '导入已有页面模板对象' },
+    { name: 'template.update(ref, patch)', type: '(ref: EntityReference, patch: TemplatePatch) => void', description: '更新 name / background / baseTemplateId / facingPages / oddPages / evenPages' },
+    { name: 'template.apply(ref, pages)', type: '(ref: EntityReference, pages: EntityReference[]) => void', description: '批量将页面模板应用到目标页面' },
+    { name: 'template.detach(pageRef)', type: '(pageRef: EntityReference) => void', description: '解除页面与模板关联并保留当前生效的元素与背景' },
+    { name: 'template.remove(ref)', type: '(ref: EntityReference) => void', description: '删除页面模板；内置空白模板不可删除' },
+    { name: 'templateHandle.page', type: 'TemplatePageHandle', description: '主模板内容页句柄（含 id / data / elements / update，无 remove）' },
+    { name: 'templateHandle.evenPage', type: 'TemplatePageHandle | undefined', description: '偶数页模板内容句柄；仅在 facingPages 为 true 时使用' },
+  ]"
+/>
+
+## 循环区块 studio.repeatGroup
+
+<ApiParams
+  label="成员"
+  :rows="[
+    { name: 'repeatGroup.create(options)', type: '(options: RepeatGroupOptions) => EntityHandle<RepeatGroup, RepeatGroupPatch> | undefined', description: '创建循环区块，返回区块句柄' },
+    { name: 'repeatGroup.list / get(ref)', type: 'EntityHandle<RepeatGroup, RepeatGroupPatch>[] / (ref: EntityReference) => ...', description: '查询全部或单个循环区块句柄' },
+    { name: 'repeatGroup.update(ref, patch)', type: '(ref: EntityReference, patch: RepeatGroupPatch) => void', description: '更新除 id / pageId 外的配置字段' },
+    { name: 'repeatGroup.remove(ref, deleteElements?)', type: '(ref: EntityReference, deleteElements?: boolean) => void', description: '删除循环区块；默认保留成员元素，传 true 时连同成员删除' },
+  ]"
+/>
+
+```ts
+interface RepeatGroupOptions {
+  pageId: string // 必填
+  elementIds: string[] // 必填，同页成员元素 ID 列表
+  id?: string
+  name?: string
+  collection?: string // 裸数组路径，如 'items'，默认 ''
+  direction?: 'grid' | 'page' | 'vertical' // 默认 'vertical'
+  columns?: number // direction 为 'grid' 时的列数，默认 2
+  gapX?: number // mm，默认 2
+  gapY?: number // mm，默认 2
+  positionMode?: 'fixed' | 'flow' // 'flow' 时后续内容上移跟随
+}
+```
+
+## 跟随块 studio.followBlock
+
+<ApiParams
+  label="成员"
+  :rows="[
+    { name: 'followBlock.create(options)', type: '(options: FollowBlockOptions) => EntityHandle<FollowBlock, FollowBlockPatch> | undefined', description: '创建跟随块；必填 pageId / elementIds / target，可选 id / name / gap' },
+    { name: 'followBlock.list / get(ref)', type: 'EntityHandle<FollowBlock, FollowBlockPatch>[] / (ref: EntityReference) => ...', description: '查询全部或单个跟随块句柄' },
+    { name: 'followBlock.update(ref, patch)', type: '(ref: EntityReference, patch: FollowBlockPatch) => void', description: '更新 name / gap / target' },
+    { name: 'followBlock.remove(ref)', type: '(ref: EntityReference) => void', description: '删除跟随关系，保留成员元素' },
+  ]"
+/>
+
+```ts
+interface FollowBlockOptions {
+  pageId: string
+  elementIds: string[]
+  target:
+    | { kind: 'element'; id: string }
+    | { kind: 'repeatGroup'; id: string }
+    | { kind: 'followBlock'; id: string }
+  id?: string
+  name?: string
+  gap?: number // mm，非负，默认 0
+}
+```

@@ -1,6 +1,6 @@
 # 文档站维护
 
-本页面向仓库维护者。业务接入从[快速开始](../guide/getting-started)开始。
+本页面向仓库维护者（构建时经 `srcExclude` 从公开站点排除）。业务接入从[快速开始](../getting-started/quick-start)开始。
 
 ## 启动与构建
 
@@ -31,9 +31,9 @@ pnpm docs:build
 
 `docs:designer` 同样基于 `packages/print-studio/dist` 公共入口，将全屏设计器生成到 `docs/dist/designer/`；`docs:dev` 使用 `docs/public/designer/`，可执行 `pnpm --filter @printstack/docs designer:dev` 刷新开发产物。导航栏「设计器」入口指向 `/designer/index.html`；它挂载 `attachDesigner`，优先恢复 localStorage 中的文档，无保存文档时打开内置欢迎模板。
 
-文档通过 `DemoFrame` / `PlaygroundEmbed` 组件引用容器，使用 `withBase` 适配站点子路径并附带 `embed=1` 隐藏容器自带头部；容器自己的资源使用相对路径。仅切换页面不把设计器样式引入文档主题，重置通过重建 iframe 释放旧运行环境。新增运行示例先登记到 `playground/example-registry.ts`（切换器与入口共用该清单），案例页位于 `playground/cases/`，复用 `playground/snippets/` 中的共享源码；案例 id 必须同步登记到 `playground/editor/editor-examples.ts` 的编辑模式示例（可运行代码与文档页「在 Playground 中编辑」、案例页「查看代码」均按同 id 解析）；`examples/snippets/` 中被 `<<<` 引用的教学源码保持自包含样式，通过 `playground/cases/` 下的案例页包装接入演练场。
+文档统一通过 `<CodeDemo id="..." title="..." :height="..." />` 组件嵌入交互案例，使用 `withBase` 适配站点子路径，并通过 `mode=preview` 显示预览；容器自己的资源使用相对路径。仅切换页面不把设计器样式引入文档主题，重置通过重建 iframe 释放旧运行环境。在 `playground/editor/editor-examples.ts` 登记示例源码，供卡片折叠代码、预览和 `mode=editor` 使用。需要专用交互界面时，在 `playground/example-registry.ts` 以同一 ID 注册 `playground/cases/` 中的组件，预览和案例切换器将使用该组件。卡片设置 `source-preview` 时，预览运行登记的示例源码。两种实现共用的业务逻辑放在 `playground/snippets/`。
 
-通过 `PlaygroundEmbed` 嵌入的业务打印示例在 `playground/editor/business-case-examples.ts` 注册，通过 `?raw` 载入 `examples/snippets/` 中的模板代码和 `main.js` 入口；`initialFile` 指定首次打开时显示的文件。入口代码渲染 HTML，并可通过 `window.__pgOutput` 提供 `print()` 和 `pdf()` 操作（`pdf()` 返回 PDF Blob），预览区只显示已提供的操作。Playground 默认使用「分栏」；文档内嵌时默认收起控制台，为预览留出空间。
+业务案例页通过 `playground/editor/business-case-examples.ts` 注册，以 `?raw` 载入 `examples/snippets/` 中的模板代码和 `main.js` 入口；`initialFile` 指定首次展开时显示的文件。入口代码渲染 HTML，并可通过 `window.__pgOutput` 提供 `print()` 和 `pdf()` 操作（`pdf()` 返回 PDF Blob），预览区只显示已提供的操作。Playground 默认使用「分栏」；文档内嵌时默认收起控制台，为预览留出空间。
 
 执行 `pnpm docs:test` 验证已构建文档站，首次安装浏览器执行 `pnpm exec playwright install chromium`。测试覆盖及人工边界见[浏览器验收](./browser-acceptance)。
 
@@ -41,6 +41,6 @@ pnpm docs:build
 
 ## 内容与验证边界
 
-主要入门教程使用 `<<<` 引用示例源码，避免文案代码和实际文件分离。Markdown 内联片段不会由当前示例类型检查自动覆盖；类型通过与静态站构建通过，也不代表浏览器预览和打印已经验收。
+Markdown 内联片段不会由当前示例类型检查自动覆盖；`examples/snippets/*.ts` 与 `playground/` 源码受 `pnpm typecheck` 约束。类型通过与静态站构建通过，也不代表浏览器预览和打印已经验收。
 
 当前站点发布手写指南与 API 参考，不生成完整源码 API 网站。多个指南页共用同一 runner 时，运行案例先在 `playground/runner.ts` 声明类型，再通过 `playground/cases/case-runner.vue` 组织运行按钮与输出面板。
