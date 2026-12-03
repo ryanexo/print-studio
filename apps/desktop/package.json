@@ -2,7 +2,7 @@
   "name": "@printstack/desktop",
   "private": true,
   "type": "module",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "Print Studio desktop design and printing client",
   "author": "Print Studio contributors",
   "main": "dist/main.cjs",
@@ -43,6 +43,7 @@
       "category": "public.app-category.productivity"
     },
     "nsis": {
+      "artifactName": "Print Studio Desktop v${version}.${ext}",
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
       "include": "assets/installer.nsh",

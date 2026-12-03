@@ -1,0 +1,110 @@
+name: Publish desktop release
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - apps/desktop/package.json
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publish-desktop
+  queue: max
+
+jobs:
+  release:
+    if: github.ref == 'refs/heads/master'
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: pnpm
+      - name: Check desktop version
+        id: version
+        shell: bash
+        env:
+          BEFORE: ${{ github.event.before }}
+          EVENT_NAME: ${{ github.event_name }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version=$(node -p "require('./apps/desktop/package.json').version")
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "Unsupported desktop version: $version" >&2
+            exit 1
+          fi
+          if [[ "$EVENT_NAME" == push ]]; then
+            previous=$(git show "$BEFORE:apps/desktop/package.json" | node -p "JSON.parse(require('fs').readFileSync(0, 'utf8')).version")
+            if [[ "$version" == "$previous" ]]; then
+              echo 'changed=false' >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          fi
+          tag="desktop-v$version"
+          status=$(curl --silent --show-error --output "$RUNNER_TEMP/desktop-release.json" --write-out '%{http_code}' \
+            -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/vnd.github+json' \
+            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/releases/tags/$tag")
+          if [[ "$status" == 200 ]]; then
+            echo "Release $tag already exists; refusing to overwrite it." >&2
+            exit 1
+          fi
+          if [[ "$status" != 404 ]]; then
+            echo "Could not check release $tag (HTTP $status)." >&2
+            cat "$RUNNER_TEMP/desktop-release.json" >&2
+            exit 1
+          fi
+          status=$(curl --silent --show-error --output "$RUNNER_TEMP/desktop-tag.json" --write-out '%{http_code}' \
+            -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/vnd.github+json' \
+            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/git/ref/tags/$tag")
+          if [[ "$status" == 200 ]]; then
+            tag_commit=$(node -p "const ref = require(process.argv[1]); ref.object.type === 'commit' ? ref.object.sha : ''" "$RUNNER_TEMP/desktop-tag.json")
+            if [[ "$tag_commit" != "$GITHUB_SHA" ]]; then
+              echo "Tag $tag already exists and does not point directly to this commit." >&2
+              exit 1
+            fi
+          elif [[ "$status" != 404 ]]; then
+            echo "Could not check tag $tag (HTTP $status)." >&2
+            cat "$RUNNER_TEMP/desktop-tag.json" >&2
+            exit 1
+          fi
+          echo 'changed=true' >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+      - name: Install dependencies
+        if: steps.version.outputs.changed == 'true'
+        run: pnpm install --frozen-lockfile
+      - name: Test desktop
+        if: steps.version.outputs.changed == 'true'
+        run: pnpm test apps/desktop/src/tests
+      - name: Build desktop installer
+        if: steps.version.outputs.changed == 'true'
+        run: |
+          pnpm bridge:build
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          pnpm --filter @printstack/desktop build:app
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          pnpm --filter @printstack/desktop exec electron-builder --win nsis --x64 --publish never
+      - name: Publish release
+        if: steps.version.outputs.changed == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          set -euo pipefail
+          args=()
+          if [[ "$VERSION" == *-* ]]; then
+            args+=(--prerelease)
+          fi
+          gh release create "$TAG" "apps/desktop/release/Print Studio Desktop v$VERSION.exe" \
+            --target "$GITHUB_SHA" --title "Print Studio Desktop v$VERSION" --generate-notes "${args[@]}"

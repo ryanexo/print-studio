@@ -48,7 +48,9 @@ HTML 和 PDF 预览都在内容下方提供翻页操作；模板和 HTML 还可�
 pnpm desktop:build   # 构建依赖并生成当前平台发行包
 ```
 
-Windows 安装器输出为 `apps/desktop/release/Print Studio Setup <版本>.exe`，默认为所有用户安装到 `C:\Program Files\PrintStudio`，安装向导支持更换目录；所选目录的最后一级不是 `PrintStudio` 时，安装器会在其中创建 `PrintStudio` 子目录。`pnpm --filter @printstack/desktop dist:portable` 可生成 Windows 单文件便携版。客户端数据保存在系统用户数据目录，详见[数据与备份](#数据与备份)。
+Windows 安装器输出为 `apps/desktop/release/Print Studio Desktop v<版本>.exe`，默认为所有用户安装到 `C:\Program Files\PrintStudio`，安装向导支持更换目录；所选目录的最后一级不是 `PrintStudio` 时，安装器会在其中创建 `PrintStudio` 子目录。`pnpm --filter @printstack/desktop dist:portable` 可生成 Windows 单文件便携版。客户端数据保存在系统用户数据目录，详见[数据与备份](#数据与备份)。
+
+桌面客户端的 `package.json` 版本号更新并推送到 `master` 后，GitHub Actions 构建 Windows x64 安装器并发布到仓库 Releases，标签为 `desktop-v<版本>`。也可在 Actions 中手动运行 **Publish desktop release** 补发当前版本；已有 Release 不会被覆盖。
 
 ## 快速开始
 
