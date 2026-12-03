@@ -15,7 +15,10 @@ import { DesignerException } from '../../core/errors'
 import { resolvePageBackground } from '../../core/render/color'
 import { reportElementFailure } from '../../core/render/element-warning'
 import { styleToString } from '../../core/render/html'
-import { waitIfRenderPaused, yieldRenderTask } from '../../core/render/render-task'
+import {
+  waitIfRenderPaused,
+  yieldRenderTask,
+} from '../../core/render/render-task'
 import { trans } from '../../locales/runtime'
 
 /** HTML 解析选项。 */

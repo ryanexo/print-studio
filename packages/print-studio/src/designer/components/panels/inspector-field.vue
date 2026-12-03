@@ -14,7 +14,6 @@ import {
   expressionBinding,
   readInspectorValue,
   usesVariableText,
-  writePropsPatch,
 } from '../../../core/inspector'
 import { trans } from '../../../locales/runtime'
 import { useRestoredUiState } from '../../composables/use-restored-ui-state'
@@ -24,6 +23,7 @@ import DesignerFieldGroup from '../forms/designer-field-group.vue'
 import DesignerField from '../forms/designer-field.vue'
 import DesignerForm from '../forms/designer-form.vue'
 import { createInspectorSchema } from '../forms/inspector-schema'
+import { useInspectorValidation } from '../forms/use-inspector-validation'
 import HintText from '../ui/hint-text.vue'
 import Icon from '../ui/icon.vue'
 
@@ -50,6 +50,10 @@ const changeNotice = ref('')
 const noticeRevision = ref(0)
 const targetNodes = computed(() => props.nodes ?? [props.node])
 const isBatch = computed(() => targetNodes.value.length > 1)
+const validation = useInspectorValidation(
+  () => props.field,
+  () => targetNodes.value,
+)
 const mixed = computed(() => {
   const value = readInspectorValue(props.node, props.field)
   return targetNodes.value.some((node) => {
@@ -130,23 +134,20 @@ const boundValue = computed<unknown>({
   set(value) {
     if (
       isBatch.value &&
-      (value === undefined ||
-        value === null ||
-        (props.field.type === 'number' && value === ''))
+      props.field.type !== 'number' &&
+      (value === undefined || value === null)
     ) {
       return
     }
-    for (const node of targetNodes.value) {
+    const edits = validation.prepare(value)
+    if (!edits) {
+      return
+    }
+    for (const { node, patch } of edits) {
       if (props.field.value) {
-        store.element.update(node.id, props.field.value.set(node, value), {
-          transient: true,
-        })
-      } else {
-        store.element.updateProps(
-          node.id,
-          writePropsPatch(node.props, props.field.key, value),
-          { transient: true },
-        )
+        store.element.update(node.id, patch, { transient: true })
+      } else if (patch.props) {
+        store.element.updateProps(node.id, patch.props, { transient: true })
       }
     }
   },
@@ -167,13 +168,10 @@ const fieldValues = computed<SFormValues>({
 
 const schema = computed(() => {
   return createInspectorSchema(props.field, commit, props.node, ctx.elements, {
+    error: validation.error.value,
     mixed: mixed.value,
     nodes: targetNodes.value,
-  }).map((item) => {
-    return {
-      ...item,
-      status: feedback.value?.error ? ('error' as const) : item.status,
-    }
+    status: feedback.value?.error ? 'error' : undefined,
   })
 })
 
@@ -237,6 +235,7 @@ function applyBinding(
 }
 
 function commit(): void {
+  validation.finish()
   emit('commit')
 }
 
@@ -313,6 +312,7 @@ watch(
       @select="captureTextSelection"
     >
       <designer-form
+        :key="validation.revision.value"
         v-model="fieldValues"
         :schema="schema"
         :form-props="inspectorFormProps"
@@ -356,13 +356,13 @@ watch(
     :class="bem('inspector-field__hints')"
   >
     <hint-text
-      v-if="changeNotice && !feedback?.error"
+      v-if="changeNotice && !feedback?.error && !validation.error.value"
       role="status"
       variant="accent"
       :text="changeNotice"
     />
     <hint-text
-      v-if="feedback?.error"
+      v-if="feedback?.error && !validation.error.value"
       role="alert"
       variant="danger"
       :text="feedback.error"

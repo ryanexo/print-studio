@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { SilentException } from '../../components/error-fallback/exceptions/SilentException'
 // @vitest-environment jsdom
 import { registerBuiltinElements } from '../../elements'
-import { HtmlParser } from '../../parser/html/html-parser'
+import { HtmlParser } from '../../parser/v1.0.0/html-parser'
 import { createEditorContext } from '../context/editor-context'
 import { useDocumentActions } from '../services/document-actions'
 import { downloadBlob, downloadText } from '../services/file-service'

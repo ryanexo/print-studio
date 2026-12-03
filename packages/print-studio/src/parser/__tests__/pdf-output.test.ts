@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { createElement, createPage } from '../../core/document-model'
 import { registerBuiltinElements } from '../../elements'
-import { PdfParser } from '../pdf/pdf-parser'
+import { PdfParser } from '../v1.0.0/pdf-parser'
 
 registerBuiltinElements()
 

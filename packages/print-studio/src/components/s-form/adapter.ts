@@ -173,15 +173,11 @@ function resolveCheckMessage(
 }
 
 /**
- * form-item 的 help 内容：手动 help 覆盖校验消息（antd 语义）；
- * 否则在 showMessage 开启时渲染错误 + 警告消息，多条堆叠展示
+ * 手动帮助文案覆盖状态层校验消息；错误与警告通过状态提示区域展示。
  */
-function resolveFormItemHelp(
+function resolveValidationTips(
   input: SFormItemBindingInput,
 ): (() => VNodeChild) | string | undefined {
-  if (input.help) {
-    return input.help
-  }
   if (input.showMessage === false) {
     return undefined
   }
@@ -250,11 +246,14 @@ export const tdesignSFormAdapter: SFormAdapter = {
     if (input.status) {
       bindings.status = input.status
     }
-    // itemProps.help 是完整 TNode 配置的逃生口，优先于 schema help 与校验消息
-    if (props.help === undefined) {
-      const helpContent = resolveFormItemHelp(input)
-      if (helpContent !== undefined) {
-        bindings.help = helpContent
+    // 手动帮助覆盖自动校验消息；显式 tips 始终由调用方控制。
+    if (props.help === undefined && input.help) {
+      bindings.help = input.help
+    }
+    if (props.help === undefined && !input.help && props.tips === undefined) {
+      const tips = resolveValidationTips(input)
+      if (tips !== undefined) {
+        bindings.tips = tips
       }
     }
     const requiredMark = resolveRequiredMark(input, props)

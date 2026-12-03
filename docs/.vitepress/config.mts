@@ -48,22 +48,35 @@ export default defineConfig({
         link: '/getting-started/',
         text: '开始使用',
       },
-      { activeMatch: '^/studio/', link: '/studio/', text: '模板与设计' },
-      { activeMatch: '^/output/', link: '/output/', text: '打印与输出' },
+      {
+        text: '文档',
+        items: [
+          { activeMatch: '^/studio/', link: '/studio/', text: '模板与设计' },
+          { activeMatch: '^/output/', link: '/output/', text: '打印与输出' },
+        ],
+      },
       { activeMatch: '^/api/', link: '/api/', text: 'API 参考' },
-      { activeMatch: '^/examples/', link: '/examples/', text: '业务案例' },
       {
-        link: '/playground/index.html',
-        rel: 'noopener',
-        target: '_blank',
-        text: 'Playground',
+        text: '资源',
+        items: [
+          { activeMatch: '^/examples/', link: '/examples/', text: '业务案例' },
+          {
+            link: '/playground/index.html',
+            rel: 'noopener',
+            target: '_blank',
+            text: 'Playground',
+          },
+          {
+            link: '/designer/index.html',
+            rel: 'noopener',
+            target: '_blank',
+            text: '在线设计器',
+          },
+        ],
       },
-      {
-        link: '/designer/index.html',
-        rel: 'noopener',
-        target: '_blank',
-        text: '在线设计器',
-      },
+    ],
+    socialLinks: [
+      { icon: 'github', link: 'https://github.com/ryanexo/print-studio' },
     ],
     outline: { label: '本页目录', level: [2, 3] },
     returnToTopLabel: '返回顶部',

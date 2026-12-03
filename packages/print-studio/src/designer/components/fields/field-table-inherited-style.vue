@@ -8,6 +8,7 @@ import { useClassPrefix } from '../../../composables/use-class-prefix'
 import { FONT_FAMILIES } from '../../../core/render/text-layout'
 import { normalizeTableProps } from '../../../elements/table/table-style'
 import { trans } from '../../../locales/runtime'
+import ValidatedNumberField from '../forms/validated-number-field.vue'
 import FieldInheritanceMode from './field-inheritance-mode.vue'
 
 const bem = useClassPrefix()
@@ -29,13 +30,18 @@ const inherited = computed(
 const effectiveValue = computed(
   () => model.value ?? normalizeTableProps(props.node.props)[props.fallbackKey],
 )
+const effectiveNumber = computed(() => {
+  return typeof effectiveValue.value === 'number'
+    ? effectiveValue.value
+    : undefined
+})
 
 function setInherited(value: boolean): void {
   model.value = value ? undefined : (effectiveValue.value as number | string)
   emit('commit')
 }
 
-function update(value: number | string): void {
+function update(value: number | string | undefined): void {
   model.value = value
 }
 </script>
@@ -64,14 +70,14 @@ function update(value: number | string): void {
       @update:model-value="update(String($event))"
       @change="emit('commit')"
     />
-    <t-input-number
+    <validated-number-field
       v-else
-      :model-value="effectiveValue"
+      :model-value="effectiveNumber"
       :min="min"
       :max="max"
       :step="step"
       :suffix="unit"
-      @update:model-value="update(Number($event))"
+      @update:model-value="update"
       @blur="emit('commit')"
     />
   </div>

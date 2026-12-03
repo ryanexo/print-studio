@@ -6,8 +6,8 @@ import { ElementRegistry } from '../../core/element-registry'
 import { registerBuiltinElements } from '../../elements'
 import { rectElement } from '../../elements/definitions/rect-element'
 import { createAnchor } from '../../elements/pen/geometry'
-import { HtmlParser } from '../html/html-parser'
-import { PdfParser } from '../pdf/pdf-parser'
+import { HtmlParser } from '../v1.0.0/html-parser'
+import { PdfParser } from '../v1.0.0/pdf-parser'
 
 registerBuiltinElements()
 

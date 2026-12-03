@@ -12,7 +12,7 @@ test('leaves an oversized cell blank while preserving adjacent values and source
     const { createElement, createPage } =
       await import('/@sdk/core/document-model.ts')
     const { expandDocument } = await import('/@sdk/core/document-expand.ts')
-    const { HtmlParser } = await import('/@sdk/parser/html/html-parser.ts')
+    const { HtmlParser } = await import('/@sdk/parser/v1.0.0/html-parser.ts')
     const { buildTableLayout } =
       await import('/@sdk/elements/table/table-layout.ts')
     registerBuiltinElements()
@@ -89,7 +89,7 @@ for (const scope of ['all', 'remaining'] as const) {
         await import('/@sdk/elements/table/table-layout.ts')
       const { normalizeTableProps } =
         await import('/@sdk/elements/table/table-style.ts')
-      const { HtmlParser } = await import('/@sdk/parser/html/html-parser.ts')
+      const { HtmlParser } = await import('/@sdk/parser/v1.0.0/html-parser.ts')
       registerBuiltinElements()
       const sheet = createPage(160, 240)
       const detail = createTemplate('Details')

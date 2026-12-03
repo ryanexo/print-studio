@@ -8,9 +8,9 @@ import type { PrintDocument } from '../core/types'
  * 外部系统接入：实现 DocumentParser 接口后 parserRegistry.register 即可，
  * 或注册自定义 ElementDefinition 扩展元素类型 —— 解析器自动获得新元素能力。
  */
-import type { HtmlParseOptions } from './html/html-parser'
-import type { PdfParseOptions } from './pdf/pdf-parser'
 import type { DocumentParser } from './types'
+import type { HtmlParseOptions } from './v1.0.0/html-parser'
+import type { PdfParseOptions } from './v1.0.0/pdf-parser'
 
 import { createRenderRuntime } from './render-runtime'
 

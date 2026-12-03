@@ -323,9 +323,15 @@ async function copyCode() {
 
 .ps-code-demo__code {
   border-top: 1px solid var(--vp-c-divider);
+  /* 展开后固定最大高度，长代码在容器内滚动查看，不无限拉高页面 */
+  max-height: 480px;
+  overflow-y: auto;
 }
 
 .ps-code-demo__files {
+  position: sticky;
+  top: 0;
+  z-index: 1;
   display: flex;
   flex-wrap: wrap;
   gap: 4px;

@@ -81,18 +81,24 @@ function cancel(): void {
     </template>
     <div class="grid gap-2" :class="bem('export-progress-dialog')">
       <div
+        class="flex items-center gap-2"
         :class="bem('export-progress-dialog__status')"
         role="status"
         aria-live="polite"
       >
-        {{ stage }}
+        <t-loading
+          v-if="
+            !completed && progress.stage !== 'render' && !store.rendering.paused
+          "
+          size="small"
+        />
+        <span>{{ stage }}</span>
       </div>
       <t-progress
         v-if="completed || progress.stage === 'render'"
         :percentage="percentage"
         :label="completed"
       />
-      <t-loading v-else :loading="!store.rendering.paused" size="small" />
       <div
         v-if="detail"
         data-component="export-progress-dialog__detail"

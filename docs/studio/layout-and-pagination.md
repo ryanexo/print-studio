@@ -63,7 +63,7 @@ try {
 
 - **模板继承**：通过 `studio.template.update(ref, { baseTemplateId })` 建立母版继承链（内置环形引用检测）。
 - **双面奇偶页**：开启 `facingPages: true` 后，可分别在 `templateHandle.page` 与 `templateHandle.evenPage` 中设计奇偶页版式。
-- **解除关联**：调用 `studio.template.detach(page)` 可解除母版绑定，使页面独立控制尺寸与背景色。
+- **解除关联**：调用 `studio.template.detach(page)` 可解除母版绑定，使页面独立控制尺寸与背景色。页面菜单中的「分离页面模板」仅在目标页面应用了模板时可用。
 
 ## 循环区块（RepeatGroup）
 

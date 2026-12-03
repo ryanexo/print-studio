@@ -10,6 +10,7 @@ import { readInspectorValue, writePropsPatch } from '../../../core/inspector'
 import { useEditorContext } from '../../context/editor-context'
 import DesignerForm from '../forms/designer-form.vue'
 import { createInspectorSchema } from '../forms/inspector-schema'
+import { useInspectorValidation } from '../forms/use-inspector-validation'
 
 const bem = useClassPrefix()
 const props = defineProps<{
@@ -22,6 +23,15 @@ const ctx = useEditorContext()
 const store = ctx.store()
 const formProps = { labelWidth: 0 }
 let hasPendingChanges = false
+const validation = useInspectorValidation(
+  () => props.field,
+  () => (props.defaults ? [props.node] : props.nodes),
+  () => {
+    return props.defaults
+      ? `defaults:${props.node.type}`
+      : JSON.stringify(props.nodes.map(({ id }) => id))
+  },
+)
 const disabled = computed(() => {
   return [props.node, ...props.nodes].some((node) => {
     return node.locked || props.field.disabledIf?.(node.props)
@@ -46,37 +56,29 @@ const values = computed<SFormValues>({
   set(value) {
     if (
       disabled.value ||
-      value.value === undefined ||
-      value.value === null ||
-      (props.field.type === 'number' && value.value === '')
+      (props.field.type !== 'number' &&
+        (value.value === undefined || value.value === null))
     ) {
+      return
+    }
+    const edits = validation.prepare(value.value)
+    if (!edits?.length) {
       return
     }
     if (props.defaults) {
       store.element.updateToolProps(
         props.node.type,
-        props.field.value?.set(props.node, value.value).props ??
+        edits[0].patch.props ??
           writePropsPatch(props.node.props, props.field.key, value.value),
       )
       return
     }
     hasPendingChanges = true
-    for (const node of props.nodes) {
-      if (node.locked || props.field.disabledIf?.(node.props)) {
-        continue
-      }
+    for (const { node, patch } of edits) {
       if (props.field.value) {
-        store.element.update(
-          node.id,
-          props.field.value.set(node, value.value),
-          { transient: true },
-        )
-      } else {
-        store.element.updateProps(
-          node.id,
-          writePropsPatch(node.props, props.field.key, value.value),
-          { transient: true },
-        )
+        store.element.update(node.id, patch, { transient: true })
+      } else if (patch.props) {
+        store.element.updateProps(node.id, patch.props, { transient: true })
       }
     }
   },
@@ -90,6 +92,7 @@ const schema = computed(() => {
         }
       : props.field
   return createInspectorSchema(field, commit, props.node, ctx.elements, {
+    error: validation.error.value,
     mixed: mixed.value,
     nodes: props.nodes,
   }).map((item) => {
@@ -108,6 +111,7 @@ const schema = computed(() => {
 })
 
 function commit(): void {
+  validation.finish()
   if (hasPendingChanges) {
     store.history.commit()
     hasPendingChanges = false
@@ -140,6 +144,7 @@ onBeforeUnmount(commit)
       {{ field.label }}
     </span>
     <designer-form
+      :key="validation.revision.value"
       v-model="values"
       data-part="tool-option-field__control"
       :class="bem('tool-option-field__control')"

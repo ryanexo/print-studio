@@ -5,9 +5,7 @@ import {
   cloneElementDefinition,
   ElementRegistry,
 } from '../core/element-registry'
-import { HtmlParser } from '../parser/html/html-parser'
-import { PdfParser } from '../parser/pdf/pdf-parser'
-import { ParserRegistry } from '../parser/types'
+import { createBuiltinParserRegistry } from '../parser/registry'
 
 /** 构造工作区或打印器时预先注册的输出资源。 */
 export interface PluginResources {
@@ -47,9 +45,7 @@ export function createRegistries(options: RegistryOptions = {}) {
     // 浅克隆：注册表存引用，避免外部经 list() 修改时波及内置定义
     elements.register(cloneElementDefinition(definition))
   }
-  const parsers = new ParserRegistry()
-  parsers.register(new HtmlParser(elements))
-  parsers.register(new PdfParser(elements))
+  const { registry: parsers } = createBuiltinParserRegistry(elements)
   for (const parser of [
     ...(options.resources?.flatMap((resource) => resource.parsers?.() ?? []) ??
       []),

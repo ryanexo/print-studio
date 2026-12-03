@@ -489,7 +489,10 @@ export interface InspectorField {
   controlProps?: Record<string, unknown>
   /** 动态禁用条件：返回 `true` 时控件呈禁用态。 */
   disabledIf?: (props: Record<string, unknown>) => boolean
-  /** 动态反馈计算函数，返回字段下方的错误、帮助或信息提示。 */
+  /**
+   * 动态计算字段反馈。编辑时以候选节点和当前节点调用；返回 `error` 会拒绝此次输入。
+   * 属性面板也使用它展示当前节点的错误、帮助或变更提示。
+   */
   feedback?: (
     node: ElementNode,
     previousNode?: ElementNode,

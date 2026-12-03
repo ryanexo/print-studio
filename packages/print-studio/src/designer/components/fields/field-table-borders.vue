@@ -12,6 +12,7 @@ import { defaultTableBorderStyle } from '../../../elements/table/table-style'
 import { trans } from '../../../locales/runtime'
 import { useInspectorLayout } from '../../context/inspector-layout'
 import DesignerField from '../forms/designer-field.vue'
+import ValidatedNumberField from '../forms/validated-number-field.vue'
 import FormBlock from '../ui/form-block.vue'
 import FieldColor from './field-color.vue'
 import FieldInheritanceMode from './field-inheritance-mode.vue'
@@ -159,7 +160,7 @@ function updateSide(
       :class="bem('field-borders__row')"
       :label="trans('designer.fieldBorders.widthTitle')"
     >
-      <t-input-number
+      <validated-number-field
         :model-value="single.width"
         theme="normal"
         :min="0.05"
@@ -246,7 +247,7 @@ function updateSide(
           :class="bem('field-borders__row')"
           :label="trans('designer.fieldBorders.widthTitle')"
         >
-          <t-input-number
+          <validated-number-field
             :model-value="borders.outer.width"
             theme="normal"
             :min="0.05"
@@ -308,7 +309,7 @@ function updateSide(
           :class="bem('field-borders__row')"
           :label="trans('designer.fieldBorders.widthTitle')"
         >
-          <t-input-number
+          <validated-number-field
             :model-value="borders.inner.width"
             theme="normal"
             :min="0.05"
@@ -370,7 +371,7 @@ function updateSide(
           :class="bem('field-borders__row')"
           :label="trans('designer.fieldBorders.widthTitle')"
         >
-          <t-input-number
+          <validated-number-field
             :model-value="borders[side.key]?.width ?? borders.outer.width"
             theme="normal"
             :min="0.05"

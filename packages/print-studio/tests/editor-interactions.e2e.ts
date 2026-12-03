@@ -22,6 +22,42 @@ test.beforeEach(async ({ page }) => {
   })
 })
 
+test('uses theme error colors for invalid inspector values', async ({
+  page,
+}) => {
+  const original = await page.evaluate(() => {
+    const store = window.__designer.store()
+    const node = store.element.add('text')
+    if (!node) {
+      throw new Error('Missing text element')
+    }
+    store.selection.set([node.id])
+    return node.width
+  })
+  const field = page.locator('[data-inspector-key="width"]')
+  const input = field.locator('input')
+  const tip = field.locator('.t-tips.t-is-error')
+  for (const theme of ['light', 'dark'] as const) {
+    await page.evaluate((mode) => {
+      window.__designer.commands.invoke(`view.theme.${mode}`)
+    }, theme)
+    await input.fill('0')
+    await input.blur()
+    await expect(input).toHaveValue(String(original))
+    await expect(tip).toContainText('大于或等于 1')
+    const colors = await tip.evaluate((element) => {
+      const probe = document.createElement('span')
+      probe.style.color = 'var(--td-error-color)'
+      element.appendChild(probe)
+      const actual = getComputedStyle(element).color
+      const expected = getComputedStyle(probe).color
+      probe.remove()
+      return { actual, expected }
+    })
+    expect(colors.actual).toBe(colors.expected)
+  }
+})
+
 test('keeps page title text fixed when zooming and hides it before overlap', async ({
   page,
 }) => {

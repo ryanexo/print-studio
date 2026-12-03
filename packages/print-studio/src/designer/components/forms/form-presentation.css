@@ -68,6 +68,8 @@
 
 [data-component='designer-form'] .t-input__help,
 [data-component='designer-field'] .t-input__help,
+[data-component='designer-form'] .t-tips,
+[data-component='designer-field'] .t-tips,
 [data-component='designer-form'] .t-input__extra,
 [data-component='designer-field'] .t-input__extra {
   font-size: 11px;

@@ -1,4 +1,4 @@
-import { shallowReactive } from 'vue'
+import { h, shallowReactive } from 'vue'
 
 import type { SFormSchemaItem } from '../../../components/s-form'
 import type { ElementRegistry } from '../../../core/element-registry'
@@ -74,6 +74,7 @@ const builtinControls = {
     return {
       field: 'value',
       props: {
+        allowInputOverLimit: true,
         max: field.max,
         min: field.min,
         onBlur: commit,
@@ -147,7 +148,12 @@ export function createInspectorSchema(
   commit: () => void,
   node: ElementNode,
   elements: ElementRegistry = elementRegistry,
-  options: { mixed?: boolean; nodes?: ElementNode[] } = {},
+  options: {
+    error?: string
+    mixed?: boolean
+    nodes?: ElementNode[]
+    status?: SFormSchemaItem['status']
+  } = {},
 ): SFormSchemaItem[] {
   const factory = controls.get(field.type)
   if (!factory) {
@@ -170,6 +176,12 @@ export function createInspectorSchema(
 
   return [
     Object.assign({}, schema, {
+      itemProps: options.error
+        ? {
+            ...schema.itemProps,
+            tips: () => h('span', { role: 'alert' }, options.error),
+          }
+        : schema.itemProps,
       props: {
         ...field.controlProps,
         ...schema.props,
@@ -177,6 +189,7 @@ export function createInspectorSchema(
         ...(options.mixed ? { placeholder: '' } : {}),
         disabled,
       },
+      status: options.error ? 'error' : (options.status ?? schema.status),
     }),
   ]
 }

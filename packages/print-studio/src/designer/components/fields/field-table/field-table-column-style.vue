@@ -19,6 +19,7 @@ import {
 import { trans } from '../../../../locales/runtime'
 import DesignerFieldGroup from '../../forms/designer-field-group.vue'
 import DesignerField from '../../forms/designer-field.vue'
+import ValidatedNumberField from '../../forms/validated-number-field.vue'
 import FieldBoolean from '../field-boolean.vue'
 import FieldColor from '../field-color.vue'
 import FieldInheritanceMode from '../field-inheritance-mode.vue'
@@ -147,7 +148,7 @@ function updateBorders(value: unknown): void {
         />
       </designer-field>
       <designer-field :label="trans('elements.tableElement.fontSizeLabel')">
-        <t-input-number
+        <validated-number-field
           :model-value="style.fontSize"
           :min="4"
           :max="60"
@@ -179,7 +180,7 @@ function updateBorders(value: unknown): void {
         />
       </designer-field>
       <designer-field :label="trans('elements.tableElement.cellPaddingLabel')">
-        <t-input-number
+        <validated-number-field
           :model-value="style.paddingMm"
           :min="0"
           :max="10"

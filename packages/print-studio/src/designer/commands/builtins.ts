@@ -1,6 +1,10 @@
 import { nextTick } from 'vue'
 
-import type { AlignMode, AlignOptions, SpacingDirection } from '../../core/align'
+import type {
+  AlignMode,
+  AlignOptions,
+  SpacingDirection,
+} from '../../core/align'
 /**
  * 设计器内置命令全集：文件、编辑、视图、页面、数据、导出、层级与对齐等
  * 开箱即用的命令定义，经 {@link installBuiltinCommands} 安装到命令注册表，
@@ -15,10 +19,7 @@ import { iterateElementContainers } from '../../core/document-model'
 import { pxToMm } from '../../core/units'
 import { trans } from '../../locales/runtime'
 import { CANVAS_BACKGROUND_PRESETS } from '../config/canvas-background'
-import {
-  THEME_COMMANDS,
-  themeCommandId,
-} from '../config/theme-commands'
+import { THEME_COMMANDS, themeCommandId } from '../config/theme-commands'
 import { useDocumentActions } from '../services/document-actions'
 import { getStageService } from '../services/stage-service'
 import { buildToolList } from '../tools'
@@ -776,6 +777,13 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
     },
 
     {
+      enabled: (...args) => {
+        const editor = store()
+        const pageId =
+          typeof args[0] === 'string' ? args[0] : editor.page.activeId
+        const page = pageId ? editor.page.get(pageId) : undefined
+        return Boolean(page && editor.template.resolveFor(page))
+      },
       group: 'page',
       icon: 'unlink',
       id: 'page.detachTemplate',

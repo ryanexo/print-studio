@@ -682,7 +682,7 @@ describe('TDesign adapter 映射', () => {
     expect(failures).toEqual([])
   })
 
-  it('itemBindings 映射 status 与 help', () => {
+  it('itemBindings 将校验消息映射到状态提示并保留手动帮助', () => {
     const baseInput: SFormItemBindingInput = {
       field: 'name',
       label: '名称',
@@ -702,7 +702,8 @@ describe('TDesign adapter 映射', () => {
       },
       {},
     )
-    expect(withSingleError.help).toBe('第一条')
+    expect(withSingleError.tips).toBe('第一条')
+    expect(withSingleError.help).toBeUndefined()
 
     const withMultipleErrors = tdesignSFormAdapter.itemBindings(
       {
@@ -711,7 +712,7 @@ describe('TDesign adapter 映射', () => {
       },
       {},
     )
-    expect(typeof withMultipleErrors.help).toBe('function')
+    expect(typeof withMultipleErrors.tips).toBe('function')
 
     const hiddenMessages = tdesignSFormAdapter.itemBindings(
       {
@@ -721,7 +722,7 @@ describe('TDesign adapter 映射', () => {
       },
       {},
     )
-    expect(hiddenMessages.help).toBeUndefined()
+    expect(hiddenMessages.tips).toBeUndefined()
 
     const manualHelp = tdesignSFormAdapter.itemBindings(
       {
@@ -732,6 +733,16 @@ describe('TDesign adapter 映射', () => {
       {},
     )
     expect(manualHelp.help).toBe('手动提示')
+    expect(manualHelp.tips).toBeUndefined()
+
+    const manualTips = tdesignSFormAdapter.itemBindings(
+      {
+        ...baseInput,
+        messages: { errorMessages: ['第一条'], warningMessages: [] },
+      },
+      { tips: '自定义提示' },
+    )
+    expect(manualTips.tips).toBe('自定义提示')
   })
 
   it('itemBindings 必填星号补偿与一等 required', () => {
