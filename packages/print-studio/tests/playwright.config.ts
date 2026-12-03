@@ -14,8 +14,9 @@ export default defineConfig({
   },
   webServer: {
     command:
-      'pnpm exec vite --config tests/vite.config.ts --host 127.0.0.1 --port 5190 --strictPort',
+      'node node_modules/vite/bin/vite.js --config tests/vite.config.ts --host 127.0.0.1 --port 5190 --strictPort',
     cwd: import.meta.dirname + '/..',
+    gracefulShutdown: { signal: 'SIGTERM', timeout: 5000 },
     reuseExistingServer: false,
     timeout: 120000,
     url: 'http://127.0.0.1:5190/tests/standalone.html',
