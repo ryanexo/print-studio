@@ -31,9 +31,11 @@ pnpm docs:build
 
 `docs:designer` 同样基于 `packages/print-studio/dist` 公共入口，将全屏设计器生成到 `docs/dist/designer/`；`docs:dev` 使用 `docs/public/designer/`，可执行 `pnpm --filter @printstack/docs designer:dev` 刷新开发产物。导航栏「设计器」入口指向 `/designer/index.html`；它挂载 `attachDesigner`，优先恢复 localStorage 中的文档，无保存文档时打开内置欢迎模板。
 
-文档统一通过 `<CodeDemo id="..." title="..." :height="..." />` 组件嵌入交互案例，使用 `withBase` 适配站点子路径，并通过 `mode=preview` 显示预览；容器自己的资源使用相对路径。仅切换页面不把设计器样式引入文档主题，重置通过重建 iframe 释放旧运行环境。在 `playground/editor/editor-examples.ts` 登记示例源码，供卡片折叠代码、预览和 `mode=editor` 使用。需要专用交互界面时，在 `playground/example-registry.ts` 以同一 ID 注册 `playground/cases/` 中的组件，预览和案例切换器将使用该组件。卡片设置 `source-preview` 时，预览运行登记的示例源码。两种实现共用的业务逻辑放在 `playground/snippets/`。
+文档通过 `<CodeDemo id="..." title="..." :height="..." />` 同时展示源码和预览，宽屏左右排列，窄屏上下堆叠。源码在 `playground/editor/editor-examples.ts` 登记，多文件时可在工具栏切换。预览通过 `withBase` 适配的 `mode=preview` iframe 加载，重置时重建 iframe。需要专用交互时，在 `playground/example-registry.ts` 将示例 ID 关联到对应组件；未注册专用组件或设置 `source-preview` 时直接运行示例源码，不读取 Playground 内的编辑记录。两种实现共用的业务逻辑放在 `playground/snippets/`。
 
-业务案例页通过 `playground/editor/business-case-examples.ts` 注册，以 `?raw` 载入 `examples/snippets/` 中的模板代码和 `main.js` 入口；`initialFile` 指定首次展开时显示的文件。入口代码渲染 HTML，并可通过 `window.__pgOutput` 提供 `print()` 和 `pdf()` 操作（`pdf()` 返回 PDF Blob），预览区只显示已提供的操作。Playground 默认使用「分栏」；文档内嵌时默认收起控制台，为预览留出空间。
+直接打开 Playground（含 `mode=editor`）进入代码和预览同时可见的编辑器，未指定示例时加载「快速开始：第一张模板」。`mode=preview` 用于文档内嵌，运行源码时默认收起控制台。
+
+业务案例页通过 `playground/editor/business-case-examples.ts` 注册，以 `?raw` 载入 `examples/snippets/` 中的模板代码和 `main.js` 入口；`initialFile` 指定初次显示的文件。入口代码渲染 HTML，并可通过 `window.__pgOutput` 提供 `print()` 和 `pdf()` 操作（`pdf()` 返回 PDF Blob），预览区只显示已提供的操作。
 
 执行 `pnpm docs:test` 验证已构建文档站，首次安装浏览器执行 `pnpm exec playwright install chromium`。测试覆盖及人工边界见[浏览器验收](./browser-acceptance)。
 

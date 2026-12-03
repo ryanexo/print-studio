@@ -30,9 +30,6 @@ const runnerRef = ref<InstanceType<typeof RunnerFrame>>()
 const logs = ref<RunnerLog[]>([])
 const errorCount = ref(0)
 const consoleOpen = ref(!props.previewOnly && params.get('embed') !== '1')
-const layout = ref<'editor' | 'preview' | 'split'>(
-  props.previewOnly ? 'preview' : 'split',
-)
 const fileInput = ref<HTMLInputElement>()
 const initialLoaded = ref(false)
 const editorReady = ref(props.previewOnly)
@@ -323,33 +320,6 @@ onBeforeUnmount(() => {
           hidden
           @change="importFile"
         />
-        <!-- 布局切换固定在工具栏：预览面板隐藏后仍可恢复原始布局 -->
-        <div class="ps-pg-editor__layout">
-          <button
-            :data-active="layout === 'editor'"
-            type="button"
-            title="仅编辑器"
-            @click="layout = 'editor'"
-          >
-            代码
-          </button>
-          <button
-            :data-active="layout === 'split'"
-            type="button"
-            title="分栏"
-            @click="layout = 'split'"
-          >
-            分栏
-          </button>
-          <button
-            :data-active="layout === 'preview'"
-            type="button"
-            title="仅预览"
-            @click="layout = 'preview'"
-          >
-            预览
-          </button>
-        </div>
         <span
           data-test-part="pg-editor__status"
           class="ps-pg-editor__status"
@@ -360,7 +330,10 @@ onBeforeUnmount(() => {
       </div>
     </header>
 
-    <div class="ps-pg-editor__main" :class="`ps-pg-editor__main--${layout}`">
+    <div
+      class="ps-pg-editor__main"
+      :class="{ 'ps-pg-editor__main--split': !previewOnly }"
+    >
       <aside v-if="!previewOnly" class="ps-pg-editor__files">
         <div class="ps-pg-editor__files-head">
           <span>文件</span>
@@ -421,7 +394,6 @@ onBeforeUnmount(() => {
 
       <section
         v-if="!previewOnly"
-        v-show="layout !== 'preview'"
         data-test-part="pg-editor__code"
         class="ps-pg-editor__code"
       >
@@ -436,7 +408,7 @@ onBeforeUnmount(() => {
         />
       </section>
 
-      <section v-show="layout !== 'editor'" class="ps-pg-editor__preview">
+      <section class="ps-pg-editor__preview">
         <div class="ps-pg-editor__preview-head">
           <span role="status">{{ previewOnly ? statusText : '预览' }}</span>
         </div>
@@ -660,26 +632,14 @@ onBeforeUnmount(() => {
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: 170px minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
   gap: 8px;
   padding: 8px 10px;
 }
 
-.ps-pg-editor__main--editor {
-  grid-template-columns: 170px minmax(0, 1fr);
-}
-
-.ps-pg-editor__main--editor .ps-pg-editor__preview {
-  display: none;
-}
-
-.ps-pg-editor__main--preview {
-  grid-template-columns: minmax(0, 1fr);
-}
-
-.ps-pg-editor__main--preview .ps-pg-editor__files,
-.ps-pg-editor__main--preview .ps-pg-editor__code {
-  display: none;
+.ps-pg-editor__main--split {
+  grid-template-columns: 170px minmax(0, 1fr) minmax(0, 1fr);
 }
 
 /* ---- 文件树 ---- */
@@ -806,28 +766,6 @@ onBeforeUnmount(() => {
   border-bottom: 1px solid var(--pg-border);
 }
 
-.ps-pg-editor__layout {
-  display: inline-flex;
-  gap: 2px;
-}
-
-.ps-pg-editor__layout button {
-  height: 22px;
-  padding: 0 8px;
-  border: 1px solid transparent;
-  border-radius: 4px;
-  background: transparent;
-  color: var(--pg-text-tertiary);
-  font-size: 11px;
-  cursor: pointer;
-}
-
-.ps-pg-editor__layout button[data-active='true'] {
-  border-color: var(--pg-border-strong);
-  background: var(--pg-panel-hover);
-  color: var(--pg-text);
-}
-
 .ps-pg-editor__preview-body {
   position: relative;
   flex: 1;
@@ -946,18 +884,18 @@ onBeforeUnmount(() => {
 
 /* ---- 移动端 ---- */
 @media (max-width: 900px) {
-  .ps-pg-editor__main {
+  .ps-pg-editor__main--split {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) minmax(0, 1fr);
   }
 
-  .ps-pg-editor__main .ps-pg-editor__files {
-    display: none;
+  .ps-pg-editor__file-list {
+    display: flex;
+    overflow-x: auto;
   }
 
-  .ps-pg-editor__main--editor,
-  .ps-pg-editor__main--preview {
-    grid-template-rows: minmax(0, 1fr);
+  .ps-pg-editor__file-list li {
+    flex: none;
   }
 }
 </style>
