@@ -9,18 +9,19 @@ import type { BrowserOutputOptions } from './browser-output'
  * 第三方目标可通过对 `@printstack/print-studio/printer` 做 TypeScript 模块扩充（`declare module`）
  * 声明自身的 `options` 与 `result` 类型，使 `print()` 自动获得强类型提示。
  */
-export interface PrintTargetTypes {
-  /** 内置浏览器打印目标（经由 `window.print()` 输出）。 */
-  browser: {
-    /** 浏览器打印目标接受的选项。 */
-    options: BrowserOutputOptions
-    /** 浏览器打印目标返回的结果。 */
-    result: {
-      /** 渲染及打印过程中的告警列表。 */
-      warnings: string[]
-    }
-  }
-}
+export interface PrintTargetTypes {}
+
+/** 插件声明的目标标识。 */
+export type PrintTargetId = Extract<keyof PrintTargetTypes, string>
+
+/** 浏览器打印返回的渲染及打印告警。 */
+export type BrowserPrintResult = { warnings: string[] }
+
+/** 省略目标时提供浏览器打印选项，由浏览器或实例的默认目标接收。 */
+export type DefaultPrintOptions = BrowserOutputOptions & { target?: never }
+
+/** 运行时路由使用的选项；目标专属参数由各目标接收。 */
+export type PrintRouteOptions = DefaultPrintOptions | { target: string }
 
 /** 传给打印目标的模板与数据快照。 */
 export interface PrintTargetRequest {
@@ -32,35 +33,35 @@ export interface PrintTargetRequest {
   options: {
     /** 已确定的目标打印标识。 */
     target: string
-  } & PrintTargetOptions<string>
+  } & Record<string, unknown>
 }
 
 /** 按单次调用选项或实例默认配置调用的打印目标。 */
 export interface PrintTarget<Result = unknown> {
   /** 省略目标标识时使用此目标，每个实例最多设置一个。 */
   readonly default?: boolean
-  /** 实例内唯一的标识，`browser` 由宿主保留。 */
+  /** 实例内唯一的目标标识。 */
   readonly id: string
   /** 处理模板与输入快照，返回该目标的打印结果。 */
   print(request: PrintTargetRequest): Promise<Result>
 }
 
-/** 打印选项类型：按目标标识 `T` 从 {@link PrintTargetTypes} 推导对应选项，并附带可选目标标识。 */
-export type PrintTargetOptions<T extends string> = {
-  /** 指定要调用的打印目标标识；省略时使用实例默认目标或 `'browser'`。 */
-  target?: T
-} & (T extends keyof PrintTargetTypes
-  ? PrintTargetTypes[T]['options']
-  : Record<string, unknown>)
+/** 按目标标识推导该目标接受的调用选项。 */
+export type PrintTargetOptions<T extends PrintTargetId> =
+  T extends PrintTargetId
+    ? PrintTargetTypes[T] extends { options: infer Options }
+      ? Options & { target: T }
+      : never
+    : never
 
 /** 打印结果由显式目标标识决定。 */
-export type PrintTargetResult<T extends string> =
-  T extends keyof PrintTargetTypes ? PrintTargetTypes[T]['result'] : unknown
+export type PrintTargetResult<T extends PrintTargetId> =
+  PrintTargetTypes[T] extends { result: infer Result } ? Result : never
 
 /** 插件投稿的打印目标扩展点。 */
 export const PRINT_TARGET_POINT = 'designer.print.targets'
 
-/** 验证扩展点投稿。浏览器目标由宿主提供。 */
+/** 验证扩展点投稿。 */
 export function isPrintTarget(value: unknown): value is PrintTarget {
   return (
     typeof value === 'object' &&
@@ -68,7 +69,6 @@ export function isPrintTarget(value: unknown): value is PrintTarget {
     'id' in value &&
     typeof value.id === 'string' &&
     !!value.id.trim() &&
-    value.id !== 'browser' &&
     (!('default' in value) ||
       value.default === undefined ||
       typeof value.default === 'boolean') &&
@@ -101,21 +101,23 @@ export async function routePrint(
   targets: readonly PrintTarget[],
   document: PrintDocument,
   input: Record<string, unknown>,
-  options: (BrowserOutputOptions & { target?: string }) | undefined,
-  browser: (options?: BrowserOutputOptions) => Promise<{ warnings: string[] }>,
+  options: PrintRouteOptions | undefined,
+  browser: (options?: BrowserOutputOptions) => Promise<BrowserPrintResult>,
 ): Promise<unknown> {
-  const id =
-    options?.target ?? targets.find((item) => item.default)?.id ?? 'browser'
-  if (id === 'browser') {
-    return browser(options)
-  }
-  const target = targets.find((item) => item.id === id)
+  const id = options?.target
+  const target =
+    id === undefined
+      ? targets.find((item) => item.default)
+      : targets.find((item) => item.id === id)
   if (!target) {
+    if (options?.target === undefined) {
+      return browser(options)
+    }
     throw new Error(`Print target is not registered: ${id}`)
   }
   return target.print({
     document: cloneDeep(document),
     input: cloneDeep(input),
-    options: { ...options, target: id },
+    options: { ...options, target: target.id },
   })
 }

@@ -1,6 +1,6 @@
 {
   "name": "@printstack/bridge",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "type": "module",
   "files": [
     "dist"
@@ -57,5 +57,10 @@
   },
   "main": "./dist/cjs/index.cjs",
   "module": "./dist/es/index.js",
-  "types": "./dist/es/index.d.mts"
+  "types": "./dist/es/index.d.mts",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ryanexo/print-studio.git",
+    "directory": "packages/bridge"
+  }
 }

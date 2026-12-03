@@ -77,7 +77,7 @@
 - 元素属性统一通过 `core/element-props.ts` 合并 `createProps()` 默认值并执行 `normalizeProps`；创建、导入与输出共用。缺失及 `undefined` 使用默认值，嵌套配置由元素的幂等 `normalizeProps` 补全；输出必须在资源收集、尺寸测量与 worker 分发之前归一化，不在组件或字体处理器中另设默认值。
 - 新解析器实现 `DocumentParser` 接口，并通过 `parserRegistry.register(...)` 注册。国际化统一复用 `src/locales/runtime.ts` 的全局 vue-i18n 实例；该依赖不要求挂载 Vue 应用。
 - 解析器只依赖核心契约与渲染能力，不依赖设计器或 Vue 组件。
-- 注册机制、能力说明和使用示例见官方文档「插件与扩展」章节（`/reference/plugins`）。
+- 注册机制、能力说明和使用示例见官方文档「插件与扩展」章节（`/studio/plugins-and-extensions`）。
 
 ## 异常展示策略
 

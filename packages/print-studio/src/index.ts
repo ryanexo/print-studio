@@ -118,7 +118,9 @@ export type {
 export { createPrinter } from './runtime/print-renderer'
 
 export type {
+  BrowserPrintResult,
   PrintTarget,
+  PrintTargetId,
   PrintTargetOptions,
   PrintTargetRequest,
   PrintTargetResult,

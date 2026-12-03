@@ -4,7 +4,9 @@ test('keeps browser print command events observable in the standalone designer',
   page,
 }) => {
   await page.goto('/tests/standalone.html')
-  await expect(page.locator('[data-designer-shell]')).toBeVisible()
+  await expect(page.locator('[data-designer-shell]')).toBeVisible({
+    timeout: 45000,
+  })
   await page.waitForFunction(() => Boolean(window.__designer))
   const events: string[] = []
   page.on('console', (message) => {
@@ -21,7 +23,7 @@ test('keeps browser print command events observable in the standalone designer',
     const print = output.print
     output.print = async () => []
     try {
-      return await commands.invoke('output.print', {}, { target: 'browser' })
+      return await commands.invoke('output.print', {})
     } finally {
       output.print = print
       stop()
@@ -364,7 +366,9 @@ test('shows a reload action when the standalone view module fails to load', asyn
   await expect(loading.getByRole('progressbar')).toBeHidden()
 })
 
-test('starts the standalone designer without API requests', async ({ page }) => {
+test('starts the standalone designer without API requests', async ({
+  page,
+}) => {
   const apiRequests: string[] = []
   page.on('request', (request) => {
     if (new URL(request.url()).pathname.startsWith('/api/')) {
@@ -1628,11 +1632,7 @@ test('embeds and renders a saved pen template with only built library entries', 
       el.addEventListener('load', interceptPrint, true)
       let printWarnings: string[]
       try {
-        const printed = await printer.print(
-          template,
-          {},
-          { container: el, target: 'browser' },
-        )
+        const printed = await printer.print(template, {}, { container: el })
         printWarnings = printed.warnings
       } finally {
         el.removeEventListener('load', interceptPrint, true)

@@ -1,43 +1,44 @@
 # 出入库单
 
-仓储出库场景：A4 纵向，固定 12 行明细 + **不足自动补空行**，保证手写签字区版式稳定。
+仓储单据场景：A4 纵向固定 12 行明细表，实际数据不足 12 行时**自动补齐空白行**，确保底部手写签字区位置与纸面版式恒定。
 
-<PlaygroundEmbed example="table-fill" title="HTML 输出预览" :height="760" />
+## 在线演示
 
-## 完整代码
+<CodeDemo source-preview id="table-fill" title="出入库单（固定 12 行自动补空行）" :height="720" />
 
-将以下代码分别粘贴到 Playground 中的 `warehouse-order.ts` 和 `main.js`，运行即可查看 HTML 输出。
-
-`warehouse-order.ts`：
-
-<<< ./snippets/warehouse-order.ts
-
-`main.js`：
-
-<<< ./snippets/warehouse-order-main.js
-
-## 示例数据
+## 示例输入数据
 
 ```ts
-{
+interface WarehouseItem {
+  name: string
+  spec: string
+  quantity: number
+  operator: string
+}
+
+const warehouseOrderInput: {
+  order: { number: string; date: string; operator: string }
+  items: WarehouseItem[]
+} = {
   order: { number: 'CK-2026-0118', date: '2026-01-18', operator: '李明' },
   items: [
     { name: '热敏纸 80mm', spec: '80×60', quantity: 20, operator: '李明' },
-    // …3 条数据 → 表格自动补齐到 12 行
+    { name: '碳带', spec: '110×300m', quantity: 10, operator: '李明' },
+    { name: '不干胶标签', spec: '50×30', quantity: 30, operator: '李明' },
   ],
 }
 ```
 
-## 关键 API 讲解
+## 关键实现讲解
 
-| API | 用途 |
+| API / 配置 | 用途 |
 | --- | --- |
-| `pagination.fillEmptyRows: true` | 不足 `rowsPerPage`（12）时补空白行——单据类打印的标配 |
-| `pagination.positionMode: 'fixed'` | 表格位置固定，签字区不随行数浮动 |
-| `rowNumber: true` | 此列自动生成从 1 开始的明细序号，无需绑定字段 |
-| `minRowHeightMm: 7` | 最小行高，保证手写空间 |
+| `pagination.fixedRows: true` + `fillEmptyRows: true` | 数据不足 `rowsPerPage`（12）时自动补齐空白行 |
+| `pagination.positionMode: 'fixed'` | 固定表格位置，底部签字区不随数据量上下浮动 |
+| `rowNumber: true` | 序号列自动从 1 开始连续编号，无需绑定业务字段 |
+| `minRowHeightMm: 7` | 保障每行最小手写高度（mm） |
 
-## 要点
+## 注意事项
 
-- `crossPage: false`：出库单控制在一页内；超过 12 行应改 `crossPage: true` 跨页。
-- 签字区直接固定在页面底部（y: 262），配合补空行版式恒定。
+- 单页控制：本例设置 `crossPage: false` 将出库单固定在一页内；若明细可能超过 12 行，请改为 `crossPage: true` 开启跨页并重复表头。
+- `rowsPerPage` 与 `fillEmptyRows` 仅在 `fixedRows: true` 时生效。

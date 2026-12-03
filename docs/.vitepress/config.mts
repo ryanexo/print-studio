@@ -5,22 +5,35 @@ const docsBase = process.env.DOCS_BASE ?? '/'
 
 export default defineConfig({
   base: docsBase,
+  description:
+    'Print Studio：轻量级 Web 打印解决方案——可视化模板设计、动态数据绑定与打印输出，支持独立使用或嵌入业务系统',
   head: [
     [
       'link',
       { href: `${docsBase}favicon.ico`, rel: 'icon', type: 'image/x-icon' },
     ],
   ],
-  description:
-    'Print Studio：轻量级 Web 打印解决方案——可视化模板设计、动态数据绑定与打印输出，支持独立使用或嵌入业务系统',
-  lang: 'zh-CN',
   ignoreDeadLinks: [
     /(?:^|\/)(?:playground|designer)\/index(?:\.html)?(?:[?#].*)?$/,
   ],
+  lang: 'zh-CN',
+  markdown: {
+    container: {
+      dangerLabel: '危险',
+      infoLabel: '说明',
+      tipLabel: '提示',
+      warningLabel: '注意',
+    },
+    lineNumbers: true,
+    theme: {
+      dark: 'github-dark',
+      light: 'github-light',
+    },
+  },
   outDir: fileURLToPath(new URL('../dist', import.meta.url)),
   srcExclude: [
     '**/AGENTS.md',
-    'api/**',
+    'internal/**',
     'examples/**/*.ts',
     'examples/**/*.vue',
   ],
@@ -30,11 +43,15 @@ export default defineConfig({
     docFooter: { next: '下一页', prev: '上一页' },
     lightModeSwitchTitle: '切换到浅色模式',
     nav: [
-      { link: '/guide/introduction', text: '指南' },
-      { link: '/tutorial/', text: '教程' },
-      { link: '/reference/studio', text: 'API 参考' },
-      { link: '/guide/template-converter', text: '模板转换器' },
-      { link: '/examples/product-label', text: '业务案例' },
+      {
+        activeMatch: '^/getting-started/',
+        link: '/getting-started/',
+        text: '开始使用',
+      },
+      { activeMatch: '^/studio/', link: '/studio/', text: '模板与设计' },
+      { activeMatch: '^/output/', link: '/output/', text: '打印与输出' },
+      { activeMatch: '^/api/', link: '/api/', text: 'API 参考' },
+      { activeMatch: '^/examples/', link: '/examples/', text: '业务案例' },
       {
         link: '/playground/index.html',
         rel: 'noopener',
@@ -45,7 +62,7 @@ export default defineConfig({
         link: '/designer/index.html',
         rel: 'noopener',
         target: '_blank',
-        text: '设计器',
+        text: '在线设计器',
       },
     ],
     outline: { label: '本页目录', level: [2, 3] },
@@ -71,14 +88,67 @@ export default defineConfig({
       provider: 'local',
     },
     sidebar: {
+      '/api/': [
+        {
+          collapsed: false,
+          items: [
+            { link: '/api/', text: 'API 参考总览' },
+            { link: '/api/designer', text: '设计器实例' },
+            { link: '/api/document', text: '文档管理' },
+            { link: '/api/page', text: '页面管理' },
+            { link: '/api/element', text: '元素通用操作' },
+          ],
+          text: '核心实例与模型',
+        },
+        {
+          collapsed: false,
+          items: [
+            { link: '/api/elements/text', text: '文本元素' },
+            { link: '/api/elements/rect', text: '矩形元素' },
+            { link: '/api/elements/ellipse', text: '圆形与椭圆元素' },
+            { link: '/api/elements/line', text: '线条元素' },
+            { link: '/api/elements/pen-path', text: '钢笔路径元素' },
+            { link: '/api/elements/image', text: '图片元素' },
+            { link: '/api/elements/barcode', text: '条形码元素' },
+            { link: '/api/elements/qrcode', text: '二维码元素' },
+            { link: '/api/elements/table', text: '表格元素' },
+          ],
+          text: '内置元素属性',
+        },
+        {
+          collapsed: false,
+          items: [
+            { link: '/api/data-and-layout', text: '数据与布局' },
+            { link: '/api/output', text: '输出与渲染' },
+            { link: '/api/printer', text: '纯输出打印器' },
+          ],
+          text: '数据、布局与输出',
+        },
+        {
+          collapsed: false,
+          items: [
+            { link: '/api/vue', text: 'Vue 集成接口' },
+            { link: '/api/plugins', text: '插件与扩展接口' },
+            { link: '/api/bridge', text: '桌面桥接接口' },
+            { link: '/api/protocol', text: '通信协议接口' },
+            { link: '/api/types', text: '核心类型定义' },
+          ],
+          text: '集成、扩展与类型',
+        },
+      ],
       '/examples/': [
+        {
+          collapsed: false,
+          items: [{ link: '/examples/', text: '案例与进阶总览' }],
+          text: '概览',
+        },
         {
           collapsed: false,
           items: [
             { link: '/examples/product-label', text: '商品标签' },
             { link: '/examples/shelf-label', text: '仓库货架标签' },
           ],
-          text: '标签',
+          text: '标签打印',
         },
         {
           collapsed: false,
@@ -87,146 +157,97 @@ export default defineConfig({
             { link: '/examples/sales-order', text: '销售订单' },
             { link: '/examples/warehouse-order', text: '出入库单' },
           ],
-          text: '单据',
+          text: '业务单据',
         },
         {
           collapsed: false,
           items: [
-            { link: '/examples/batch-codes', text: '二维码条码批量打印' },
+            { link: '/examples/batch-codes', text: '二维码与条形码批量打印' },
             { link: '/examples/multi-page-report', text: '多页报表' },
             { link: '/examples/batch-pdf', text: 'PDF 批量导出' },
           ],
           text: '批量与报表',
         },
-      ],
-      '/guide/': [
         {
           collapsed: false,
           items: [
-            { link: '/guide/introduction', text: '简介' },
-            { link: '/guide/getting-started', text: '快速上手' },
-            { link: '/guide/workflow', text: '完整接入流程' },
+            { link: '/examples/best-practices', text: '最佳实践' },
+            { link: '/examples/troubleshooting', text: '常见问题与排查' },
           ],
-          text: '开始',
+          text: '工程进阶',
         },
+      ],
+      '/getting-started/': [
         {
           collapsed: false,
           items: [
-            { link: '/guide/concepts', text: '核心概念' },
-            { link: '/guide/capabilities', text: '核心能力与使用场景' },
-            { link: '/guide/template-format', text: '模板格式与迁移' },
-            { link: '/guide/template-converter', text: '模板转换器' },
+            { link: '/getting-started/', text: '产品概览' },
+            { link: '/getting-started/installation', text: '安装与环境配置' },
+            { link: '/getting-started/quick-start', text: '快速开始' },
+            { link: '/getting-started/concepts', text: '核心概念与架构' },
+            { link: '/getting-started/workflow', text: '完整接入流程' },
+          ],
+          text: '开始使用',
+        },
+      ],
+      '/output/': [
+        {
+          collapsed: false,
+          items: [
+            { link: '/output/', text: '模块概览' },
+            { link: '/output/preview-and-print', text: '浏览器预览与打印' },
             {
-              link: '/guide/template-converters/hiprint',
-              text: 'hiprint 模板转换',
+              link: '/output/export-and-batch',
+              text: '导出 HTML / PDF 与批量输出',
             },
+            { link: '/output/headless-printer', text: '纯输出运行时' },
           ],
-          text: '核心概念',
+          text: '浏览器与无界面输出',
         },
         {
           collapsed: false,
           items: [
-            { link: '/guide/events', text: '事件' },
-            { link: '/guide/commands', text: '命令' },
+            { link: '/output/desktop-bridge', text: '桌面打印桥接' },
+            { link: '/output/protocol', text: '自定义通信协议' },
           ],
-          text: '事件与命令',
+          text: '桌面打印与通信协议',
         },
-        {
-          collapsed: false,
-          items: [{ link: '/guide/troubleshooting', text: '常见问题' }],
-          text: '帮助',
-        },
-      ],
-      '/internal/': [
-        { link: '/internal/maintenance', text: '文档站维护' },
-        { link: '/internal/browser-acceptance', text: '浏览器验收' },
       ],
       '/playground/': [],
-      '/reference/': [
+      '/studio/': [
         {
           collapsed: false,
           items: [
-            { link: '/reference/studio', text: 'createDesigner()' },
-            { link: '/reference/document', text: 'studio.document' },
-            { link: '/reference/page', text: 'studio.page' },
-            { link: '/reference/element', text: '元素操作 API' },
+            { link: '/studio/', text: '模块概览' },
+            { link: '/studio/document-and-pages', text: '文档与页面管理' },
+            { link: '/studio/elements', text: '内置打印元素' },
+            { link: '/studio/data-binding', text: '数据源与动态绑定' },
+            {
+              link: '/studio/layout-and-pagination',
+              text: '页面模板、循环与分页',
+            },
           ],
-          text: '核心实例',
+          text: '模板设计',
         },
         {
           collapsed: false,
           items: [
-            { link: '/reference/element-text', text: 'text 文本' },
-            { link: '/reference/element-rect', text: 'rect 矩形' },
-            { link: '/reference/element-ellipse', text: 'ellipse 椭圆' },
-            { link: '/reference/element-line', text: 'line 线条' },
-            { link: '/reference/element-image', text: 'image 图片' },
-            { link: '/reference/element-barcode', text: 'barcode 条码' },
-            { link: '/reference/element-qrcode', text: 'qrcode 二维码' },
-            { link: '/reference/element-table', text: 'table 表格' },
+            { link: '/studio/events-and-commands', text: '事件订阅与命令系统' },
+            { link: '/studio/vue-integration', text: 'Vue 3 组件集成' },
+            {
+              link: '/studio/plugins-and-extensions',
+              text: '插件与自定义扩展',
+            },
           ],
-          text: '内置元素',
+          text: '集成与扩展',
         },
         {
           collapsed: false,
           items: [
-            { link: '/reference/data-binding', text: '数据源与数据绑定' },
-            { link: '/reference/template-page', text: '页面模板与布局扩展' },
-            { link: '/reference/output', text: '预览 / 打印 / 导出' },
-            { link: '/reference/renderer', text: 'createPrinter()' },
-            { link: '/reference/client', text: '桌面打印连接' },
+            { link: '/studio/template-migration', text: '模板格式与迁移' },
+            { link: '/studio/hiprint-converter', text: 'hiprint 在线转换器' },
           ],
-          text: '数据与输出',
-        },
-        {
-          collapsed: false,
-          items: [
-            { link: '/reference/bridge', text: 'Bridge 打印桥接' },
-            { link: '/reference/protocol', text: '打印协议 Protocol' },
-          ],
-          text: '打印桥接与协议',
-        },
-        {
-          collapsed: false,
-          items: [
-            { link: '/reference/types', text: 'TypeScript 类型定义' },
-            { link: '/reference/vue-designer', text: 'Vue 集成' },
-            { link: '/reference/plugins', text: '插件与扩展' },
-          ],
-          text: '类型与集成',
-        },
-      ],
-      '/tutorial/': [
-        {
-          collapsed: false,
-          items: [
-            { link: '/tutorial/', text: '教程总览' },
-            { link: '/tutorial/create-studio', text: '1. 创建实例' },
-            { link: '/tutorial/create-template', text: '2. 创建打印模板' },
-            { link: '/tutorial/page-size', text: '3. 页面尺寸与方向' },
-            { link: '/tutorial/elements', text: '4. 绘制内置元素' },
-            { link: '/tutorial/style-layout', text: '5. 样式与层级' },
-          ],
-          text: '基础入门',
-        },
-        {
-          collapsed: false,
-          items: [
-            { link: '/tutorial/data-binding', text: '6. 动态数据绑定' },
-            { link: '/tutorial/save-load', text: '7. 模板保存与加载' },
-            { link: '/tutorial/preview', text: '8. 模板预览' },
-            { link: '/tutorial/print', text: '9. 执行打印' },
-            { link: '/tutorial/export', text: '10. 导出 PDF 与 HTML' },
-          ],
-          text: '数据与输出',
-        },
-        {
-          collapsed: false,
-          items: [
-            { link: '/tutorial/batch', text: '11. 批量打印与批量导出' },
-            { link: '/tutorial/advanced', text: '12. 高级功能与业务集成' },
-          ],
-          text: '进阶应用',
+          text: '模板迁移',
         },
       ],
     },
@@ -236,6 +257,9 @@ export default defineConfig({
   vite: {
     optimizeDeps: {
       entries: [],
+    },
+    ssr: {
+      noExternal: ['tdesign-vue-next', 'tdesign-icons-vue-next'],
     },
   },
 })

@@ -3,7 +3,6 @@ pnpm-lock.yaml
 package-lock.json
 auto-imports.d.ts
 components.d.ts
-docs/api/
 docs/.vitepress/cache/
 docs/.vitepress/dist/
 

@@ -16,6 +16,7 @@ import { registerBuiltinElements } from '../../elements'
 import { textElement } from '../../elements/definitions/text-element'
 import { createAnchor, createPenPatch } from '../../elements/pen/geometry'
 import { createPrinter } from '../print-renderer'
+import { routePrint } from '../print-target'
 
 registerBuiltinElements()
 
@@ -42,9 +43,6 @@ describe('print renderer runtime', () => {
     expect(() =>
       createPrinter({ printTargets: [null as unknown as typeof target] }),
     ).toThrow('Invalid print target')
-    expect(() =>
-      createPrinter({ printTargets: [{ ...target, id: 'browser' }] }),
-    ).toThrow('Invalid print target')
     expect(() => createPrinter({ printTargets: [target, target] })).toThrow(
       'Duplicate print target: external',
     )
@@ -56,6 +54,32 @@ describe('print renderer runtime', () => {
         ],
       }),
     ).toThrow('Conflicting default print target: second')
+  })
+
+  it('treats every registered target ID uniformly and falls back only when no target is selected', async () => {
+    const template = fixture()
+    const browser = vi.fn(async () => {
+      return { warnings: [] }
+    })
+    const print = vi.fn(async () => 'plugin result')
+    const targets = [{ id: 'browser', print }]
+    const browserOptions = { timeoutMs: 500 }
+
+    await expect(
+      routePrint(targets, template, {}, browserOptions, browser),
+    ).resolves.toEqual({ warnings: [] })
+    expect(browser).toHaveBeenCalledExactlyOnceWith(browserOptions)
+    expect(print).not.toHaveBeenCalled()
+
+    const withDefault = [
+      ...targets,
+      { default: true, id: 'default', print: vi.fn(async () => 'default') },
+    ]
+    await expect(
+      routePrint(withDefault, template, {}, { target: 'browser' }, browser),
+    ).resolves.toBe('plugin result')
+    expect(withDefault[1].print).not.toHaveBeenCalled()
+    expect(browser).toHaveBeenCalledOnce()
   })
 
   it('round trips a pen template from the designer and renders it without view plugins', async () => {

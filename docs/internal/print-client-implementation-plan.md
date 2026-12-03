@@ -69,8 +69,7 @@ const client = createPrintClient()
 const studio = createDesigner()
 await studio.plugins.use(createPrintPlugin({ client }))
 
-await studio.print(input) // 原有浏览器行为
-await studio.print(input, { target: 'browser' }) // 显式走浏览器
+await studio.print(input) // 未配置默认插件目标时走浏览器
 const job = await studio.print(input, {
   target: 'desktop',
   printerId: selectedPrinterId,
@@ -83,7 +82,7 @@ const job = await studio.print(input, {
 
 | 参数 | 含义 |
 | --- | --- |
-| `target: 'browser' \| 'desktop'` | 由谁发起最终打印。浏览器目标打开浏览器打印对话框；桌面目标返回任务句柄。 |
+| `target: 'desktop'` | 由 Bridge 声明的桌面目标，返回任务句柄。省略目标时走默认目标或浏览器打印。 |
 | `render: 'browser' \| 'desktop'` | 桌面目标的模板渲染位置。默认桌面渲染；浏览器渲染是后续可选项，用于自定义元素只在网页注册等场景。 |
 | `options.mode: 'preview' \| 'silent'` | 桌面端是否经打印预览确认，不用于选择打印目标。 |
 
@@ -99,7 +98,7 @@ await printer.print(template, input, { target: 'desktop' })
 
 ### 扩展方式
 
-在 Print Studio 增加框架无关的 `PrintTarget` 路由。设计器继续从现有 `output.print` 命令进入，由受权限约束的扩展点注册目标；`createPrinter()` 在实例选项中注入相同类型的目标。由路由传入模板与数据快照，浏览器目标继续复用原有浏览器输出；桌面目标将快照交给 SDK，不抢先做一次网页渲染。保留两个目标各自的结果类型和现有错误出口。插件卸载自动注销贡献；外部传入的共享 SDK 由创建者释放。不得替换全局 `window.print()` 或绕过命令系统直连组件。
+在 Print Studio 增加框架无关的 `PrintTarget` 路由。设计器继续从现有 `output.print` 命令进入，由受权限约束的扩展点注册目标；`createPrinter()` 在实例选项中注入相同类型的目标。由路由传入模板与数据快照，没有选中目标时继续复用浏览器输出；桌面目标将快照交给 SDK，不抢先做一次网页渲染。保留浏览器与桌面打印各自的结果和现有错误出口。插件卸载自动注销贡献；外部传入的共享 SDK 由创建者释放。不得替换全局 `window.print()` 或绕过命令系统直连组件。
 
 ## 5. 桌面宿主接入
 

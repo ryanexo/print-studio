@@ -54,8 +54,8 @@ async function preview() {
 
 async function print() {
   await runTask(async () => {
-    const result = await studio.print(undefined, { target: 'browser' })
-    status.value = `已调用浏览器打印，告警 ${result.warnings.length} 条；请确认打印结果`
+    await studio.print()
+    status.value = '已调用浏览器打印，请确认打印结果'
   })
 }
 </script>

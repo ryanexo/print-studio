@@ -1,4 +1,5 @@
 {
+  "exclude": ["package-consumer"],
   "extends": "../tsconfig.json",
   "include": [
     "**/*.ts",

@@ -1,3 +1,4 @@
+import type { PrintJob } from '@printstack/bridge'
 import type { PrintDocument } from '@printstack/print-studio'
 
 import { createPrintClient } from '@printstack/bridge'
@@ -23,6 +24,12 @@ export {
   useDesigner,
 }
 
+declare module '@printstack/print-studio/printer' {
+  interface PrintTargetTypes {
+    custom: { options: { queue: string }; result: { ticket: number } }
+  }
+}
+
 // 校验声明在两种模块格式下均保留具体类型。
 type IsAny<T> = 0 extends 1 & T ? true : false
 type AssertNotAny<T extends false> = T
@@ -37,7 +44,7 @@ export type PublicTypes = [
   AssertNotAny<IsAny<PdfOutput['blob']>>,
 ]
 
-export function render(document: PrintDocument) {
+export function render(document: PrintDocument): Promise<PrintJob> {
   const printer = createPrinter({
     printTargets: [createPrintTarget({ client: createPrintClient() })],
   })
@@ -46,4 +53,26 @@ export function render(document: PrintDocument) {
   // @ts-expect-error 目标参数由 Bridge 的模块扩充约束。
   void printer.print(document, {}, { copies: 'invalid', target: 'desktop' })
   return printer.print(document, {}, { copies: 1, target: 'desktop' })
+}
+
+export function printDesktop(): Promise<PrintJob> {
+  const studio = createDesigner()
+  return studio.print({}, { copies: 1, target: 'desktop' })
+}
+
+export function printInBrowser(
+  document: PrintDocument,
+): Promise<{ warnings: string[] }> {
+  return createPrinter().print(document, {})
+}
+
+export function printCustom(): Promise<{ ticket: number }> {
+  const studio = createDesigner()
+  // @ts-expect-error 浏览器打印不是内置目标。
+  void studio.print({}, { target: 'browser' })
+  // @ts-expect-error 已引入的目标不允许兜底为任意字符串。
+  void studio.print({}, { target: 'unknown' })
+  // @ts-expect-error 第三方目标的必填选项会被检查。
+  void studio.print({}, { target: 'custom' })
+  return studio.print({}, { queue: 'test', target: 'custom' })
 }

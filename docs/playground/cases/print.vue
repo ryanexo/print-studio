@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { onScopeDispose, ref } from 'vue'
 import { createDesigner } from '@printstack/print-studio'
+import { onScopeDispose, ref } from 'vue'
 
 import { buildOrder, orderInput } from '../../examples/snippets/order'
 
@@ -15,8 +15,8 @@ async function runPrint() {
   status.value = '正在调起打印对话框…'
   try {
     await document.fonts.ready
-    const { warnings } = await studio.print(orderInput, { target: 'browser' })
-    status.value = `打印任务已提交（resolve）；告警 ${warnings.length} 条。是否出纸由浏览器打印对话框决定`
+    await studio.print(orderInput)
+    status.value = '打印任务已提交（resolve）；是否出纸由浏览器打印对话框决定'
   } catch (error) {
     status.value = error instanceof Error ? error.message : String(error)
     await studio.errors.capture(error, { source: 'docs.printCase' })
@@ -41,7 +41,7 @@ onScopeDispose(() => studio.dispose())
       </button>
     </div>
     <p class="ps-pg-status" role="status">
-      <span class="ps-pg-status__dot" />
+      <span class="ps-pg-status__dot"></span>
       {{ status }}
     </p>
     <p class="ps-print-case__note">

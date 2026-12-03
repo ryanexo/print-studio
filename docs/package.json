@@ -15,6 +15,9 @@
   "dependencies": {
     "@printstack/print-studio": "workspace:*",
     "monaco-editor": "^0.52.2",
+    "shiki": "^4.6.0",
+    "tdesign-icons-vue-next": "^0.4.12",
+    "tdesign-vue-next": "^1.20.11",
     "vue": "^3.5.46"
   },
   "devDependencies": {

@@ -660,12 +660,8 @@ button.style.cssText =
 button.onclick = async () => {
   button.disabled = true
   try {
-    const { warnings } = await studio.print(input)
-    console.log(
-      '打印任务已提交（resolve）；告警',
-      warnings.length,
-      '条。是否出纸由浏览器对话框决定',
-    )
+    await studio.print(input)
+    console.log('打印任务已提交（resolve）；是否出纸由浏览器对话框决定')
   } finally {
     button.disabled = false
   }
@@ -1995,6 +1991,223 @@ try {
     },
     id: 'errors',
     label: '错误与告警',
+  },
+  {
+    files: {
+      'main.js': `import { createDesigner } from '@printstack/print-studio'
+
+const studio = createDesigner({ storage: false })
+try {
+  // 1. 从空白文档开始搭建并重命名
+  studio.document.create()
+  studio.document.rename('客户通知单')
+
+  // 2. 配置首页尺寸（A4 纵向 210×297mm）
+  const page = studio.page.active
+  page.update({ name: '通知单', width: 210, height: 297 })
+
+  // 3. 声明数据源（可选，用于字段面板点选与缺省示例数据）
+  studio.dataSource.upsert({
+    key: 'customer',
+    type: 'object',
+    label: '客户信息',
+    sampleData: { name: '张女士' },
+    schema: [{ name: 'name', type: 'string', label: '姓名' }],
+  })
+
+  // 4. 添加文本元素
+  page.elements.add({
+    type: 'text',
+    x: 20,
+    y: 24,
+    width: 170,
+    height: 14,
+    props: { text: '客户通知单', fontSize: 18, fontWeight: '700' },
+  })
+  page.elements.add({
+    type: 'text',
+    x: 20,
+    y: 44,
+    width: 170,
+    height: 20,
+    props: {
+      text: '尊敬的 {{ customer.name }}，您的订单已发货。',
+      fontSize: 13,
+    },
+  })
+
+  const { html } = await studio.toHTML()
+  document.body.innerHTML = html
+  console.log('文档名称:', studio.document.data.name)
+} finally {
+  studio.dispose()
+}
+`,
+    },
+    id: 'tutorial-create-template',
+    label: '第 2 课：创建打印模板',
+  },
+  {
+    files: {
+      'main.js': `import { createDesigner, PAGE_PRESETS } from '@printstack/print-studio'
+
+const studio = createDesigner({ storage: false })
+try {
+  studio.document.create()
+  studio.document.rename('多页尺寸示例')
+
+  // 1. 使用预设尺寸 + 页边距
+  const orderPage = studio.page.active
+  const a4 = PAGE_PRESETS.find((p) => p.width === 210 && p.height === 297)
+  orderPage.update({
+    name: '订单页（A4 纵向）',
+    width: a4 ? a4.width : 210,
+    height: a4 ? a4.height : 297,
+    margins: { top: 20, right: 12, bottom: 20, left: 12 },
+  })
+  orderPage.elements.add({
+    type: 'text',
+    x: 16,
+    y: 20,
+    width: 178,
+    height: 14,
+    props: { text: '第 1 页：A4 订单页 (210 × 297 mm)', fontSize: 15, fontWeight: '700' },
+  })
+
+  // 2. 新增不同尺寸的标签页（100×150mm）
+  const labelPage = studio.page.create({
+    name: '标签页（100×150）',
+    width: 100,
+    height: 150,
+  })
+  labelPage.elements.add({
+    type: 'text',
+    x: 8,
+    y: 12,
+    width: 84,
+    height: 12,
+    props: { text: '第 2 页：标签页 (100 × 150 mm)', fontSize: 11, fontWeight: '700' },
+  })
+
+  studio.page.setActive(orderPage)
+  const { html } = await studio.toHTML()
+  document.body.innerHTML = html
+  console.log('页面列表:', studio.page.list.map((p) => p.data?.name))
+} finally {
+  studio.dispose()
+}
+`,
+    },
+    id: 'tutorial-page-size',
+    label: '第 3 课：页面尺寸与多页文档',
+  },
+  {
+    files: {
+      'main.js': `import { createDesigner } from '@printstack/print-studio'
+
+const studio = createDesigner({ storage: false })
+try {
+  studio.document.create()
+  studio.document.rename('样式与层级示例')
+  const page = studio.page.active
+  page.update({ width: 210, height: 140 })
+
+  // 1. 页面模板（抬头共用层，渲染在页面元素之下）
+  const stationery = studio.template.create({ name: '抬头' })
+  stationery.page.elements.add({
+    type: 'text',
+    x: 12,
+    y: 8,
+    width: 186,
+    height: 10,
+    props: { text: '示例公司 · {{ $document.documentName }}', fontSize: 13, color: '#666666' },
+  })
+  page.update({ templateId: stationery.id })
+
+  // 2. 通用视觉字段与 props 更新
+  const a = page.elements.add({
+    type: 'rect',
+    x: 16,
+    y: 34,
+    width: 50,
+    height: 26,
+    props: { fill: '#e8f3ff', stroke: '#0052d9', strokeWidth: 0.4 },
+  })
+  const b = page.elements.add({
+    type: 'rect',
+    x: 90,
+    y: 46,
+    width: 50,
+    height: 26,
+    props: { fill: '#fff4cc', stroke: '#e37318', strokeWidth: 0.4 },
+  })
+  b.update({ rotation: 8, opacity: 0.85 })
+
+  // 3. 选区对齐与微移
+  studio.selection.set([a, b])
+  studio.edit.align('vcenter')
+  studio.edit.nudge(0, 6)
+  studio.selection.clear()
+
+  const { html } = await studio.toHTML()
+  document.body.innerHTML = html
+  console.log('元素数量:', page.elements.list.length)
+} finally {
+  studio.dispose()
+}
+`,
+    },
+    id: 'tutorial-style-layout',
+    label: '第 5 课：样式、层级与页面模板',
+  },
+  {
+    files: {
+      'main.js': `import { createDesigner, createPrinter, deserializeDocument } from '@printstack/print-studio'
+
+// 1. 使用 onSave 回调保存模板 JSON
+let savedJson = ''
+const studio = createDesigner({
+  storage: false,
+  onSave: async (doc) => {
+    savedJson = JSON.stringify(doc)
+  },
+})
+
+try {
+  studio.document.create()
+  studio.document.rename('已保存模板')
+  const page = studio.page.active
+  page.update({ width: 180, height: 90 })
+  page.elements.add({
+    type: 'text',
+    x: 14,
+    y: 20,
+    width: 152,
+    height: 16,
+    props: { text: '反序列化渲染：{{ title }}', fontSize: 16, fontWeight: '700' },
+  })
+  await studio.document.save()
+} finally {
+  studio.dispose()
+}
+
+// 2. 使用 createPrinter + deserializeDocument 反序列化并渲染
+const printer = createPrinter()
+try {
+  const { document: template, skippedTypes } = deserializeDocument(
+    savedJson,
+    printer.elements,
+  )
+  console.log('剔除的未注册元素类型:', skippedTypes)
+  const { html } = await printer.toHTML(template, { title: '模板加载成功' })
+  document.body.innerHTML = html
+} finally {
+  printer.dispose()
+}
+`,
+    },
+    id: 'tutorial-save-load',
+    label: '第 7 课：模板保存与反序列化',
   },
   ...businessCaseExamples,
 ]

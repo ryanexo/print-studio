@@ -8,7 +8,7 @@ hero:
   actions:
     - theme: brand
       text: 快速开始
-      link: ./guide/getting-started
+      link: ./getting-started/quick-start
     - theme: alt
       text: 在线 Playground
       link: ./playground/index.html
@@ -28,7 +28,7 @@ hero:
 
 ![可视化设计器](/images/designer-first-example.png)
 
-[接入指南](./guide/getting-started)
+[快速开始](./getting-started/quick-start)
 
 </div>
 
@@ -40,7 +40,7 @@ hero:
 
 ![数据绑定与循环](/images/feature-data-binding.png)
 
-[数据绑定参考](./reference/data-binding)
+[数据源与动态绑定](./studio/data-binding)
 
 </div>
 
@@ -64,7 +64,7 @@ hero:
 
 ![表格与单据](/images/feature-table-fill.png)
 
-[表格元素 API](./reference/element-table)
+[表格元素 API](./api/elements/table)
 
 </div>
 
@@ -78,7 +78,7 @@ hero:
 
 预览、浏览器打印、独立 HTML 与 PDF Blob 走同一条渲染管线，全程在浏览器内完成。
 
-[输出 API](./reference/output)
+[浏览器预览与打印](./output/preview-and-print)
 
 </div>
 
@@ -86,19 +86,19 @@ hero:
 
 ### 纯输出运行时
 
-模板定稿后用 createPrinter() 直接输出，不加载任何编辑 UI，适合业务系统集成。
+模板定稿后使用无编辑界面的纯输出运行时直接打印与导出，适合运行态业务系统集成。
 
-[createPrinter()](./reference/renderer)
+[纯输出运行时](./output/headless-printer)
 
 </div>
 
 <div class="ps-home-card ps-home-card--compact">
 
-### 注册表式扩展
+### 桌面静默打印
 
-defineElement()、definePlugin() 注册自定义元素、解析器、命令与面板，不改内核代码。
+配合桌面打印桥接 SDK 连接本机打印机，实现来源配对、静默直打与系统队列任务追踪。
 
-[插件与扩展](./reference/plugins)
+[桌面打印桥接](./output/desktop-bridge)
 
 </div>
 
@@ -106,19 +106,19 @@ defineElement()、definePlugin() 注册自定义元素、解析器、命令与�
 
 ### 九种内置打印元素
 
-文本、矩形、圆形、线条、图片、条形码、二维码、表格和钢笔路径开箱即用，均经注册表驱动。
+文本、矩形、圆形与椭圆、线条、钢笔路径、图片、条形码、二维码和表格开箱即用，均由注册表驱动。
 
-[元素 API](./reference/element)
+[内置打印元素](./studio/elements)
 
 </div>
 
 <div class="ps-home-card ps-home-card--compact">
 
-### 在线 Playground
+### 注册表与插件扩展
 
-浏览器里直接运行全部预制案例：改数据、改模板、看分页，无需本地安装。
+无需改动内核即可注册自定义元素、输出解析器、命令、面板、国际化与远程模板库。
 
-[立即体验](./playground/index.html)
+[插件与自定义扩展](./studio/plugins-and-extensions)
 
 </div>
 
@@ -126,9 +126,9 @@ defineElement()、definePlugin() 注册自定义元素、解析器、命令与�
 
 ### 业务案例
 
-商品标签、快递面单、销售订单、批量导出等 8 个场景案例，附完整代码与要点讲解。
+商品标签、快递面单、销售订单、多页报表与批量导出等 8 个可交互场景案例，附完整源码与要点。
 
-[查看案例](./examples/product-label)
+[查看案例](./examples/)
 
 </div>
 
@@ -142,6 +142,6 @@ defineElement()、definePlugin() 注册自定义元素、解析器、命令与�
 
 准备好迎接一个所见即所得的打印模板开发体验
 
-[开始](./guide/getting-started)
+[开始使用](./getting-started/)
 
 </div>

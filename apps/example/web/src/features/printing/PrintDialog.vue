@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import type { Designer } from '@printstack/print-studio'
-import type { Printer } from '@printstack/print-studio/printer'
 
 import { createDesigner } from '@printstack/print-studio'
 import { createPrinter } from '@printstack/print-studio/printer'
@@ -56,7 +55,7 @@ const {
 } = useDesktopPrinting(visible, canOutput, current)
 let loadId = 0
 let previewStudio: Designer | undefined
-let browserPrinter: Printer | undefined
+const browserPrinter = createPrinter()
 async function runBrowserOutput(action: () => Promise<void>) {
   if (browserBusy.value) return
   browserBusy.value = true
@@ -133,11 +132,8 @@ async function preview() {
 async function browserPrint() {
   await runBrowserOutput(async () => {
     const { document, input } = current()
-    browserPrinter ??= createPrinter()
-    const result = await browserPrinter.print(document, input, {
-      target: 'browser',
-    })
-    if (result?.warnings?.length)
+    const result = await browserPrinter.print(document, input)
+    if (result.warnings.length)
       MessagePlugin.warning(
         `打印有 ${result.warnings.length} 条提示：${result.warnings[0]}`,
       )
@@ -151,7 +147,7 @@ function manageTemplates() {
 onBeforeUnmount(() => {
   ++loadId
   closePreview()
-  browserPrinter?.dispose()
+  browserPrinter.dispose()
 })
 </script>
 

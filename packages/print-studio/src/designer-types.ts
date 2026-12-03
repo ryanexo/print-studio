@@ -33,6 +33,8 @@ import type {
   PreviewHandle,
 } from './runtime/browser-output'
 import type {
+  DefaultPrintOptions,
+  PrintTargetId,
   PrintTargetOptions,
   PrintTargetResult,
 } from './runtime/print-target'
@@ -504,14 +506,14 @@ export interface Designer {
     options?: PreviewOptions,
   ): Promise<PreviewHandle>
   /** 调用指定的打印目标并返回其结果。 */
-  print<T extends string>(
+  print<T extends PrintTargetId>(
     input: Record<string, unknown> | undefined,
-    options: PrintTargetOptions<NoInfer<T>> & { target: T },
+    options: NoInfer<PrintTargetOptions<T>> & { target: T },
   ): Promise<PrintTargetResult<T>>
-  /** 调用实例默认打印目标，结果由该目标决定。 */
+  /** 调用实例默认打印目标；无默认目标时调起浏览器打印并返回告警。 */
   print(
     input?: Record<string, unknown>,
-    options?: BrowserOutputOptions & { target?: undefined },
+    options?: DefaultPrintOptions,
   ): Promise<unknown>
   /** 循环区块集合：绑定数组数据并在页面内重复排布的元素组。 */
   readonly repeatGroup: EntityCollection<RepeatGroup, RepeatGroupPatch> & {

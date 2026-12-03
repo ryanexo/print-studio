@@ -18,7 +18,7 @@ declare module '@printstack/print-studio/printer' {
 /** 共享 SDK 由调用方管理，卸载插件不会关闭它。 */
 export interface PrintPluginOptions {
   client: PrintClient
-  defaultTarget?: 'browser' | 'desktop'
+  defaultTarget?: 'desktop'
 }
 
 /** 为无 UI 打印器或设计器插件创建桌面打印目标。 */
@@ -59,7 +59,7 @@ export function createPrintTarget({
   }
 }
 
-/** 注册桌面目标，保留 Studio 的内置浏览器输出。 */
+/** 注册桌面目标，可将其设为实例默认打印目标。 */
 export function createPrintPlugin(
   options: PrintPluginOptions,
 ): PluginDefinition {

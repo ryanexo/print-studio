@@ -10,8 +10,7 @@ import type {
   PdfParseOptions,
   RenderExecutionOptions,
 } from '../../parser'
-import type { BrowserOutputOptions } from '../../runtime/browser-output'
-import type { PrintTarget } from '../../runtime/print-target'
+import type { PrintRouteOptions, PrintTarget } from '../../runtime/print-target'
 import type { EditorContext } from '../context/editor-context'
 import type { EditorStore } from '../stores/editor-store'
 import type { CommandDefinition } from './types'
@@ -491,10 +490,7 @@ export function installDomainCommands(
       'output.print',
       dataTitle,
       (store) =>
-        (
-          input?: Record<string, unknown>,
-          options?: BrowserOutputOptions & { target?: string },
-        ) => {
+        (input?: Record<string, unknown>, options?: PrintRouteOptions) => {
           const document = store.document.data
           const data = input ?? buildSampleInput(document)
           const targets = ctx.extensions
