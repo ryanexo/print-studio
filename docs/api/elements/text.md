@@ -6,31 +6,9 @@
 
 ## 基本用法
 
-```ts
-import { createDesigner } from '@printstack/print-studio'
+模板中的类型专属配置见下方 `props`。在应用中引入此文件并使用 `studio.document.loadJson(JSON.stringify(template))` 加载。
 
-const studio = createDesigner({ storage: false })
-
-try {
-  studio.document.create()
-  studio.page.active.elements.add({
-    type: 'text',
-    x: 20,
-    y: 30,
-    width: 170,
-    height: 14,
-    props: {
-      text: '客户：{{ order.customer }}\n金额：{{ order.amount | currency:¥:2 }}',
-      fontSize: 12,
-      fontWeight: '700',
-      lineHeight: 1.4,
-      autoHeight: true,
-    },
-  })
-} finally {
-  studio.dispose()
-}
-```
+<<< @/playground/examples/reference/text/template.json
 
 ## 属性参考
 

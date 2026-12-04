@@ -4,7 +4,7 @@ import { createRenderCanvas, getRenderContext } from './canvas'
  * 文本排版：字体样式构建、测量、换行。
  *
  * HTML 端由浏览器排版；PDF 端需要自行换行后逐行绘制（原生矢量文本）
- * 或在 Canvas 上光栅化（中文 / 旋转文本），两端使用同一套测量逻辑，
+ * 或在 Canvas 上光栅化（如中文文本），两端使用同一套测量逻辑，
  * 保证所见即所得。
  */
 

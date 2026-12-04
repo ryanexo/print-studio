@@ -1,0 +1,51 @@
+{
+  "name": "ellipse",
+  "version": "1.0",
+  "pages": [
+    {
+      "id": "main",
+      "name": "示例页",
+      "width": 210,
+      "height": 297,
+      "background": "#ffffff",
+      "guides": [],
+      "elements": [
+        {
+          "id": "element-1",
+          "name": "ellipse",
+          "x": 100,
+          "y": 40,
+          "width": 30,
+          "height": 30,
+          "locked": false,
+          "visible": true,
+          "rotation": 0,
+          "opacity": 1,
+          "type": "ellipse",
+          "props": {
+            "fill": "#1473e6",
+            "stroke": "transparent"
+          }
+        },
+        {
+          "id": "element-2",
+          "name": "ellipse",
+          "x": 10,
+          "y": 90,
+          "width": 60,
+          "height": 30,
+          "locked": false,
+          "visible": true,
+          "rotation": 0,
+          "opacity": 1,
+          "type": "ellipse",
+          "props": {
+            "stroke": "#333333",
+            "strokeWidth": 0.5,
+            "dash": "dotted"
+          }
+        }
+      ]
+    }
+  ]
+}

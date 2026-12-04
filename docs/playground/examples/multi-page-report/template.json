@@ -1,0 +1,222 @@
+{
+  "version": "1.0",
+  "name": "跨页对账单",
+  "pages": [
+    {
+      "id": "main",
+      "name": "打印页",
+      "width": 210,
+      "height": 297,
+      "background": "#ffffff",
+      "guides": [],
+      "elements": [
+        {
+          "type": "table",
+          "id": "业务明细",
+          "name": "业务明细",
+          "x": 12,
+          "y": 38,
+          "width": 186,
+          "height": 170,
+          "locked": false,
+          "visible": true,
+          "rotation": 0,
+          "opacity": 1,
+          "props": {
+            "columns": [
+              {
+                "title": "流水号",
+                "bind": "number",
+                "width": 2,
+                "align": "left"
+              },
+              {
+                "title": "类型",
+                "bind": "kind",
+                "width": 2,
+                "align": "left"
+              },
+              {
+                "title": "金额（元）",
+                "bind": "amount",
+                "width": 2,
+                "align": "right",
+                "format": {
+                  "type": "thousand",
+                  "digits": 2
+                }
+              }
+            ],
+            "rows": [],
+            "fontSize": 9,
+            "heightMode": "auto",
+            "stripe": true,
+            "stripeColor": "#f0f5fa",
+            "pagination": {
+              "crossPage": true,
+              "repeatHeader": true,
+              "fixedRows": true,
+              "rowsPerPage": 18,
+              "fillEmptyRows": false,
+              "positionMode": "fixed"
+            },
+            "summary": {
+              "enabled": true,
+              "position": "bottom",
+              "scope": "eachPage",
+              "columns": {
+                "0": {
+                  "type": "text",
+                  "text": "本页小计"
+                },
+                "2": {
+                  "type": "sum"
+                }
+              },
+              "style": {
+                "bold": true,
+                "background": "#e8f1fa"
+              }
+            }
+          },
+          "bindings": {
+            "rows": "rows"
+          }
+        },
+        {
+          "type": "text",
+          "id": "期内合计",
+          "name": "期内合计",
+          "x": 12,
+          "y": 250,
+          "width": 186,
+          "height": 9,
+          "locked": false,
+          "visible": true,
+          "rotation": 0,
+          "opacity": 1,
+          "props": {
+            "text": "期内合计 ¥{{ statement.total | number:2 }}",
+            "fontSize": 12,
+            "fontWeight": "700"
+          }
+        }
+      ],
+      "templateId": "header",
+      "margins": {
+        "top": 37,
+        "right": 12,
+        "bottom": 17,
+        "left": 12
+      }
+    }
+  ],
+  "templates": [
+    {
+      "id": "header",
+      "name": "账期页眉与页码",
+      "page": {
+        "id": "header",
+        "name": "打印页",
+        "width": 210,
+        "height": 297,
+        "background": "#ffffff",
+        "guides": [],
+        "elements": [
+          {
+            "type": "rect",
+            "id": "标题底色",
+            "name": "标题底色",
+            "x": 12,
+            "y": 10,
+            "width": 186,
+            "height": 19,
+            "locked": false,
+            "visible": true,
+            "rotation": 0,
+            "opacity": 1,
+            "props": {
+              "fill": "#18334f",
+              "stroke": "#18334f",
+              "strokeWidth": 0.3
+            }
+          },
+          {
+            "type": "text",
+            "id": "标题",
+            "name": "标题",
+            "x": 16,
+            "y": 12,
+            "width": 178,
+            "height": 9,
+            "locked": false,
+            "visible": true,
+            "rotation": 0,
+            "opacity": 1,
+            "props": {
+              "text": "月度对账单",
+              "fontSize": 16,
+              "color": "#ffffff",
+              "fontWeight": "700"
+            }
+          },
+          {
+            "type": "text",
+            "id": "副标题",
+            "name": "副标题",
+            "x": 16,
+            "y": 22,
+            "width": 178,
+            "height": 6,
+            "locked": false,
+            "visible": true,
+            "rotation": 0,
+            "opacity": 1,
+            "props": {
+              "text": "账期 {{ statement.period }} · {{ statement.partner }}",
+              "fontSize": 9,
+              "color": "#e0eaf6"
+            }
+          },
+          {
+            "type": "text",
+            "id": "页码",
+            "name": "页码",
+            "x": 12,
+            "y": 283,
+            "width": 186,
+            "height": 7,
+            "locked": false,
+            "visible": true,
+            "rotation": 0,
+            "opacity": 1,
+            "props": {
+              "text": "第 {{ $document.pageNumber }} / {{ $document.pageCount }} 页",
+              "fontSize": 9,
+              "textAlign": "center"
+            }
+          }
+        ],
+        "margins": {
+          "top": 37,
+          "right": 12,
+          "bottom": 17,
+          "left": 12
+        }
+      }
+    }
+  ],
+  "followBlocks": [
+    {
+      "id": "totals",
+      "name": "末页期内合计",
+      "pageId": "main",
+      "gap": 6,
+      "elementIds": ["期内合计"],
+      "target": {
+        "kind": "element",
+        "id": "业务明细"
+      }
+    }
+  ]
+}

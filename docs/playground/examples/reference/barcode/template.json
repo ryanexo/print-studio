@@ -1,0 +1,36 @@
+{
+  "name": "barcode",
+  "version": "1.0",
+  "pages": [
+    {
+      "id": "main",
+      "name": "示例页",
+      "width": 210,
+      "height": 297,
+      "background": "#ffffff",
+      "guides": [],
+      "elements": [
+        {
+          "id": "element-1",
+          "name": "barcode",
+          "x": 60,
+          "y": 100,
+          "width": 70,
+          "height": 20,
+          "locked": false,
+          "visible": true,
+          "rotation": 0,
+          "opacity": 1,
+          "type": "barcode",
+          "props": {
+            "value": "{{ order.number }}",
+            "format": "CODE128",
+            "displayValue": true,
+            "fontSize": 9,
+            "margin": 0.5
+          }
+        }
+      ]
+    }
+  ]
+}

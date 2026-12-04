@@ -1,0 +1,162 @@
+{
+  "version": "1.0",
+  "name": "出入库单",
+  "pages": [
+    {
+      "id": "main",
+      "name": "打印页",
+      "width": 210,
+      "height": 297,
+      "background": "#ffffff",
+      "guides": [],
+      "elements": [
+        {
+          "type": "rect",
+          "id": "标题底色",
+          "name": "标题底色",
+          "x": 12,
+          "y": 10,
+          "width": 186,
+          "height": 19,
+          "locked": false,
+          "visible": true,
+          "rotation": 0,
+          "opacity": 1,
+          "props": {
+            "fill": "#18334f",
+            "stroke": "#18334f",
+            "strokeWidth": 0.3
+          }
+        },
+        {
+          "type": "text",
+          "id": "标题",
+          "name": "标题",
+          "x": 16,
+          "y": 12,
+          "width": 178,
+          "height": 9,
+          "locked": false,
+          "visible": true,
+          "rotation": 0,
+          "opacity": 1,
+          "props": {
+            "text": "出入库单",
+            "fontSize": 16,
+            "color": "#ffffff",
+            "fontWeight": "700"
+          }
+        },
+        {
+          "type": "text",
+          "id": "副标题",
+          "name": "副标题",
+          "x": 16,
+          "y": 22,
+          "width": 178,
+          "height": 6,
+          "locked": false,
+          "visible": true,
+          "rotation": 0,
+          "opacity": 1,
+          "props": {
+            "text": "单号 {{ movement.no }}  ·  {{ movement.type }}",
+            "fontSize": 9,
+            "color": "#e0eaf6"
+          }
+        },
+        {
+          "type": "text",
+          "id": "库区",
+          "name": "库区",
+          "x": 12,
+          "y": 34,
+          "width": 186,
+          "height": 8,
+          "locked": false,
+          "visible": true,
+          "rotation": 0,
+          "opacity": 1,
+          "props": {
+            "text": "仓库 {{ movement.site }}  /  经办 {{ movement.operator }}",
+            "fontSize": 10
+          }
+        },
+        {
+          "type": "table",
+          "id": "业务明细",
+          "name": "业务明细",
+          "x": 12,
+          "y": 48,
+          "width": 186,
+          "height": 170,
+          "locked": false,
+          "visible": true,
+          "rotation": 0,
+          "opacity": 1,
+          "props": {
+            "columns": [
+              {
+                "title": "SKU",
+                "bind": "sku",
+                "width": 2,
+                "align": "left"
+              },
+              {
+                "title": "品名",
+                "bind": "name",
+                "width": 3,
+                "align": "left"
+              },
+              {
+                "title": "实收",
+                "bind": "qty",
+                "width": 1,
+                "align": "left"
+              },
+              {
+                "title": "状态",
+                "bind": "status",
+                "width": 2,
+                "align": "left"
+              }
+            ],
+            "rows": [],
+            "fontSize": 9,
+            "heightMode": "auto",
+            "stripe": true,
+            "stripeColor": "#f0f5fa",
+            "pagination": {
+              "crossPage": false,
+              "repeatHeader": true,
+              "fixedRows": true,
+              "rowsPerPage": 12,
+              "fillEmptyRows": true,
+              "positionMode": "fixed"
+            }
+          },
+          "bindings": {
+            "rows": "rows"
+          }
+        },
+        {
+          "type": "text",
+          "id": "签字",
+          "name": "签字",
+          "x": 12,
+          "y": 146,
+          "width": 186,
+          "height": 8,
+          "locked": false,
+          "visible": true,
+          "rotation": 0,
+          "opacity": 1,
+          "props": {
+            "text": "复核：_______________   库管：_______________",
+            "fontSize": 10
+          }
+        }
+      ]
+    }
+  ]
+}

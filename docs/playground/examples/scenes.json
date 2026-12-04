@@ -1,0 +1,42 @@
+[
+  {
+    "id": "shipping-label",
+    "label": "快递面单"
+  },
+  {
+    "id": "product-label",
+    "label": "商品价签"
+  },
+  {
+    "id": "shelf-label",
+    "label": "仓库货架标签"
+  },
+  {
+    "id": "batch-codes",
+    "label": "资产盘点标签"
+  },
+  {
+    "id": "sales-order",
+    "label": "销售订单"
+  },
+  {
+    "id": "warehouse-order",
+    "label": "出入库单"
+  },
+  {
+    "id": "pick-list",
+    "label": "仓库拣货单"
+  },
+  {
+    "id": "retail-receipt",
+    "label": "零售小票"
+  },
+  {
+    "id": "multi-page-report",
+    "label": "跨页对账单"
+  },
+  {
+    "id": "batch-pdf",
+    "label": "批量面单 PDF"
+  }
+]

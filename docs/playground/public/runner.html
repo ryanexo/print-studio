@@ -41,10 +41,12 @@
         if (window.__pgImportMapReady) return
         var map = document.createElement('script')
         map.type = 'importmap'
+        var vendor = './vendor/pg-vendor.js?v=' + (version || '0')
         map.textContent = JSON.stringify({
           imports: {
-            '@printstack/print-studio':
-              './vendor/pg-vendor.js?v=' + (version || '0'),
+            '@printstack/print-studio': vendor,
+            '@printstack/print-studio/core': vendor,
+            '@printstack/print-studio/printer': vendor,
           },
         })
         document.head.appendChild(map)
@@ -163,18 +165,25 @@
         function resolveFile(name, files) {
           if (resolvedUrls[name]) return resolvedUrls[name]
           var actual = lookupFile(name, files) || name
-          var code = files[actual]
+          var code = Object.hasOwn(files, actual) ? files[actual] : undefined
           if (typeof code !== 'string') {
             throw new Error('找不到文件: ' + name)
           }
           var self = name
-          var rewritten = code.replace(
-            /(from\s*|import\s*\(\s*)(['"])(\.{1,2}\/[^'"]+)\2/g,
-            function (all, prefix, quote, specifier) {
-              var target = normalizePath(self, specifier)
-              return prefix + quote + resolveFile(target, files) + quote
-            },
-          )
+          var rewritten
+          if (actual.endsWith('.json')) {
+            JSON.parse(code)
+            rewritten =
+              'export default JSON.parse(' + JSON.stringify(code) + ')'
+          } else {
+            rewritten = code.replace(
+              /(\bfrom\s*|\bimport\s*(?:\(\s*)?)(['"])(\.{1,2}\/[^'"]+)\2/g,
+              function (all, prefix, quote, specifier) {
+                var target = normalizePath(self, specifier)
+                return prefix + quote + resolveFile(target, files) + quote
+              },
+            )
+          }
           var url = URL.createObjectURL(
             new Blob([rewritten], { type: 'text/javascript' }),
           )
@@ -213,6 +222,17 @@
           try {
             var result = await output[type]()
             if (type === 'pdf') {
+              if (
+                Array.isArray(result) &&
+                result.every(function (file) {
+                  return (
+                    typeof file.name === 'string' && file.blob instanceof Blob
+                  )
+                })
+              ) {
+                post({ type: 'pdf-result', files: result })
+                return
+              }
               if (!(result instanceof Blob)) {
                 throw new Error('PDF 操作未返回 Blob')
               }
@@ -220,6 +240,7 @@
             }
           } catch (error) {
             console.error('输出失败', error)
+            post({ type: 'status', status: 'error' })
           } finally {
             isOutputRunning = false
           }
@@ -254,7 +275,7 @@
           ensureImportMap(data.version)
           post({ type: 'status', status: 'running' })
           var files = data.files || {}
-          var entry = files['main.js'] !== undefined ? 'main.js' : 'main.ts'
+          var entry = 'main.js'
           try {
             var mainUrl = resolveFile(entry, files)
             // 动态导入用户代码模块；顶层 await 由模块语义天然支持。

@@ -5,6 +5,9 @@
 
 import type { Color, PDFDocument, PDFFont, PDFPage } from 'pdf-lib'
 
+import type { Rect } from '../geometry'
+import type { ElementNode } from '../types'
+
 import { clamp, mmToPt, ptToMm, ptToPx, PX_PER_MM } from '../units'
 import { isNoColor, parseCssColor } from './color'
 import { dataUrlFormat } from './image'
@@ -119,6 +122,34 @@ export class PdfDraw {
     }
   }
 
+  /** 按基线和锚点绘制粗体等宽码值；坐标以毫米、字号以点表示。 */
+  async codeLabel(options: {
+    align: 'center' | 'left' | 'right'
+    color: string
+    fontSizePt: number
+    text: string
+    x: number
+    y: number
+  }): Promise<void> {
+    const paint = this.color(options.color)
+    if (!paint || !options.text) {
+      return
+    }
+    const font = await this.nativeFont({
+      fontFamily: 'monospace',
+      fontWeight: 'bold',
+    })
+    const width = font.widthOfTextAtSize(options.text, options.fontSizePt)
+    this.page.drawText(options.text, {
+      color: paint.value,
+      font,
+      opacity: paint.opacity,
+      size: options.fontSizePt,
+      x: textStartX(options.align, mmToPt(options.x), width),
+      y: this.page.getHeight() - mmToPt(options.y),
+    })
+  }
+
   /** 绘制椭圆，参数为外接矩形。 */
   ellipse(
     x: number,
@@ -138,6 +169,40 @@ export class PdfDraw {
       y: this.page.getHeight() - mmToPt(y + height / 2),
       yScale: mmToPt(height / 2),
     })
+  }
+
+  /** 将同色矩形写入同一条 PDF 填充路径，坐标与尺寸均为毫米。 */
+  fillRects(rectangles: readonly Rect[], fill: string): void {
+    const paint = this.color(fill)
+    if (!paint || rectangles.length === 0) {
+      return
+    }
+    const state = this.pdf.context.obj({ ca: paint.opacity, Type: 'ExtGState' })
+    const key = this.page.node.newExtGState('FillOpacity', state)
+    const pageHeight = this.page.getHeight()
+    this.page.pushOperators(
+      this.pdfLib.pushGraphicsState(),
+      this.pdfLib.setGraphicsState(key),
+      this.pdfLib.setFillingColor(paint.value),
+    )
+    try {
+      for (const { height, width, x, y } of rectangles) {
+        this.page.pushOperators(
+          this.pdfLib.rectangle(
+            mmToPt(x),
+            pageHeight - mmToPt(y + height),
+            mmToPt(width),
+            mmToPt(height),
+          ),
+        )
+      }
+      this.page.pushOperators(this.pdfLib.fill())
+    } finally {
+      this.page.pushOperators(
+        this.pdfLib.endPath(),
+        this.pdfLib.popGraphicsState(),
+      )
+    }
   }
 
   /** 绘制 PNG 或 JPEG 图片，可指定裁剪范围。 */
@@ -380,13 +445,16 @@ export class PdfDraw {
     }
   }
 
-  /** 在独立图形状态中绘制元素，结束后恢复绘制状态。 */
-  async withElementOpacity(
-    value: number,
+  /** 在独立图形状态中应用元素不透明度与绕中心点的顺时针旋转。 */
+  async withElementTransform(
+    node: Pick<
+      ElementNode,
+      'height' | 'opacity' | 'rotation' | 'width' | 'x' | 'y'
+    >,
     render: () => Promise<void>,
   ): Promise<void> {
     const previousOpacity = this.elementOpacity
-    const opacity = clamp(value, 0, 1)
+    const opacity = clamp(node.opacity, 0, 1)
     this.page.pushOperators(this.pdfLib.pushGraphicsState())
     try {
       this.elementOpacity = opacity
@@ -397,6 +465,23 @@ export class PdfDraw {
       })
       const key = this.page.node.newExtGState('ElementOpacity', state)
       this.page.pushOperators(this.pdfLib.setGraphicsState(key))
+      if (node.rotation) {
+        const angle = (-node.rotation * Math.PI) / 180
+        const sin = Math.sin(angle)
+        const cos = Math.cos(angle)
+        const centerX = mmToPt(node.x + node.width / 2)
+        const centerY = this.page.getHeight() - mmToPt(node.y + node.height / 2)
+        this.page.pushOperators(
+          this.pdfLib.concatTransformationMatrix(
+            cos,
+            sin,
+            -sin,
+            cos,
+            centerX * (1 - cos) + centerY * sin,
+            centerY * (1 - cos) - centerX * sin,
+          ),
+        )
+      }
       await render()
     } finally {
       this.page.pushOperators(this.pdfLib.popGraphicsState())
@@ -541,7 +626,9 @@ export class PdfDraw {
     )
   }
 
-  private nativeFont(options: PdfTextOptions): Promise<PDFFont> {
+  private nativeFont(
+    options: Pick<PdfTextOptions, 'fontFamily' | 'fontStyle' | 'fontWeight'>,
+  ): Promise<PDFFont> {
     const family = PDF_BUILTIN_FONT[options.fontFamily] ?? 'helvetica'
     const bold =
       String(options.fontWeight) === '700' || options.fontWeight === 'bold'

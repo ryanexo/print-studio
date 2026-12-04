@@ -1,0 +1,36 @@
+{
+  "name": "text",
+  "version": "1.0",
+  "pages": [
+    {
+      "id": "main",
+      "name": "示例页",
+      "width": 210,
+      "height": 297,
+      "background": "#ffffff",
+      "guides": [],
+      "elements": [
+        {
+          "id": "element-1",
+          "name": "text",
+          "x": 20,
+          "y": 30,
+          "width": 170,
+          "height": 14,
+          "locked": false,
+          "visible": true,
+          "rotation": 0,
+          "opacity": 1,
+          "type": "text",
+          "props": {
+            "text": "客户：{{ order.customer }}\n金额：{{ order.amount | currency:¥:2 }}",
+            "fontSize": 12,
+            "fontWeight": "700",
+            "lineHeight": 1.4,
+            "autoHeight": true
+          }
+        }
+      ]
+    }
+  ]
+}

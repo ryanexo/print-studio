@@ -1,0 +1,144 @@
+{
+  "version": "1.0",
+  "name": "商品价签",
+  "pages": [
+    {
+      "id": "main",
+      "name": "打印页",
+      "width": 210,
+      "height": 297,
+      "background": "#ffffff",
+      "guides": [],
+      "elements": [
+        {
+          "type": "rect",
+          "id": "价签边框",
+          "name": "价签边框",
+          "x": 8,
+          "y": 8,
+          "width": 60,
+          "height": 43,
+          "locked": false,
+          "visible": true,
+          "rotation": 0,
+          "opacity": 1,
+          "props": {
+            "fill": "#ffffff",
+            "stroke": "#aebdcc",
+            "strokeWidth": 0.3
+          }
+        },
+        {
+          "type": "rect",
+          "id": "价签标题底色",
+          "name": "价签标题底色",
+          "x": 8,
+          "y": 8,
+          "width": 60,
+          "height": 8,
+          "locked": false,
+          "visible": true,
+          "rotation": 0,
+          "opacity": 1,
+          "props": {
+            "fill": "#18334f",
+            "stroke": "#18334f",
+            "strokeWidth": 0.3
+          }
+        },
+        {
+          "type": "text",
+          "id": "商品名",
+          "name": "商品名",
+          "x": 10,
+          "y": 9,
+          "width": 56,
+          "height": 6,
+          "locked": false,
+          "visible": true,
+          "rotation": 0,
+          "opacity": 1,
+          "props": {
+            "text": "{{ name }}",
+            "fontSize": 10,
+            "color": "#ffffff"
+          }
+        },
+        {
+          "type": "text",
+          "id": "规格",
+          "name": "规格",
+          "x": 10,
+          "y": 19,
+          "width": 56,
+          "height": 6,
+          "locked": false,
+          "visible": true,
+          "rotation": 0,
+          "opacity": 1,
+          "props": {
+            "text": "规格 {{ spec }}",
+            "fontSize": 8
+          }
+        },
+        {
+          "type": "text",
+          "id": "售价",
+          "name": "售价",
+          "x": 10,
+          "y": 26,
+          "width": 56,
+          "height": 8,
+          "locked": false,
+          "visible": true,
+          "rotation": 0,
+          "opacity": 1,
+          "props": {
+            "text": "¥{{ price | number:2 }}",
+            "fontSize": 14,
+            "fontWeight": "700"
+          }
+        },
+        {
+          "type": "barcode",
+          "id": "条码",
+          "name": "条码",
+          "x": 12,
+          "y": 35,
+          "width": 51,
+          "height": 13,
+          "locked": false,
+          "visible": true,
+          "rotation": 0,
+          "opacity": 1,
+          "props": {
+            "value": "{{ sku }}",
+            "format": "CODE128",
+            "displayValue": true,
+            "fontSize": 8
+          }
+        }
+      ]
+    }
+  ],
+  "repeatGroups": [
+    {
+      "id": "labels",
+      "pageId": "main",
+      "name": "标签排版",
+      "elementIds": [
+        "价签边框",
+        "价签标题底色",
+        "商品名",
+        "规格",
+        "售价",
+        "条码"
+      ],
+      "collection": "items",
+      "direction": "grid",
+      "columns": 3,
+      "gapX": 5,
+      "gapY": 4
+    }
+  ]
+}

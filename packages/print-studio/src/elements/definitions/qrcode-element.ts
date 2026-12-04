@@ -1,13 +1,18 @@
 import type { InspectorSection } from '../../core/types'
 /**
  * 二维码元素：内容 + 纠错级别 + 配色。HTML 端输出 PNG dataURL（img），
- * PDF 端直接把同一 Canvas 加入 PDF，视觉完全一致。
+ * PDF 端将同一编码矩阵绘制为矢量路径。
  */
 
 import { defineElement } from '../../core/element-registry'
 import { escapeHtml } from '../../core/render/html'
 import { imageToDataUrl, loadImageElement } from '../../core/render/image'
-import { qrCanvasToDataUrl, renderQrCanvas } from '../../core/render/qrcode'
+import {
+  DEFAULT_QR_MARGIN,
+  layoutQrCode,
+  qrCanvasToDataUrl,
+  renderQrCanvas,
+} from '../../core/render/qrcode'
 import { trans } from '../../locales/runtime'
 import { getQrCodeFeedback, setQrCodeContent } from '../shared/qrcode-inspector'
 
@@ -24,7 +29,7 @@ import { getQrCodeFeedback, setQrCodeContent } from '../shared/qrcode-inspector'
  *   level: 'M',
  *   logo: '',
  *   logoSize: 20,
- *   margin: 1,
+ *   margin: 4,
  *   value: 'https://example.com',
  *   version: 0,
  * }
@@ -45,7 +50,7 @@ interface QrCodeProps {
   logo: string
   /** 中心 Logo 占二维码边长的百分比，取值范围 `10`–`30`（%）；默认为 `20`。 */
   logoSize: number
-  /** 静区留白宽度，单位为模块数，取值范围 `0`–`6`；默认为 `1`。 */
+  /** 静区留白宽度，单位为模块数，取值范围 `0`–`6`；默认为 `4`。 */
   margin: number
   /** 二维码编码内容，支持绑定表达式；默认为 `'https://example.com'`。 */
   value: string
@@ -247,7 +252,7 @@ export const qrcodeElement = defineElement({
       level: 'M',
       logo: '',
       logoSize: 20,
-      margin: 1,
+      margin: DEFAULT_QR_MARGIN,
       value: 'https://example.com',
       version: 0,
     }
@@ -268,7 +273,7 @@ export const qrcodeElement = defineElement({
         background: props.background ?? '#ffffff',
         color: props.color ?? '#111111',
         level: props.level ?? 'M',
-        margin: props.margin ?? 1,
+        margin: props.margin ?? DEFAULT_QR_MARGIN,
         value: props.value ?? '',
         version: props.version || undefined,
       },
@@ -291,19 +296,23 @@ export const qrcodeElement = defineElement({
   toolOptions: ['level', 'margin', 'color', 'background'],
   async toPdf(ctx) {
     const props = ctx.props as unknown as QrCodeProps
-    const sizePx = Math.min(ctx.node.width, ctx.node.height) * (96 / 25.4)
-    const canvas = renderQrCanvas(
+    const sizeMm = Math.min(ctx.node.width, ctx.node.height)
+    const offsetX = ctx.node.x + (ctx.node.width - sizeMm) / 2
+    const offsetY = ctx.node.y + (ctx.node.height - sizeMm) / 2
+    const background = props.background ?? '#ffffff'
+    const color = props.color ?? '#111111'
+    const modules = layoutQrCode(
       {
-        background: props.background ?? '#ffffff',
-        color: props.color ?? '#111111',
+        background,
+        color,
         level: props.level ?? 'M',
-        margin: props.margin ?? 1,
+        margin: props.margin ?? DEFAULT_QR_MARGIN,
         value: props.value ?? '',
         version: props.version || undefined,
       },
-      sizePx,
+      { height: sizeMm, width: sizeMm, x: offsetX, y: offsetY },
     )
-    if (!canvas) {
+    if (!modules) {
       ctx.draw.rect(ctx.node.x, ctx.node.y, ctx.node.width, ctx.node.height, {
         fill: '#fff5f5',
         stroke: '#cc3333',
@@ -311,12 +320,8 @@ export const qrcodeElement = defineElement({
       })
       return
     }
-    // 码图恒为正方形，与 HTML 端 object-fit:contain 对齐：
-    // 在元素盒内等比取 min(宽, 高) 居中绘制，避免非正方形元素把码拉伸到不可扫
-    const sizeMm = Math.min(ctx.node.width, ctx.node.height)
-    const offsetX = ctx.node.x + (ctx.node.width - sizeMm) / 2
-    const offsetY = ctx.node.y + (ctx.node.height - sizeMm) / 2
-    await ctx.draw.image(canvas, 'PNG', offsetX, offsetY, sizeMm, sizeMm)
+    ctx.draw.rect(offsetX, offsetY, sizeMm, sizeMm, { fill: background })
+    ctx.draw.fillRects(modules, color)
     if (props.borderWidth > 0 && props.borderColor !== 'transparent') {
       const inset = props.borderWidth / 2
       ctx.draw.rect(

@@ -1,0 +1,71 @@
+{
+  "name": "line",
+  "version": "1.0",
+  "pages": [
+    {
+      "id": "main",
+      "name": "示例页",
+      "width": 210,
+      "height": 297,
+      "background": "#ffffff",
+      "guides": [],
+      "elements": [
+        {
+          "id": "element-1",
+          "name": "line",
+          "x": 10,
+          "y": 10,
+          "width": 40,
+          "height": 20,
+          "locked": false,
+          "visible": true,
+          "rotation": 0,
+          "opacity": 1,
+          "type": "line",
+          "points": [
+            {
+              "x": 10,
+              "y": 80
+            },
+            {
+              "x": 200,
+              "y": 80
+            }
+          ],
+          "props": {
+            "color": "#333333",
+            "strokeWidth": 0.4,
+            "dash": "dashed"
+          }
+        },
+        {
+          "id": "element-2",
+          "name": "line",
+          "x": 10,
+          "y": 10,
+          "width": 40,
+          "height": 20,
+          "locked": false,
+          "visible": true,
+          "rotation": 0,
+          "opacity": 1,
+          "type": "line",
+          "points": [
+            {
+              "x": 20,
+              "y": 60
+            },
+            {
+              "x": 80,
+              "y": 20
+            }
+          ],
+          "props": {
+            "color": "#d54941",
+            "strokeWidth": 0.6
+          }
+        }
+      ]
+    }
+  ]
+}

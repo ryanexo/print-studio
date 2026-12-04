@@ -244,7 +244,9 @@ export function createRenderRuntime(options: RenderRuntimeOptions = {}) {
           format,
           normalizedDocument,
           input,
-          fonts ? { ...parseOptions, fontCss: fonts.css } : parseOptions,
+          format === 'html' && fonts
+            ? { ...parseOptions, fontCss: fonts.css }
+            : parseOptions,
           { ...execution, signal: controller.signal },
         )
         await execution.waitIfPaused?.()

@@ -6,44 +6,9 @@
 
 ## 基本用法
 
-```ts
-import { createDesigner } from '@printstack/print-studio'
+模板中的类型专属配置见下方 `props`。在应用中引入此文件并使用 `studio.document.loadJson(JSON.stringify(template))` 加载。
 
-const studio = createDesigner({ storage: false })
-
-try {
-  studio.document.create()
-  const page = studio.page.active
-
-  // 静态 dataURL Logo
-  page.elements.add({
-    type: 'image',
-    x: 10,
-    y: 10,
-    width: 30,
-    height: 30,
-    props: {
-      src: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
-      fit: 'contain',
-    },
-  })
-
-  // 绑定业务数据中的商品图片地址
-  page.elements.add({
-    type: 'image',
-    x: 10,
-    y: 50,
-    width: 40,
-    height: 30,
-    props: {
-      src: '{{ product.imageUrl }}',
-      fit: 'cover',
-    },
-  })
-} finally {
-  studio.dispose()
-}
-```
+<<< @/playground/examples/reference/image/template.json
 
 ## 属性参考
 

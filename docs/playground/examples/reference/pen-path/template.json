@@ -1,0 +1,81 @@
+{
+  "name": "pen-path",
+  "version": "1.0",
+  "pages": [
+    {
+      "id": "main",
+      "name": "示例页",
+      "width": 210,
+      "height": 297,
+      "background": "#ffffff",
+      "guides": [],
+      "elements": [
+        {
+          "id": "element-1",
+          "name": "pen-path",
+          "x": 20,
+          "y": 30,
+          "width": 40,
+          "height": 20,
+          "locked": false,
+          "visible": true,
+          "rotation": 0,
+          "opacity": 1,
+          "type": "pen-path",
+          "props": {
+            "viewWidth": 40,
+            "viewHeight": 20,
+            "closed": true,
+            "fill": "#e8f3ff",
+            "stroke": "#0052d9",
+            "strokeWidth": 0.4,
+            "anchors": [
+              {
+                "point": {
+                  "x": 0,
+                  "y": 20
+                },
+                "incoming": {
+                  "x": 0,
+                  "y": 20
+                },
+                "outgoing": {
+                  "x": 10,
+                  "y": 0
+                }
+              },
+              {
+                "point": {
+                  "x": 40,
+                  "y": 20
+                },
+                "incoming": {
+                  "x": 30,
+                  "y": 0
+                },
+                "outgoing": {
+                  "x": 40,
+                  "y": 20
+                }
+              },
+              {
+                "point": {
+                  "x": 20,
+                  "y": 12
+                },
+                "incoming": {
+                  "x": 20,
+                  "y": 12
+                },
+                "outgoing": {
+                  "x": 20,
+                  "y": 12
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

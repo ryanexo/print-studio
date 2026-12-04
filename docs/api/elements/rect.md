@@ -6,47 +6,9 @@
 
 ## 基本用法
 
-```ts
-import { createDesigner } from '@printstack/print-studio'
+模板中的类型专属配置见下方 `props`。在应用中引入此文件并使用 `studio.document.loadJson(JSON.stringify(template))` 加载。
 
-const studio = createDesigner({ storage: false })
-
-try {
-  studio.document.create()
-  const page = studio.page.active
-
-  // 圆角实线底框
-  page.elements.add({
-    type: 'rect',
-    x: 10,
-    y: 40,
-    width: 80,
-    height: 30,
-    props: {
-      fill: '#f0f7ff',
-      stroke: '#164b85',
-      strokeWidth: 0.4,
-      radius: 2,
-    },
-  })
-
-  // 透明底虚线分区框
-  page.elements.add({
-    type: 'rect',
-    x: 100,
-    y: 40,
-    width: 80,
-    height: 30,
-    props: {
-      fill: 'transparent',
-      stroke: '#999999',
-      dash: 'dashed',
-    },
-  })
-} finally {
-  studio.dispose()
-}
-```
+<<< @/playground/examples/reference/rect/template.json
 
 ## 属性参考
 

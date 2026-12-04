@@ -1,8 +1,8 @@
 import type { editor, languages } from 'monaco-editor'
 
-import { computed, onScopeDispose, reactive, watch } from 'vue'
+import { computed, onScopeDispose, reactive } from 'vue'
 
-import { findEditorExample } from './editor-examples'
+import { defaultExampleId, findEditorExample } from './editor-examples'
 import { deleteProject, loadProject, saveProject } from './idb'
 
 export interface EditorState {
@@ -11,33 +11,15 @@ export interface EditorState {
   exampleId: string
   files: Record<string, string>
   running: boolean
-  /** 沙盒自带文件（index.html 等运行环境文件），只读、不参与持久化 */
-  sandboxFiles: Record<string, string>
 }
 
-const ENTRY_FILE = 'main.js'
-/** 沙盒 HTML 外壳文件名（内容来自 runner.html，编辑器内只读可见） */
-const SANDBOX_HTML_FILE = 'index.html'
-const PERSIST_KEY = 'pg-editor'
-const LEGACY_BATCH_CODES_ENTRIES = [
-  `import { renderBatchCodes } from './batch-codes'
-
-const result = await renderBatchCodes()
-document.body.innerHTML = result
-`,
-  `import { buildBatchCodes, batchCodesInput } from './batch-codes'
-import { mountBusinessCase } from './mount-business-case'
-
-await mountBusinessCase(buildBatchCodes, batchCodesInput, {
-  assets: [{ name: 'string', assetNo: 'string', qrPayload: 'string' }],
-})
-`,
-]
+export const ENTRY = 'main.ts'
+const PERSIST_KEY = 'pg-editor-ts'
 let transpileGeneration = 0
 
-export const SANDBOX_READ_ONLY_FILES = [SANDBOX_HTML_FILE]
-
-export const ENTRY = ENTRY_FILE
+export function isProjectFile(name: string): boolean {
+  return /^[\p{L}\p{N}_$][\p{L}\p{N}_.$-]*\.(?:ts|json)$/u.test(name)
+}
 
 /** 把 .ts 文件经 Monaco 内置 TypeScript worker 转译为 JS（预览运行用）。 */
 async function transpileTs(
@@ -51,9 +33,11 @@ async function transpileTs(
   const models = new Map<string, editor.ITextModel>()
   const generation = ++transpileGeneration
   try {
-    const { configureMonacoWorkers } = await import('./monaco-workers')
+    const { configureMonacoWorkers, configureTypeScript } =
+      await import('./monaco-workers')
     configureMonacoWorkers()
     const monaco = await import('monaco-editor')
+    configureTypeScript(monaco)
     for (const [name, code] of Object.entries(files)) {
       if (!name.endsWith('.ts')) {
         out[name] = code
@@ -111,197 +95,125 @@ async function waitForEmit(
 
 export function createEditorState() {
   const state = reactive<EditorState>({
-    activeFile: ENTRY_FILE,
+    activeFile: ENTRY,
     autoRun: true,
-    exampleId: 'quick-start',
+    exampleId: defaultExampleId,
     files: {},
     running: false,
-    sandboxFiles: {},
   })
-
   const fileList = computed(() =>
-    [...Object.keys(state.sandboxFiles), ...Object.keys(state.files)].sort(
-      (a, b) => {
-        if (a === state.activeFile) {
-          return -1
-        }
-        if (b === state.activeFile) {
-          return 1
-        }
-        if (a === SANDBOX_HTML_FILE) {
-          return -1
-        }
-        if (b === SANDBOX_HTML_FILE) {
-          return 1
-        }
-        if (a === ENTRY_FILE) {
-          return -1
-        }
-        if (b === ENTRY_FILE) {
-          return 1
-        }
-        return a.localeCompare(b)
-      },
+    Object.keys(state.files).sort((left, right) =>
+      left === ENTRY ? -1 : right === ENTRY ? 1 : left.localeCompare(right),
     ),
   )
-
   let persistTimer: number | undefined
+  let pendingSave: Promise<void> = Promise.resolve()
 
-  onScopeDispose(() => window.clearTimeout(persistTimer))
-
-  /** 沙盒自带文件只读：编辑器与文件操作均不可写 */
-  function isReadOnly(name: string): boolean {
-    return SANDBOX_READ_ONLY_FILES.includes(name) || name in state.sandboxFiles
+  function flushPersist() {
+    if (persistTimer !== undefined) {
+      window.clearTimeout(persistTimer)
+      persistTimer = undefined
+      const key = `${PERSIST_KEY}:${state.exampleId}`
+      const project = {
+        activeFile: state.activeFile,
+        files: { ...state.files },
+        savedAt: Date.now(),
+      }
+      pendingSave = pendingSave.then(() => saveProject(key, project))
+    }
+    return pendingSave
   }
+  onScopeDispose(() => {
+    void flushPersist()
+  })
 
   function schedulePersist() {
     window.clearTimeout(persistTimer)
-    const key = `${PERSIST_KEY}:${state.exampleId}`
-    const project = {
-      activeFile: state.activeFile,
-      files: { ...state.files },
-      savedAt: Date.now(),
-    }
     persistTimer = window.setTimeout(() => {
-      void saveProject(key, project)
+      void flushPersist()
     }, 500)
   }
 
   async function loadExample(exampleId: string, forceInitial = false) {
-    const example = findEditorExample(exampleId) ?? {
-      files: {
-        [ENTRY_FILE]:
-          "import { createDesigner } from '@printstack/print-studio'\n\nconst studio = createDesigner({ storage: false })\ntry {\n  console.log('工作区已创建')\n} finally {\n  studio.dispose()\n}\n",
-      },
-      id: exampleId,
-      label: exampleId,
-    }
-    const initialFile = example.initialFile ?? ENTRY_FILE
-    if (!forceInitial) {
-      const project = await loadProject(`${PERSIST_KEY}:${exampleId}`)
-      if (project) {
-        state.exampleId = exampleId
-        state.files = Object.fromEntries(
-          Object.entries(project.files).filter(([name]) => !isReadOnly(name)),
-        )
-        if (
-          exampleId === 'batch-codes' &&
-          LEGACY_BATCH_CODES_ENTRIES.includes(
-            state.files[ENTRY_FILE]?.replace(/\r\n/g, '\n'),
-          )
-        ) {
-          state.files[ENTRY_FILE] = example.files[ENTRY_FILE]
-        }
-        if (Object.hasOwn(state.files, project.activeFile)) {
-          state.activeFile = project.activeFile
-        } else if (Object.hasOwn(state.files, initialFile)) {
-          state.activeFile = initialFile
-        } else {
-          state.activeFile = ENTRY_FILE
-        }
-        return
-      }
-    }
+    await flushPersist()
+    const example = findEditorExample(exampleId)
+    if (!example) throw new Error(`找不到示例：${exampleId}`)
+    const saved = forceInitial
+      ? null
+      : await loadProject(`${PERSIST_KEY}:${exampleId}`)
     state.exampleId = exampleId
-    state.files = { ...example.files }
-    state.activeFile = initialFile
+    state.files =
+      saved && typeof saved.files[ENTRY] === 'string'
+        ? Object.fromEntries(
+            Object.entries(saved.files).filter(([name]) => isProjectFile(name)),
+          )
+        : { ...example.files }
+    state.activeFile =
+      saved && Object.hasOwn(state.files, saved.activeFile)
+        ? saved.activeFile
+        : ENTRY
   }
 
-  /** 注册沙盒文件（如 index.html 外壳），只读展示 */
-  function setSandboxFile(name: string, content: string) {
-    delete state.files[name]
-    state.sandboxFiles[name] = content
+  function selectFile(name: string) {
+    if (!Object.hasOwn(state.files, name)) return
+    state.activeFile = name
+    schedulePersist()
   }
 
   function updateFile(name: string, content: string) {
-    if (!isReadOnly(name) && name in state.files) {
-      state.files[name] = content
-      schedulePersist()
-    }
+    if (!Object.hasOwn(state.files, name)) return
+    state.files[name] = content
+    schedulePersist()
   }
 
   function createFile(name: string) {
-    const safe = name.trim()
-    if (!safe || isReadOnly(safe) || safe in state.files) {
-      return false
-    }
-    state.files[safe] = ''
-    state.activeFile = safe
-    schedulePersist()
+    if (!isProjectFile(name) || Object.hasOwn(state.files, name)) return false
+    state.files[name] = ''
+    selectFile(name)
     return true
   }
 
   function renameFile(oldName: string, nextName: string) {
-    const safe = nextName.trim()
     if (
-      !safe ||
-      isReadOnly(safe) ||
-      isReadOnly(oldName) ||
-      !(oldName in state.files) ||
-      safe in state.files ||
-      oldName === ENTRY_FILE
-    ) {
+      oldName === ENTRY ||
+      !Object.hasOwn(state.files, oldName) ||
+      !isProjectFile(nextName) ||
+      Object.hasOwn(state.files, nextName)
+    )
       return false
-    }
-    const files: Record<string, string> = {}
-    for (const [name, content] of Object.entries(state.files)) {
-      files[name === oldName ? safe : name] = content
-    }
-    state.files = files
-    if (state.activeFile === oldName) {
-      state.activeFile = safe
-    }
+    state.files[nextName] = state.files[oldName]
+    delete state.files[oldName]
+    if (state.activeFile === oldName) state.activeFile = nextName
     schedulePersist()
     return true
   }
 
   function removeFile(name: string) {
-    if (isReadOnly(name) || name === ENTRY_FILE || !(name in state.files)) {
-      return false
-    }
-    const files = { ...state.files }
-    delete files[name]
-    state.files = files
-    if (state.activeFile === name) {
-      state.activeFile = ENTRY_FILE
-    }
+    if (name === ENTRY || !Object.hasOwn(state.files, name)) return false
+    delete state.files[name]
+    if (state.activeFile === name) state.activeFile = ENTRY
     schedulePersist()
     return true
   }
 
   async function resetExample() {
     window.clearTimeout(persistTimer)
+    persistTimer = undefined
+    await pendingSave
     await deleteProject(`${PERSIST_KEY}:${state.exampleId}`)
     await loadExample(state.exampleId, true)
-  }
-
-  /** 组装可运行文件集：TS 文件转译为 JS 后交给 runner。 */
-  async function runnableFiles(): Promise<Record<string, string>> {
-    return transpileTs({ ...state.files })
-  }
-
-  function watchPersist() {
-    watch(
-      () => [state.files, state.activeFile],
-      () => schedulePersist(),
-      { deep: true },
-    )
   }
 
   return {
     createFile,
     fileList,
-    isReadOnly,
     loadExample,
     removeFile,
     renameFile,
     resetExample,
-    runnableFiles,
-    setSandboxFile,
+    runnableFiles: () => transpileTs({ ...state.files }),
+    selectFile,
     state,
     updateFile,
-    watchPersist,
   }
 }
-
-export type EditorStateStore = ReturnType<typeof createEditorState>

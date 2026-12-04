@@ -1,6 +1,8 @@
 import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vitepress'
 
+import scenes from '../playground/examples/scenes.json'
+
 const docsBase = process.env.DOCS_BASE ?? '/'
 
 export default defineConfig({
@@ -59,7 +61,16 @@ export default defineConfig({
       {
         text: '资源',
         items: [
-          { activeMatch: '^/examples/', link: '/examples/', text: '业务案例' },
+          {
+            activeMatch: '^/examples/(?!best-practices|troubleshooting)',
+            link: '/examples/',
+            text: '真实场景',
+          },
+          {
+            activeMatch: '^/examples/(?:best-practices|troubleshooting)',
+            link: '/examples/best-practices',
+            text: '工程进阶',
+          },
           {
             link: '/playground/index.html',
             rel: 'noopener',
@@ -149,45 +160,35 @@ export default defineConfig({
           text: '集成、扩展与类型',
         },
       ],
-      '/examples/': [
+      '/examples/best-practices': [
         {
-          collapsed: false,
-          items: [{ link: '/examples/', text: '案例与进阶总览' }],
-          text: '概览',
-        },
-        {
-          collapsed: false,
-          items: [
-            { link: '/examples/product-label', text: '商品标签' },
-            { link: '/examples/shelf-label', text: '仓库货架标签' },
-          ],
-          text: '标签打印',
-        },
-        {
-          collapsed: false,
-          items: [
-            { link: '/examples/shipping-label', text: '快递面单' },
-            { link: '/examples/sales-order', text: '销售订单' },
-            { link: '/examples/warehouse-order', text: '出入库单' },
-          ],
-          text: '业务单据',
-        },
-        {
-          collapsed: false,
-          items: [
-            { link: '/examples/batch-codes', text: '二维码与条形码批量打印' },
-            { link: '/examples/multi-page-report', text: '多页报表' },
-            { link: '/examples/batch-pdf', text: 'PDF 批量导出' },
-          ],
-          text: '批量与报表',
-        },
-        {
-          collapsed: false,
+          text: '工程进阶',
           items: [
             { link: '/examples/best-practices', text: '最佳实践' },
             { link: '/examples/troubleshooting', text: '常见问题与排查' },
           ],
+        },
+      ],
+      '/examples/troubleshooting': [
+        {
           text: '工程进阶',
+          items: [
+            { link: '/examples/best-practices', text: '最佳实践' },
+            { link: '/examples/troubleshooting', text: '常见问题与排查' },
+          ],
+        },
+      ],
+      '/examples/': [
+        {
+          text: '真实场景',
+          items: [
+            { link: '/examples/', text: '场景总览' },
+            ...scenes.map(({ id, label }) => ({
+              link: `/examples/${id}`,
+              text: label,
+            })),
+            { link: '/examples/quality-label', text: '代码构造模板' },
+          ],
         },
       ],
       '/getting-started/': [

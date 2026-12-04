@@ -13,39 +13,11 @@ PrintDocument（打印模板文档）
  └── repeatGroups / followBlocks   循环区块与跟随块
 ```
 
-## 创建文档与添加内容
+## 加载模板与读取文档
 
-使用 `studio.document` 管理文档整体，使用 `studio.page` 管理页面集合。通过 `createDesigner()` 创建的实例默认加载内置欢迎模板；纯代码搭建应先调用 `studio.document.create()` 重置为空白文档。
+`createDesigner()` 默认加载内置欢迎模板。业务页面应使用单独保存的 JSON 文件，调用 `studio.document.loadJson(JSON.stringify(template))` 加载，再从 `studio.document.data` 读取快照。以下示例中的 `template.json` 可在源码面板中查看。
 
-```ts
-import { createDesigner } from '@printstack/print-studio'
-
-const studio = createDesigner({ storage: false })
-
-try {
-  studio.document.create()
-  studio.document.rename('发货通知单')
-
-  const page = studio.page.active
-  page.elements.add({
-    type: 'text',
-    x: 15,
-    y: 15,
-    width: 180,
-    height: 12,
-    props: { text: '发货通知单', fontSize: 16, fontWeight: '700' },
-  })
-
-  console.log('文档名称：', studio.document.data.name)
-  console.log('当前页数：', studio.page.list.length)
-} finally {
-  studio.dispose()
-}
-```
-
-也可以通过 `@printstack/print-studio/core` 的 `createSeedDocument()` 创建独立空白文档，或通过 `loadBuiltinDocument(key)` 异步读取内置模板（`'welcome'`、`'costSheet'`、`'invoice'`、`'purchaseOrder'`）。
-
-<CodeDemo id="tutorial-create-template" title="创建打印模板与数据源" :height="460" />
+<CodeDemo id="tutorial-create-template" />
 
 ## 设置页面尺寸、方向与页边距
 
@@ -57,37 +29,7 @@ Print Studio 使用 **mm（毫米）** 作为所有页面与元素的物理单�
 - **内置纸张预设**：可从 `@printstack/print-studio/core` 导入 `PAGE_PRESETS`（含 A4 纵横、A5、Letter、80×200mm 与 58×160mm 小票），按尺寸查找使用。
 - **页面模板覆盖规则**：关联了页面模板（含默认空白模板）的页面，其尺寸、背景色和页边距由页面模板决定；如需为单页设置独立背景或尺寸，应先调用 `studio.template.detach(page)` 解除关联（或创建独立模板）。
 
-```ts
-import { createDesigner } from '@printstack/print-studio'
-import { PAGE_PRESETS } from '@printstack/print-studio/core'
-
-const studio = createDesigner({ storage: false })
-
-try {
-  studio.document.create()
-
-  // 使用预设查找 A4 横版（297 × 210 mm）
-  const a4Landscape = PAGE_PRESETS.find(
-    (preset) => preset.width === 297 && preset.height === 210,
-  )
-
-  const orderPage = studio.page.create({
-    name: '横向单据',
-    width: a4Landscape?.width ?? 297,
-    height: a4Landscape?.height ?? 210,
-    margins: { top: 12, right: 10, bottom: 15, left: 10 },
-  })
-  studio.page.setActive(orderPage)
-
-  // 复制并安全删除副本
-  const copiedPage = studio.page.duplicate(orderPage)
-  if (copiedPage) {
-    studio.page.remove(copiedPage)
-  }
-} finally {
-  studio.dispose()
-}
-```
+在 `template.json` 的 `pages` 中配置物理尺寸与页边距，加载后从 `studio.page.active.data` 读取当前页面配置。
 
 <CodeDemo id="tutorial-page-size" title="页面尺寸、方向与页边距配置" :height="460" />
 

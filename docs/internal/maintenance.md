@@ -31,11 +31,13 @@ pnpm docs:build
 
 `docs:designer` 同样基于 `packages/print-studio/dist` 公共入口，将全屏设计器生成到 `docs/dist/designer/`；`docs:dev` 使用 `docs/public/designer/`，可执行 `pnpm --filter @printstack/docs designer:dev` 刷新开发产物。导航栏「设计器」入口指向 `/designer/index.html`；它挂载 `attachDesigner`，优先恢复 localStorage 中的文档，无保存文档时打开内置欢迎模板。
 
-文档通过 `<CodeDemo id="..." title="..." :height="..." />` 同时展示源码和预览，宽屏左右排列，窄屏上下堆叠。源码在 `playground/editor/editor-examples.ts` 登记，多文件时可在工具栏切换。预览通过 `withBase` 适配的 `mode=preview` iframe 加载，重置时重建 iframe。需要专用交互时，在 `playground/example-registry.ts` 将示例 ID 关联到对应组件；未注册专用组件或设置 `source-preview` 时直接运行示例源码，不读取 Playground 内的编辑记录。两种实现共用的业务逻辑放在 `playground/snippets/`。
+文档通过 `<CodeDemo id="..." />` 嵌入统一预览。代码默认展开，左侧显示文件和只读源码，右侧预览。代码栏右上角的复制图标复制当前文件；底部状态栏可折叠代码、重置预览或打开 Playground 编辑。嵌入预览不读取 Playground 草稿。
 
-直接打开 Playground（含 `mode=editor`）进入代码和预览同时可见的编辑器，未指定示例时加载「快速开始：第一张模板」。`mode=preview` 用于文档内嵌，运行源码时默认收起控制台。
+在 `playground/examples/scenes.json` 登记真实场景，在 `playground/examples/tutorials.json` 登记只从文档进入的教学示例。教学示例通过 `template` 指定模板目录，并在 `helpers` 中列出用到的 `data`、`designer` 或 `render`。真实场景从 `main.ts` 引入独立的模板 JSON 和业务数据；工厂质检标签在代码中构造模板。编辑器与文档均从同一注册表读取源码。独立 Playground 默认运行快递面单，提供代码、预览、两栏视图；只有真实场景提供示例切换。项目文件仅支持 `.ts` 和 `.json`，不展示运行外壳。
 
-业务案例页通过 `playground/editor/business-case-examples.ts` 注册，以 `?raw` 载入 `examples/snippets/` 中的模板代码和 `main.js` 入口；`initialFile` 指定初次显示的文件。入口代码渲染 HTML，并可通过 `window.__pgOutput` 提供 `print()` 和 `pdf()` 操作（`pdf()` 返回 PDF Blob），预览区只显示已提供的操作。
+预览的 `window.__pgOutput` 可注册 `print()` 与 `pdf()`；后者返回 PDF Blob，或在批量场景返回带文件名的 Blob 列表。
+
+Monaco 从 `packages/print-studio/dist/es` 加载构建后的 `.d.mts` 声明，主入口、`/core` 和 `/printer` 的类型路径取自包的 `exports`。
 
 执行 `pnpm docs:test` 验证已构建文档站，首次安装浏览器执行 `pnpm exec playwright install chromium`。测试覆盖及人工边界见[浏览器验收](./browser-acceptance)。
 
@@ -43,6 +45,6 @@ pnpm docs:build
 
 ## 内容与验证边界
 
-Markdown 内联片段不会由当前示例类型检查自动覆盖；`examples/snippets/*.ts` 与 `playground/` 源码受 `pnpm typecheck` 约束。类型通过与静态站构建通过，也不代表浏览器预览和打印已经验收。
+Markdown 内联片段不会由当前示例类型检查自动覆盖；`playground/` 源码受 `pnpm typecheck` 约束。类型和构建通过后，仍需执行浏览器验收。
 
-当前站点发布手写指南与 API 参考，不生成完整源码 API 网站。多个指南页共用同一 runner 时，运行案例先在 `playground/runner.ts` 声明类型，再通过 `playground/cases/case-runner.vue` 组织运行按钮与输出面板。
+当前站点发布手写指南与 API 参考，不生成完整源码 API 网站。

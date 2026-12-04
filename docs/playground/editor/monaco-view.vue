@@ -3,14 +3,16 @@ import type * as Monaco from 'monaco-editor'
 
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
-import { configureMonacoWorkers } from './monaco-workers'
+import {
+  configureMonacoWorkers,
+  configureTypeScript,
+  printStudioPackageUri,
+} from './monaco-workers'
 
 const props = defineProps<{
   content: string
   fileName: string
   files: Record<string, string>
-  /** 沙盒文件（index.html 等）只读展示 */
-  readonly?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -35,10 +37,7 @@ function languageOf(name: string): string {
   if (name.endsWith('.json')) {
     return 'json'
   }
-  if (name.endsWith('.html') || name.endsWith('.css')) {
-    return name.slice(name.lastIndexOf('.') + 1)
-  }
-  return 'javascript'
+  return 'plaintext'
 }
 
 function requireMonaco(): typeof Monaco {
@@ -84,7 +83,6 @@ function syncModels() {
       activeModel.setValue(props.content)
     }
     editor.setModel(activeModel)
-    editor.updateOptions({ readOnly: props.readonly ?? false })
 
     for (const [name, model] of models) {
       if (!Object.hasOwn(props.files, name) && name !== props.fileName) {
@@ -110,26 +108,16 @@ async function initializeEditor() {
 
   monaco = loadedMonaco
   const ts = monaco.languages.typescript
-  ts.javascriptDefaults.setCompilerOptions({
-    allowJs: true,
-    allowNonTsExtensions: true,
-    checkJs: false,
-    module: ts.ModuleKind.ESNext,
-    moduleResolution: ts.ModuleResolutionKind.NodeJs,
-    target: ts.ScriptTarget.ES2020,
-  })
-  ts.typescriptDefaults.setCompilerOptions({
-    allowNonTsExtensions: true,
-    module: ts.ModuleKind.ESNext,
-    moduleResolution: ts.ModuleResolutionKind.NodeJs,
-    target: ts.ScriptTarget.ES2020,
-  })
-  ts.typescriptDefaults.setEagerModelSync(true)
-  ts.javascriptDefaults.setEagerModelSync(true)
+  configureTypeScript(monaco)
+  extraLibs.push(
+    ts.typescriptDefaults.addExtraLib(
+      "declare module '*.json' { const data: unknown; export default data }",
+      'file:///project/json-modules.d.ts',
+    ),
+  )
   for (const { content, path } of libDeclarations) {
-    const uri = `file:///project/node_modules/@printstack/print-studio/${path}`
+    const uri = `${printStudioPackageUri}${path}`
     extraLibs.push(ts.typescriptDefaults.addExtraLib(content, uri))
-    extraLibs.push(ts.javascriptDefaults.addExtraLib(content, uri))
   }
 
   editor = monaco.editor.create(container.value, {
@@ -138,7 +126,6 @@ async function initializeEditor() {
     minimap: { enabled: false },
     model: modelOf(props.fileName),
     padding: { top: 10 },
-    readOnly: props.readonly ?? false,
     scrollBeyondLastLine: false,
     tabSize: 2,
     theme: document.documentElement.classList.contains('dark')
@@ -171,11 +158,9 @@ async function initializeEditor() {
   emit('ready')
 }
 
-watch(
-  () => [props.files, props.fileName, props.content, props.readonly],
-  syncModels,
-  { deep: true },
-)
+watch(() => [props.files, props.fileName, props.content], syncModels, {
+  deep: true,
+})
 
 onMounted(async () => {
   try {

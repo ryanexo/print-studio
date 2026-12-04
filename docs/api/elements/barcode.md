@@ -1,36 +1,14 @@
 # 条形码元素
 
 <ApiDoc name="barcode" kind="element">
-  类型标识 <code>barcode</code>，快捷键 <code>B</code>，默认尺寸 50 × 18 mm。HTML 输出为矢量内联 SVG，PDF 输出经 Canvas 光栅化为位图。
+  类型标识 <code>barcode</code>，快捷键 <code>B</code>，默认尺寸 50 × 18 mm。HTML 输出为内联 SVG，PDF 输出为矢量条纹和原生码值文本。
 </ApiDoc>
 
 ## 基本用法
 
-```ts
-import { createDesigner } from '@printstack/print-studio'
+模板中的类型专属配置见下方 `props`。在应用中引入此文件并使用 `studio.document.loadJson(JSON.stringify(template))` 加载。
 
-const studio = createDesigner({ storage: false })
-
-try {
-  studio.document.create()
-  studio.page.active.elements.add({
-    type: 'barcode',
-    x: 60,
-    y: 100,
-    width: 70,
-    height: 20,
-    props: {
-      value: '{{ order.number }}',
-      format: 'CODE128',
-      displayValue: true,
-      fontSize: 9,
-      margin: 0.5,
-    },
-  })
-} finally {
-  studio.dispose()
-}
-```
+<<< @/playground/examples/reference/barcode/template.json
 
 ## 属性参考
 

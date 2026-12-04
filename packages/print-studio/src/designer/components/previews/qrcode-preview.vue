@@ -3,7 +3,7 @@ import { computed, onMounted, ref, watchEffect } from 'vue'
 
 import type { ElementNode } from '../../../core/types'
 
-import { renderQrCanvas } from '../../../core/render/qrcode'
+import { DEFAULT_QR_MARGIN, renderQrCanvas } from '../../../core/render/qrcode'
 import { trans } from '../../../locales/runtime'
 
 const props = defineProps<{
@@ -33,7 +33,7 @@ function render() {
       background: String(props.node.props.background ?? '#ffffff'),
       color: String(props.node.props.color ?? '#111111'),
       level: (props.node.props.level as 'H' | 'L' | 'M' | 'Q') ?? 'M',
-      margin: Number(props.node.props.margin ?? 1),
+      margin: Number(props.node.props.margin ?? DEFAULT_QR_MARGIN),
       value: String(props.node.props.value ?? ''),
       version: Number(props.node.props.version ?? 0) || undefined,
     },

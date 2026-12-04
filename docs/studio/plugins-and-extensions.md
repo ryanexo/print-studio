@@ -33,7 +33,6 @@ const watermarkElement = defineElement({
     return { text: '机密文件', color: '#cccccc' }
   },
   toHtml(ctx) {
-    // 必须返回合法 XHTML 片段，便于 PDF 光栅化旋转元素
     const text = String(ctx.props.text ?? '')
     const color = String(ctx.props.color ?? '#cccccc')
     return `<div style="color:${color};font-size:14pt;font-weight:700">${text}</div>`
@@ -65,8 +64,8 @@ const studio = createDesigner({ storage: false, resources: sharedResources })
 const printer = createPrinter({ resources: sharedResources })
 ```
 
-::: warning XHTML 与旋转绘制约束
-`toHtml()` 必须返回标签闭合、属性引号完整的合法 **XHTML** 片段：PDF 解析器会通过 SVG `foreignObject` 光栅化该片段以支持旋转元素。`toPdf()` 仅在元素未旋转时调用，旋转由解析器统一处理。
+::: warning 旋转绘制约束
+`toPdf()` 始终按未旋转的坐标绘制元素，PDF 解析器统一应用绕元素中心的旋转变换。
 :::
 
 ## 编写与安装业务插件
@@ -111,9 +110,9 @@ await studio.use(orderToolsPlugin)
 
 ## 在线演示
 
-<CodeDemo id="customization" title="插件注册自定义元素与菜单命令演示" :height="640" />
+<CodeDemo id="customization" title="注册自定义元素" :height="640" />
 
-<CodeDemo id="extension" title="自定义分页色带与业务停靠面板演示" :height="640" />
+<CodeDemo id="extension" title="注册业务插件的命令与事件" :height="640" />
 
 ## 接入远程模板库
 

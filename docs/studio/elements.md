@@ -18,67 +18,11 @@ Print Studio 内置九种常用打印元素，均通过元素注册表驱动。�
 
 属性面板和工具选项栏会校验数值范围及字段声明的校验反馈；输入无效时，完成输入后恢复最近的有效值并在表单项显示错误。
 
-## 创建与更新元素
+## 从模板加载元素
 
-通过页面句柄的 `page.elements.add()` 添加元素，只需填写关心的字段，其余 `props` 自动按元素定义补全默认值：
+元素在 `template.json` 的 `pages[].elements` 中声明。通用字段定义位置与尺寸，`type` 决定专属 `props`。各类型的独立 JSON 示例见上表链接。
 
-```ts
-import { createDesigner } from '@printstack/print-studio'
-
-const studio = createDesigner({ storage: false })
-
-try {
-  studio.document.create()
-  const page = studio.page.active
-
-  // 1. 文本元素
-  const title = page.elements.add({
-    type: 'text',
-    x: 15,
-    y: 12,
-    width: 180,
-    height: 12,
-    props: { text: '商品出库单', fontSize: 16, fontWeight: '700' },
-  })
-
-  // 2. 点驱动线条元素（几何由 points 两端点决定）
-  page.elements.add({
-    type: 'line',
-    points: [
-      { x: 15, y: 26 },
-      { x: 195, y: 26 },
-    ],
-    props: { color: '#333333', strokeWidth: 0.4, dash: 'dashed' },
-  })
-
-  // 3. 条形码与二维码
-  page.elements.add({
-    type: 'barcode',
-    x: 15,
-    y: 32,
-    width: 65,
-    height: 18,
-    props: { value: 'SO20260001', format: 'CODE128', displayValue: true },
-  })
-
-  page.elements.add({
-    type: 'qrcode',
-    x: 165,
-    y: 32,
-    width: 24,
-    height: 24,
-    props: { value: 'https://example.com/order/SO20260001', level: 'H' },
-  })
-
-  // 4. 更新元素专属属性与通用属性
-  page.elements.updateProps(title, { color: '#0052d9' })
-  title.update({ opacity: 0.95 })
-} finally {
-  studio.dispose()
-}
-```
-
-<CodeDemo id="elements" title="内置打印元素综合展示" :height="540" />
+<CodeDemo id="elements" />
 
 ## 通用视觉样式与图层叠放
 
@@ -89,43 +33,7 @@ try {
 - **锁定与显隐**：使用 `elements.toggleFlag(ref, 'locked' | 'visible')` 切换；隐藏元素不会输出到 HTML / PDF。
 - **对齐与分布**：选中多个元素后，可调用 `studio.edit.align(mode)`、`studio.edit.distribute(mode)` 与 `studio.edit.distributeSpacing(direction)`。
 
-```ts
-import { createDesigner } from '@printstack/print-studio'
-
-const studio = createDesigner({ storage: false })
-
-try {
-  studio.document.create()
-  const page = studio.page.active
-
-  const badge = page.elements.add({
-    type: 'rect',
-    x: 20,
-    y: 20,
-    width: 40,
-    height: 20,
-    rotation: 15,
-    opacity: 0.85,
-    props: { fill: '#e8f3ff', stroke: '#0052d9', radius: 2 },
-  })
-
-  const label = page.elements.add({
-    type: 'text',
-    x: 25,
-    y: 25,
-    width: 30,
-    height: 10,
-    props: { text: '加急', textAlign: 'center', color: '#0052d9' },
-  })
-
-  // 选中后居中对齐
-  studio.selection.set([badge, label])
-  studio.edit.align('hcenter')
-  studio.edit.align('vcenter')
-} finally {
-  studio.dispose()
-}
-```
+在模板中直接修改元素的 `rotation`、`opacity` 或 `visible`，按 `elements` 数组顺序调整叠放。
 
 <CodeDemo id="tutorial-style-layout" title="元素样式、旋转、透明度与图层控制" :height="460" />
 

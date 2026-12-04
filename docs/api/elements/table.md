@@ -8,68 +8,9 @@
 
 ## 基本用法
 
-```ts
-import { createDesigner } from '@printstack/print-studio'
+模板中的类型专属配置见下方 `props`。在应用中引入此文件并使用 `studio.document.loadJson(JSON.stringify(template))` 加载。
 
-const studio = createDesigner({ storage: false })
-
-try {
-  studio.document.create()
-  studio.page.active.elements.add({
-    type: 'table',
-    x: 10,
-    y: 42,
-    width: 190,
-    bindings: { rows: 'items' },
-    props: {
-      columns: [
-        {
-          title: '序号',
-          rowNumber: true,
-          width: 0.8,
-          align: 'center',
-          bodyStyle: { align: 'center' },
-        },
-        { title: '商品', bind: 'name', width: 3, align: 'left' },
-        {
-          title: '数量',
-          bind: 'quantity',
-          width: 1,
-          align: 'right',
-          bodyStyle: { align: 'right' },
-        },
-        {
-          title: '金额',
-          bind: 'amount',
-          width: 2,
-          align: 'right',
-          bodyStyle: { align: 'right' },
-          format: { type: 'currency', digits: 2 },
-        },
-      ],
-      rows: [],
-      heightMode: 'auto',
-      stripe: true,
-      pagination: {
-        crossPage: true,
-        repeatHeader: true,
-        fixedRows: true,
-        rowsPerPage: 20,
-        fillEmptyRows: false,
-        positionMode: 'flow',
-      },
-      summary: {
-        enabled: true,
-        position: 'bottom',
-        scope: 'lastPage',
-        columns: { '0': { type: 'text', text: '合计' }, '3': { type: 'sum' } },
-      },
-    },
-  })
-} finally {
-  studio.dispose()
-}
-```
+<<< @/playground/examples/reference/table/template.json
 
 ## 核心属性
 

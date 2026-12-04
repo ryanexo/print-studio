@@ -103,8 +103,7 @@ if (container instanceof HTMLElement) {
   label="HtmlParseOptions / PdfParseOptions"
   :rows="[
     { name: 'title', type: 'string', description: '仅 HtmlParseOptions：输出 HTML 的 <title>，默认使用文档名称' },
-    { name: 'rasterPxPerMm', type: 'number', default: '300 / 25.4', description: '仅 PdfParseOptions：旋转元素 SVG 光栅化密度' },
-    { name: 'fontCss', type: 'string', description: '补充字体 @font-face CSS 片段' },
+    { name: 'fontCss', type: 'string', description: '仅 HtmlParseOptions：补充字体 @font-face CSS 片段' },
     { name: 'imageLoadTimeoutMs', type: 'number', default: '15000', description: '单张图片加载与解码超时上限（ms）' },
     { name: 'onProgress', type: '(progress: RenderProgress) => void', description: '渲染进度回调' },
     { name: 'onWarning', type: '(warning: string) => void', description: '逐条接收渲染与资源告警' },

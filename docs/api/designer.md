@@ -8,6 +8,8 @@ Vue 3 项目推荐使用 [`useDesigner()`](./vue)；已有模板只输出不编�
 
 ## 签名与最小示例
 
+`template.json` 可取自[快递面单](/examples/shipping-label)的示例文件。
+
 ```ts
 import { createDesigner } from '@printstack/print-studio'
 import type { Designer, DesignerOptions } from '@printstack/print-studio'
@@ -20,21 +22,21 @@ const options: DesignerOptions = {
   },
 }
 
+import template from './template.json'
+
 const studio: Designer = createDesigner(options)
 
 try {
-  studio.document.create()
-  studio.document.rename('客户通知单')
-  studio.page.active.elements.add({
-    type: 'text',
-    x: 20,
-    y: 30,
-    width: 170,
-    height: 12,
-    props: { text: '你好，{{ customer.name }}' },
-  })
+  studio.document.loadJson(JSON.stringify(template))
   const { html, warnings } = await studio.toHTML({
-    customer: { name: '张女士' },
+    recipient: {
+      name: '张女士',
+      phone: '13800000000',
+      address: '上海市浦东新区',
+    },
+    sender: { name: '发货仓', city: '苏州' },
+    shipment: { tracking: 'SF102600118', service: '次日达', route: 'SHA-07' },
+    rows: [],
   })
   console.log('HTML 长度：', html.length, '告警：', warnings)
 } finally {

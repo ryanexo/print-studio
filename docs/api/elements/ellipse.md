@@ -6,38 +6,9 @@
 
 ## 基本用法
 
-```ts
-import { createDesigner } from '@printstack/print-studio'
+模板中的类型专属配置见下方 `props`。在应用中引入此文件并使用 `studio.document.loadJson(JSON.stringify(template))` 加载。
 
-const studio = createDesigner({ storage: false })
-
-try {
-  studio.document.create()
-  const page = studio.page.active
-
-  // 正圆徽标底
-  page.elements.add({
-    type: 'ellipse',
-    x: 100,
-    y: 40,
-    width: 30,
-    height: 30,
-    props: { fill: '#1473e6', stroke: 'transparent' },
-  })
-
-  // 椭圆点线装饰框
-  page.elements.add({
-    type: 'ellipse',
-    x: 10,
-    y: 90,
-    width: 60,
-    height: 30,
-    props: { stroke: '#333333', strokeWidth: 0.5, dash: 'dotted' },
-  })
-} finally {
-  studio.dispose()
-}
-```
+<<< @/playground/examples/reference/ellipse/template.json
 
 ## 属性参考
 

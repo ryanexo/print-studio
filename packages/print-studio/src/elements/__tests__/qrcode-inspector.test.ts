@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { registerBuiltinElements } from '..'
-import { createElement } from '../../core/document-model'
+import { createElement, deserializeDocument } from '../../core/document-model'
 import { getQrCodeFeedback, setQrCodeContent } from '../shared/qrcode-inspector'
 
 registerBuiltinElements()
@@ -13,6 +13,23 @@ function feedback(value: string, version = 1, level = 'M') {
 }
 
 describe('QR code inspector capacity validation', () => {
+  it('defaults new QR codes to four quiet modules and preserves explicit margins on import', () => {
+    expect(createElement('qrcode').props.margin).toBe(4)
+    const { document } = deserializeDocument({
+      pages: [
+        {
+          elements: [
+            { props: { margin: 0 }, type: 'qrcode' },
+            { props: { margin: 1 }, type: 'qrcode' },
+          ],
+        },
+      ],
+    })
+    expect(document.pages[0].elements.map((node) => node.props.margin)).toEqual(
+      [0, 1],
+    )
+  })
+
   it('raises a fixed version to the minimum with the content in one patch', () => {
     const node = createElement('qrcode')
     node.props = { ...node.props, value: 'a'.repeat(14), version: 1 }

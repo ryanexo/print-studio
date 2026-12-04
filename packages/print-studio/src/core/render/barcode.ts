@@ -1,10 +1,10 @@
 /**
- * 条形码渲染原语：基于 JsBarcode，提供 SVG（HTML 用，矢量打印质量更好）
- * 与 Canvas（PDF 用）两种输出，并做"包含缩放"处理以适配元素框。
- * 两种输出使用相同的原始参数，保证视觉一致。
+ * 条形码渲染原语：基于 JsBarcode，为预览、HTML 和 PDF 提供条码绘制数据。
  */
 
 import JsBarcode from 'jsbarcode'
+
+import type { Rect } from '../geometry'
 
 /** 条形码绘制参数。 */
 export interface BarcodeOptions {
@@ -29,6 +29,20 @@ export interface BarcodeRenderResult {
   /** SVG 标记，width/height 属性为原始渲染尺寸（CSS px） */
   svg: string
   /** 内容宽度（CSS px）。 */
+  width: number
+}
+
+/** 条码的固有大小、条纹和文本锚点，单位为 CSS px。 */
+export interface BarcodeLayout {
+  bars: Rect[]
+  height: number
+  labels: {
+    align: 'center' | 'left' | 'right'
+    fontSize: number
+    text: string
+    x: number
+    y: number
+  }[]
   width: number
 }
 
@@ -57,6 +71,21 @@ export function renderBarcodeSvg(
   value: string,
   options: BarcodeOptions,
 ): BarcodeRenderResult | null {
+  const svg = createBarcodeSvg(value, options)
+  if (!svg) {
+    return null
+  }
+  return {
+    height: Number.parseFloat(svg.getAttribute('height') ?? '0'),
+    svg: svg.outerHTML,
+    width: Number.parseFloat(svg.getAttribute('width') ?? '0'),
+  }
+}
+
+function createBarcodeSvg(
+  value: string,
+  options: BarcodeOptions,
+): null | SVGSVGElement {
   if (!value) {
     return null
   }
@@ -66,16 +95,63 @@ export function renderBarcodeSvg(
       'svg',
     )
     JsBarcode(svgElement, value, barcodeRenderOptions(options))
-    const width = Number.parseFloat(svgElement.getAttribute('width') ?? '0')
-    const height = Number.parseFloat(svgElement.getAttribute('height') ?? '0')
-    return { height, svg: svgElement.outerHTML, width }
+    return svgElement
   } catch {
     return null
   }
 }
 
+/** 读取 JsBarcode 生成的条纹与文本布局，保留分段码制的静默区和文本对齐。 */
+export function layoutBarcode(
+  value: string,
+  options: BarcodeOptions,
+): BarcodeLayout | null {
+  const svg = createBarcodeSvg(value, options)
+  if (!svg) {
+    return null
+  }
+  const layout: BarcodeLayout = {
+    bars: [],
+    height: Number.parseFloat(svg.getAttribute('height') ?? '0'),
+    labels: [],
+    width: Number.parseFloat(svg.getAttribute('width') ?? '0'),
+  }
+  for (const group of svg.querySelectorAll('g')) {
+    const transform = group.getAttribute('transform') ?? ''
+    const [left, top] = transform
+      .slice('translate('.length, -1)
+      .split(',')
+      .map(Number)
+    for (const rect of group.querySelectorAll('rect')) {
+      layout.bars.push({
+        height: Number(rect.getAttribute('height')),
+        width: Number(rect.getAttribute('width')),
+        x: left + Number(rect.getAttribute('x')),
+        y: top + Number(rect.getAttribute('y')),
+      })
+    }
+    for (const text of group.querySelectorAll('text')) {
+      const anchor = text.getAttribute('text-anchor')
+      let align: BarcodeLayout['labels'][number]['align'] = 'center'
+      if (anchor === 'start') {
+        align = 'left'
+      } else if (anchor === 'end') {
+        align = 'right'
+      }
+      layout.labels.push({
+        align,
+        fontSize: Number(text.getAttribute('font-size')),
+        text: text.textContent ?? '',
+        x: left + Number(text.getAttribute('x')),
+        y: top + Number(text.getAttribute('y')),
+      })
+    }
+  }
+  return layout
+}
+
 /**
- * 将条形码渲染为 Canvas（PDF 端使用）：保持纵横比居中放入目标框。
+ * 将条形码渲染为预览 Canvas：保持纵横比居中放入目标框。
  *
  * @param value - 条码内容。
  * @param options - 条码绘制参数。

@@ -321,7 +321,6 @@ export interface ElementDefinition {
   }) => number | undefined
   /**
    * 输出该元素的 HTML 片段（元素内部内容，不含定位外壳）。
-   * 必须是合法的 XHTML 片段（标签闭合、属性引号），供旋转元素光栅化复用。
    */
   toHtml: (ctx: HtmlElementContext) => string
   /** 为 `false` 时只注册元素，不在工具栏生成画布创建工具。 */
@@ -335,7 +334,7 @@ export interface ElementDefinition {
   }
   /** 工具选项栏快捷字段，按 `key` 顺序复用 `inspectorSections` 中的字段。 */
   toolOptions?: readonly string[]
-  /** 绘制未旋转元素到 PDF 页面；旋转元素由解析器统一光栅化。 */
+  /** 按未旋转坐标绘制元素到 PDF 页面；解析器统一应用旋转变换。 */
   toPdf: (ctx: PdfElementContext) => Promise<void> | void
   /** 覆盖属性面板「变换」区块的字段；缺省使用通用变换字段。 */
   transformFields?: InspectorField[]
