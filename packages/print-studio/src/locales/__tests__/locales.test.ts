@@ -19,6 +19,7 @@ import PageDialog from '../../designer/components/dialogs/page-dialog.vue'
 import InfoBar from '../../designer/components/panels/info-bar.vue'
 import { transformFieldsFor } from '../../designer/components/panels/transform-fields'
 import { getEditorContext } from '../../designer/context/editor-context'
+import { tdesignFormsPlugin } from '../../designer/plugins/tdesign-forms'
 import { buildToolList } from '../../designer/tools'
 // @vitest-environment jsdom
 import { registerBuiltinElements } from '../../elements'
@@ -351,6 +352,7 @@ describe('locale runtime', () => {
   it('lets translated sentences reorder dynamic values and react to field changes', async () => {
     setActivePinia(createPinia())
     const ctx = getEditorContext()
+    const disposeForms = tdesignFormsPlugin.setup(ctx)
     ctx.store().ui.openDialog('guide')
     const wrapper = mount(GuideDialog, {
       global: {
@@ -389,6 +391,7 @@ describe('locale runtime', () => {
       )
     } finally {
       wrapper.unmount()
+      disposeForms?.()
     }
   })
 

@@ -68,14 +68,26 @@ const schema = computed<SFormSchema>(() => {
     {
       field: 'startPage',
       label: trans('designer.applyTemplateDialog.startPageLabel'),
-      props: { max: pageCount.value, min: 1, step: 1, theme: 'normal' },
-      type: 'inputNumber',
+      props: {
+        integer: true,
+        max: pageCount.value,
+        min: 1,
+        step: 1,
+        theme: 'normal',
+      },
+      type: 'validatedNumber',
     },
     {
       field: 'endPage',
       label: trans('designer.applyTemplateDialog.endPageLabel'),
-      props: { max: pageCount.value, min: 1, step: 1, theme: 'normal' },
-      type: 'inputNumber',
+      props: {
+        integer: true,
+        max: pageCount.value,
+        min: 1,
+        step: 1,
+        theme: 'normal',
+      },
+      type: 'validatedNumber',
     },
     {
       field: 'templateId',

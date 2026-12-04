@@ -34,6 +34,7 @@ import FieldTableInheritedStyle from '../components/fields/field-table-inherited
 import CollectionPickerField from '../components/forms/collection-picker-field.vue'
 import { registerInspectorControl } from '../components/forms/inspector-schema'
 import TableInspectorControl from '../components/forms/table-inspector-control.vue'
+import ValidatedNumberField from '../components/forms/validated-number-field.vue'
 import VariableTextField from '../components/variable-text/variable-text-field.vue'
 
 /**
@@ -57,6 +58,8 @@ declare module '../../components/s-form/types' {
     tableField: typeof TableInspectorControl
     /** 表格继承样式字段：字体、字号、内边距等继承回退取值。 */
     tableInheritedStyleField: typeof FieldTableInheritedStyle
+    /** 失焦时校验并恢复非法草稿的数字输入字段。 */
+    validatedNumber: typeof ValidatedNumberField
     /** 支持内嵌变量（原子节点）与格式化修饰符的文本输入字段。 */
     variableTextField: typeof VariableTextField
   }
@@ -121,6 +124,7 @@ export const tdesignFormsPlugin: DesignerPlugin = {
       ['tableInheritedStyleField', FieldTableInheritedStyle],
       ['tableDataPreview', FieldDataPreview],
       ['variableTextField', VariableTextField],
+      ['validatedNumber', ValidatedNumberField],
     ]
     const disposers = components.map(([type, component]) => {
       const previous = getSFormComponent(type)

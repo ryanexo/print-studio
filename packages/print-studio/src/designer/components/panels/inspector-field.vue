@@ -171,6 +171,7 @@ const schema = computed(() => {
     error: validation.error.value,
     mixed: mixed.value,
     nodes: targetNodes.value,
+    onNumberInput: validation.readNumberInput,
     status: feedback.value?.error ? 'error' : undefined,
   })
 })

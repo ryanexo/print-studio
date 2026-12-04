@@ -22,18 +22,20 @@ interface FormatterParamBase {
 /** 格式化器参数描述：`number` 为带 min / max 的数字输入，`select` 为带 options 的下拉选择。 */
 export type FormatterParam =
   | ({
-      /** 参数种类标记：下拉选择。 */
-      kind: 'select'
-      /** 可选的选项列表。 */
-      options: FormatterParamOption[]
-    } & FormatterParamBase)
-  | ({
+      /** 参数仅接受整数。 */
+      integer?: boolean
       /** 参数种类标记：数字输入。 */
       kind: 'number'
       /** 允许输入的最大值。 */
       max: number
       /** 允许输入的最小值。 */
       min: number
+    } & FormatterParamBase)
+  | ({
+      /** 参数种类标记：下拉选择。 */
+      kind: 'select'
+      /** 可选的选项列表。 */
+      options: FormatterParamOption[]
     } & FormatterParamBase)
 
 /**
@@ -136,6 +138,7 @@ export function createDefaultFormatterArgs(
 function createDigitsParam(defaultValue: string): FormatterParam {
   return {
     defaultValue,
+    integer: true,
     key: 'digits',
     kind: 'number',
     label: () => trans('designer.formatters.digitsParam'),

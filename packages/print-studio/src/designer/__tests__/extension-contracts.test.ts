@@ -141,6 +141,31 @@ describe('inspector extension contracts', () => {
     expect(ctx.store().element.get(node.id)?.props.derived).toBeUndefined()
   })
 
+  it('validates the raw number draft without replacing input options', async () => {
+    const node = addNode()
+    const onInputChange = vi.fn()
+    ctx.store().element.updateProps(node.id, { amount: 4 })
+    const wrapper = mountField(node, {
+      controlProps: {
+        inputProps: { onChange: onInputChange, placeholder: 'Amount' },
+      },
+      key: 'amount',
+      label: 'Amount',
+      min: 0,
+      type: 'number',
+    })
+
+    const input = wrapper.get<HTMLInputElement>('input')
+    expect(input.attributes('placeholder')).toBe('Amount')
+    await input.setValue('not a number')
+    await input.trigger('blur')
+
+    expect(onInputChange).toHaveBeenCalled()
+    expect(node.props.amount).toBe(4)
+    expect(wrapper.get<HTMLInputElement>('input').element.value).toBe('4')
+    expect(wrapper.get('[role="alert"]').text()).toBe('请输入有效数字')
+  })
+
   it('edits point geometry through declared accessors and restores it with undo', async () => {
     const node = addNode('line')
     const original = structuredClone(toRaw(node.points))

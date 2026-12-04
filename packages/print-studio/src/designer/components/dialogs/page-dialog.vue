@@ -16,7 +16,10 @@ import {
   resolveTemplateBackground,
 } from '../../../core/document-model'
 import { DesignerException } from '../../../core/errors'
-import { getPageContentRect, resolvePageMargins } from '../../../core/page-layout'
+import {
+  getPageContentRect,
+  resolvePageMargins,
+} from '../../../core/page-layout'
 import { PAGE_PRESETS } from '../../../core/types'
 import { trans } from '../../../locales/runtime'
 import { useDialogSession } from '../../composables/use-dialog-session'
@@ -94,7 +97,7 @@ const schema = computed<SFormSchema>(() => {
         suffix: trans('designer.pageDialog.distanceUnit'),
         theme: 'normal',
       },
-      type: 'inputNumber',
+      type: 'validatedNumber',
     },
     {
       field: 'height',
@@ -110,7 +113,7 @@ const schema = computed<SFormSchema>(() => {
         suffix: trans('designer.pageDialog.distanceUnit'),
         theme: 'normal',
       },
-      type: 'inputNumber',
+      type: 'validatedNumber',
     },
     {
       field: 'background',
@@ -135,7 +138,7 @@ const schema = computed<SFormSchema>(() => {
             suffix: trans('designer.pageDialog.distanceUnit'),
             theme: 'normal',
           },
-          type: 'inputNumber' as const,
+          type: 'validatedNumber' as const,
         }
       },
     ),

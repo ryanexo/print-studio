@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { PopupInstanceFunctions } from 'tdesign-vue-next'
 import type { CSSProperties } from 'vue'
 
 import { onClickOutside } from '@vueuse/core'
@@ -38,6 +39,7 @@ const props = defineProps<{
   actionsStyle?: CSSProperties
   ariaLabel?: string
   disabled?: boolean
+  elementId?: string
   inline?: boolean
   multiline?: boolean
   placeholder?: string
@@ -55,11 +57,15 @@ const emit = defineEmits<{
 }>()
 
 const model = defineModel<string>()
-const bindings = useVariableTextBindings(() => props.relativeTo)
+const bindings = useVariableTextBindings(
+  () => props.relativeTo,
+  () => props.elementId,
+)
 const store = useEditorContext().store()
 const editorRef = ref<HTMLElement>()
 const wrapperRef = ref<HTMLElement>()
 const formatterRef = ref<HTMLElement>()
+const formatterPopupRef = ref<PopupInstanceFunctions>()
 const pickerOpen = ref(false)
 const editingChip = shallowRef<HTMLElement | null>(null)
 const editingVariable = ref<BindingVariable | null>(null)
@@ -89,20 +95,40 @@ const editor = useVariableTextEditor({
 })
 let unregisterTextInput: (() => void) | undefined
 
-function openFormatterEditor(chip: HTMLElement): void {
-  const wrapper = wrapperRef.value
-  if (!wrapper || !editable.value) {
+function positionFormatterEditor(): void {
+  const chip = editingChip.value
+  const root = editorRef.value
+  if (!chip || !root?.contains(chip)) {
     return
   }
 
-  const chipRect = chip.getBoundingClientRect()
-  const wrapperRect = wrapper.getBoundingClientRect()
+  const relativeToEditor = chip.offsetParent === root
+  const left = chip.offsetLeft + (relativeToEditor ? root.offsetLeft : 0)
+  const top = chip.offsetTop + (relativeToEditor ? root.offsetTop : 0)
   anchorStyle.value = {
-    height: `${chipRect.height}px`,
-    left: `${chipRect.left - wrapperRect.left}px`,
-    top: `${chipRect.top - wrapperRect.top}px`,
-    width: `${chipRect.width}px`,
+    height: `${chip.offsetHeight}px`,
+    left: `${left - root.scrollLeft}px`,
+    top: `${top - root.scrollTop}px`,
+    width: `${chip.offsetWidth}px`,
   }
+  void nextTick(() => {
+    formatterPopupRef.value?.update?.()
+  })
+}
+
+function syncEditorValue(): void {
+  editor.syncFromValue()
+  if (editingChip.value && !editorRef.value?.contains(editingChip.value)) {
+    editingChip.value = null
+    editingVariable.value = null
+  }
+}
+
+function openFormatterEditor(chip: HTMLElement): void {
+  if (!editable.value) {
+    return
+  }
+
   editingVariable.value = parseBindingVariable(
     (chip.dataset.expression ?? '').replace(/^\{\{|\}\}$/g, ''),
   )
@@ -270,11 +296,22 @@ defineExpose({
   select: editor.select,
 })
 
-watch(() => model.value, editor.syncFromValue)
+watch(() => model.value, syncEditorValue)
 watch(
-  () => [store.dataSource.list, props.relativeTo, i18n.global.locale.value],
+  [editingChip, editingVariable, () => editingChip.value && store.view.zoom],
+  positionFormatterEditor,
+  { flush: 'post' },
+)
+watch(
+  () => [
+    store.dataSource.list,
+    props.relativeTo,
+    bindings.collection.value,
+    i18n.global.locale.value,
+  ],
   () => {
     editor.refreshChips()
+    positionFormatterEditor()
   },
   { deep: true },
 )
@@ -342,6 +379,7 @@ onBeforeUnmount(() => {
       @cut="editor.onCut"
       @input="onEditorInput"
       @paste="editor.onPaste"
+      @scroll.passive="positionFormatterEditor"
     ></div>
     <div
       v-if="editable"
@@ -368,6 +406,7 @@ onBeforeUnmount(() => {
     </div>
 
     <t-popup
+      ref="formatterPopupRef"
       v-bind="popupProps"
       :visible="editingChip !== null"
       trigger="click"
@@ -414,11 +453,17 @@ onBeforeUnmount(() => {
 }
 [data-component='variable-text'][data-multiline='true']
   [data-component='variable-text__editor'] {
-  min-height: 72px;
-  max-height: 200px;
   overflow-y: auto;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+[data-component='variable-text'][data-multiline='true']:not(
+    [data-inline='true']
+  )
+  [data-component='variable-text__editor'] {
+  min-height: 72px;
+  max-height: 200px;
 }
 
 [data-component='variable-text']:focus-within {

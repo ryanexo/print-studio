@@ -386,8 +386,9 @@ describe('table settings', () => {
         '[data-test-part="table-column-style__grid"] > [data-component="designer-field"]',
       ),
     ).toHaveLength(9)
-    const size = styleEditor.findAllComponents({ name: 'TInputNumber' })[0]
-    size.vm.$emit('update:modelValue', 20)
+    const size = styleEditor.findAll('.t-input-number input')[0]
+    await size.setValue('20')
+    await size.trigger('blur')
     await nextTick()
     expect(
       (node.props.columns as { headerStyle?: unknown }[])[0].headerStyle,
@@ -915,6 +916,27 @@ describe('table settings', () => {
     expect(contents[1].isVisible()).toBe(false)
     expect(rulesEditor.emitted('update:propsObject')).toBeUndefined()
     expect(ctx.store().history.canUndo).toBe(false)
+  })
+
+  it('rejects the whole merge column list when a column number is invalid', async () => {
+    const { node, wrapper } = mountStructureWorkspace()
+    await getButton(wrapper, '动态合并规则').trigger('click')
+    const rulesEditor = wrapper.getComponent(FieldTableMergeRules)
+    await getButton(rulesEditor, '添加合并规则').trigger('click')
+    const input = rulesEditor.get(
+      'input[placeholder="列序号，从 1 开始，用逗号分隔"]',
+    )
+    await input.setValue('1,0')
+    await input.trigger('blur')
+    expect((input.element as HTMLInputElement).value).toBe('1')
+    expect(rulesEditor.get('.t-tips.t-is-error').text()).toContain(
+      '大于或等于 1',
+    )
+    expect(node.props.mergeRules).toMatchObject([{ columns: [0] }])
+    await input.setValue('2')
+    await input.trigger('blur')
+    expect(rulesEditor.find('.t-tips.t-is-error').exists()).toBe(false)
+    expect(node.props.mergeRules).toMatchObject([{ columns: [1] }])
   })
 
   it('opens newly added rules and keeps the correct rule open after deleting an earlier rule', async () => {

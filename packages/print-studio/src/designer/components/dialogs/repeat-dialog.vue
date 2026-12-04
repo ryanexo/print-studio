@@ -110,7 +110,7 @@ const schema = computed<SFormSchema>(() => {
         suffix: trans('designer.repeatDialog.distanceUnit'),
         theme: 'normal',
       },
-      type: 'inputNumber',
+      type: 'validatedNumber',
     },
     {
       field: 'gapY',
@@ -123,7 +123,7 @@ const schema = computed<SFormSchema>(() => {
         suffix: trans('designer.repeatDialog.distanceUnit'),
         theme: 'normal',
       },
-      type: 'inputNumber',
+      type: 'validatedNumber',
     },
     {
       field: 'columns',
@@ -131,13 +131,14 @@ const schema = computed<SFormSchema>(() => {
       hidden: gridOnly,
       label: trans('designer.repeatDialog.columnsLabel'),
       props: {
+        integer: true,
         max: 20,
         min: 1,
         step: 1,
         suffix: trans('designer.repeatDialog.columnUnit'),
         theme: 'normal',
       },
-      type: 'inputNumber',
+      type: 'validatedNumber',
     },
   ]
 })

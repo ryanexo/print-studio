@@ -95,6 +95,7 @@ const schema = computed(() => {
     error: validation.error.value,
     mixed: mixed.value,
     nodes: props.nodes,
+    onNumberInput: validation.readNumberInput,
   }).map((item) => {
     return Object.assign({}, item, {
       props: {

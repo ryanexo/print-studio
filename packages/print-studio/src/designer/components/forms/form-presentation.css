@@ -58,6 +58,20 @@
   min-width: 0;
 }
 
+.number-field-tooltip {
+  position: absolute;
+  z-index: 1;
+  top: 100%;
+  width: max-content;
+  max-width: 16rem;
+  padding: 2px 6px;
+  border: 1px solid var(--color-edge);
+  border-radius: var(--td-radius-default);
+  background: var(--color-panel);
+  color: var(--td-error-color);
+  font-size: 11px;
+}
+
 [data-component='designer-form'] .t-input-number,
 [data-component='designer-form'] .t-select__wrap,
 [data-component='designer-field'] .t-input-number,

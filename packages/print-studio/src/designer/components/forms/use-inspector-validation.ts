@@ -3,7 +3,11 @@ import { watch } from 'vue'
 import type { ElementNode, InspectorField } from '../../../core/types'
 
 import { writePropsPatch } from '../../../core/inspector'
-import { validateNumber } from './number-validation'
+import {
+  parseNumberDraft,
+  readNumberInputText,
+  validateNumber,
+} from './number-validation'
 import { useFieldDraft } from './use-field-draft'
 
 /**
@@ -22,14 +26,34 @@ export function useInspectorValidation(
     JSON.stringify(getNodes().map(({ id }) => id)),
 ) {
   const draft = useFieldDraft()
+  let numberText: string | undefined
+
+  function readNumberInput(event: Event): void {
+    numberText = readNumberInputText(event)
+  }
+
+  function validateNumberText(field: InspectorField): string | undefined {
+    if (numberText !== undefined) {
+      return validateNumber(parseNumberDraft(numberText), field)
+    }
+  }
+
+  function finish(): void {
+    const error = validateNumberText(getField())
+    if (error) {
+      draft.accept(error)
+    }
+    numberText = undefined
+    draft.finish()
+  }
 
   function prepare(value: unknown) {
     const field = getField()
-    if (
-      field.type === 'number' &&
-      !draft.accept(validateNumber(value, field))
-    ) {
-      return undefined
+    if (field.type === 'number') {
+      const error = validateNumberText(field) ?? validateNumber(value, field)
+      if (!draft.accept(error)) {
+        return undefined
+      }
     }
 
     const edits = []
@@ -52,12 +76,16 @@ export function useInspectorValidation(
     return edits
   }
 
-  watch([() => getField().key, getTargetKey], draft.reset)
+  watch([() => getField().key, getTargetKey], () => {
+    numberText = undefined
+    draft.reset()
+  })
 
   return {
     error: draft.error,
-    finish: draft.finish,
+    finish,
     prepare,
+    readNumberInput,
     revision: draft.revision,
   }
 }

@@ -13,6 +13,7 @@ import { ButtonGroup } from '../../../components/button-group'
 import { useClassPrefix } from '../../../composables/use-class-prefix'
 import { trans } from '../../../locales/runtime'
 import DesignerField from '../forms/designer-field.vue'
+import { validateNativeNumber } from '../forms/number-validation'
 import Icon from '../ui/icon.vue'
 import { usePreviewViewport } from './use-preview-viewport'
 import { usePrintPreview } from './use-print-preview'
@@ -30,6 +31,7 @@ const emit = defineEmits<{
 const dialogRef = useTemplateRef('dialogRef')
 const navigationOpen = ref(true)
 const pageListRef = ref<HTMLElement>()
+const pageInputError = ref<string>()
 const {
   dataPanelOpen,
   formatInput,
@@ -126,7 +128,11 @@ function onHeaderClick(context: ButtonGroupClickContext): void {
 }
 
 function onPageChange(event: Event): void {
-  selectPage(Number((event.target as HTMLInputElement).value))
+  const input = event.currentTarget as HTMLInputElement
+  pageInputError.value = validateNativeNumber(input, currentPage.value)
+  if (!pageInputError.value) {
+    selectPage(input.valueAsNumber)
+  }
 }
 
 function revealCurrentThumbnail(): void {
@@ -159,6 +165,9 @@ function onZoomChange(event: Event): void {
   }
 }
 
+watch([currentPage, pages], () => {
+  pageInputError.value = undefined
+})
 watch([currentPage, pageListRef, pages], revealCurrentThumbnail, {
   flush: 'post',
 })
@@ -262,18 +271,25 @@ watch(
         >
           <icon name="chevron-right" />
         </button>
-        <input
-          data-component="preview-dialog__page-input"
-          class="text-center rounded bg-(--td-bg-color-container) text-xs w-12 [padding:0_4px]"
-          :class="bem('preview-dialog__page-input')"
-          type="number"
-          min="1"
-          :max="pages.length || 1"
-          :value="currentPage"
-          :disabled="!canNavigate"
-          :aria-label="trans('designer.previewDialog.goToPage')"
-          @change="onPageChange"
-        />
+        <div class="relative">
+          <input
+            data-component="preview-dialog__page-input"
+            class="text-center rounded bg-(--td-bg-color-container) text-xs w-12 [padding:0_4px] aria-invalid:outline aria-invalid:outline-(--td-error-color)"
+            :class="bem('preview-dialog__page-input')"
+            type="number"
+            min="1"
+            step="1"
+            :max="pages.length || 1"
+            :value="currentPage"
+            :disabled="!canNavigate"
+            :aria-label="trans('designer.previewDialog.goToPage')"
+            :aria-invalid="Boolean(pageInputError)"
+            @change="onPageChange"
+          />
+          <span v-if="pageInputError" class="number-field-tooltip" role="alert">
+            {{ pageInputError }}
+          </span>
+        </div>
         <span
           class="text-compact [color:var(--td-text-color-secondary)] tabular-nums"
           :class="bem('preview-dialog__count')"

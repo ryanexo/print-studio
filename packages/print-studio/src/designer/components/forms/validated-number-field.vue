@@ -1,55 +1,154 @@
 <script setup lang="ts">
-import { validateNumber } from './number-validation'
+import type { InputNumberProps, InputProps } from 'tdesign-vue-next'
+
+import { h, ref, watch } from 'vue'
+
+import {
+  parseNumberDraft,
+  readNumberInputText,
+  validateNumber,
+} from './number-validation'
 import { useFieldDraft } from './use-field-draft'
 
+defineOptions({ inheritAttrs: false })
+
 const props = defineProps<{
+  allowEmpty?: boolean
+  compact?: boolean
+  decimalPlaces?: number
+  disabled?: boolean
+  inputProps?: InputProps
+  integer?: boolean
   max?: number
   min?: number
   placeholder?: string
+  readonly?: boolean
+  size?: 'large' | 'medium' | 'small'
   step?: number
   suffix?: string
   theme?: 'column' | 'normal' | 'row'
 }>()
 const model = defineModel<number | undefined>()
-const emit = defineEmits<{ blur: [] }>()
+const emit = defineEmits<{
+  blur: []
+  change: [value: number | undefined]
+}>()
 const { accept, error, finish, revision } = useFieldDraft()
+const inputValue = ref(model.value)
+let text: string | undefined
+
+function readInput(event: Event): void {
+  text = readNumberInputText(event)
+}
+
+function apply(value: number | undefined): void {
+  const error = validateNumber(value, props)
+  const nextValue =
+    !error && value !== undefined && props.decimalPlaces !== undefined
+      ? Number(value.toFixed(props.decimalPlaces))
+      : value
+  if (
+    !accept(
+      error ??
+        (nextValue === value ? undefined : validateNumber(nextValue, props)),
+    )
+  ) {
+    finish()
+    inputValue.value = model.value
+    return
+  }
+  inputValue.value = nextValue
+  if (nextValue !== model.value) {
+    model.value = nextValue
+    emit('change', nextValue)
+  }
+}
 
 function update(value: number | string | undefined): void {
-  if (accept(validateNumber(value, props)) && typeof value === 'number') {
-    model.value = value
+  inputValue.value = typeof value === 'string' ? parseNumberDraft(value) : value
+}
+
+function onChange(
+  value: Parameters<NonNullable<InputNumberProps['onChange']>>[0],
+  context: Parameters<NonNullable<InputNumberProps['onChange']>>[1],
+): void {
+  if (context.type === 'reduce' || context.type === 'add') {
+    text = undefined
+    apply(typeof value === 'string' ? parseNumberDraft(value) : value)
   }
 }
 
 function commit(): void {
-  finish()
+  if (text !== undefined) {
+    const value = parseNumberDraft(text)
+    text = undefined
+    apply(value)
+  }
   emit('blur')
 }
+
+function onEnter(_value: unknown, context: { e: KeyboardEvent }): void {
+  if (context.e.target instanceof HTMLInputElement) {
+    context.e.target.blur()
+  }
+}
+
+function renderError() {
+  return h(
+    'span',
+    {
+      class: props.compact ? 'number-field-tooltip left-0' : undefined,
+      role: 'alert',
+    },
+    error.value,
+  )
+}
+
+watch(model, (value) => {
+  inputValue.value = value
+  text = undefined
+})
 </script>
 
 <template>
   <t-form-item
+    :class="[$attrs.class, { 'number-field--compact': compact }]"
     :status="error ? 'error' : undefined"
-    :tips="error || undefined"
+    :tips="error ? renderError : undefined"
     label-width="0"
   >
-    <t-input-number
-      :key="revision"
-      :model-value="model"
-      :min="min"
-      :max="max"
-      :placeholder="placeholder"
-      :step="step"
-      :suffix="suffix"
-      :theme="theme"
-      allow-input-over-limit
-      @update:model-value="update"
-      @blur="commit"
-    />
+    <div class="w-full min-w-0" @input.capture="readInput">
+      <t-input-number
+        :key="revision"
+        v-bind="{ ...$attrs, class: undefined }"
+        :status="error ? 'error' : undefined"
+        :model-value="inputValue"
+        :min="min"
+        :max="max"
+        :disabled="disabled"
+        :placeholder="placeholder"
+        :readonly="readonly"
+        :size="size"
+        :step="step"
+        :suffix="suffix"
+        :theme="theme"
+        allow-input-over-limit
+        :input-props="inputProps"
+        @update:model-value="update"
+        @change="onChange"
+        @blur="commit"
+        @enter="onEnter"
+      />
+    </div>
   </t-form-item>
 </template>
 
 <style scoped>
 .t-form__item {
   margin-bottom: 0;
+}
+.number-field--compact :deep(.t-tips) {
+  margin: 0;
+  padding: 0;
 }
 </style>

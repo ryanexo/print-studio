@@ -11,7 +11,10 @@ import type { DialogSession } from '../../stores/types'
 
 import { BaseDialog } from '../../../components/base-dialog'
 import { ButtonGroup } from '../../../components/button-group'
-import { getFollowBlockIssue, layoutTargetKey } from '../../../core/follow-block'
+import {
+  getFollowBlockIssue,
+  layoutTargetKey,
+} from '../../../core/follow-block'
 import { trans } from '../../../locales/runtime'
 import { useDialogSession } from '../../composables/use-dialog-session'
 import { useRestoredUiState } from '../../composables/use-restored-ui-state'
@@ -132,8 +135,14 @@ const schema = computed<SFormSchema>(() => {
     {
       field: 'gap',
       label: trans('designer.followBlock.gapLabel'),
-      props: { placeholder: '', step: 0.5, suffix: 'mm', theme: 'normal' },
-      type: 'inputNumber',
+      props: {
+        allowEmpty: true,
+        placeholder: '',
+        step: 0.5,
+        suffix: 'mm',
+        theme: 'normal',
+      },
+      type: 'validatedNumber',
     },
   ]
 })

@@ -22,6 +22,92 @@ test.beforeEach(async ({ page }) => {
   })
 })
 
+test('keeps ruler shadows off the scales and the corner noninteractive', async ({
+  page,
+}) => {
+  const horizontal = page.locator(
+    '[data-component="ruler"][data-orientation="horizontal"]',
+  )
+  const vertical = page.locator(
+    '[data-component="ruler"][data-orientation="vertical"]',
+  )
+  const corner = page.locator('[data-component="ruler-corner"]')
+  const shadow = page.locator('[data-component="ruler-shadow"]')
+  const canvas = page.locator('[data-tutorial-control="canvas-background"]')
+  await expect(horizontal).toHaveCSS('box-shadow', 'none')
+  await expect(vertical).toHaveCSS('box-shadow', 'none')
+  await expect(shadow).toHaveCSS('background-image', /linear-gradient/)
+  await expect(shadow).toHaveCSS('pointer-events', 'none')
+
+  const cornerBox = await corner.boundingBox()
+  const horizontalBox = await horizontal.boundingBox()
+  const verticalBox = await vertical.boundingBox()
+  const shadowBox = await shadow.boundingBox()
+  if (!cornerBox || !horizontalBox || !verticalBox || !shadowBox) {
+    throw new Error('Missing ruler geometry')
+  }
+  expect(shadowBox.x).toBe(verticalBox.x + verticalBox.width)
+  expect(shadowBox.y).toBe(horizontalBox.y + horizontalBox.height)
+  expect(cornerBox).toEqual({
+    height: horizontalBox.height,
+    width: verticalBox.width,
+    x: verticalBox.x,
+    y: horizontalBox.y,
+  })
+  await expect(canvas).toHaveCSS('padding-top', `${horizontalBox.height}px`)
+  await expect(canvas).toHaveCSS('padding-left', `${verticalBox.width}px`)
+
+  await page.mouse.move(
+    cornerBox.x + cornerBox.width / 2,
+    cornerBox.y + cornerBox.height / 2,
+  )
+  await page.mouse.down()
+  const cornerGuideCount = await page.evaluate(() => {
+    return window.__designer.store().page.active.guides.length
+  })
+  await page.mouse.up()
+  expect(cornerGuideCount).toBe(0)
+
+  await page.evaluate(() =>
+    window.__designer.commands.invoke('view.zoomActual'),
+  )
+  const paper = canvas.locator('[data-page-surface]').first()
+  await expect(paper).toBeInViewport()
+  const paperBox = await paper.boundingBox()
+  if (!paperBox) {
+    throw new Error('Missing canvas page')
+  }
+  const targetX = paperBox.x + paperBox.width / 2
+  const targetY = paperBox.y + paperBox.height / 2
+  await page.mouse.move(
+    horizontalBox.x + horizontalBox.width / 5,
+    horizontalBox.y + horizontalBox.height / 2,
+  )
+  await page.mouse.down()
+  await page.mouse.move(targetX, targetY, { steps: 5 })
+  await page.mouse.up()
+  await page.mouse.move(verticalBox.x + verticalBox.width / 2, targetY)
+  await page.mouse.down()
+  await page.mouse.move(targetX, targetY, { steps: 5 })
+  await page.mouse.up()
+  await expect
+    .poll(() => {
+      return page.evaluate(() => {
+        const { guides } = window.__designer.store().page.active
+        return guides.map((guide) => guide.orientation)
+      })
+    })
+    .toEqual(['horizontal', 'vertical'])
+
+  await page.evaluate(() =>
+    window.__designer.commands.invoke('view.toggleRulers'),
+  )
+  await expect(corner).toBeHidden()
+  await expect(shadow).toBeHidden()
+  await expect(canvas).toHaveCSS('padding-top', '0px')
+  await expect(canvas).toHaveCSS('padding-left', '0px')
+})
+
 test('uses theme error colors for invalid inspector values', async ({
   page,
 }) => {
@@ -882,6 +968,11 @@ test('keeps the active thumbnail visible when scrolling the print preview', asyn
   await expect(thumbnails).toHaveCount(count)
   await expect(thumbnails.first()).toHaveAttribute('aria-current', 'page')
   await thumbnails.first().click({ trial: true })
+  const pageNumber = page.getByRole('spinbutton', { name: '跳转到页面' })
+  await pageNumber.fill(String(count + 1))
+  await pageNumber.press('Tab')
+  await expect(pageNumber).toHaveValue('1')
+  await expect(page.getByRole('alert')).toContainText(`小于或等于 ${count}`)
 
   await frame.evaluate((frame: HTMLIFrameElement) => {
     frame.contentWindow?.scrollTo(
@@ -1181,6 +1272,320 @@ test('keeps inline text editing active when clicking empty space inside its boun
     await page.mouse.click(bounds.x - 15, bounds.y - 15)
     await expect.poll(() => readText(page, id)).toBe(`Edited ${verticalAlign}`)
   }
+})
+
+test('keeps inline text and variables inside the element while zooming', async ({
+  page,
+}) => {
+  const source = 'Page {{ $document.pageNumber }}'
+  const id = await page.evaluate((text) => {
+    const store = window.__designer.store()
+    store.view.setZoom(1)
+    const node = store.element.add('text', {
+      height: 12,
+      width: 80,
+      x: 20,
+      y: 20,
+    })
+    if (!node) {
+      throw new Error('Missing text fixture')
+    }
+    store.element.updateProps(node.id, {
+      padding: 1,
+      text,
+      verticalAlign: 'middle',
+    })
+    return node.id
+  }, source)
+  const text = page.locator(`[data-element-id="${id}"]`)
+  const editor = text.getByRole('textbox')
+  await text.dblclick()
+
+  for (const zoom of [0.25, 0.5, 1.5, 1]) {
+    await page.evaluate((zoom) => {
+      window.__designer.store().view.setZoom(zoom)
+    }, zoom)
+    await expect(editor).toBeFocused()
+    const elementBounds = await text.boundingBox()
+    const editorBounds = await editor.boundingBox()
+    if (!elementBounds || !editorBounds) {
+      throw new Error('Missing inline text geometry')
+    }
+    expect(editorBounds.y).toBeGreaterThanOrEqual(elementBounds.y)
+    expect(editorBounds.y + editorBounds.height).toBeLessThanOrEqual(
+      elementBounds.y + elementBounds.height,
+    )
+    expect(editorBounds.height).toBeGreaterThanOrEqual(elementBounds.height - 2)
+    const contentBounds = await editor.evaluate((element) => {
+      const range = document.createRange()
+      range.selectNodeContents(element)
+      const { bottom, top } = range.getBoundingClientRect()
+      return { bottom, top }
+    })
+    expect(contentBounds.top).toBeGreaterThanOrEqual(elementBounds.y)
+    expect(contentBounds.bottom).toBeLessThanOrEqual(
+      elementBounds.y + elementBounds.height,
+    )
+  }
+
+  await page.keyboard.insertText('!')
+  await editor.press('Control+Enter')
+  await expect.poll(() => readText(page, id)).toBe(source + '!')
+})
+
+test('shows the data source of a variable in a repeat group', async ({
+  page,
+}) => {
+  const id = await page.evaluate(() => {
+    const store = window.__designer.store()
+    store.view.setZoom(1)
+    store.dataSource.upsert({
+      key: 'batches',
+      label: '交货批次',
+      schema: [{ label: '交货批次号', name: 'batchNo', type: 'string' }],
+      type: 'array',
+    })
+    store.dataSource.upsert({ key: 'orderNo', label: '订单号', type: 'string' })
+    const node = store.element.add('text', {
+      height: 30,
+      width: 90,
+      x: 25,
+      y: 25,
+    })
+    if (!node) {
+      throw new Error('Missing text element')
+    }
+    store.element.updateProps(node.id, { text: '{{ batchNo }} {{ orderNo }}' })
+    store.repeatGroup.create(store.page.activeId, [node.id], {
+      collection: 'batches',
+    })
+    return node.id
+  })
+  const text = page.locator(`[data-element-id="${id}"]`)
+  await text.dblclick()
+  const editor = text.getByRole('textbox')
+  await editor.getByText('交货批次号', { exact: true }).click()
+  const formatter = page.getByRole('dialog').filter({ hasText: '字段路径' })
+  const source = formatter.locator(
+    '[data-component="variable-formatter__source"]',
+  )
+  const sourceValue = source.getByTitle('交货批次 (batches)')
+  await expect(source.getByText('来源', { exact: true })).toBeVisible()
+  await expect(sourceValue).toBeVisible()
+  await expect(formatter.locator('dl')).toHaveCSS('border-top-width', '1px')
+  await expect
+    .poll(async () => {
+      const [pathBounds, sourceBounds, formatBounds] = await Promise.all([
+        formatter.locator('code').boundingBox(),
+        sourceValue.boundingBox(),
+        formatter.getByText('格式化', { exact: true }).boundingBox(),
+      ])
+      if (!pathBounds || !sourceBounds || !formatBounds) {
+        throw new Error('Missing variable formatter layout')
+      }
+      return {
+        aligned: Math.abs(pathBounds.x - sourceBounds.x) <= 1,
+        sameHeight: Math.abs(pathBounds.height - sourceBounds.height) <= 1,
+        separate: formatBounds.y - (sourceBounds.y + sourceBounds.height) >= 12,
+      }
+    })
+    .toEqual({ aligned: true, sameHeight: true, separate: true })
+  await editor.getByText('订单号', { exact: true }).click()
+  await expect(source.getByTitle('订单号 (orderNo)')).toBeVisible()
+})
+
+test('keeps the variable formatter anchored and focused during canvas zoom', async ({
+  page,
+}) => {
+  const id = await page.evaluate(() => {
+    const store = window.__designer.store()
+    store.view.setZoom(1)
+    const node = store.element.add('text', {
+      height: 18,
+      width: 100,
+      x: 25,
+      y: 25,
+    })
+    if (!node) {
+      throw new Error('Missing text element')
+    }
+    store.element.updateProps(node.id, {
+      text: '数量：{{ quantity | number:2 }}',
+    })
+    return node.id
+  })
+  const text = page.locator(`[data-element-id="${id}"]`)
+  await text.dblclick()
+  const chip = text.getByRole('textbox').getByText('quantity · 精度')
+  await chip.click()
+  const formatter = page.getByRole('dialog').filter({ hasText: '字段路径' })
+  const digits = formatter.locator('.t-input-number input')
+  await digits.fill('4')
+  const popup = page.locator('[data-td-popup]').filter({ has: formatter })
+
+  for (const deltaY of [180, -350]) {
+    const before = await chip.boundingBox()
+    if (!before) {
+      throw new Error('Missing variable chip geometry')
+    }
+    const zoom = await page.evaluate(() => window.__designer.store().view.zoom)
+    await chip.dispatchEvent('wheel', {
+      clientX: before.x + before.width / 2,
+      clientY: before.y + before.height / 2,
+      ctrlKey: true,
+      deltaY,
+    })
+    await expect
+      .poll(() => page.evaluate(() => window.__designer.store().view.zoom))
+      .not.toBe(zoom)
+    await expect(chip).toBeInViewport()
+    await expect(popup).toBeVisible()
+    await expect(digits).toBeFocused()
+    await expect(digits).toHaveValue('4')
+    await expect
+      .poll(async () => {
+        const [chipBounds, popupBounds] = await Promise.all([
+          chip.boundingBox(),
+          popup.boundingBox(),
+        ])
+        if (!chipBounds || !popupBounds) {
+          throw new Error('Missing variable popup geometry')
+        }
+        const verticalGap = Math.min(
+          Math.abs(popupBounds.y - (chipBounds.y + chipBounds.height)),
+          Math.abs(chipBounds.y - (popupBounds.y + popupBounds.height)),
+        )
+        return {
+          horizontallyAligned: Math.abs(popupBounds.x - chipBounds.x) <= 2,
+          verticallyAdjacent: verticalGap <= 12,
+        }
+      })
+      .toEqual({ horizontallyAligned: true, verticallyAdjacent: true })
+  }
+
+  await formatter.getByRole('button', { name: '完成' }).click()
+  await expect(popup).toBeHidden()
+  await expect
+    .poll(() => readText(page, id))
+    .toBe('数量：{{ quantity | number:4 }}')
+})
+
+test('rejects invalid variable formatter drafts and restores the last integer', async ({
+  page,
+}) => {
+  const id = await page.evaluate(() => {
+    const store = window.__designer.store()
+    const node = store.element.add('text', {
+      height: 30,
+      width: 80,
+      x: 25,
+      y: 25,
+    })
+    if (!node) {
+      throw new Error('Missing text fixture')
+    }
+    store.element.updateProps(node.id, {
+      text: '{{ $document.pageNumber | number:2 }}',
+    })
+    return node.id
+  })
+  const text = page.locator(`[data-element-id="${id}"]`)
+  await text.dblclick()
+  await text.locator('[data-expression]').click()
+  const formatter = page
+    .locator('[role="dialog"]')
+    .filter({ hasText: '$document.pageNumber' })
+  const digits = formatter.locator('.t-input-number input')
+  await expect(digits).toHaveValue('2')
+  for (const [value, message] of [
+    ['99', '小于或等于 20'],
+    ['-1', '大于或等于 0'],
+    ['1.5', '请输入整数'],
+    ['', '请输入有效数字'],
+    ['abc', '请输入有效数字'],
+  ]) {
+    await digits.fill(value)
+    await digits.press('Tab')
+    await expect(formatter.getByRole('alert')).toContainText(message)
+    await expect(digits).toHaveValue('2')
+  }
+  await digits.fill('4')
+  await digits.press('Enter')
+  await expect(formatter.getByRole('alert')).toHaveCount(0)
+  await expect(digits).toHaveValue('4')
+  await formatter.getByRole('button', { name: /完成/ }).click()
+  await expect
+    .poll(() => readText(page, id))
+    .toBe('{{ $document.pageNumber | number:4 }}')
+})
+
+test('keeps the panned canvas stationary when entering text editing at 318%', async ({
+  page,
+}) => {
+  const id = await page.evaluate(() => {
+    const store = window.__designer.store()
+    store.view.setZoom(3.18)
+    const node = store.element.add('text', {
+      height: 45,
+      width: 176,
+      x: 16,
+      y: 15,
+    })
+    if (!node) {
+      throw new Error('Missing text fixture')
+    }
+    store.element.updateProps(node.id, {
+      text: 'Editable text',
+      textAlign: 'right',
+      verticalAlign: 'middle',
+    })
+    return node.id
+  })
+  const canvas = page.locator('[data-tutorial-control="canvas-background"]')
+  const text = page.locator(`[data-element-id="${id}"]`)
+  const point = await text.evaluate((element) => {
+    const canvas = element.closest<HTMLElement>(
+      '[data-tutorial-control="canvas-background"]',
+    )
+    if (!canvas) {
+      throw new Error('Missing canvas viewport')
+    }
+    const viewport = canvas.getBoundingClientRect()
+    const bounds = element.getBoundingClientRect()
+    canvas.scrollLeft += bounds.right - viewport.right + 80
+    canvas.scrollTop += bounds.top - viewport.top - 100
+    const panned = element.getBoundingClientRect()
+    return { x: panned.right - 8, y: panned.top + panned.height / 2 }
+  })
+  const scroll = () =>
+    canvas.evaluate(({ scrollLeft, scrollTop }) => {
+      return { scrollLeft, scrollTop }
+    })
+  const before = await scroll()
+  expect(before.scrollLeft).toBeGreaterThan(0)
+  await page.mouse.dblclick(point.x, point.y)
+  const editor = text.getByRole('textbox')
+  await expect(editor).toBeFocused()
+  expect(await scroll()).toEqual(before)
+  expect(
+    await editor.evaluate((element) => {
+      const selection = document.getSelection()
+      if (!selection?.isCollapsed || !selection.rangeCount) {
+        return false
+      }
+      const { height, left, top } = selection
+        .getRangeAt(0)
+        .getBoundingClientRect()
+      return (
+        height > 0 &&
+        element.contains(document.elementFromPoint(left - 1, top + height / 2))
+      )
+    }),
+  ).toBe(true)
+  await page.keyboard.insertText('!')
+  expect(await scroll()).toEqual(before)
+  await editor.press('Control+Enter')
+  await expect.poll(() => readText(page, id)).toBe('Editable text!')
 })
 
 test('opens inline text editing at the visible end of overflowing content', async ({
@@ -1850,6 +2255,11 @@ test('adds an independent page without first applying a template', async ({
   await expect(dialog.getByText(/由模板/)).toBeHidden()
   const width = dialog.locator('.t-input-number input').first()
   await expect(width).toBeEnabled()
+  const originalWidth = await width.inputValue()
+  await width.fill('2001')
+  await width.press('Tab')
+  await expect(width).toHaveValue(originalWidth)
+  await expect(dialog.getByRole('alert')).toContainText('小于或等于 2000')
   await width.fill('123')
   await width.press('Tab')
   const added = page.waitForEvent('console', {
@@ -1929,6 +2339,10 @@ test('filters nested layers and edits opacity through the Inspector', async ({
 
   await other.getByRole('button', { exact: true, name: '独立图层' }).click()
   await expect(opacity).toHaveValue('100')
+  await opacity.fill('101')
+  await opacity.press('Tab')
+  await expect(opacity).toHaveValue('100')
+  await expect(layers.getByRole('alert')).toContainText('小于或等于 100')
   const updated = page.waitForEvent('console', {
     predicate: (message) => message.text().startsWith('element:updated '),
   })

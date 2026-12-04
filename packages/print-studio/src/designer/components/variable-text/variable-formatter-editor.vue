@@ -17,6 +17,7 @@ import {
 } from '../../../core/binding-formatters'
 import { trans } from '../../../locales/runtime'
 import DesignerField from '../forms/designer-field.vue'
+import ValidatedNumberField from '../forms/validated-number-field.vue'
 import HintText from '../ui/hint-text.vue'
 import Icon from '../ui/icon.vue'
 
@@ -34,6 +35,8 @@ const emit = defineEmits<{
 }>()
 
 const NO_FORMATTER = ''
+const metadataValueClass =
+  'inline-block max-w-full align-top wrap-anywhere rounded-sm px-1.5 py-0.5'
 const { onVisibleChange, popupProps } = usePopupLayer({}, 'popup')
 
 const formatterOptions = computed(() => {
@@ -69,6 +72,18 @@ const paramValues = computed(() => {
   return definition
     ? normalizeFormatterArgs(definition, props.variable.args)
     : []
+})
+const sourceName = computed(() => {
+  const source = props.field?.source
+  if (!source) {
+    return trans('designer.variableText.unresolvedSource')
+  }
+  if (source.kind === 'document') {
+    return trans('designer.documentVariables.sectionTitle')
+  }
+  return !source.label || source.key === source.label
+    ? source.key
+    : `${source.label} (${source.key})`
 })
 
 function selectFormatter(value: unknown): void {
@@ -124,7 +139,7 @@ function createParamOptions(param: FormatterParam) {
     >
       <icon name="link" class="h-3.5 w-3.5 text-accent" />
       <strong class="min-w-0 truncate">
-        {{ field?.label ?? variable.path }}
+        {{ field?.label || trans('designer.variableText.fieldLabel') }}
       </strong>
       <span
         v-if="field?.type"
@@ -134,12 +149,39 @@ function createParamOptions(param: FormatterParam) {
         {{ trans(`designer.fieldTree.${field.type}`) }}
       </span>
     </div>
-    <code
-      class="wrap-anywhere text-compact text-ink-dim"
-      :class="bem('variable-formatter__path')"
+    <dl
+      class="mb-1 grid grid-cols-[max-content_minmax(0,1fr)] gap-x-2 gap-y-1 rounded-md border border-edge/75 px-2 py-1.5 text-compact text-ink-dim"
     >
-      {{ variable.path }}
-    </code>
+      <div class="col-span-2 grid grid-cols-subgrid items-center">
+        <dt>{{ trans('designer.variableText.fieldPathLabel') }}</dt>
+        <dd class="min-w-0">
+          <code
+            class="bg-panel-2 text-ink"
+            :class="[bem('variable-formatter__path'), metadataValueClass]"
+          >
+            {{ variable.path }}
+          </code>
+        </dd>
+      </div>
+      <div
+        data-component="variable-formatter__source"
+        class="col-span-2 grid grid-cols-subgrid items-center"
+        :class="bem('variable-formatter__source')"
+      >
+        <dt>{{ trans('designer.variableText.source') }}</dt>
+        <dd class="min-w-0">
+          <span
+            :class="[
+              metadataValueClass,
+              field ? 'bg-panel-2 text-ink' : 'bg-warning-surface text-warning',
+            ]"
+            :title="sourceName"
+          >
+            {{ sourceName }}
+          </span>
+        </dd>
+      </div>
+    </dl>
 
     <designer-field
       :label="trans('designer.variableText.formatterLabel')"
@@ -166,15 +208,15 @@ function createParamOptions(param: FormatterParam) {
         :label="param.label()"
         stacked
       >
-        <t-input-number
+        <validated-number-field
           v-if="param.kind === 'number'"
           theme="normal"
-          :decimal-places="0"
+          :integer="param.integer"
           :max="param.max"
           :min="param.min"
           :model-value="Number(paramValues[index])"
           :aria-label="param.label()"
-          @change="updateParam(index, $event)"
+          @update:model-value="updateParam(index, $event)"
         />
         <t-select
           v-else

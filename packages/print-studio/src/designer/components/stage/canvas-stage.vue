@@ -13,6 +13,7 @@ import { divider } from '../../commands/menu-types'
 import { CANVAS_BACKGROUND_PRESETS } from '../../config/canvas-background'
 import { useEditorContext } from '../../context/editor-context'
 import { beginMarqueeDrag } from '../../interactions/marquee'
+import { RULER_THICKNESS_PX } from '../../stores/types'
 import Icon from '../ui/icon.vue'
 import GuidesDragLayer from './guides-drag-layer.vue'
 import PageView from './page-view.vue'
@@ -57,7 +58,9 @@ const { onScroll, onStagePointerLeave, onStagePointerMove, onWheel } =
   })
 
 const rulerPaddingClass = computed(() => {
-  return store.view.settings.showRulers ? 'pt-5 pl-5' : ''
+  return store.view.settings.showRulers
+    ? 'pt-(--ruler-thickness) pl-(--ruler-thickness)'
+    : ''
 })
 
 onClickOutside(locateGroupRef, closePageMenu)
@@ -132,18 +135,31 @@ function canvasMenuItems(): ContextMenuItem[] {
 <template>
   <div
     class="relative flex-1 overflow-hidden"
-    :style="{ background: store.view.canvasBackground }"
+    :style="{
+      '--ruler-thickness': `${RULER_THICKNESS_PX}px`,
+      background: store.view.canvasBackground,
+    }"
   >
-    <ruler
-      v-if="store.view.settings.showRulers"
-      orientation="horizontal"
-      class="absolute inset-x-0 top-0 z-canvas-tools"
-    />
-    <ruler
-      v-if="store.view.settings.showRulers"
-      orientation="vertical"
-      class="absolute inset-y-0 left-0 z-canvas-tools"
-    />
+    <template v-if="store.view.settings.showRulers">
+      <ruler
+        orientation="horizontal"
+        class="absolute inset-x-0 top-0 z-canvas-tools"
+      />
+      <ruler
+        orientation="vertical"
+        class="absolute inset-y-0 left-0 z-canvas-tools"
+      />
+      <div
+        aria-hidden="true"
+        class="absolute top-0 left-0 z-canvas-tools size-(--ruler-thickness) bg-panel"
+        data-component="ruler-corner"
+      ></div>
+      <div
+        aria-hidden="true"
+        class="pointer-events-none absolute top-(--ruler-thickness) right-0 bottom-0 left-(--ruler-thickness) z-canvas-tools"
+        data-component="ruler-shadow"
+      ></div>
+    </template>
 
     <!-- 模板编辑横幅：命名 / 背景即时生效 + 退出编辑 -->
     <div
@@ -255,6 +271,16 @@ function canvasMenuItems(): ContextMenuItem[] {
 </template>
 
 <style scoped>
+[data-component='ruler-shadow'] {
+  background-image:
+    linear-gradient(to bottom, var(--color-shadow-strong), transparent),
+    linear-gradient(to right, var(--color-shadow-strong), transparent);
+  background-repeat: no-repeat;
+  background-size:
+    100% 8px,
+    8px 100%;
+}
+
 /* 定位 split button：主按钮（定位）+ 箭头（选择页面），一体外框 */
 [data-component='canvas-locator'] {
   backdrop-filter: blur(2px);

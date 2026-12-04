@@ -42,7 +42,7 @@
 }
 
 [data-component='startup-loading__percentage'] {
-  color: var(--color-accent, var(--dark-primary));
+  color: var(--color-ink-dim, var(--dark-text-secondary));
   font-variant-numeric: tabular-nums;
 }
 

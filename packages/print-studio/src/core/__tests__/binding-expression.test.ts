@@ -52,7 +52,7 @@ describe('binding expression segments', () => {
     )
   })
 
-  it('resolves field labels and types for document variables and sources', () => {
+  it('resolves fields and their origins for document variables and data sources', () => {
     const sources = [
       {
         key: 'order',
@@ -64,10 +64,14 @@ describe('binding expression segments', () => {
 
     expect(resolveBindingVariableField('order.total', sources)).toEqual({
       label: '金额',
+      source: { key: 'order', kind: 'dataSource', label: 'Order' },
       type: 'number',
     })
-    expect(resolveBindingVariableField('$document.now', sources)?.type).toBe(
-      'date',
+    expect(resolveBindingVariableField('$document.now', sources)).toMatchObject(
+      {
+        source: { kind: 'document' },
+        type: 'date',
+      },
     )
     expect(resolveBindingVariableField('missing.path', sources)).toBeUndefined()
   })

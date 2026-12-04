@@ -53,7 +53,13 @@ function mountFormatterEditor(
     attachTo: document.body,
     global: { provide: { [ZIndexKey]: ctx.zIndex } },
     props: {
-      field: type ? { label: 'Field', type } : undefined,
+      field: type
+        ? {
+            label: 'Field',
+            source: { key: 'order', kind: 'dataSource', label: 'Order' },
+            type,
+          }
+        : undefined,
       variable,
     },
   })
@@ -230,6 +236,9 @@ describe('variable text field', () => {
     const wrapper = mountField('{{ $document.now }}')
     await wrapper.get('[data-component="variable-text__chip"]').trigger('click')
     const formatter = wrapper.getComponent(VariableFormatterEditor)
+    expect(
+      formatter.get('[data-component="variable-formatter__source"]').text(),
+    ).toContain('文档变量')
 
     formatter.vm.$emit('update:variable', {
       args: ['HH:mm'],
@@ -243,6 +252,34 @@ describe('variable text field', () => {
     ])
     expect(wrapper.get('[data-component="variable-text__chip"]').text()).toBe(
       '输出时间 · 日期时间',
+    )
+  })
+
+  it('shows when the variable source could not be resolved', async () => {
+    const wrapper = mountField('{{ missing.field }}')
+    await wrapper.get('[data-component="variable-text__chip"]').trigger('click')
+    const formatter = wrapper.getComponent(VariableFormatterEditor)
+    expect(
+      formatter
+        .get('[data-component="variable-formatter__source"] [title]')
+        .text(),
+    ).toBe('未解析')
+    expect(formatter.get('strong').text()).toBe('字段')
+    expect(formatter.get('code').text()).toBe('missing.field')
+    expect(formatter.text()).toContain('字段路径')
+  })
+
+  it('closes the formatter when the model replaces its chip', async () => {
+    const wrapper = mountField('{{ $document.now }}')
+    await wrapper.get('[data-component="variable-text__chip"]').trigger('click')
+    expect(wrapper.findComponent(VariableFormatterEditor).exists()).toBe(true)
+
+    await wrapper.setProps({ modelValue: '{{ $document.pageCount }}' })
+
+    expect(wrapper.findComponent(VariableFormatterEditor).exists()).toBe(false)
+    expect(wrapper.emitted('commit')).toBeUndefined()
+    expect(wrapper.get('[data-component="variable-text__chip"]').text()).toBe(
+      '总页数',
     )
   })
 })

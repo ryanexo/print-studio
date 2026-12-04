@@ -32,10 +32,14 @@ export type TemplateSegment =
       text: string
     }
 
-/** 绑定变量对应的字段信息：展示名与数据类型。 */
+/** 绑定变量对应的字段信息：展示名、来源与数据类型。 */
 export interface BindingVariableField {
   /** 字段的展示名：优先字段 label，缺省为字段名。 */
   label: string
+  /** 字段所属的数据源或文档变量命名空间。 */
+  source:
+    | (Pick<DataSource, 'key' | 'label'> & { kind: 'dataSource' })
+    | { kind: 'document' }
   /** 字段的 schema 数据类型；无法确定时缺省。 */
   type?: SchemaFieldType
 }
@@ -87,7 +91,7 @@ export function parseTemplateSegments(text: string): TemplateSegment[] {
   return segments
 }
 
-/** 解析变量对应的字段展示名与数据类型；文档变量优先，其次数据源字段树 */
+/** 解析变量对应的字段与来源；文档变量优先，其次数据源字段树。 */
 export function resolveBindingVariableField(
   path: string,
   sources: DataSource[],
@@ -98,7 +102,11 @@ export function resolveBindingVariableField(
       path.slice(DOCUMENT_PREFIX.length),
     )
     return definition
-      ? { label: definition.label(), type: definition.type }
+      ? {
+          label: definition.label(),
+          source: { kind: 'document' },
+          type: definition.type,
+        }
       : undefined
   }
 
@@ -109,6 +117,11 @@ export function resolveBindingVariableField(
 
   return {
     label: match.field.label || match.field.name,
+    source: {
+      key: match.source.key,
+      kind: 'dataSource',
+      label: match.source.label,
+    },
     type: match.field.type,
   }
 }

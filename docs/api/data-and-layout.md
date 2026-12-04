@@ -19,6 +19,7 @@
 - **字符串表达式**：内嵌 <span v-pre>`{{ 路径 | 格式化:参数 }}`</span>，支持嵌套对象（`order.customer.name`）和数组索引（`items[0].name`）。
 - **结构化绑定**：表格 `bindings: { rows: 'items' }` 与循环区块 `collection: 'items'` 均填写不带花括号的裸路径；循环成员内可直接使用行字段、`$index`（0 起）与 `$rowNumber`（1 起）。
 - **内置格式化器**（注册于 `bindingFormatterRegistry`）：`number:<digits>`、`thousand:<digits>`、`currency:<symbol>:<digits>`、`date:<pattern>`、`upper`、`lower`。
+- 格式化器的数字参数可声明 `integer: true`，使变量格式设置仅接受整数。
 - **内置文档变量**：`$document.pageNumber`、`$document.pageCount`、`$document.documentName`、`$document.pageName`、`$document.now`。
 
 ## 页面模板 studio.template

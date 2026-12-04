@@ -99,7 +99,7 @@ for (const mode of ['iframe', 'standalone'] as const) {
     const expected = {
       barColor: 'rgb(57, 120, 255)',
       barRadius: '999px',
-      percentageColor: 'rgb(57, 120, 255)',
+      percentageColor: 'rgb(192, 197, 208)',
       trackColor: 'rgb(34, 37, 43)',
       trackRadius: '4px',
     }
@@ -113,6 +113,7 @@ for (const mode of ['iframe', 'standalone'] as const) {
     test(`applies dialog themes in ${mode} mode from ${entry}`, async ({
       page,
     }) => {
+      await page.emulateMedia({ colorScheme: 'dark' })
       await page.addInitScript(
         ({ entry, mode }) => {
           if (window.top !== window) {
