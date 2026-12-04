@@ -963,6 +963,19 @@ test('updates the print preview workspace when switching themes', async ({
   await expect.poll(previewBackground).toBe('rgb(16, 17, 20)')
 })
 
+test('follows the system color scheme by default', async ({ page }) => {
+  expect(
+    await page.evaluate(() => window.__designer.store().ui.themeMode),
+  ).toBe('system')
+  for (const colorScheme of ['dark', 'light'] as const) {
+    await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
+    await expect(page.locator('html')).toHaveAttribute(
+      'theme-mode',
+      colorScheme,
+    )
+  }
+})
+
 test('switches themes by keyboard through the command registry', async ({
   page,
 }) => {

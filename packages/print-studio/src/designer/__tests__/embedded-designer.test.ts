@@ -128,8 +128,8 @@ describe('embedded designer', () => {
     const set = vi.spyOn(Storage.prototype, 'setItem')
     try {
       const context = createContext()
-      expect(context.store().ui.themeMode).toBe('dark')
-      context.store().ui.setThemeMode('system')
+      expect(context.store().ui.themeMode).toBe('system')
+      context.store().ui.setThemeMode('dark')
       context.store().view.setCanvasBackground('custom', '#123456')
       context
         .store()

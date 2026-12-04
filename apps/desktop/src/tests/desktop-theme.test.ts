@@ -19,18 +19,29 @@ describe('desktop window theme', () => {
       addEventListener: vi.fn((_event, listener) => {
         systemListener = listener
       }),
-      matches: false,
+      matches: true,
       removeEventListener: vi.fn(),
     }
     vi.stubGlobal('matchMedia', () => system)
     const onChange = vi.fn()
     const dispose = installDesktopTheme(window, onChange)
+    expect(document.documentElement.getAttribute('theme-mode')).toBe('dark')
+    expect(onChange).toHaveBeenLastCalledWith('dark')
+
+    localStorage.setItem(desktopThemeKey, 'invalid')
+    window.dispatchEvent(new StorageEvent('storage', { key: desktopThemeKey }))
+    expect(onChange).toHaveBeenLastCalledWith('dark')
+
+    system.matches = false
+    systemListener?.()
     expect(document.documentElement.getAttribute('theme-mode')).toBe('light')
     expect(onChange).toHaveBeenLastCalledWith('light')
 
     localStorage.setItem(desktopThemeKey, 'dark')
     window.dispatchEvent(new StorageEvent('storage', { key: desktopThemeKey }))
     expect(document.documentElement.dataset.theme).toBe('dark')
+    expect(onChange).toHaveBeenLastCalledWith('dark')
+    systemListener?.()
     expect(onChange).toHaveBeenLastCalledWith('dark')
 
     localStorage.setItem(desktopThemeKey, 'system')
