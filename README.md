@@ -4,6 +4,10 @@ Print Studio 是一个开源的 Web 打印模板设计与输出工具。通过�
 
 [在线设计器](https://print-studio-docs.github.io/designer/index.html) · [在线 Playground](https://print-studio-docs.github.io/playground/index.html) · [快速开始](https://print-studio-docs.github.io/getting-started/quick-start) · [文档](https://print-studio-docs.github.io/) · [桌面客户端下载](https://github.com/ryanexo/print-studio/releases) · [QQ群 1128218276](https://qm.qq.com/q/NZeGxPpT6C)
 
+> **从示例学起：[生产打印工作台](apps/example/README.md)**
+>
+> 通过 Vue 3 + Express 示例，学习如何把订单查询、报表、模板设计和打印串成完整业务流程。示例说明包含源码目录和本地启动步骤，支持浏览器打印和桌面客户端打印。
+
 ![Print Studio 可视化设计器](docs/public/images/designer-first-example.png)
 
 ## 特性
@@ -40,7 +44,7 @@ await studio.mount({ el: '#print-designer' })
 // 不再使用时调用 studio.dispose()
 ```
 
-设计器和模板渲染需要浏览器环境。Vue 组件、React 集成、模板保存和纯输出用法见[快速开始指南](https://print-studio-docs.github.io/getting-started/quick-start)；完整业务接入示例见[生产打印示例](apps/example/README.md)。
+设计器和模板渲染需要浏览器环境。Vue 组件、React 集成、模板保存和纯输出用法见[快速开始指南](https://print-studio-docs.github.io/getting-started/quick-start)。
 
 ## 项目组成
 
