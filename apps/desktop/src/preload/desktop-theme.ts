@@ -1,3 +1,8 @@
+import {
+  DEFAULT_DESKTOP_THEME_MODE,
+  isDesktopThemeMode,
+} from '../shared/preferences'
+
 export const desktopThemeKey = 'print-studio:theme-mode'
 export const desktopThemeChanged = 'desktop-theme-changed'
 
@@ -9,7 +14,10 @@ export function installDesktopTheme(
   const system = view.matchMedia('(prefers-color-scheme: dark)')
 
   function apply(): void {
-    const mode = view.localStorage.getItem(desktopThemeKey)
+    const stored = view.localStorage.getItem(desktopThemeKey)
+    const mode = isDesktopThemeMode(stored)
+      ? stored
+      : DEFAULT_DESKTOP_THEME_MODE
     const dark = mode === 'dark' || (mode === 'system' && system.matches)
     const theme = dark ? 'dark' : 'light'
     const root = view.document.documentElement

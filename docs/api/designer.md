@@ -68,7 +68,7 @@ try {
 
 ### 主题偏好
 
-`DesignerPreferences` 和 `ThemeMode` 可从包的主入口或 `/vue` 子入口导入。`defaultPreferences.themeMode` 可设为 `'light'`（浅色）、`'dark'`（深色）或 `'system'`（跟随系统），缺省为 `'dark'`。默认值在创建工作区时生效，用户可在界面切换主题。
+`DesignerPreferences` 和 `ThemeMode` 可从包的主入口或 `/vue` 子入口导入。`defaultPreferences.themeMode` 可设为 `'light'`（浅色）、`'dark'`（深色）或 `'system'`（跟随系统），缺省为 `'system'`。默认值在创建工作区时生效，用户可在界面切换主题。
 
 开启 `persistPreferences` 后，设计器优先读取存储中的有效主题。自定义 `preferenceStorage` 时，`get(key)` 返回存储的字符串或 `null`，`set(key, value)` 保存字符串。主题使用 `print-studio:theme-mode` 作为键，值为 `ThemeMode` 中的一个字符串。主题缺失、无效或读取失败时使用 `defaultPreferences.themeMode` 或其缺省值。
 

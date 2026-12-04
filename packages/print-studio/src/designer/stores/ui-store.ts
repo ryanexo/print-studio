@@ -16,6 +16,8 @@ import type {
   UiRestoreState,
 } from './types'
 
+import { DEFAULT_THEME_MODE } from '../config/theme'
+
 type DialogEntry =
   { id: number; kind: 'context' } | { kind: 'dialog'; session: DialogSession }
 
@@ -80,7 +82,7 @@ export function createUiStore(deps: {
   preferenceStorage?: PreferenceStorage
 }) {
   return defineStore('editor-ui', ({ action }) => {
-    const defaultThemeMode = deps.defaultThemeMode ?? 'dark'
+    const defaultThemeMode = deps.defaultThemeMode ?? DEFAULT_THEME_MODE
 
     /** 解析当前存储中的主题；没有有效偏好时返回默认主题。 */
     function resolveThemeMode(): ThemeMode {

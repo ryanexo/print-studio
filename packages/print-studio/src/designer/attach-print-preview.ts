@@ -15,7 +15,7 @@ export interface AttachPrintPreviewOptions {
   onClose: () => void
   /** 接收挂载失败（`mount`）或预览运行时错误（`preview`）。 */
   onError: (error: unknown, phase: 'mount' | 'preview') => void
-  /** 预览界面的主题，默认使用深色。 */
+  /** 预览界面的主题，默认跟随系统。 */
   themeMode?: ThemeMode
 }
 

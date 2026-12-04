@@ -48,7 +48,7 @@ describe('error propagation', () => {
     })
     contexts.push(ctx)
 
-    expect(ctx.store().ui.themeMode).toBe('dark')
+    expect(ctx.store().ui.themeMode).toBe('system')
     ctx.store().ui.setThemeMode('light')
     await flushPromises()
 

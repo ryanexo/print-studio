@@ -34,6 +34,19 @@ function temporaryFile(content: string): string {
 }
 
 describe('desktop preferences', () => {
+  it('defaults to the system theme when no preference exists', () => {
+    const save = vi.fn()
+    const preferences = createPreferenceService({
+      onError: vi.fn(),
+      publish: vi.fn(),
+      store: { load: () => undefined, save },
+    })
+
+    expect(preferences.current()).toBe('system')
+    expect(preferences.initialize(undefined)).toBe('system')
+    expect(save).toHaveBeenCalledExactlyOnceWith({ theme: 'system' })
+  })
+
   it('migrates the legacy theme once and persists subsequent changes', () => {
     const directory = mkdtempSync(join(tmpdir(), 'desktop-preferences-'))
     directories.push(directory)

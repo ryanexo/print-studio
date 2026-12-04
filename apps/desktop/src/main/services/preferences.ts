@@ -7,6 +7,7 @@ import type {
 import type { PreferenceRepository } from '../core/settings'
 
 import {
+  DEFAULT_DESKTOP_THEME_MODE,
   DEFAULT_JOB_RETENTION_DAYS,
   DEFAULT_PRINT_PREFERENCES,
   isDesktopThemeMode,
@@ -68,14 +69,14 @@ export function createPreferenceService(options: {
     /** 读取当前关闭行为。 */
     closeBehavior: () => closeBehavior,
     current(): DesktopThemeMode {
-      return theme ?? 'light'
+      return theme ?? DEFAULT_DESKTOP_THEME_MODE
     },
     initialize(legacy: unknown): DesktopThemeMode {
       if (legacy !== undefined && !isDesktopThemeMode(legacy)) {
         throw new Error('Invalid desktop theme')
       }
       if (theme === undefined) {
-        return set(legacy ?? 'light')
+        return set(legacy ?? DEFAULT_DESKTOP_THEME_MODE)
       }
       return theme
     },

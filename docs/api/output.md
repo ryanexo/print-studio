@@ -89,7 +89,7 @@ if (container instanceof HTMLElement) {
 ```
 
 - 分页与缩放依据 HTML 中的 `data-print-sheet`（优先）或 `data-print-page` 节点计算，节点须带有正数毫米内联 `width` / `height`。
-- `onError(error, phase)` 的 `phase` 为 `'mount'`（挂载失败）或 `'preview'`（加载、渲染及运行期错误）；`themeMode` 默认 `'dark'`。
+- `onError(error, phase)` 的 `phase` 为 `'mount'`（挂载失败）或 `'preview'`（加载、渲染及运行期错误）；`themeMode` 默认 `'system'`（跟随系统）。
 
 ## print() 路由与执行规则
 

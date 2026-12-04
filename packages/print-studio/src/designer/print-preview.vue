@@ -10,6 +10,7 @@ import { prefixBem, resolveClassPrefix } from '../core/bem'
 import { createZIndexState, ZIndexManager } from '../core/z-index'
 import PrintPreviewDialog from './components/dialogs/print-preview-dialog.vue'
 import { useTheme } from './composables/use-theme'
+import { DEFAULT_THEME_MODE } from './config/theme'
 
 const props = defineProps<DesignerFrameProps>()
 const root = ref<HTMLElement>()
@@ -21,7 +22,7 @@ function bem(name: string): string {
 }
 
 useTheme(
-  () => props.preview?.themeMode ?? 'dark',
+  () => props.preview?.themeMode ?? DEFAULT_THEME_MODE,
   (error) => props.preview?.source.capture(error),
 )
 
