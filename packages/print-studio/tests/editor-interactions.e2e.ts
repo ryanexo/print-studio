@@ -1413,6 +1413,33 @@ test('keeps rotated elements aligned with their controls while dragging at diffe
   }
 })
 
+test('locates a page on the canvas when its row is clicked', async ({
+  page,
+}) => {
+  const { firstId, secondId } = await page.evaluate(() => {
+    const store = window.__designer.store()
+    const firstId = store.page.activeId
+    const second = store.page.add(100, 50, 'Lower page')
+    store.page.move(second.id, { x: 0, y: 500 })
+    store.page.setActive(firstId)
+    store.view.setZoom(1)
+    return { firstId, secondId: second.id }
+  })
+
+  const firstPage = page.locator(`[data-page-surface="${firstId}"]`)
+  const secondPage = page.locator(`[data-page-surface="${secondId}"]`)
+  const firstRow = page.locator(`[data-page-row="${firstId}"]`)
+  const secondRow = page.locator(`[data-page-row="${secondId}"]`)
+  await expect(secondPage).not.toBeInViewport()
+  await secondRow.getByRole('button', { name: /Lower page/ }).click()
+  await expect(secondRow).toHaveAttribute('data-active', 'true')
+  await expect(secondPage).toBeInViewport({ ratio: 0.5 })
+
+  await firstRow.locator('[data-component="pages-panel__primary"]').click()
+  await expect(firstRow).toHaveAttribute('data-active', 'true')
+  await expect(firstPage).toBeInViewport({ ratio: 0.4 })
+})
+
 test('switches Inspector tabs by keyboard and persists section collapse', async ({
   page,
 }) => {

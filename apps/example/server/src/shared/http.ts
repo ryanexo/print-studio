@@ -10,6 +10,13 @@ export interface PageQuery {
   pageSize: number
 }
 
+export function parseJsonBody(body: unknown): Record<string, unknown> {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    throw new HttpError(400, '请求体必须为对象')
+  }
+  return body as Record<string, unknown>
+}
+
 export function parsePage(query: Record<string, unknown>): PageQuery {
   const parse = (value: unknown, fallback: number, max: number) => {
     if (value === undefined || value === '') return fallback

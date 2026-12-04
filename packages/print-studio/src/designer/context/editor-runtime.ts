@@ -12,7 +12,7 @@ import type { DesignerEventMap } from '../../core/events'
 import type { RuntimeConfigOptions } from '../../core/runtime-config'
 import type { RegistryOptions } from '../../runtime/registries'
 import type { PluginPolicy } from '../plugins/plugin-manager'
-import type { DocumentStoreOptions } from '../stores/document-store'
+import type { EditorStoreOptions } from '../stores/editor-store'
 import type { EditorContext } from './editor-context'
 
 import { createErrorRuntime } from '../../components/error-fallback/core'
@@ -45,7 +45,7 @@ export const EditorContextKey: InjectionKey<EditorContext> =
   Symbol('editor-context')
 
 /**
- * 编辑器运行时配置项：文档存储选项（不含元素 / 解析器注册表）、注册表与渲染配置。
+ * 编辑器运行时配置项：聚合 store 选项（不含元素 / 解析器注册表）、注册表与渲染配置。
  * `pluginPolicy` 为宿主授予业务插件的最大权限。
  */
 export type EditorRuntimeOptions = {
@@ -53,7 +53,7 @@ export type EditorRuntimeOptions = {
   classPrefix?: string
   /** 宿主授予业务插件的权限上限策略。 */
   pluginPolicy?: PluginPolicy
-} & Omit<DocumentStoreOptions, 'elements' | 'parsers'> &
+} & Omit<EditorStoreOptions, 'elements' | 'parsers'> &
   RegistryOptions &
   RuntimeConfigOptions
 

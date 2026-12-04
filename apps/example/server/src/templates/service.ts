@@ -48,10 +48,7 @@ function readDocument(input: unknown) {
   return document
 }
 
-function validate(input: unknown): TemplateInput {
-  if (!input || typeof input !== 'object' || Array.isArray(input))
-    throw new HttpError(400, '模板内容必须为对象')
-  const value = input as Record<string, unknown>
+function validate(value: Record<string, unknown>): TemplateInput {
   if (
     typeof value.name !== 'string' ||
     !value.name.trim() ||
@@ -81,7 +78,7 @@ export function createTemplateService(repository: TemplateRepository) {
     return template
   }
   return {
-    create(body: unknown) {
+    create(body: Record<string, unknown>) {
       const now = new Date().toISOString()
       const template: PrintTemplate = {
         ...validate(body),
@@ -99,7 +96,7 @@ export function createTemplateService(repository: TemplateRepository) {
     find,
     list: () =>
       repository.list().sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
-    update(id: string, body: unknown) {
+    update(id: string, body: Record<string, unknown>) {
       const previous = find(id)
       const template: PrintTemplate = {
         ...previous,

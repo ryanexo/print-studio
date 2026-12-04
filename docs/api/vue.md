@@ -44,6 +44,7 @@ function useDesigner(options?: UseDesignerOptions): Designer
     { name: 'initialDocument', type: 'PrintDocument', description: '初始文档；具有独立 watcher，传入 studio 后推荐统一走 studio.document.load()' },
     { name: 'onSave', type: '(document: PrintDocument) => Promise<void>', description: '组件自建上下文时的保存回调；传入已有 studio 时忽略' },
     { name: 'storage', type: 'DocumentStorage | false', default: 'false', description: '组件自建上下文时的草稿策略；传入已有 studio 时忽略' },
+    { name: 'defaultPreferences', type: 'DesignerPreferences', description: '组件自建上下文时未读取到有效偏好所用的默认值；复用上下文时忽略' },
     { name: 'persistPreferences / preferenceStorage', type: 'boolean / PreferenceStorage', default: 'false', description: '组件自建上下文时的偏好存储配置；传入已有 studio 时忽略' },
     { name: 'rendering / elements / parsers / resources', type: '同 DesignerOptions', description: '组件自建上下文时的渲染与扩展配置；传入已有 studio 时忽略' },
     { name: 'startup', type: 'DesignerStartupOptions', description: '控制内置加载页显示、阶段监听（onStageChange）与失败重试（onRetry）' },

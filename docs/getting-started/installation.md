@@ -96,10 +96,26 @@ pnpm add @printstack/bridge
 | `initialDocument` | `PrintDocument` | 未配置 | 初始文档对象；优先于自动草稿，省略且无草稿时打开内置欢迎模板 |
 | `persistPreferences` | `boolean` | `false` | 界面偏好持久化（主题、画布背景、面板布局）；设为 `true` 后默认使用 `localStorage` |
 | `preferenceStorage` | `PreferenceStorage` | `localStorage` 实现 | 自定义偏好存储位置，仅在 `persistPreferences: true` 时生效 |
+| `defaultPreferences` | `DesignerPreferences` | `{}` | 默认界面偏好。`themeMode` 可选 `'light'`、`'dark'` 或 `'system'`，省略时使用 `'dark'` |
 | `defaultElementType` | `string` | `'text'` | 点击画布默认创建的元素类型 |
 | `classPrefix` | `string` | `'ps'` | 设计器自有 BEM 类名前缀（TDesign 组件保留 `t-` 前缀） |
 | `rendering.imageLoadTimeoutMs` | `number` | `15000` | 单张图片从开始加载到解码完成的超时上限（ms） |
 | `rendering.fonts` | `PrintFont[]` | `[]` | 输出与测量所需的自定义字体文件声明 |
+
+### 设置默认主题
+
+将设计器嵌入浅色容器时，可以在创建实例时指定浅色主题。
+
+```ts
+import { createDesigner } from '@printstack/print-studio'
+
+const studio = createDesigner({
+  defaultPreferences: { themeMode: 'light' },
+})
+await studio.mount({ el: '#designer' })
+```
+
+开启 `persistPreferences` 后，用户保存的有效主题优先于 `defaultPreferences.themeMode`。`useDesigner` 和 `attachDesigner` 创建工作区时也接受 `defaultPreferences`。
 
 ### 草稿与偏好配置示例
 

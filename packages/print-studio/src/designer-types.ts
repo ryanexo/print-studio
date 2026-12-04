@@ -40,7 +40,7 @@ import type {
 } from './runtime/print-target'
 import type { RegistryOptions } from './runtime/registries'
 
-export type { DesignerMountOptions }
+export type { DesignerMountOptions, ThemeMode }
 
 /** 设计器模式预览的选项：预览视图中附带可交互的设计器界面。 */
 export interface DesignerPreviewOptions extends BrowserOutputOptions {
@@ -113,6 +113,12 @@ export interface PreferenceStorage {
   set(key: string, value: string): void
 }
 
+/** 设计器的默认界面偏好；存储中的有效偏好优先。 */
+export interface DesignerPreferences {
+  /** 主题外观；缺省为 `'dark'`。 */
+  themeMode?: ThemeMode
+}
+
 /**
  * 创建设计器的配置项。
  *
@@ -133,13 +139,15 @@ export interface DesignerOptions extends RegistryOptions, RuntimeConfigOptions {
   createDocument?: () => PrintDocument
   /** 集成 API 创建元素时省略 `type` 的缺省元素类型；缺省为 `'text'`。 */
   defaultElementType?: string
+  /** 未读取到有效界面偏好时使用的默认值。 */
+  defaultPreferences?: DesignerPreferences
   /** 宿主提供的错误运行时；缺省时使用内置的全局错误出口。 */
   errors?: ErrorRuntime
   /** 启动时加载的文档；优先于持久化存储中的文档。 */
   initialDocument?: PrintDocument
   /** `document.save()` 时调用的持久化回调。 */
   onSave?: (document: PrintDocument) => Promise<void>
-  /** 是否将主题等界面偏好持久化；缺省为 `true`。 */
+  /** 是否将主题等界面偏好持久化；缺省为 `false`。 */
   persistPreferences?: boolean
   /** 宿主授予业务插件的最大权限。 */
   pluginPolicy?: PluginPolicy

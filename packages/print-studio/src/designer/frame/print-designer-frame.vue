@@ -6,10 +6,7 @@ import type { PrintDesignerProps } from '../types'
 import type { DesignerFrameProps } from './view'
 
 import { createEditorRuntime } from '../context/editor-runtime'
-import {
-  getDesignerContext,
-  onDesignerDispose,
-} from '../facade/bindings'
+import { getDesignerContext, onDesignerDispose } from '../facade/bindings'
 import { createPresetDocument } from '../presets'
 import { createDesignerFrame } from './host'
 
@@ -28,6 +25,7 @@ const context =
     createDocument: props.presets
       ? () => createPresetDocument(props.presets)
       : undefined,
+    defaultPreferences: props.defaultPreferences,
     elements: props.elements,
     initialDocument: props.initialDocument,
     onSave: props.onSave ? saveDocument : undefined,

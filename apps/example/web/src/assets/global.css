@@ -1,0 +1,259 @@
+@import 'tailwindcss';
+
+@theme {
+  /* 色彩统一收敛到 TDesign 设计令牌，保证自定义样式与 TDesign 组件同源 */
+  --color-primary: var(--td-brand-color);
+  --color-success: var(--td-success-color);
+  --color-danger: var(--td-error-color);
+  --color-warning: var(--td-warning-color);
+
+  --color-t-base: var(--td-text-color-primary);
+  --color-t-secondary: var(--td-text-color-secondary);
+  --color-t-muted: var(--td-text-color-placeholder);
+  --color-t-placeholder: var(--td-text-color-placeholder);
+  --color-t-disabled: var(--td-text-color-disabled);
+
+  --color-brand-bg: var(--td-bg-color-page);
+  --color-divider: var(--td-component-border);
+
+  /* 布局配置 */
+  --app-status-bar-height: calc(var(--spacing) * 12);
+  --app-sidebar-width: calc(var(--spacing) * 60);
+  --app-header-height: var(--app-status-bar-height);
+
+  --color-sidebar-bg: var(--td-bg-color-container);
+  --color-menu-active-bg: var(--td-brand-color);
+  --color-menu-active-text: var(--td-font-white-1);
+  --color-menu-hover-bg: var(--td-brand-color-light);
+  --color-menu-hover-text: var(--td-brand-color);
+}
+
+@layer components {
+  .flex-center {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  height: 100%;
+  margin: 0;
+  background: var(--td-bg-color-page);
+  color: var(--td-text-color-primary);
+  font-family: var(--td-font-family);
+  font-synthesis: none;
+}
+
+button,
+a {
+  cursor: pointer;
+}
+
+.page-view {
+  max-width: 1800px;
+  margin: 0 auto;
+}
+
+.page-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  margin-bottom: var(--td-comp-margin-l);
+}
+
+.page-heading h1 {
+  margin: 0;
+  color: var(--td-text-color-primary);
+  font-size: var(--td-font-size-headline-large);
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.page-heading p {
+  margin: 6px 0 0;
+  color: var(--td-text-color-secondary);
+  font-size: var(--td-font-size-body-small);
+}
+
+.order-filters,
+.page-card {
+  margin-bottom: var(--td-comp-margin-l);
+}
+
+/* 筛选区：统一栅格，字段等宽对齐 */
+.order-filters .t-form {
+  gap: 0;
+}
+
+.order-filters__grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.4fr);
+  gap: var(--td-comp-margin-l);
+  align-items: center;
+}
+
+.order-filters__grid .t-form__item {
+  margin-bottom: 0;
+}
+
+.order-filters__item {
+  display: flex;
+  align-items: center;
+  gap: var(--td-comp-margin-s);
+  min-width: 0;
+}
+
+.order-filters__item > .t-form__label {
+  flex: none;
+  width: 84px;
+  color: var(--td-text-color-secondary);
+  font-size: var(--td-font-size-body-medium);
+}
+
+.order-filters__item > .t-form__label + .t-form__controls {
+  flex: 1;
+  min-width: 0;
+  margin-left: 0 !important;
+}
+
+.order-filters__item .t-input,
+.order-filters__item .t-select,
+.order-filters__item .t-date-range-picker {
+  width: 100%;
+}
+
+.order-filters__actions {
+  display: flex;
+  gap: var(--td-comp-margin-s);
+  justify-content: flex-end;
+  margin-top: var(--td-comp-margin-l);
+}
+
+@media (max-width: 1280px) {
+  .order-filters__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.page-card .t-card__header {
+  padding-bottom: var(--td-comp-paddingTB-l);
+}
+
+.page-card .t-card__footer {
+  padding-top: var(--td-comp-paddingTB-l);
+}
+
+.page-card__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--td-text-color-secondary);
+  font-size: var(--td-font-size-body-small);
+}
+
+/* 报表指标卡：图标 + 数值 + 占比 */
+.report-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--td-comp-margin-l);
+  margin-bottom: var(--td-comp-margin-l);
+}
+
+.report-metric {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--td-comp-margin-m);
+}
+
+.report-metric__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--td-radius-medium);
+  font-size: 22px;
+  flex: none;
+}
+
+.report-metric__icon--blue {
+  background: var(--td-brand-color-light);
+  color: var(--td-brand-color);
+}
+
+.report-metric__icon--green {
+  background: var(--td-success-color-light);
+  color: var(--td-success-color);
+}
+
+.report-metric__icon--black {
+  background: var(--td-gray-color-1);
+  color: var(--td-text-color-primary);
+}
+
+.report-metric__footer {
+  display: flex;
+  align-items: center;
+  gap: var(--td-comp-margin-s);
+}
+
+.order-table__progress {
+  display: flex;
+  align-items: center;
+  gap: var(--td-comp-margin-s);
+  min-width: 120px;
+}
+
+.order-table__progress .t-progress {
+  flex: 1;
+  min-width: 0;
+}
+
+.order-table__progress > span {
+  flex: none;
+  white-space: nowrap;
+  color: var(--td-text-color-secondary);
+  font-size: var(--td-font-size-body-small);
+}
+
+.designer-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 3000;
+  background: var(--td-bg-color-container);
+  display: flex;
+  flex-direction: column;
+}
+
+.designer-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--td-comp-margin-l);
+  min-height: 56px;
+  padding: 0 var(--td-comp-margin-xxl);
+  border-bottom: 1px solid var(--td-component-stroke);
+}
+
+.designer-bar span {
+  flex: 1;
+  color: var(--td-text-color-secondary);
+  font-size: var(--td-font-size-body-small);
+}
+
+.designer-container {
+  min-height: 0;
+  flex: 1;
+}
+
+@media (max-width: 1280px) {
+  .report-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

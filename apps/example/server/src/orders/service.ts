@@ -41,7 +41,7 @@ function summarize(order: ProductionOrder): OrderSummary {
 }
 
 export function createOrderService(repository: OrderRepository) {
-  function search(query: OrderQuery) {
+  function search(query: OrderQuery): ProductionOrder[] {
     const keyword = query.keyword?.toLowerCase()
     return repository.list().filter((order) => {
       const text = [
@@ -64,13 +64,18 @@ export function createOrderService(repository: OrderRepository) {
       )
     })
   }
+
+  function summarizeAll(query: OrderQuery): OrderSummary[] {
+    return search(query).map(summarize)
+  }
+
   return {
     find: (id: string) => repository.find(id),
     list(query: OrderQuery) {
-      return paginate(search(query).map(summarize), query)
+      return paginate(summarizeAll(query), query)
     },
     report(query: OrderQuery) {
-      const rows = search(query).map(summarize)
+      const rows = summarizeAll(query)
       return {
         ...paginate(rows, query),
         totals: {

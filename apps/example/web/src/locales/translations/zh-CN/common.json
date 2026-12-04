@@ -1,0 +1,13 @@
+{
+  "app": {
+    "title": "生产打印工作台",
+    "subtitle": "PrintStack 示例业务系统"
+  },
+  "http": {
+    "success": "操作成功"
+  },
+  "fallback": {
+    "notFound": "页面不存在",
+    "backHome": "返回首页"
+  }
+}

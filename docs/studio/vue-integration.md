@@ -113,7 +113,7 @@ async function handlePreview(): Promise<void> {
 ## 限制与注意事项
 
 - **不支持热切换 `studio` / `context` / `classPrefix`**：这些 prop 仅在组件挂载时确定；需要切换实例或类名前缀时，请通过修改组件 `:key` 重建组件。
-- **选项配置归属**：传入已有 `studio` 实例后，组件上重复声明的 `onSave`、`storage`、`persistPreferences`、`rendering`、`elements`、`parsers`、`resources` 将被忽略，应在创建实例时统一配置。
+- 组件自建工作区时可通过 `<PrintDesigner :default-preferences="{ themeMode: 'light' }" />` 设置默认主题。传入已有 `studio` 实例时，请在创建实例时配置 `defaultPreferences`、`onSave`、`storage`、`persistPreferences`、`rendering`、`elements`、`parsers` 和 `resources`。
 - **避免双源驱动文档**：`initialDocument` prop 带有独立 watcher，传入 `studio` 后推荐统一通过 `studio.document.load()` / `loadJson()` 切换文档。
 - **页面离开拦截**：设计器挂载期间若文档处于 `dirty` 状态，浏览器在刷新或关闭页签时会触发离开确认；组件卸载后自动取消拦截。
 - 完整 Props、事件、ref 暴露成员及低阶挂载入口见 [Vue 集成 API](/api/vue)。

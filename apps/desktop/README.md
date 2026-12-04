@@ -2,7 +2,7 @@
 
 Print Studio 桌面客户端连接业务网页与本机打印机。它在本地启动一个打印服务，接收网页提交的模板、HTML 或 PDF，渲染、预览后送入系统打印队列；也可以直接选择模板文件发起打印。任务历史、打印配置和网页授权全部保存在本机。
 
-[官方文档](https://print-studio-docs.github.io) · [Print Studio 设计器](../../packages/print-studio/README.md) · [Bridge SDK](../../packages/bridge/README.md) · [官方QQ群1128218276](https://qm.qq.com/q/NZeGxPpT6C)
+[客户端下载](https://github.com/ryanexo/print-studio/releases) · [官方文档](https://print-studio-docs.github.io) · [Print Studio 设计器](../../packages/print-studio/README.md) · [Bridge SDK](../../packages/bridge/README.md) · [官方QQ群1128218276](https://qm.qq.com/q/NZeGxPpT6C)
 
 ![工作台](../../docs/public/images/desktop-overview.png)
 

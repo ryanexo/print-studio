@@ -33,21 +33,21 @@ const EMPTY_DIALOG: DialogState = { name: null }
 
 const THEME_MODE_KEY = 'print-studio:theme-mode'
 
-/** 读取持久化的主题偏好；值无效或读取失败时回退 `'dark'`。 */
+/** 读取持久化的主题偏好；无有效值时由调用方使用默认主题。 */
 function readThemeMode(
   storage: PreferenceStorage | undefined,
   capture: (error: unknown) => void,
-): ThemeMode {
+): ThemeMode | undefined {
   try {
     const value = storage
       ? storage.get(THEME_MODE_KEY)
       : localStorage.getItem(THEME_MODE_KEY)
     return value === 'light' || value === 'dark' || value === 'system'
       ? value
-      : 'dark'
+      : undefined
   } catch (error) {
     capture(error)
-    return 'dark'
+    return undefined
   }
 }
 
@@ -73,24 +73,31 @@ function readThemeMode(
 export function createUiStore(deps: {
   canRestoreDialog?(session: DialogSession): boolean
   capturePreferenceError(error: unknown): void
+  defaultThemeMode?: ThemeMode
   getElementId(): string | undefined
   getElementIds?(): string[]
   persistPreferences?: boolean
   preferenceStorage?: PreferenceStorage
 }) {
   return defineStore('editor-ui', ({ action }) => {
+    const defaultThemeMode = deps.defaultThemeMode ?? 'dark'
+
+    /** 解析当前存储中的主题；没有有效偏好时返回默认主题。 */
+    function resolveThemeMode(): ThemeMode {
+      if (deps.persistPreferences === false) {
+        return defaultThemeMode
+      }
+      return (
+        readThemeMode(deps.preferenceStorage, deps.capturePreferenceError) ??
+        defaultThemeMode
+      )
+    }
+
     /** 当前主题：`'light'` / `'dark'` / `'system'`（跟随系统外观设置）。 */
-    const themeMode = ref<ThemeMode>(
-      deps.persistPreferences === false
-        ? 'dark'
-        : readThemeMode(deps.preferenceStorage, deps.capturePreferenceError),
-    )
+    const themeMode = ref(resolveThemeMode())
 
     function restorePreferences(): void {
-      themeMode.value =
-        deps.persistPreferences === false
-          ? 'dark'
-          : readThemeMode(deps.preferenceStorage, deps.capturePreferenceError)
+      themeMode.value = resolveThemeMode()
     }
 
     /** 设置主题并持久化到界面偏好存储。 */

@@ -3,10 +3,14 @@ import { createPinia, disposePinia, setActivePinia } from 'pinia'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 
+import type { DesignerPreferences, ThemeMode } from '../..'
+
+import { createDesigner } from '../..'
 import { getSFormComponent } from '../../components/s-form'
 import { createPage } from '../../core/document-model'
 import { registerBuiltinElements } from '../../elements'
 import { createEditorContext } from '../context/editor-context'
+import { getDesignerContext } from '../facade/bindings'
 import { createPresetsPlugin } from '../presets'
 import { getStageService } from '../services/stage-service'
 
@@ -135,6 +139,46 @@ describe('embedded designer', () => {
     } finally {
       localStorage.removeItem(key)
     }
+  })
+
+  it('uses the configured default theme before mounting and when stored preferences are disabled', () => {
+    const themeMode: ThemeMode = 'light'
+    const defaultPreferences = { themeMode } satisfies DesignerPreferences
+    const get = vi.fn(() => 'dark')
+    const studio = createDesigner({
+      defaultPreferences,
+      preferenceStorage: { get, set: vi.fn() },
+    })
+    try {
+      const ui = getDesignerContext(studio).store().ui
+      expect(ui.themeMode).toBe('light')
+      ui.setThemeMode('dark')
+      expect(ui.themeMode).toBe('dark')
+      ui.restorePreferences()
+      expect(ui.themeMode).toBe('light')
+      expect(get).not.toHaveBeenCalled()
+    } finally {
+      studio.dispose()
+    }
+  })
+
+  it('prefers a valid stored theme and falls back to the configured default on restore', () => {
+    const preferences = new Map([['print-studio:theme-mode', 'system']])
+    const ui = createContext({
+      defaultPreferences: { themeMode: 'light' },
+      persistPreferences: true,
+      preferenceStorage: {
+        get: (key) => preferences.get(key) ?? null,
+        set: (key, value) => {
+          preferences.set(key, value)
+        },
+      },
+    }).store().ui
+
+    expect(ui.themeMode).toBe('system')
+    preferences.set('print-studio:theme-mode', 'invalid')
+    ui.restorePreferences()
+    expect(ui.themeMode).toBe('light')
   })
 
   it('persists preferences when enabled, using either local or custom storage', async () => {

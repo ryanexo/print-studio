@@ -25,10 +25,7 @@ import { registerDragScope } from '../core/pointer-drag'
 import { i18n, trans } from '../locales/runtime'
 import FallbackBlock from './components/ui/fallback-block.vue'
 import Icon from './components/ui/icon.vue'
-import {
-  createEditorContext,
-  EditorContextKey,
-} from './context/editor-context'
+import { createEditorContext, EditorContextKey } from './context/editor-context'
 import { bindEditorView } from './context/editor-view'
 import { getDesignerContext, onDesignerDispose } from './facade/bindings'
 import { createPresetDocument } from './presets'
@@ -49,15 +46,14 @@ const emit = defineEmits<{
 }>()
 const root = ref<HTMLElement>()
 const shell =
-  shallowRef<
-    typeof import('./components/designer-shell.vue').default
-  >()
+  shallowRef<typeof import('./components/designer-shell.vue').default>()
 const isInitialized = ref(false)
 const ctx =
   (props.studio ? getDesignerContext(props.studio) : props.context) ??
   createEditorContext({
     classPrefix: props.classPrefix,
     createDocument: props.presets ? createInitialDocument : undefined,
+    defaultPreferences: props.defaultPreferences,
     elements: props.elements,
     initialDocument: props.initialDocument,
     onSave: props.onSave ? saveDocument : undefined,

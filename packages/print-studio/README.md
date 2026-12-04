@@ -4,7 +4,7 @@
 
 模板以 JSON 保存，业务数据在输出时注入，适用于商品标签、快递面单、订单、出入库单与报表批量打印等场景。**宿主项目不需要使用 Vue**，Vue 组件入口仅为可选的集成方式。
 
-> **[官方文档](https://print-studio-docs.github.io)** · **[在线设计器](https://print-studio-docs.github.io/designer/index.html)** · **[在线演练场](https://print-studio-docs.github.io/playground/index.html)** · **[官方QQ群1128218276](https://qm.qq.com/q/NZeGxPpT6C)**
+> **[官方文档](https://print-studio-docs.github.io)** · **[桌面客户端下载](https://github.com/ryanexo/print-studio/releases)** · **[在线设计器](https://print-studio-docs.github.io/designer/index.html)** · **[在线演练场](https://print-studio-docs.github.io/playground/index.html)** · **[官方QQ群1128218276](https://qm.qq.com/q/NZeGxPpT6C)**
 
 ---
 

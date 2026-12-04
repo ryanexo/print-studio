@@ -52,6 +52,7 @@ export interface PrintDesignerProps
     DesignerViewOptions,
     Pick<
       DesignerOptions,
+      | 'defaultPreferences'
       | 'elements'
       | 'initialDocument'
       | 'onSave'

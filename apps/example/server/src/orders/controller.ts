@@ -4,15 +4,23 @@ import type { createOrderService } from './service'
 import type { OrderQuery } from './types'
 
 import { HttpError, parsePage, stringQuery } from '../shared/http'
+import { orderStatuses } from './types'
 
 function queryFrom(input: Record<string, unknown>): OrderQuery {
+  const status = stringQuery(input.status)
+  const validatedStatus = orderStatuses.find(
+    (candidate) => candidate === status,
+  )
+  if (status !== undefined && validatedStatus === undefined) {
+    throw new HttpError(400, '订单状态无效')
+  }
   const query = {
     ...parsePage(input),
     customer: stringQuery(input.customer),
     endDate: stringQuery(input.endDate),
     keyword: stringQuery(input.keyword),
     startDate: stringQuery(input.startDate),
-    status: stringQuery(input.status),
+    status: validatedStatus,
   }
   for (const date of [query.startDate, query.endDate]) {
     if (
