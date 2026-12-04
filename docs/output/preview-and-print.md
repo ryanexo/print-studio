@@ -50,36 +50,30 @@ async function openPreview(): Promise<void> {
 - 预览界面样式由独立 iframe 隔离，主题跟随宿主 `theme-mode` 或显式 `designer.themeMode`，不会改变纸张和打印内容颜色。
 - 关闭窗口、调用 `handle.close()` 或 `studio.dispose()` 会自动释放预览会话与资源；预览打开期间不要提前销毁 `studio`。
 
-<CodeDemo id="preview" title="轻量 iframe 预览与独立完整打印预览演示" :height="540" />
+<CodeDemo id="preview" title="容器内打印预览" :height="540" />
 
 ## 执行浏览器打印
 
-当未通过插件设置默认打印目标（如桌面打印）时，调用 `studio.print()` 会自动生成 `@page` 尺寸与分页样式，并在隔离的隐藏 iframe 中调起浏览器打印对话框：
+当未通过插件设置默认打印目标（如桌面打印）时，调用 `studio.print()` 会自动生成 `@page` 尺寸与分页样式，并在隔离的隐藏 iframe 中调起浏览器打印对话框。示例文件可取自[快递面单](/examples/shipping-label)：
 
 ```ts
 import { createDesigner } from '@printstack/print-studio'
 
+import { input } from './data'
+import template from './template.json'
+
 const studio = createDesigner({ storage: false })
 
 try {
-  studio.document.create()
-  studio.page.active.elements.add({
-    type: 'text',
-    x: 15,
-    y: 15,
-    width: 180,
-    height: 12,
-    props: { text: '订单号：{{ order.number }}', fontSize: 14 },
-  })
-
-  await studio.print({ order: { number: 'SO-2026-001' } }, { timeoutMs: 30000 })
+  studio.document.loadJson(JSON.stringify(template))
+  await studio.print(input, { timeoutMs: 30000 })
 } finally {
   // print() resolve 表示打印对话框已调起，此时可以安全释放实例
   studio.dispose()
 }
 ```
 
-<CodeDemo id="print" title="浏览器打印调用与参数演示" :height="520" />
+<CodeDemo id="print" title="浏览器打印" :height="520" />
 
 ## 限制与注意事项
 

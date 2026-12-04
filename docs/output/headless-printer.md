@@ -49,9 +49,7 @@ export async function renderInvoicePdf(
       console.warn('已跳过未注册的元素类型：', skippedTypes)
     }
 
-    const { blob, warnings } = await printer.toPDF(document, orderInput, {
-      rasterPxPerMm: 300 / 25.4,
-    })
+    const { blob, warnings } = await printer.toPDF(document, orderInput)
     if (warnings.length > 0) {
       console.warn('PDF 渲染告警：', warnings)
     }

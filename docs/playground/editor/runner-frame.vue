@@ -15,7 +15,7 @@ export interface RunnerLog {
 const emit = defineEmits<{
   log: [log: RunnerLog]
   outputReady: [actions: OutputActions]
-  pdf: [blob: Blob]
+  pdf: [blob: Blob, name?: string]
   status: [status: 'done' | 'error' | 'running']
 }>()
 
@@ -64,8 +64,14 @@ function handleMessage(event: MessageEvent) {
     })
     return
   }
-  if (data.type === 'pdf-result' && data.blob instanceof Blob) {
-    emit('pdf', data.blob)
+  if (data.type === 'pdf-result') {
+    if (data.blob instanceof Blob) emit('pdf', data.blob)
+    if (Array.isArray(data.files)) {
+      for (const file of data.files) {
+        if (file?.blob instanceof Blob && typeof file.name === 'string')
+          emit('pdf', file.blob, file.name)
+      }
+    }
   }
 }
 

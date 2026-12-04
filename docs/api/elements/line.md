@@ -6,38 +6,9 @@
 
 ## 基本用法
 
-```ts
-import { createDesigner } from '@printstack/print-studio'
+模板中的类型专属配置见下方 `props`。在应用中引入此文件并使用 `studio.document.loadJson(JSON.stringify(template))` 加载。
 
-const studio = createDesigner({ storage: false })
-
-try {
-  studio.document.create()
-  const page = studio.page.active
-
-  // 水平虚线分隔线
-  page.elements.add({
-    type: 'line',
-    points: [
-      { x: 10, y: 80 },
-      { x: 200, y: 80 },
-    ],
-    props: { color: '#333333', strokeWidth: 0.4, dash: 'dashed' },
-  })
-
-  // 任意角度斜线
-  page.elements.add({
-    type: 'line',
-    points: [
-      { x: 20, y: 60 },
-      { x: 80, y: 20 },
-    ],
-    props: { color: '#d54941', strokeWidth: 0.6 },
-  })
-} finally {
-  studio.dispose()
-}
-```
+<<< @/playground/examples/reference/line/template.json
 
 ## 属性参考
 

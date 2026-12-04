@@ -1,0 +1,118 @@
+{
+  "version": "1.0",
+  "name": "资产盘点标签",
+  "pages": [
+    {
+      "id": "main",
+      "name": "打印页",
+      "width": 210,
+      "height": 297,
+      "background": "#ffffff",
+      "guides": [],
+      "elements": [
+        {
+          "type": "rect",
+          "id": "资产边框",
+          "name": "资产边框",
+          "x": 10,
+          "y": 10,
+          "width": 91,
+          "height": 40,
+          "locked": false,
+          "visible": true,
+          "rotation": 0,
+          "opacity": 1,
+          "props": {
+            "fill": "#ffffff",
+            "stroke": "#aebdcc",
+            "strokeWidth": 0.3
+          }
+        },
+        {
+          "type": "text",
+          "id": "资产标题",
+          "name": "资产标题",
+          "x": 13,
+          "y": 12,
+          "width": 78,
+          "height": 8,
+          "locked": false,
+          "visible": true,
+          "rotation": 0,
+          "opacity": 1,
+          "props": {
+            "text": "资产盘点 · {{ department }}",
+            "fontSize": 12,
+            "fontWeight": "700"
+          }
+        },
+        {
+          "type": "text",
+          "id": "资产名称",
+          "name": "资产名称",
+          "x": 13,
+          "y": 21,
+          "width": 66,
+          "height": 6,
+          "locked": false,
+          "visible": true,
+          "rotation": 0,
+          "opacity": 1,
+          "props": {
+            "text": "{{ name }}",
+            "fontSize": 9
+          }
+        },
+        {
+          "type": "barcode",
+          "id": "条码",
+          "name": "条码",
+          "x": 13,
+          "y": 29,
+          "width": 56,
+          "height": 16,
+          "locked": false,
+          "visible": true,
+          "rotation": 0,
+          "opacity": 1,
+          "props": {
+            "value": "{{ serial }}",
+            "format": "CODE128",
+            "displayValue": true,
+            "fontSize": 8
+          }
+        },
+        {
+          "type": "qrcode",
+          "id": "二维码",
+          "name": "二维码",
+          "x": 77,
+          "y": 25,
+          "width": 18,
+          "height": 18,
+          "locked": false,
+          "visible": true,
+          "rotation": 0,
+          "opacity": 1,
+          "props": {
+            "value": "{{ assetKey }}",
+            "level": "M"
+          }
+        }
+      ]
+    }
+  ],
+  "repeatGroups": [
+    {
+      "id": "labels",
+      "pageId": "main",
+      "name": "标签排版",
+      "elementIds": ["资产边框", "资产标题", "资产名称", "条码", "二维码"],
+      "collection": "items",
+      "direction": "grid",
+      "columns": 2,
+      "gapX": 8,
+      "gapY": 5
+    }
+  ]
+}

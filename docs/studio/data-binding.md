@@ -11,55 +11,7 @@ Print Studio 通过「数据源声明 + 元素数据绑定」将静态模板与�
 - `schema`：当 `type` 为 `'object'` 时描述对象字段；为 `'array'` 时直接描述数组每一项的对象字段（无需外包一层数组字段）。
 - `sampleData`：用于设计器画布数据预览（`settings.previewWithData`）及调用设计器输出省略 `input` 时的默认数据。
 
-```ts
-import { createDesigner } from '@printstack/print-studio'
-
-const studio = createDesigner({ storage: false })
-
-try {
-  studio.document.create()
-
-  studio.dataSource.upsert({
-    key: 'order',
-    type: 'object',
-    label: '销售订单',
-    sampleData: {
-      number: 'SO-2026-001',
-      date: '2026-06-15',
-      amount: 1280.5,
-      customer: { name: '张女士' },
-    },
-    schema: [
-      { name: 'number', type: 'string', label: '订单号' },
-      { name: 'date', type: 'date', label: '下单日期' },
-      { name: 'amount', type: 'number', label: '金额' },
-      {
-        name: 'customer',
-        type: 'object',
-        label: '客户',
-        children: [{ name: 'name', type: 'string', label: '姓名' }],
-      },
-    ],
-  })
-
-  studio.dataSource.upsert({
-    key: 'items',
-    type: 'array',
-    label: '商品明细',
-    sampleData: [
-      { name: '热敏打印机 80mm', quantity: 2, amount: 660 },
-      { name: '标签纸 50×30mm', quantity: 5, amount: 125 },
-    ],
-    schema: [
-      { name: 'name', type: 'string', label: '品名' },
-      { name: 'quantity', type: 'number', label: '数量' },
-      { name: 'amount', type: 'number', label: '金额' },
-    ],
-  })
-} finally {
-  studio.dispose()
-}
-```
+在示例的 `template.json` 中查看 `dataSources` 声明。在同一文件中，文字属性包含字段表达式，表格的 `bindings.rows` 指向明细数组。
 
 ## 两种绑定形态
 
@@ -103,41 +55,9 @@ try {
 
 ## 注入真实打印数据
 
-```ts
-import { createDesigner } from '@printstack/print-studio'
+从同目录引入 `template.json`，再将每次打印所需的数据传给 `toHTML()`。以下示例分别在 `template.json` 与 `data.ts` 中保存绑定规则和业务数据。
 
-const studio = createDesigner({ storage: false })
-
-try {
-  studio.document.create()
-  const page = studio.page.active
-
-  page.elements.add({
-    type: 'text',
-    x: 15,
-    y: 15,
-    width: 180,
-    height: 12,
-    props: {
-      text: '订单：{{ order.number }} · 金额：{{ order.amount | currency:¥:2 }}',
-    },
-  })
-
-  const { html, warnings } = await studio.toHTML({
-    order: { number: 'SO-2026-088', amount: 3560 },
-  })
-  if (warnings.length > 0) {
-    console.warn('数据绑定告警：', warnings)
-  }
-  console.log('渲染成功，HTML 长度：', html.length)
-} finally {
-  studio.dispose()
-}
-```
-
-## 在线演示
-
-<CodeDemo id="data-binding" title="数据源声明、表达式绑定与格式化演示" :height="540" />
+<CodeDemo id="data-binding" />
 
 ## 限制与注意事项
 

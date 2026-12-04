@@ -1,16 +1,14 @@
+import type { BarcodeOptions } from '../../core/render/barcode'
 import type { InspectorSection } from '../../core/types'
 /**
  * 条形码元素：值 + 码制 + 外观。HTML 端输出内联 SVG（矢量），
- * PDF 端经 Canvas 光栅化，两端同参渲染，视觉一致。
+ * PDF 端使用条纹路径与原生码值文本。
  */
 
 import { defineElement } from '../../core/element-registry'
-import {
-  renderBarcodeCanvas,
-  renderBarcodeSvg,
-} from '../../core/render/barcode'
+import { layoutBarcode, renderBarcodeSvg } from '../../core/render/barcode'
 import { escapeHtml } from '../../core/render/html'
-import { pxToMm } from '../../core/units'
+import { mmToPt } from '../../core/units'
 import { trans } from '../../locales/runtime'
 
 /**
@@ -201,9 +199,21 @@ const inspectorSections: InspectorSection[] = [
   },
 ]
 
+/** 读取 HTML 与 PDF 共用的条码渲染参数。 */
+function barcodeOptions(props: BarcodeProps): BarcodeOptions {
+  return {
+    background: props.background ?? 'transparent',
+    displayValue: props.displayValue !== false,
+    fontSize: props.fontSize ?? 9,
+    format: props.format ?? 'CODE128',
+    lineColor: props.color ?? '#111111',
+    margin: props.margin ?? 0.5,
+  }
+}
+
 /**
  * 条形码元素定义（type `barcode`）：内容值 + 码制（CODE128 / EAN13 等 10 种）+
- * 配色；HTML 端输出矢量 SVG，PDF 端经 Canvas 光栅化，两端同参渲染；
+ * 配色；HTML 端输出矢量 SVG，PDF 端输出原生矢量条纹与码值文本；
  * 内容无法按当前码制编码时输出占位提示。
  */
 export const barcodeElement = defineElement({
@@ -228,54 +238,30 @@ export const barcodeElement = defineElement({
   shortcut: 'b',
   toHtml(ctx) {
     const props = ctx.props as unknown as BarcodeProps
-    const rendered = renderBarcodeSvg(props.value ?? '', {
-      background: props.background ?? 'transparent',
-      displayValue: props.displayValue !== false,
-      fontSize: props.fontSize ?? 9,
-      format: props.format ?? 'CODE128',
-      lineColor: props.color ?? '#111111',
-      margin: props.margin ?? 0.5,
-    })
+    const options = barcodeOptions(props)
+    const rendered = renderBarcodeSvg(props.value ?? '', options)
     if (!rendered) {
       return `<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;border:0.2mm dashed #cc3333;color:#cc3333;font-size:8pt">${escapeHtml(trans('elements.barcodeElement.invalidBarcode'))}</div>`
     }
     // 包含缩放：保持纵横比居中放入元素框
-    const naturalWidthMm = rendered.width / (96 / 25.4)
-    const naturalHeightMm = rendered.height / (96 / 25.4)
     const fit = Math.min(
-      ctx.node.width / naturalWidthMm,
-      ctx.node.height / naturalHeightMm,
+      ctx.node.width / rendered.width,
+      ctx.node.height / rendered.height,
     )
-    const widthMm = pxToMm(rendered.width) * fit
-    const heightMm = pxToMm(rendered.height) * fit
+    const widthMm = rendered.width * fit
+    const heightMm = rendered.height * fit
     const svg = rendered.svg
       .replace(/width="[^"]*"/, `width="${widthMm.toFixed(2)}mm"`)
       .replace(/height="[^"]*"/, `height="${heightMm.toFixed(2)}mm"`)
       .replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg"')
-    const bg =
-      !props.background || props.background === 'transparent'
-        ? 'transparent'
-        : props.background
-    return `<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;box-sizing:border-box;background:${bg}">${svg}</div>`
+    return `<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;box-sizing:border-box;background:${options.background}">${svg}</div>`
   },
   toolOptions: ['format', 'displayValue', 'fontSize', 'color', 'background'],
   async toPdf(ctx) {
     const props = ctx.props as unknown as BarcodeProps
-    const rendered = renderBarcodeCanvas(
-      props.value ?? '',
-      {
-        background: props.background ?? 'transparent',
-        displayValue: props.displayValue !== false,
-        fontSize: props.fontSize ?? 9,
-        format: props.format ?? 'CODE128',
-        lineColor: props.color ?? '#111111',
-        margin: props.margin ?? 0.5,
-      },
-      ctx.node.width * (96 / 25.4),
-      ctx.node.height * (96 / 25.4),
-      3,
-    )
-    if (!rendered) {
+    const options = barcodeOptions(props)
+    const layout = layoutBarcode(props.value ?? '', options)
+    if (!layout) {
       ctx.draw.rect(ctx.node.x, ctx.node.y, ctx.node.width, ctx.node.height, {
         fill: '#fff5f5',
         stroke: '#cc3333',
@@ -283,14 +269,34 @@ export const barcodeElement = defineElement({
       })
       return
     }
-    await ctx.draw.image(
-      rendered,
-      'PNG',
-      ctx.node.x,
-      ctx.node.y,
-      ctx.node.width,
-      ctx.node.height,
+    const scale = Math.min(
+      ctx.node.width / layout.width,
+      ctx.node.height / layout.height,
     )
+    const left = ctx.node.x + (ctx.node.width - layout.width * scale) / 2
+    const top = ctx.node.y + (ctx.node.height - layout.height * scale) / 2
+    ctx.draw.rect(ctx.node.x, ctx.node.y, ctx.node.width, ctx.node.height, {
+      fill: options.background,
+    })
+    const bars = layout.bars.map(({ height, width, x, y }) => {
+      return {
+        height: height * scale,
+        width: width * scale,
+        x: left + x * scale,
+        y: top + y * scale,
+      }
+    })
+    ctx.draw.fillRects(bars, options.lineColor)
+    for (const label of layout.labels) {
+      await ctx.draw.codeLabel({
+        align: label.align,
+        color: options.lineColor,
+        fontSizePt: mmToPt(label.fontSize * scale),
+        text: label.text,
+        x: left + label.x * scale,
+        y: top + label.y * scale,
+      })
+    }
   },
   type: 'barcode',
 })

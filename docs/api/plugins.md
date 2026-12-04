@@ -16,7 +16,7 @@
     { name: 'defaultSize', type: '{ width: number; height: number }', required: true, description: '默认尺寸（mm）' },
     { name: 'createProps()', type: '() => Record<string, unknown>', required: true, description: '返回该元素的默认属性对象' },
     { name: 'normalizeProps?(props)', type: '(props: Record<string, unknown>) => Record<string, unknown>', description: '幂等的属性补全与校验钩子，创建、加载与输出前统一执行' },
-    { name: 'toHtml(ctx)', type: '(ctx: ElementHtmlContext) => string', description: '返回合法 XHTML 片段（用于 HTML 输出与旋转元素 PDF 光栅化）' },
+    { name: 'toHtml(ctx)', type: '(ctx: ElementHtmlContext) => string', description: '返回用于 HTML 输出的片段' },
     { name: 'toPdf?(ctx)', type: '(ctx: ElementPdfContext) => void | Promise<void>', description: '未旋转时的高清 PDF 绘制钩子；ctx.draw 使用 mm 坐标并自动乘以元素不透明度' },
     { name: 'getResources?(ctx)', type: '(ctx) => RenderResources', description: '声明渲染所需字体列表 fonts?: FontRequest[]，输出前自动加载就绪' },
     { name: 'inspectorSections?', type: 'InspectorSection[]', description: '属性检查器与批量编辑字段定义（支持 batchEditable、settingsDialog、toolOptions）' },

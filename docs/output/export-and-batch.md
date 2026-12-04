@@ -40,11 +40,7 @@ export async function exportOrderFiles(
     }
 
     // 2. 导出 PDF Blob 并由宿主触发下载
-    const pdfResult = await studio.toPDF(
-      input,
-      { rasterPxPerMm: 300 / 25.4 },
-      { timeoutMs: 30000 },
-    )
+    const pdfResult = await studio.toPDF(input, {}, { timeoutMs: 30000 })
     if (pdfResult.warnings.length > 0) {
       console.warn('PDF 导出告警：', pdfResult.warnings)
     }
@@ -97,8 +93,8 @@ const studio = createDesigner({
 
 | 业务产出需求 | 实现方式 | 适用案例 |
 | --- | --- | --- |
-| 多条数据合为**一份**多页 PDF / 一次打印 | 使用模板内 `repeatGroup`（`direction: 'grid' \| 'vertical' \| 'page'`），单次调用 `toPDF({ items })` | [商品标签](/examples/product-label)、[二维码与条码批量打印](/examples/batch-codes) |
-| 每条数据各自生成**一份独立 PDF** | 复用同一个 `studio` 或 `printer` 实例，循环调用 `await printer.toPDF(template, item)` | [PDF 批量导出](/examples/batch-pdf) |
+| 多条数据合为**一份**多页 PDF / 一次打印 | 使用模板内 `repeatGroup`（`direction: 'grid' \| 'vertical' \| 'page'`），单次调用 `toPDF({ items })` | [商品价签](/examples/product-label)、[资产盘点标签](/examples/batch-codes) |
+| 每条数据各自生成**一份独立 PDF** | 复用同一个 `studio` 或 `printer` 实例，循环调用 `await printer.toPDF(template, item)` | [批量面单 PDF](/examples/batch-pdf) |
 
 ```ts
 import { createPrinter } from '@printstack/print-studio/printer'
@@ -141,5 +137,5 @@ export async function exportBatchPdfs(
 ## 限制与注意事项
 
 - 输出格式仅包含 HTML、PDF 与模板 JSON，不提供 PNG / JPG 位图导出。
-- 旋转元素导出 PDF 时通过 SVG `foreignObject` 光栅化，可通过 `PdfParseOptions.rasterPxPerMm`（默认 `300 / 25.4`）调整清晰度。
+- PDF 使用原生旋转变换，条码和二维码的码图以矢量输出；图片与需要光栅化的文字仍可包含位图。
 - 完整选项与返回类型见 [输出与渲染 API](/api/output)。

@@ -1,7 +1,8 @@
 import { chromium } from '@playwright/test'
 
 const exampleUrl = new URL(
-  process.argv[2] ?? 'http://127.0.0.1:4174/playground/index.html',
+  process.argv[2] ??
+    'http://127.0.0.1:4174/playground/index.html?mode=preview&example=quick-start',
 )
 const browser = await chromium.launch()
 try {
@@ -9,24 +10,18 @@ try {
     viewport: { height: 1000, width: 1440 },
   })
   await page.goto(exampleUrl.href)
-  const designer = page.frameLocator('iframe.ps-print-studio-frame')
-  const welcome = await waitForDesigner(designer)
-  await welcome.click()
+  const runner = 'iframe[title="Playground 运行预览"]'
+  const designer = page
+    .frameLocator(runner)
+    .frameLocator('iframe[title="Print Studio"]')
+  const templateName = designer.getByText('快递面单', { exact: true }).first()
+  await templateName.waitFor({ timeout: 45000 })
+  await designer
+    .locator('[data-startup-loading]')
+    .waitFor({ state: 'detached' })
   await page.screenshot({
     path: 'docs/public/images/designer-first-example.png',
   })
-  const outputUrl = new URL(exampleUrl)
-  outputUrl.searchParams.set('example', 'output')
-  await page.goto(outputUrl.href)
-  await page.getByRole('button', { name: '运行 HTML' }).click()
-  await page
-    .frameLocator('iframe[title="HTML 输出结果"]')
-    .getByText('客户：张女士', { exact: true })
-    .waitFor()
-  await page
-    .locator('iframe[title="HTML 输出结果"]')
-    .screenshot({ path: 'docs/public/images/output-empty-example.png' })
-
   // 文档首页 Hero 展示图：独立全屏设计器（无 Playground 外壳）
   const designerUrl = new URL('../designer/index.html', exampleUrl)
   await page.goto(designerUrl.href)

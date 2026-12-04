@@ -81,4 +81,4 @@ Document / Page / Element 数据结构、模板 JSON、解析与校验变更时�
 - `docs/getting-started/concepts.md` — 核心概念与数据流变更时复核
 - `docs/examples/best-practices.md` — 单位、坐标、生命周期与错误处理约定变更时复核
 - `docs/examples/troubleshooting.md` — 常见问题（创建、挂载、渲染）成因变更时复核
-- `docs/examples/*.md` — 8 个业务案例均基于内置元素与输出 API，二者行为变更时复核
+- `docs/examples/*.md` — 内置元素与输出 API 行为变更时复核对应案例

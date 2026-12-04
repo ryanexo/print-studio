@@ -15,51 +15,7 @@
 
 页面模板是文档内部的主页机制（不同于整份模板库）：模板中的元素在渲染时位于页面正文元素之下，并自动出现在跨页产生的新页面中。
 
-```ts
-import { createDesigner } from '@printstack/print-studio'
-
-const studio = createDesigner({ storage: false })
-
-try {
-  studio.document.create()
-  const page = studio.page.active
-
-  const stationery = studio.template.create({ name: '标准信纸抬头' })
-  stationery.page.update({
-    width: 210,
-    height: 297,
-    margins: { top: 24, right: 12, bottom: 20, left: 12 },
-  })
-  stationery.page.elements.add({
-    type: 'text',
-    x: 12,
-    y: 8,
-    width: 186,
-    height: 10,
-    props: {
-      text: '示例科技有限公司 · 业务单据',
-      fontSize: 14,
-      fontWeight: '700',
-    },
-  })
-  stationery.page.elements.add({
-    type: 'text',
-    x: 12,
-    y: 282,
-    width: 186,
-    height: 8,
-    props: {
-      text: '第 {{ $document.pageNumber }} / {{ $document.pageCount }} 页',
-      textAlign: 'center',
-      fontSize: 9,
-    },
-  })
-
-  studio.template.apply(stationery, [page])
-} finally {
-  studio.dispose()
-}
-```
+销售订单模板在 `templates` 中定义页眉，在 `pages[].templateId` 中引用它。见下方可运行示例。
 
 - **模板继承**：通过 `studio.template.update(ref, { baseTemplateId })` 建立母版继承链（内置环形引用检测）。
 - **双面奇偶页**：开启 `facingPages: true` 后，可分别在 `templateHandle.page` 与 `templateHandle.evenPage` 中设计奇偶页版式。
@@ -73,75 +29,15 @@ try {
 - `'vertical'`：逐条纵向列表排布（货架标签明细）。
 - `'page'`：每条数组数据独占一页并保持设计位置（每户一份通知单 / 快递面单）。
 
-```ts
-import { createDesigner } from '@printstack/print-studio'
-
-const studio = createDesigner({ storage: false })
-
-try {
-  studio.document.create()
-  const page = studio.page.active
-
-  const box = page.elements.add({
-    type: 'rect',
-    x: 10,
-    y: 10,
-    width: 58,
-    height: 28,
-    props: { stroke: '#666666', strokeWidth: 0.3, radius: 1.5 },
-  })
-  const nameText = page.elements.add({
-    type: 'text',
-    x: 13,
-    y: 13,
-    width: 52,
-    height: 10,
-    props: { text: '{{ name }}', fontSize: 10, fontWeight: '700' },
-  })
-  const priceText = page.elements.add({
-    type: 'text',
-    x: 13,
-    y: 25,
-    width: 52,
-    height: 10,
-    props: {
-      text: '{{ price | currency:¥:2 }}',
-      fontSize: 11,
-      color: '#d54941',
-    },
-  })
-
-  studio.repeatGroup.create({
-    pageId: page.id,
-    elementIds: [box.id, nameText.id, priceText.id],
-    name: '商品价签网格',
-    collection: 'items',
-    direction: 'grid',
-    columns: 3,
-    gapX: 6,
-    gapY: 4,
-    positionMode: 'flow',
-  })
-} finally {
-  studio.dispose()
-}
-```
+[商品价签](/examples/product-label)的 `template.json` 使用 `repeatGroups[0]` 将明细按三列展开；调整 `columns` 和 `gapX` 可比较版式。
 
 ## 跟随块（FollowBlock）
 
 跟随块可将签字区、备注栏等元素组绑定在表格、循环区块或另一个跟随块之后，始终保持固定间距 `gap`（mm），无论上方内容展开为 1 页还是多页都不会重叠：
 
-```ts
-studio.followBlock.create({
-  pageId: page.id,
-  elementIds: [signature.id],
-  target: { kind: 'element', id: table.id }, // 可选 'element' | 'repeatGroup' | 'followBlock'
-  gap: 5,
-  name: '签收区域',
-})
-```
+销售订单的 `followBlocks` 指向表格元素，签字栏在表格结束后按 `gap` 排布。
 
-<CodeDemo id="layout" title="页面模板、循环区块与跟随块联动演示" :height="540" />
+<CodeDemo id="layout" title="页面母版与跟随区块" :height="540" />
 
 ## 表格跨页、补空行与溢出延续
 

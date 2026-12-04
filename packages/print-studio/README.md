@@ -271,7 +271,7 @@ studio.document.load(document)
 
 - 支持 `elements`、`parsers`、`resources`、`rendering`、`printTargets` 与 `errors` 配置。
 - **注意**：向 `createPrinter({ elements })` 传入 `elements` 会**替换**而非追加内置元素；若要在内置元素基础上扩展，请传入 `elements: [...builtinElements, myElement]` 或通过 `resources: [{ elements: () => [myElement] }]` 注册。
-- PDF 导出支持通过 `PdfParseOptions.rasterPxPerMm` 自定义栅格化精度（默认 `300 / 25.4`，即 300 DPI）。
+- PDF 使用原生旋转变换，条码与二维码的码图以矢量输出。
 
 ### 内置打印元素
 

@@ -1,0 +1,185 @@
+{
+  "version": "1.0",
+  "name": "仓库拣货单",
+  "pages": [
+    {
+      "id": "main",
+      "name": "打印页",
+      "width": 210,
+      "height": 297,
+      "background": "#ffffff",
+      "guides": [],
+      "elements": [
+        {
+          "type": "rect",
+          "id": "标题底色",
+          "name": "标题底色",
+          "x": 12,
+          "y": 10,
+          "width": 186,
+          "height": 19,
+          "locked": false,
+          "visible": true,
+          "rotation": 0,
+          "opacity": 1,
+          "props": {
+            "fill": "#18334f",
+            "stroke": "#18334f",
+            "strokeWidth": 0.3
+          }
+        },
+        {
+          "type": "text",
+          "id": "标题",
+          "name": "标题",
+          "x": 16,
+          "y": 12,
+          "width": 178,
+          "height": 9,
+          "locked": false,
+          "visible": true,
+          "rotation": 0,
+          "opacity": 1,
+          "props": {
+            "text": "仓库拣货单",
+            "fontSize": 16,
+            "color": "#ffffff",
+            "fontWeight": "700"
+          }
+        },
+        {
+          "type": "text",
+          "id": "副标题",
+          "name": "副标题",
+          "x": 16,
+          "y": 22,
+          "width": 178,
+          "height": 6,
+          "locked": false,
+          "visible": true,
+          "rotation": 0,
+          "opacity": 1,
+          "props": {
+            "text": "波次 {{ wave.id }} · {{ wave.zone }}",
+            "fontSize": 9,
+            "color": "#e0eaf6"
+          }
+        },
+        {
+          "type": "text",
+          "id": "人员",
+          "name": "人员",
+          "x": 12,
+          "y": 33,
+          "width": 186,
+          "height": 8,
+          "locked": false,
+          "visible": true,
+          "rotation": 0,
+          "opacity": 1,
+          "props": {
+            "text": "拣货员 {{ wave.picker }} / 路线按库位排序",
+            "fontSize": 10
+          }
+        },
+        {
+          "type": "table",
+          "id": "业务明细",
+          "name": "业务明细",
+          "x": 12,
+          "y": 48,
+          "width": 186,
+          "height": 170,
+          "locked": false,
+          "visible": true,
+          "rotation": 0,
+          "opacity": 1,
+          "props": {
+            "columns": [
+              {
+                "title": "库位",
+                "bind": "bin",
+                "width": 2,
+                "align": "left"
+              },
+              {
+                "title": "SKU",
+                "bind": "sku",
+                "width": 2,
+                "align": "left"
+              },
+              {
+                "title": "品名",
+                "bind": "name",
+                "width": 3,
+                "align": "left"
+              },
+              {
+                "title": "拣件数",
+                "bind": "qty",
+                "width": 1,
+                "align": "right"
+              },
+              {
+                "title": "周转箱",
+                "bind": "tote",
+                "width": 2,
+                "align": "left"
+              }
+            ],
+            "rows": [],
+            "fontSize": 9,
+            "heightMode": "auto",
+            "stripe": true,
+            "stripeColor": "#f0f5fa",
+            "pagination": {
+              "crossPage": true,
+              "repeatHeader": true,
+              "fixedRows": true,
+              "rowsPerPage": 12,
+              "fillEmptyRows": false,
+              "positionMode": "fixed"
+            }
+          },
+          "bindings": {
+            "rows": "rows"
+          }
+        },
+        {
+          "type": "text",
+          "id": "要求",
+          "name": "要求",
+          "x": 12,
+          "y": 216,
+          "width": 186,
+          "height": 10,
+          "locked": false,
+          "visible": true,
+          "rotation": 0,
+          "opacity": 1,
+          "props": {
+            "text": "按周转箱号分拣，短拣在 SKU 旁标记。",
+            "fontSize": 10
+          }
+        },
+        {
+          "type": "qrcode",
+          "id": "二维码",
+          "name": "二维码",
+          "x": 171,
+          "y": 234,
+          "width": 24,
+          "height": 24,
+          "locked": false,
+          "visible": true,
+          "rotation": 0,
+          "opacity": 1,
+          "props": {
+            "value": "{{ wave.id }}",
+            "level": "M"
+          }
+        }
+      ]
+    }
+  ]
+}

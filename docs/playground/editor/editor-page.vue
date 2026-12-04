@@ -11,17 +11,15 @@ import {
 import type { OutputActions, RunnerLog } from './runner-frame.vue'
 
 import { useKeyboardShortcuts } from '../../../packages/print-studio/src/composables/use-keyboard-shortcuts'
-import sandboxHtml from '../public/runner.html?raw'
-import { downloadBlob } from '../snippets/output'
-import { editorExamples } from './editor-examples'
-import { createEditorState } from './project'
+import { findEditorExample, sceneExamples } from './editor-examples'
+import { createEditorState, ENTRY, isProjectFile } from './project'
 import RunnerFrame from './runner-frame.vue'
 
 const MonacoView = defineAsyncComponent(() => import('./monaco-view.vue'))
-const params = new URLSearchParams(window.location.search)
 const props = defineProps<{
   exampleId: string
   previewOnly: boolean
+  showPicker: boolean
 }>()
 const store = createEditorState()
 const { state } = store
@@ -29,7 +27,16 @@ const { state } = store
 const runnerRef = ref<InstanceType<typeof RunnerFrame>>()
 const logs = ref<RunnerLog[]>([])
 const errorCount = ref(0)
-const consoleOpen = ref(!props.previewOnly && params.get('embed') !== '1')
+const consoleOpen = ref(false)
+const views = [
+  ['code', '代码'],
+  ['preview', '预览'],
+  ['split', '两栏'],
+] as const
+const view = ref<(typeof views)[number][0]>(
+  props.previewOnly ? 'preview' : 'split',
+)
+const exampleTitle = computed(() => findEditorExample(state.exampleId)?.label)
 const fileInput = ref<HTMLInputElement>()
 const initialLoaded = ref(false)
 const editorReady = ref(props.previewOnly)
@@ -39,12 +46,7 @@ const isChangingExample = ref(false)
 let runGeneration = 0
 let autoTimer: number | undefined
 
-const currentContent = computed(
-  () =>
-    state.files[state.activeFile] ?? state.sandboxFiles[state.activeFile] ?? '',
-)
-
-const isReadOnlyFile = computed(() => store.isReadOnly(state.activeFile))
+const currentContent = computed(() => state.files[state.activeFile] ?? '')
 
 const statusText = computed(() => {
   if (state.running) {
@@ -58,6 +60,24 @@ const statusText = computed(() => {
   }
   return '待运行'
 })
+
+watch(lastStatus, (status) => {
+  if (props.previewOnly && window.parent !== window) {
+    window.parent.postMessage(
+      { source: 'print-studio-demo', status },
+      window.location.origin,
+    )
+  }
+})
+
+function downloadBlob(blob: Blob, name: string) {
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = name
+  link.click()
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
 
 async function runNow() {
   if (!editorReady.value || !initialLoaded.value || isChangingExample.value) {
@@ -102,6 +122,7 @@ function onLog(log: RunnerLog) {
 function onStatus(status: 'done' | 'error' | 'running') {
   state.running = status === 'running'
   lastStatus.value = status
+  if (status === 'error') consoleOpen.value = true
 }
 
 async function changeExample(load: () => Promise<void>) {
@@ -132,7 +153,12 @@ async function resetExample() {
 
 async function switchExample(event: Event) {
   const id = (event.target as HTMLSelectElement).value
-  await changeExample(() => store.loadExample(id))
+  await changeExample(async () => {
+    await store.loadExample(id)
+    const url = new URL(window.location.href)
+    url.searchParams.set('example', id)
+    window.history.replaceState(window.history.state, '', url)
+  })
 }
 
 function onOutputReady(actions: OutputActions) {
@@ -152,8 +178,8 @@ function exportPdf() {
   runnerRef.value?.exportPdf()
 }
 
-function downloadPdf(blob: Blob) {
-  downloadBlob(blob, `${state.exampleId}.pdf`)
+function downloadPdf(blob: Blob, name = `${state.exampleId}.pdf`) {
+  downloadBlob(blob, name)
 }
 
 function copyCurrent() {
@@ -164,7 +190,7 @@ function exportCurrent() {
   const blob = new Blob([currentContent.value], {
     type: state.activeFile.endsWith('.json')
       ? 'application/json'
-      : 'text/javascript',
+      : 'text/typescript',
   })
   downloadBlob(blob, state.activeFile)
 }
@@ -176,30 +202,31 @@ async function importFile(event: Event) {
   if (!file) {
     return
   }
-  if (store.isReadOnly(file.name)) {
+  const name = file.name
+  if (!isProjectFile(name)) {
+    onLog({
+      level: 'warn',
+      text: '仅支持导入 .ts 和 .json 文件',
+      time: Date.now(),
+    })
+    consoleOpen.value = true
     return
   }
   const content = await file.text()
-  const name = file.name.replace(/[^\w.$-]/g, '_')
-  if (name in state.files) {
-    store.updateFile(name, content)
-  } else {
-    store.createFile(name)
-    store.updateFile(name, content)
-  }
+  if (!Object.hasOwn(state.files, name)) store.createFile(name)
+  store.updateFile(name, content)
+  store.selectFile(name)
 }
 
 function promptCreate() {
-  const name = window.prompt('新文件名（支持 .js / .ts / .json）', 'utils.js')
-  if (name) {
-    store.createFile(name)
-  }
+  const name = window.prompt('新文件名（.ts 或 .json）', 'utils.ts')?.trim()
+  if (name && !store.createFile(name)) window.alert('文件名无效或已存在')
 }
 
 function promptRename(name: string) {
-  const next = window.prompt('重命名为', name)
-  if (next) {
-    store.renameFile(name, next)
+  const next = window.prompt('重命名为（.ts 或 .json）', name)?.trim()
+  if (next && next !== name && !store.renameFile(name, next)) {
+    window.alert('文件名无效或已存在')
   }
 }
 
@@ -235,11 +262,7 @@ onMounted(async () => {
     onRunError(error)
     return
   }
-  if (!props.previewOnly) {
-    store.watchPersist()
-  }
   initialLoaded.value = true
-  store.setSandboxFile('index.html', sandboxHtml)
   if (editorReady.value) {
     void runNow()
   }
@@ -259,7 +282,7 @@ onBeforeUnmount(() => {
         <span class="ps-pg-editor__name">Print Studio Playground</span>
       </div>
       <div class="ps-pg-editor__actions">
-        <label class="ps-pg-editor__field">
+        <label v-if="showPicker" class="ps-pg-editor__field">
           示例
           <select
             class="ps-pg-editor__select"
@@ -268,7 +291,7 @@ onBeforeUnmount(() => {
             @change="switchExample"
           >
             <option
-              v-for="item in editorExamples"
+              v-for="item in sceneExamples"
               :key="item.id"
               :value="item.id"
             >
@@ -276,6 +299,21 @@ onBeforeUnmount(() => {
             </option>
           </select>
         </label>
+        <span v-else class="ps-pg-editor__example-title">
+          {{ exampleTitle }}
+        </span>
+        <div class="ps-pg-editor__views" role="group" aria-label="切换视图">
+          <button
+            v-for="[id, label] in views"
+            :key="id"
+            type="button"
+            class="ps-pg-editor__button"
+            :aria-pressed="view === id"
+            @click="view = id"
+          >
+            {{ label }}
+          </button>
+        </div>
         <button
           class="ps-pg-editor__button ps-pg-editor__button--primary"
           type="button"
@@ -316,101 +354,116 @@ onBeforeUnmount(() => {
         <input
           ref="fileInput"
           type="file"
-          accept=".js,.ts,.json,.txt"
+          accept=".ts,.json"
           hidden
           @change="importFile"
         />
-        <span
-          data-test-part="pg-editor__status"
-          class="ps-pg-editor__status"
-          :class="`ps-pg-editor__status--${lastStatus}`"
-        >
-          {{ statusText }}
-        </span>
       </div>
     </header>
 
-    <div
+    <main
       class="ps-pg-editor__main"
-      :class="{ 'ps-pg-editor__main--split': !previewOnly }"
+      :data-view="view"
+      :data-embed="previewOnly"
     >
-      <aside v-if="!previewOnly" class="ps-pg-editor__files">
-        <div class="ps-pg-editor__files-head">
-          <span>文件</span>
-          <button
-            class="ps-pg-editor__icon"
-            type="button"
-            title="新建文件"
-            @click="promptCreate"
-          >
-            ＋
-          </button>
-        </div>
-        <ul class="ps-pg-editor__file-list">
-          <li
-            v-for="name in store.fileList.value"
-            :key="name"
-            :data-active="name === state.activeFile"
-          >
-            <button
-              class="ps-pg-editor__file"
-              type="button"
-              @click="state.activeFile = name"
-            >
-              {{ name }}
-            </button>
-            <span
-              v-if="!store.isReadOnly(name) && name !== 'main.js'"
-              class="ps-pg-editor__file-ops"
-            >
-              <button
-                class="ps-pg-editor__icon"
-                type="button"
-                title="重命名"
-                @click="promptRename(name)"
-              >
-                ✎
-              </button>
-              <button
-                class="ps-pg-editor__icon"
-                type="button"
-                title="删除"
-                @click="promptDelete(name)"
-              >
-                ✕
-              </button>
-            </span>
-            <span
-              v-else-if="store.isReadOnly(name)"
-              data-test-part="pg-editor__file-ro"
-              class="ps-pg-editor__file-ro"
-              title="沙盒文件（只读）"
-            >
-              只读
-            </span>
-          </li>
-        </ul>
-      </aside>
-
       <section
         v-if="!previewOnly"
-        data-test-part="pg-editor__code"
-        class="ps-pg-editor__code"
+        v-show="view !== 'preview'"
+        class="ps-pg-editor__workspace"
+        aria-label="代码工作区"
       >
-        <MonacoView
-          :file-name="state.activeFile"
-          :files="state.files"
-          :content="currentContent"
-          :readonly="isReadOnlyFile"
-          @initialization-error="onRunError"
-          @ready="onEditorReady"
-          @change="(value: string) => store.updateFile(state.activeFile, value)"
-        />
+        <aside class="ps-pg-editor__files">
+          <div class="ps-pg-editor__files-head">
+            <span>文件</span>
+            <button
+              class="ps-pg-editor__icon"
+              type="button"
+              title="新建文件"
+              @click="promptCreate"
+            >
+              ＋
+            </button>
+          </div>
+          <ul class="ps-pg-editor__file-list">
+            <li
+              v-for="name in store.fileList.value"
+              :key="name"
+              :data-active="name === state.activeFile"
+            >
+              <button
+                class="ps-pg-editor__file"
+                type="button"
+                @click="store.selectFile(name)"
+              >
+                {{ name }}
+              </button>
+              <span v-if="name !== ENTRY" class="ps-pg-editor__file-ops">
+                <button
+                  class="ps-pg-editor__icon"
+                  type="button"
+                  title="重命名"
+                  @click="promptRename(name)"
+                >
+                  ✎
+                </button>
+                <button
+                  class="ps-pg-editor__icon"
+                  type="button"
+                  title="删除"
+                  @click="promptDelete(name)"
+                >
+                  ✕
+                </button>
+              </span>
+            </li>
+          </ul>
+        </aside>
+
+        <div data-test-part="pg-editor__code" class="ps-pg-editor__code">
+          <MonacoView
+            :file-name="state.activeFile"
+            :files="state.files"
+            :content="currentContent"
+            @initialization-error="onRunError"
+            @ready="onEditorReady"
+            @change="
+              (value: string) => store.updateFile(state.activeFile, value)
+            "
+          />
+        </div>
       </section>
 
-      <section class="ps-pg-editor__preview">
-        <div class="ps-pg-editor__preview-head">
-          <span role="status">{{ previewOnly ? statusText : '预览' }}</span>
+      <section
+        v-show="view !== 'code'"
+        class="ps-pg-editor__preview"
+        aria-label="运行预览"
+      >
+        <div
+          v-if="!previewOnly || outputActions?.print || outputActions?.pdf"
+          class="ps-pg-editor__preview-head"
+        >
+          <span v-if="!previewOnly">预览</span>
+          <div
+            v-if="outputActions?.print || outputActions?.pdf"
+            class="ps-pg-editor__output-actions"
+          >
+            <button
+              v-if="outputActions?.print"
+              class="ps-pg-editor__button"
+              type="button"
+              @click="printOutput"
+            >
+              打印
+            </button>
+            <button
+              v-if="outputActions?.pdf"
+              class="ps-pg-editor__button"
+              type="button"
+              @click="exportPdf"
+            >
+              导出 PDF
+            </button>
+          </div>
         </div>
         <div class="ps-pg-editor__preview-body">
           <RunnerFrame
@@ -420,32 +473,15 @@ onBeforeUnmount(() => {
             @pdf="downloadPdf"
             @status="onStatus"
           />
-          <div
-            v-if="outputActions?.print || outputActions?.pdf"
-            class="ps-pg-editor__floating-actions"
-          >
-            <button
-              v-if="outputActions?.print"
-              class="ps-pg-editor__floating-button"
-              type="button"
-              @click="printOutput"
-            >
-              打印
-            </button>
-            <button
-              v-if="outputActions?.pdf"
-              class="ps-pg-editor__floating-button"
-              type="button"
-              @click="exportPdf"
-            >
-              导出 PDF
-            </button>
-          </div>
         </div>
       </section>
-    </div>
+    </main>
 
-    <footer class="ps-pg-editor__console" :data-collapsed="!consoleOpen">
+    <footer
+      v-if="!previewOnly || consoleOpen"
+      class="ps-pg-editor__console"
+      :data-collapsed="!consoleOpen"
+    >
       <div class="ps-pg-editor__console-head">
         <button
           class="ps-pg-editor__console-toggle"
@@ -460,6 +496,15 @@ onBeforeUnmount(() => {
             {{ consoleOpen ? '▾' : '▸' }}
           </span>
         </button>
+        <span
+          v-if="!previewOnly"
+          role="status"
+          data-test-part="pg-editor__status"
+          class="ps-pg-editor__status"
+          :class="`ps-pg-editor__status--${lastStatus}`"
+        >
+          {{ statusText }}
+        </span>
         <button class="ps-pg-editor__button" type="button" @click="clearLogs">
           清空
         </button>
@@ -558,6 +603,9 @@ onBeforeUnmount(() => {
 .ps-pg-editor__button {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  line-height: 1;
   gap: 4px;
   height: 28px;
   padding: 0 10px;
@@ -627,6 +675,22 @@ onBeforeUnmount(() => {
   color: var(--pg-accent-strong);
 }
 
+.ps-pg-editor__views,
+.ps-pg-editor__output-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.ps-pg-editor__views button[aria-pressed='true'] {
+  border-color: var(--pg-accent);
+  color: var(--pg-accent-strong);
+}
+
+.ps-pg-editor__example-title {
+  color: var(--pg-text-secondary);
+}
+
 /* ---- 主区 ---- */
 .ps-pg-editor__main {
   flex: 1;
@@ -638,8 +702,21 @@ onBeforeUnmount(() => {
   padding: 8px 10px;
 }
 
-.ps-pg-editor__main--split {
-  grid-template-columns: 170px minmax(0, 1fr) minmax(0, 1fr);
+.ps-pg-editor__main[data-view='split'] {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+
+.ps-pg-editor__main[data-embed='true'] {
+  padding: 0;
+}
+
+.ps-pg-editor__workspace {
+  display: grid;
+  grid-template-columns: minmax(112px, 23%) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  gap: 8px;
+  min-height: 0;
+  min-width: 0;
 }
 
 /* ---- 文件树 ---- */
@@ -658,6 +735,7 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 6px;
   padding: 6px 10px;
   font-size: 12px;
   color: var(--pg-text-secondary);
@@ -702,12 +780,6 @@ onBeforeUnmount(() => {
   display: none;
   gap: 2px;
   padding-right: 4px;
-}
-
-.ps-pg-editor__file-ro {
-  padding-right: 6px;
-  color: var(--pg-text-tertiary);
-  font-size: 10px;
 }
 
 .ps-pg-editor__file-list li:hover .ps-pg-editor__file-ops {
@@ -760,46 +832,21 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 6px;
   padding: 6px 10px;
   font-size: 12px;
   color: var(--pg-text-secondary);
   border-bottom: 1px solid var(--pg-border);
 }
 
+.ps-pg-editor__preview-head .ps-pg-editor__output-actions {
+  margin-left: auto;
+}
+
 .ps-pg-editor__preview-body {
   position: relative;
   flex: 1;
   min-height: 0;
-}
-
-.ps-pg-editor__floating-actions {
-  position: absolute;
-  right: 16px;
-  bottom: 16px;
-  display: flex;
-  gap: 6px;
-  padding: 6px;
-  border: 1px solid var(--pg-border);
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--pg-panel) 90%, transparent);
-  box-shadow: 0 8px 24px rgb(0 0 0 / 18%);
-  backdrop-filter: blur(10px);
-}
-
-.ps-pg-editor__floating-button {
-  height: 30px;
-  padding: 0 12px;
-  border: 0;
-  border-radius: 999px;
-  background: var(--pg-bg-raised);
-  color: var(--pg-text);
-  font-size: 12px;
-  cursor: pointer;
-}
-
-.ps-pg-editor__floating-button:hover {
-  background: var(--pg-accent);
-  color: #fff;
 }
 
 /* ---- 控制台 ---- */
@@ -814,7 +861,7 @@ onBeforeUnmount(() => {
 }
 
 .ps-pg-editor__console[data-collapsed='true'] {
-  height: 34px;
+  height: 36px;
 }
 
 .ps-pg-editor__console-head {
@@ -884,9 +931,14 @@ onBeforeUnmount(() => {
 
 /* ---- 移动端 ---- */
 @media (max-width: 900px) {
-  .ps-pg-editor__main--split {
+  .ps-pg-editor__workspace {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  .ps-pg-editor__output-actions {
+    flex-wrap: wrap;
+    justify-content: flex-end;
   }
 
   .ps-pg-editor__file-list {

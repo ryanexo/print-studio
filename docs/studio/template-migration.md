@@ -37,83 +37,23 @@ PrintDocument
 - **页面独立尺寸**：若不希望页面套用内置空白页面模板的默认尺寸与背景，请显式设置 `page.templateId = 'template-none'`。
 - **表达式与表格绑定**：文本绑定转为 <span v-pre>`{{ path }}`</span>，表格动态行转为 `bindings: { rows: 'items' }`，勿原样照搬第三方设计器的私有脚本。
 
-## 代码示例：自建格式转换并校验
+## 校验迁移后的模板
 
-以下示例演示如何将一份 96 DPI 的自定义像素模板转换为标准 `PrintDocument` 并经 `deserializeDocument()` 校验：
+把转换产物保存为独立 JSON，再用 `deserializeDocument()` 读取。未注册的元素类型会出现在 `skippedTypes` 中，应先核对后再使用。示例模板可取自[快递面单](/examples/shipping-label)。
 
 ```ts
 import {
   createBuiltinElementRegistry,
-  createElement,
-  createPage,
   deserializeDocument,
-  DOCUMENT_VERSION,
 } from '@printstack/print-studio/core'
-import type { ElementNode, PrintDocument } from '@printstack/print-studio/core'
+import template from './template.json'
 
-interface SourceTextItem {
-  kind: 'text' | 'field'
-  x: number
-  y: number
-  width: number
-  height: number
-  value: string
-  fontSizePx: number
-}
-
-interface SourceTemplate {
-  name: string
-  widthPx: number
-  heightPx: number
-  items: SourceTextItem[]
-}
-
-export function convertPixelTemplate(source: SourceTemplate): PrintDocument {
-  const dpi = 96
-  const toMm = (px: number) => (px * 25.4) / dpi
-  const toPt = (px: number) => (px * 72) / dpi
-
-  const registry = createBuiltinElementRegistry()
-  const page = createPage(toMm(source.widthPx), toMm(source.heightPx), '主页面')
-  page.templateId = 'template-none'
-
-  for (const item of source.items) {
-    if (
-      item.kind === 'field' &&
-      !/^[A-Za-z_$][\w$]*(\.[A-Za-z_$][\w$]*)*$/.test(item.value)
-    ) {
-      throw new Error(`不支持的字段路径：${item.value}`)
-    }
-
-    const node: ElementNode = createElement(
-      'text',
-      {
-        x: toMm(item.x),
-        y: toMm(item.y),
-        width: toMm(item.width),
-        height: toMm(item.height),
-        props: {
-          text: item.kind === 'field' ? `{{ ${item.value} }}` : item.value,
-          fontSize: toPt(item.fontSizePx),
-        },
-      },
-      registry,
-    )
-    page.elements.push(node)
-  }
-
-  const candidate: PrintDocument = {
-    name: source.name,
-    version: DOCUMENT_VERSION,
-    pages: [page],
-  }
-
-  const { document, skippedTypes } = deserializeDocument(candidate, registry)
-  if (skippedTypes.length > 0) {
-    throw new Error(`存在未注册元素类型：${skippedTypes.join(', ')}`)
-  }
-  return document
-}
+const { document, skippedTypes } = deserializeDocument(
+  template,
+  createBuiltinElementRegistry(),
+)
+if (skippedTypes.length)
+  throw new Error(`存在未注册元素：${skippedTypes.join(', ')}`)
 ```
 
 ## hiprint 模板转换

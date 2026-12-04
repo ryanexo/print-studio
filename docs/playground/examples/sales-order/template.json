@@ -1,0 +1,220 @@
+{
+  "version": "1.0",
+  "name": "销售订单",
+  "pages": [
+    {
+      "id": "main",
+      "name": "打印页",
+      "width": 210,
+      "height": 297,
+      "background": "#ffffff",
+      "guides": [],
+      "elements": [
+        {
+          "type": "table",
+          "id": "业务明细",
+          "name": "业务明细",
+          "x": 12,
+          "y": 49,
+          "width": 186,
+          "height": 170,
+          "locked": false,
+          "visible": true,
+          "rotation": 0,
+          "opacity": 1,
+          "props": {
+            "columns": [
+              {
+                "title": "商品",
+                "bind": "name",
+                "width": 3,
+                "align": "left"
+              },
+              {
+                "title": "数量",
+                "bind": "qty",
+                "width": 1,
+                "align": "right"
+              },
+              {
+                "title": "金额（元）",
+                "bind": "amount",
+                "width": 2,
+                "align": "right",
+                "format": {
+                  "type": "number",
+                  "digits": 2
+                }
+              }
+            ],
+            "rows": [],
+            "fontSize": 9,
+            "heightMode": "auto",
+            "stripe": true,
+            "stripeColor": "#f0f5fa",
+            "pagination": {
+              "crossPage": true,
+              "repeatHeader": true,
+              "fixedRows": true,
+              "rowsPerPage": 16,
+              "fillEmptyRows": false,
+              "positionMode": "fixed"
+            },
+            "summary": {
+              "enabled": true,
+              "position": "bottom",
+              "scope": "lastPage",
+              "columns": {
+                "0": {
+                  "type": "text",
+                  "text": "订单合计"
+                },
+                "2": {
+                  "type": "sum"
+                }
+              },
+              "style": {
+                "bold": true,
+                "background": "#e8f1fa"
+              }
+            }
+          },
+          "bindings": {
+            "rows": "rows"
+          }
+        },
+        {
+          "type": "text",
+          "id": "签字栏",
+          "name": "签字栏",
+          "x": 12,
+          "y": 222,
+          "width": 186,
+          "height": 9,
+          "locked": false,
+          "visible": true,
+          "rotation": 0,
+          "opacity": 1,
+          "props": {
+            "text": "制单：____________    客户签收：____________",
+            "fontSize": 10
+          }
+        }
+      ],
+      "templateId": "order-heading",
+      "margins": {
+        "top": 48,
+        "right": 12,
+        "bottom": 15,
+        "left": 12
+      }
+    }
+  ],
+  "templates": [
+    {
+      "id": "order-heading",
+      "name": "订单页眉",
+      "page": {
+        "id": "order-heading",
+        "name": "打印页",
+        "width": 210,
+        "height": 297,
+        "background": "#ffffff",
+        "guides": [],
+        "elements": [
+          {
+            "type": "rect",
+            "id": "标题底色",
+            "name": "标题底色",
+            "x": 12,
+            "y": 10,
+            "width": 186,
+            "height": 19,
+            "locked": false,
+            "visible": true,
+            "rotation": 0,
+            "opacity": 1,
+            "props": {
+              "fill": "#18334f",
+              "stroke": "#18334f",
+              "strokeWidth": 0.3
+            }
+          },
+          {
+            "type": "text",
+            "id": "标题",
+            "name": "标题",
+            "x": 16,
+            "y": 12,
+            "width": 178,
+            "height": 9,
+            "locked": false,
+            "visible": true,
+            "rotation": 0,
+            "opacity": 1,
+            "props": {
+              "text": "销售订单",
+              "fontSize": 16,
+              "color": "#ffffff",
+              "fontWeight": "700"
+            }
+          },
+          {
+            "type": "text",
+            "id": "副标题",
+            "name": "副标题",
+            "x": 16,
+            "y": 22,
+            "width": 178,
+            "height": 6,
+            "locked": false,
+            "visible": true,
+            "rotation": 0,
+            "opacity": 1,
+            "props": {
+              "text": "订单 {{ order.no }}  ·  {{ order.date }}",
+              "fontSize": 9,
+              "color": "#e0eaf6"
+            }
+          },
+          {
+            "type": "text",
+            "id": "客户",
+            "name": "客户",
+            "x": 12,
+            "y": 33,
+            "width": 186,
+            "height": 8,
+            "locked": false,
+            "visible": true,
+            "rotation": 0,
+            "opacity": 1,
+            "props": {
+              "text": "客户：{{ order.customer }}     交付：{{ order.delivery }}",
+              "fontSize": 10
+            }
+          }
+        ],
+        "margins": {
+          "top": 48,
+          "right": 12,
+          "bottom": 15,
+          "left": 12
+        }
+      }
+    }
+  ],
+  "followBlocks": [
+    {
+      "id": "sign",
+      "name": "跟随签字",
+      "pageId": "main",
+      "gap": 6,
+      "elementIds": ["签字栏"],
+      "target": {
+        "kind": "element",
+        "id": "业务明细"
+      }
+    }
+  ]
+}

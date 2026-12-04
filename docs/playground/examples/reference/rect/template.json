@@ -1,0 +1,53 @@
+{
+  "name": "rect",
+  "version": "1.0",
+  "pages": [
+    {
+      "id": "main",
+      "name": "示例页",
+      "width": 210,
+      "height": 297,
+      "background": "#ffffff",
+      "guides": [],
+      "elements": [
+        {
+          "id": "element-1",
+          "name": "rect",
+          "x": 10,
+          "y": 40,
+          "width": 80,
+          "height": 30,
+          "locked": false,
+          "visible": true,
+          "rotation": 0,
+          "opacity": 1,
+          "type": "rect",
+          "props": {
+            "fill": "#f0f7ff",
+            "stroke": "#164b85",
+            "strokeWidth": 0.4,
+            "radius": 2
+          }
+        },
+        {
+          "id": "element-2",
+          "name": "rect",
+          "x": 100,
+          "y": 40,
+          "width": 80,
+          "height": 30,
+          "locked": false,
+          "visible": true,
+          "rotation": 0,
+          "opacity": 1,
+          "type": "rect",
+          "props": {
+            "fill": "transparent",
+            "stroke": "#999999",
+            "dash": "dashed"
+          }
+        }
+      ]
+    }
+  ]
+}

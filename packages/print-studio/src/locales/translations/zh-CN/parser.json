@@ -11,8 +11,7 @@
   "pdfParser": {
     "displayName": "PDF 文档",
     "emptyDocument": "导出失败：文档没有任何页面",
-    "emptyDocumentDetail": "文档没有任何页面，无法生成 PDF",
-    "rotatedElementRasterizationFailed": "[pdf-parser] 旋转元素 {elementType}({elementId}) 光栅化失败"
+    "emptyDocumentDetail": "文档没有任何页面，无法生成 PDF"
   },
   "runtime": {
     "cancelled": "渲染已取消"

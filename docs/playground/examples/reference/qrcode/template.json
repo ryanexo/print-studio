@@ -1,0 +1,36 @@
+{
+  "name": "qrcode",
+  "version": "1.0",
+  "pages": [
+    {
+      "id": "main",
+      "name": "示例页",
+      "width": 210,
+      "height": 297,
+      "background": "#ffffff",
+      "guides": [],
+      "elements": [
+        {
+          "id": "element-1",
+          "name": "qrcode",
+          "x": 145,
+          "y": 96,
+          "width": 30,
+          "height": 30,
+          "locked": false,
+          "visible": true,
+          "rotation": 0,
+          "opacity": 1,
+          "type": "qrcode",
+          "props": {
+            "value": "https://example.com/order/{{ order.number }}",
+            "level": "H",
+            "margin": 4,
+            "borderColor": "#d9d9d9",
+            "borderWidth": 0.2
+          }
+        }
+      ]
+    }
+  ]
+}

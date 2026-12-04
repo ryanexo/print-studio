@@ -1,0 +1,196 @@
+{
+  "version": "1.0",
+  "name": "零售小票",
+  "pages": [
+    {
+      "id": "main",
+      "name": "打印页",
+      "width": 80,
+      "height": 144,
+      "background": "#ffffff",
+      "guides": [],
+      "elements": [
+        {
+          "type": "text",
+          "id": "店名",
+          "name": "店名",
+          "x": 5,
+          "y": 5,
+          "width": 70,
+          "height": 10,
+          "locked": false,
+          "visible": true,
+          "rotation": 0,
+          "opacity": 1,
+          "props": {
+            "text": "{{ sale.shop }}",
+            "fontSize": 15,
+            "fontWeight": "700",
+            "textAlign": "center"
+          }
+        },
+        {
+          "type": "text",
+          "id": "交易号",
+          "name": "交易号",
+          "x": 5,
+          "y": 18,
+          "width": 70,
+          "height": 10,
+          "locked": false,
+          "visible": true,
+          "rotation": 0,
+          "opacity": 1,
+          "props": {
+            "text": "单号 {{ sale.number }}\n收银 {{ sale.cashier }} · {{ sale.time }}",
+            "fontSize": 9
+          }
+        },
+        {
+          "type": "table",
+          "id": "业务明细",
+          "name": "业务明细",
+          "x": 5,
+          "y": 33,
+          "width": 70,
+          "height": 40,
+          "locked": false,
+          "visible": true,
+          "rotation": 0,
+          "opacity": 1,
+          "props": {
+            "columns": [
+              {
+                "title": "商品",
+                "bind": "name",
+                "width": 3,
+                "align": "left"
+              },
+              {
+                "title": "数量",
+                "bind": "qty",
+                "width": 1,
+                "align": "left"
+              },
+              {
+                "title": "小计",
+                "bind": "amount",
+                "width": 2,
+                "align": "right",
+                "format": {
+                  "type": "number",
+                  "digits": 2
+                }
+              }
+            ],
+            "rows": [],
+            "fontSize": 9,
+            "heightMode": "auto",
+            "stripe": true,
+            "stripeColor": "#f0f5fa",
+            "pagination": {
+              "crossPage": false,
+              "repeatHeader": true,
+              "fixedRows": false,
+              "rowsPerPage": 10,
+              "fillEmptyRows": false,
+              "positionMode": "fixed"
+            }
+          },
+          "bindings": {
+            "rows": "rows"
+          }
+        },
+        {
+          "type": "rect",
+          "id": "结算底色",
+          "name": "结算底色",
+          "x": 5,
+          "y": 77,
+          "width": 70,
+          "height": 28,
+          "locked": false,
+          "visible": true,
+          "rotation": 0,
+          "opacity": 1,
+          "props": {
+            "fill": "#f0f5fa",
+            "stroke": "#aebdcc",
+            "strokeWidth": 0.3
+          }
+        },
+        {
+          "type": "text",
+          "id": "应收",
+          "name": "应收",
+          "x": 8,
+          "y": 80,
+          "width": 64,
+          "height": 7,
+          "locked": false,
+          "visible": true,
+          "rotation": 0,
+          "opacity": 1,
+          "props": {
+            "text": "原价 ¥{{ sale.subtotal | number:2 }}  优惠 ¥{{ sale.discount | number:2 }}",
+            "fontSize": 9
+          }
+        },
+        {
+          "type": "text",
+          "id": "实收",
+          "name": "实收",
+          "x": 8,
+          "y": 90,
+          "width": 64,
+          "height": 10,
+          "locked": false,
+          "visible": true,
+          "rotation": 0,
+          "opacity": 1,
+          "props": {
+            "text": "实收 ¥{{ sale.paid | number:2 }}",
+            "fontSize": 14,
+            "fontWeight": "700"
+          }
+        },
+        {
+          "type": "qrcode",
+          "id": "二维码",
+          "name": "二维码",
+          "x": 30,
+          "y": 109,
+          "width": 20,
+          "height": 20,
+          "locked": false,
+          "visible": true,
+          "rotation": 0,
+          "opacity": 1,
+          "props": {
+            "value": "{{ sale.lookup }}",
+            "level": "M"
+          }
+        },
+        {
+          "type": "text",
+          "id": "售后",
+          "name": "售后",
+          "x": 5,
+          "y": 131,
+          "width": 70,
+          "height": 7,
+          "locked": false,
+          "visible": true,
+          "rotation": 0,
+          "opacity": 1,
+          "props": {
+            "text": "扫码查询电子凭证",
+            "fontSize": 9,
+            "textAlign": "center"
+          }
+        }
+      ],
+      "templateId": "template-none"
+    }
+  ]
+}

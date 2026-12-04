@@ -5,6 +5,11 @@
 
 import QRCode from 'qrcode'
 
+import type { Rect } from '../geometry'
+
+/** 二维码默认静区宽度，单位为码元。 */
+export const DEFAULT_QR_MARGIN = 4
+
 /** 二维码绘制参数。 */
 export interface QrCodeOptions {
   /** 背景色。 */
@@ -21,6 +26,55 @@ export interface QrCodeOptions {
   version?: number
 }
 
+function createQrModules(options: QrCodeOptions) {
+  if (!options.value) {
+    return null
+  }
+  try {
+    const qr = QRCode.create(options.value, {
+      errorCorrectionLevel: options.level,
+      version:
+        options.version && options.version > 0 ? options.version : undefined,
+    })
+    return qr.modules
+  } catch {
+    return null
+  }
+}
+
+/** 将二维码每行相邻的深色模块合并，返回含静默区的页面矩形坐标（mm）。 */
+export function layoutQrCode(
+  options: QrCodeOptions,
+  bounds: Rect,
+): null | Rect[] {
+  const modules = createQrModules(options)
+  if (!modules) {
+    return null
+  }
+  const { data, size } = modules
+  const cell = bounds.width / (size + options.margin * 2)
+  const rectangles: Rect[] = []
+  for (let row = 0; row < size; row++) {
+    let start = -1
+    for (let col = 0; col <= size; col++) {
+      if (col < size && data[row * size + col]) {
+        if (start < 0) {
+          start = col
+        }
+      } else if (start >= 0) {
+        rectangles.push({
+          height: cell,
+          width: (col - start) * cell,
+          x: bounds.x + (options.margin + start) * cell,
+          y: bounds.y + (options.margin + row) * cell,
+        })
+        start = -1
+      }
+    }
+  }
+  return rectangles
+}
+
 /**
  * 将文本渲染为正方形二维码 Canvas。
  *
@@ -34,17 +88,12 @@ export function renderQrCanvas(
   sizePx: number,
   scale = 3,
 ): HTMLCanvasElement | null {
-  if (!options.value) {
+  const matrix = createQrModules(options)
+  if (!matrix) {
     return null
   }
   try {
-    const qr = QRCode.create(options.value, {
-      errorCorrectionLevel: options.level,
-      version:
-        options.version && options.version > 0 ? options.version : undefined,
-    })
-    const modules = qr.modules.size
-    const data = qr.modules.data
+    const { data, size: modules } = matrix
     const total = modules + options.margin * 2
     const canvas = document.createElement('canvas')
     canvas.width = Math.max(1, Math.round(sizePx * scale))

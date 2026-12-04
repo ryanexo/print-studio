@@ -186,7 +186,7 @@ test('exports opacity, clipped images and visible rotated content', async ({
       }),
       createElement('rect', {
         height: 20,
-        opacity: 0.5,
+        opacity: 0.6,
         props: { fill: '#ff0000', stroke: 'none' },
         rotation: 45,
         width: 20,
@@ -294,10 +294,12 @@ test('exports opacity, clipped images and visible rotated content', async ({
   expect(result.warnings).toEqual([])
   expect(result.header).toBe('%PDF-1.7')
   expect(result.content).toMatch(/ re\s+W\s+n/)
-  expect(result.images[0]).toEqual({ pixel: [255, 0, 0, 255], width: 40 })
-  expect(result.images[1].width).toBeGreaterThan(40)
-  expect(result.images[1].pixel).toEqual([255, 0, 0, 255])
+  expect(result.images).toEqual([{ pixel: [255, 0, 0, 255], width: 40 }])
+  expect(result.content).toMatch(
+    /0\.707\d+ -0\.707\d+ 0\.707\d+ 0\.707\d+ .* cm/,
+  )
   expect(result.opacity).toContainEqual({ fill: 0.25, stroke: undefined })
+  expect(result.opacity).toContainEqual({ fill: 0.6, stroke: 0.6 })
   expect(result.opacity).toContainEqual({ fill: undefined, stroke: 0.25 })
   expect(result.opacity).toContainEqual({ fill: 0.5, stroke: undefined })
   expect(result.opacity).toContainEqual({ fill: 0, stroke: 0 })

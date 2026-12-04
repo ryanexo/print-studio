@@ -1,0 +1,132 @@
+[
+  {
+    "id": "workspace",
+    "label": "嵌入设计器与保存",
+    "template": "shipping-label"
+  },
+  {
+    "id": "quick-start",
+    "label": "设计器实例快速体验",
+    "template": "shipping-label",
+    "helpers": ["designer"]
+  },
+  {
+    "id": "mount-designer",
+    "label": "命令式挂载与卸载",
+    "template": "shipping-label",
+    "helpers": ["designer"]
+  },
+  {
+    "id": "order-full",
+    "label": "从模板到销售订单",
+    "template": "sales-order",
+    "helpers": ["data", "render"]
+  },
+  {
+    "id": "data-binding",
+    "label": "数据源与表达式绑定",
+    "template": "shipping-label",
+    "helpers": ["data", "render"]
+  },
+  {
+    "id": "tutorial-create-template",
+    "label": "加载模板与数据源",
+    "template": "shipping-label",
+    "helpers": ["designer"]
+  },
+  {
+    "id": "tutorial-page-size",
+    "label": "纸张尺寸与页边距",
+    "template": "sales-order",
+    "helpers": ["designer"]
+  },
+  {
+    "id": "tutorial-save-load",
+    "label": "模板序列化与恢复",
+    "template": "shipping-label",
+    "helpers": ["designer"]
+  },
+  {
+    "id": "output",
+    "label": "HTML 与 PDF 导出",
+    "template": "multi-page-report",
+    "helpers": ["data", "render"]
+  },
+  {
+    "id": "batch-export",
+    "label": "批量导出独立 PDF",
+    "template": "batch-pdf",
+    "helpers": ["data", "render"]
+  },
+  {
+    "id": "renderer",
+    "label": "纯输出运行时",
+    "template": "shipping-label",
+    "helpers": ["data", "render"]
+  },
+  {
+    "id": "events",
+    "label": "监听文档事件",
+    "template": "shipping-label",
+    "helpers": ["designer"]
+  },
+  {
+    "id": "state",
+    "label": "读取设计器状态",
+    "template": "shipping-label",
+    "helpers": ["designer"]
+  },
+  {
+    "id": "elements",
+    "label": "内置打印元素",
+    "template": "product-label",
+    "helpers": ["data", "render"]
+  },
+  {
+    "id": "tutorial-style-layout",
+    "label": "元素样式与图层",
+    "template": "product-label",
+    "helpers": ["data", "render"]
+  },
+  {
+    "id": "layout",
+    "label": "页面母版与跟随区块",
+    "template": "sales-order",
+    "helpers": ["data", "render"]
+  },
+  {
+    "id": "table-fill",
+    "label": "固定行数自动补空行",
+    "template": "warehouse-order",
+    "helpers": ["data", "render"]
+  },
+  {
+    "id": "preview",
+    "label": "查看打印预览",
+    "template": "shipping-label",
+    "helpers": ["designer", "data"]
+  },
+  {
+    "id": "print",
+    "label": "浏览器打印",
+    "template": "shipping-label",
+    "helpers": ["data", "render"]
+  },
+  {
+    "id": "customization",
+    "label": "注册自定义元素插件",
+    "template": "tutorials/customization"
+  },
+  {
+    "id": "extension",
+    "label": "注册业务扩展",
+    "template": "shipping-label",
+    "helpers": ["designer"]
+  },
+  {
+    "id": "errors",
+    "label": "捕获无效模板错误",
+    "template": "shipping-label",
+    "helpers": ["designer"]
+  }
+]

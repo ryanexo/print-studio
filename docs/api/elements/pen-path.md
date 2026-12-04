@@ -8,62 +8,17 @@
 
 路径锚点与控制柄定义在局部视口坐标系（`viewWidth × viewHeight`）中，渲染时按元素节点宽高自动缩放映射：
 
+模板中的类型专属配置见下方 `props`。在应用中引入此文件并使用 `studio.document.loadJson(JSON.stringify(template))` 加载。
+
+<<< @/playground/examples/reference/pen-path/template.json
+
 ```ts
-import {
-  createDesigner,
-  penPointToPage,
-  readPenPath,
-} from '@printstack/print-studio'
+import { penPointToPage, readPenPath } from '@printstack/print-studio'
 
-const studio = createDesigner({ storage: false })
-
-try {
-  studio.document.create()
-  const page = studio.page.active
-
-  const curve = page.elements.add({
-    type: 'pen-path',
-    x: 20,
-    y: 30,
-    width: 40,
-    height: 20,
-    props: {
-      viewWidth: 40,
-      viewHeight: 20,
-      closed: true,
-      fill: '#e8f3ff',
-      stroke: '#0052d9',
-      strokeWidth: 0.4,
-      anchors: [
-        {
-          point: { x: 0, y: 20 },
-          incoming: { x: 0, y: 20 },
-          outgoing: { x: 10, y: 0 },
-        },
-        {
-          point: { x: 40, y: 20 },
-          incoming: { x: 30, y: 0 },
-          outgoing: { x: 40, y: 20 },
-        },
-        {
-          point: { x: 20, y: 12 },
-          incoming: { x: 20, y: 12 },
-          outgoing: { x: 20, y: 12 },
-        },
-      ],
-    },
-  })
-
-  if (curve.data) {
-    const parsed = readPenPath(curve.data.props)
-    const firstPoint = parsed.anchors[0]?.point
-    if (firstPoint) {
-      const pageCoord = penPointToPage(curve.data, firstPoint)
-      console.log('首个锚点的页面坐标（mm）：', pageCoord)
-    }
-  }
-} finally {
-  studio.dispose()
+const curve = studio.document.data.pages[0]?.elements[0]
+if (curve) {
+  const point = readPenPath(curve.props).anchors[0]?.point
+  if (point) console.log(penPointToPage(curve, point))
 }
 ```
 
