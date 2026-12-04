@@ -2,7 +2,7 @@
 
 Print Studio 是一个开源的 Web 打印模板设计与输出工具。通过可视化设计器创建模板、绑定业务数据，即可预览、打印或导出 HTML 和 PDF，适用于商品标签、快递面单、订单和报表等场景。
 
-[在线设计器](https://print-studio-docs.github.io/designer/index.html) · [在线 Playground](https://print-studio-docs.github.io/playground/index.html) · [快速开始](https://print-studio-docs.github.io/getting-started/quick-start) · [文档](https://print-studio-docs.github.io/) · [QQ群 1128218276](https://qm.qq.com/q/NZeGxPpT6C)
+[在线设计器](https://print-studio-docs.github.io/designer/index.html) · [在线 Playground](https://print-studio-docs.github.io/playground/index.html) · [快速开始](https://print-studio-docs.github.io/getting-started/quick-start) · [文档](https://print-studio-docs.github.io/) · [桌面客户端下载](https://github.com/ryanexo/print-studio/releases) · [QQ群 1128218276](https://qm.qq.com/q/NZeGxPpT6C)
 
 ![Print Studio 可视化设计器](docs/public/images/designer-first-example.png)
 

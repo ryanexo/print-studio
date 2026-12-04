@@ -29,9 +29,12 @@ for (const route of ['orders', 'reports']) {
       await dialog.locator('.t-select').first().click()
       await page.getByText(template, { exact: true }).last().click()
       await dialog.getByRole('button', { name: '网页预览' }).click()
-      const preview = page
-        .frameLocator('iframe[title="Print Studio"]')
-        .frameLocator('iframe[data-designer-preview-frame]')
+      const studio = page.frameLocator('iframe[title="Print Studio"]')
+      await expect(studio.locator('html')).toHaveAttribute(
+        'theme-mode',
+        'light',
+      )
+      const preview = studio.frameLocator('iframe[data-designer-preview-frame]')
       const pages = preview.locator('[data-print-page]')
       await expect(pages).toHaveCount(2)
       await expect(pages.nth(0).getByText('6900000001001')).toBeAttached()
@@ -54,11 +57,13 @@ test('contract renders every item across pages without losing its terms', async 
   await page.route('**/api/orders/1', async (route) => {
     const response = await route.fetch()
     const order = await response.json()
-    order.details = Array.from({ length: 30 }, (_, index) => ({
-      ...order.details[index % order.details.length],
-      id: `long-${index}`,
-      sku: `LONG-SKU-${String(index + 1).padStart(3, '0')}`,
-    }))
+    order.details = Array.from({ length: 30 }, (_, index) => {
+      return {
+        ...order.details[index % order.details.length],
+        id: `long-${index}`,
+        sku: `LONG-SKU-${String(index + 1).padStart(3, '0')}`,
+      }
+    })
     await route.fulfill({ json: order, response })
   })
   await page.goto('/orders')
@@ -138,8 +143,9 @@ test('client actions require availability and authorization and send all details
   const received: Parameters<PrintClientHandlers['print.jobs.submit']>[0][] = []
   const server = new Server({
     authenticate: async ({ token }) => {
-      if (token !== 'test-token')
+      if (token !== 'test-token') {
         throw new ProtocolError('AUTHENTICATION_FAILED')
+      }
       return { id: 'test' }
     },
   })
@@ -155,11 +161,17 @@ test('client actions require availability and authorization and send all details
   } as const
   registerPrintClient(server, {
     'pairing.pair': ({ code }) => {
-      if (code !== '123456') throw new ProtocolError('PAIRING_CODE_REQUIRED')
+      if (code !== '123456') {
+        throw new ProtocolError('PAIRING_CODE_REQUIRED')
+      }
       return { token: 'test-token' }
     },
-    'print.jobs.cancel': () => ({ ...job, warnings: [] }),
-    'print.jobs.get': () => ({ ...job, warnings: [] }),
+    'print.jobs.cancel': () => {
+      return { ...job, warnings: [] }
+    },
+    'print.jobs.get': () => {
+      return { ...job, warnings: [] }
+    },
     'print.jobs.list': () => [],
     'print.jobs.submit': (input) => {
       received.push(input)
@@ -171,7 +183,9 @@ test('client actions require availability and authorization and send all details
     let listener: TransportListener | undefined
     let closed = false
     socket.onMessage((message) => {
-      if (typeof message === 'string') listener?.message(message)
+      if (typeof message === 'string') {
+        listener?.message(message)
+      }
     })
     socket.onClose(() => {
       closed = true
@@ -186,7 +200,9 @@ test('client actions require availability and authorization and send all details
         }
       },
       send: (text) => {
-        if (closed) throw new Error('closed')
+        if (closed) {
+          throw new Error('closed')
+        }
         socket.send(text)
       },
       subscribe: (value) => {
@@ -244,7 +260,11 @@ test('connects when the client starts later and approves without a pairing code'
 }) => {
   let available = false
   let approvals = 0
-  const server = new Server({ authenticate: async () => ({ id: 'test' }) })
+  const server = new Server({
+    authenticate: async () => {
+      return { id: 'test' }
+    },
+  })
   const job = {
     createdAt: 1,
     id: 'job',
@@ -260,10 +280,16 @@ test('connects when the client starts later and approves without a pairing code'
       approvals++
       return { token: 'test-token' }
     },
-    'print.jobs.cancel': () => ({ ...job, warnings: [] }),
-    'print.jobs.get': () => ({ ...job, warnings: [] }),
+    'print.jobs.cancel': () => {
+      return { ...job, warnings: [] }
+    },
+    'print.jobs.get': () => {
+      return { ...job, warnings: [] }
+    },
     'print.jobs.list': () => [],
-    'print.jobs.submit': () => ({ ...job, warnings: [] }),
+    'print.jobs.submit': () => {
+      return { ...job, warnings: [] }
+    },
     'print.printers.list': () => [],
   })
   await page.routeWebSocket('ws://127.0.0.1:17890/v1', (socket) => {
@@ -274,7 +300,9 @@ test('connects when the client starts later and approves without a pairing code'
     let listener: TransportListener | undefined
     let closed = false
     socket.onMessage((message) => {
-      if (typeof message === 'string') listener?.message(message)
+      if (typeof message === 'string') {
+        listener?.message(message)
+      }
     })
     socket.onClose(() => {
       closed = true
@@ -289,7 +317,9 @@ test('connects when the client starts later and approves without a pairing code'
         }
       },
       send: (text) => {
-        if (closed) throw new Error('closed')
+        if (closed) {
+          throw new Error('closed')
+        }
         socket.send(text)
       },
       subscribe: (value) => {

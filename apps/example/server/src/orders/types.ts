@@ -1,5 +1,8 @@
-export type OrderStatus = '已完成' | '已暂停' | '待排产' | '生产中'
 export type OrderPriority = '普通' | '紧急'
+
+export const orderStatuses = ['待排产', '生产中', '已完成', '已暂停'] as const
+
+export type OrderStatus = (typeof orderStatuses)[number]
 
 export interface OrderDetail {
   barcode: string
@@ -45,5 +48,5 @@ export interface OrderQuery {
   page: number
   pageSize: number
   startDate?: string
-  status?: string
+  status?: OrderStatus
 }

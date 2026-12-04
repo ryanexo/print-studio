@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { onScopeDispose, ref, watch } from 'vue'
 
+import type { DesignerOptions } from '../../designer-types'
 import type { DocumentStoreOptions } from './document-store'
 
 import { trans } from '../../locales/runtime'
@@ -31,6 +32,10 @@ import { createUiStore } from './ui-store'
 import { createViewStore } from './view-store'
 import { createZIndexStore } from './z-index-store'
 
+/** 聚合 store 接受的文档与默认界面偏好配置。 */
+export type EditorStoreOptions = DocumentStoreOptions &
+  Pick<DesignerOptions, 'defaultPreferences'>
+
 /**
  * 定义编辑器聚合 store：编辑器全局状态的统一入口。
  *
@@ -50,7 +55,7 @@ import { createZIndexStore } from './z-index-store'
  * editor.history.undo()             // 撤销 / 重做
  * ```
  */
-export function defineEditorStore(options: DocumentStoreOptions = {}) {
+export function defineEditorStore(options: EditorStoreOptions = {}) {
   return defineStore('editor', () => {
     const config = createConfigStore()
     const rendering = createRenderingStore({
@@ -88,6 +93,7 @@ export function defineEditorStore(options: DocumentStoreOptions = {}) {
           source: 'ui.preferences',
         })
       },
+      defaultThemeMode: options.defaultPreferences?.themeMode,
       getElementId() {
         return selection.primary?.id
       },

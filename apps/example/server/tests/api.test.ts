@@ -49,6 +49,28 @@ describe('example API', () => {
     expect((await json('/orders/unknown')).response.status).toBe(404)
   })
 
+  it.each(['/orders', '/reports/orders'])(
+    'rejects invalid order statuses on %s',
+    async (path) => {
+      const result = await json(`${path}?status=invalid`)
+      expect(result.response.status).toBe(400)
+      expect(result.body).toEqual({ message: '订单状态无效' })
+    },
+  )
+
+  it.each([
+    ['POST', '/templates'],
+    ['PUT', '/templates/contract'],
+  ])('rejects non-object template bodies on %s %s', async (method, path) => {
+    const result = await json(path, {
+      body: '[]',
+      headers: { 'content-type': 'application/json' },
+      method,
+    })
+    expect(result.response.status).toBe(400)
+    expect(result.body).toEqual({ message: '请求体必须为对象' })
+  })
+
   it('creates, reads, updates and deletes a template', async () => {
     const options = (method: string, data: unknown): RequestInit => ({
       body: JSON.stringify(data),

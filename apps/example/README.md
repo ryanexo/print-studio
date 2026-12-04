@@ -1,10 +1,35 @@
-# 生产打印示例
+# Print Studio 生产打印示例
 
-前后端分别位于 `web` 和 `server`。示例使用 Vue、TDesign 和 Express，展示生产订单数据如何进入 Print Studio 模板、浏览器和桌面客户端。
+这是一个基于 Vue 3、TDesign Vue Next、Express 和 Print Studio 构建的生产打印工作台示例。项目演示生产订单从查询、报表、模板设计到浏览器打印和桌面客户端打印的完整流程。
 
-## 启动
+## 功能概览
 
-需要 Node.js 24 和仓库指定的 pnpm 版本。在仓库根目录执行：
+- 查询生产订单，支持关键词、客户、订单状态和计划开工日期筛选。
+- 查看订单明细，包括产品、批次、产线、数量、交期和条码信息。
+- 查看生产订单报表，汇总计划数量、完成数量和合格数量。
+- 管理打印模板，支持新建、编辑、删除和打开设计器。
+- 在内嵌 Print Studio 设计器中编辑模板，并将模板保存到示例服务端。
+- 使用浏览器进行打印预览和打印。
+- 通过 Print Studio Bridge 连接桌面客户端，进行客户端预览打印或静默打印。
+
+## 目录结构
+
+```text
+apps/example/
+├── web/       前端项目，使用 Vue 3 和 TDesign Vue Next
+└── server/    后端项目，使用 Express 和内存仓储
+```
+
+前端通过路由模块接入侧边菜单和页面容器。`web/src/pages` 按页面模块组织：路由入口留在模块根目录，页面内的子组件、组合式函数和纯辅助函数按需放入 `components/`、`composables/` 和 `utils/`。订单、报表及订单打印归入 `orders/`，模板管理归入 `printing/`。业务 API 统一从 `@/api` 导入，由本地 Express 提供。源码文件名及 Vue 模板中的组件标签、属性、事件和插槽名使用 kebab-case。
+
+## 环境要求
+
+- Node.js 24
+- 仓库根目录 `package.json` 中指定的 pnpm 版本
+
+## 启动项目
+
+在仓库根目录执行：
 
 ```bash
 pnpm install
@@ -12,31 +37,64 @@ pnpm exec turbo run build --filter=@printstack/example-web^... --filter=@printst
 pnpm --filter @printstack/example-server dev
 ```
 
-另开终端执行：
+另开一个终端启动前端：
 
 ```bash
 pnpm --filter @printstack/example-web dev
 ```
 
-访问 `http://localhost:5176`。Vite 将 `/api` 代理到 `http://localhost:3001`。修改 Studio、Bridge 或 Protocol 源码后，重新执行上面的依赖构建命令。服务端只监听本机，并使用内存存储，重启后订单恢复初始数据，模板的新增和修改会丢失。
+启动后访问 <http://localhost:5176>。Vite 会将前端的 `/api` 请求代理到 <http://localhost:3001>。
 
-## 体验打印
+后端使用内存仓储和固定种子数据。后端重启后会恢复初始的 150 条生产订单和内置模板；运行期间新增或修改的模板不会写入磁盘。
 
-1. 在「生产订单」或「生产订单报表」的订单行选择「打印」，也可在订单详情中选择「打印此订单」。
-2. 在打印对话框选择模板，使用网页预览或网页打印。每次传入完整订单，模板接收 `{ order, items }`：`order` 是订单主数据及明细，`items` 是全部明细数组。内置条码模板为每条明细输出一页。空白模板需先在设计器中添加内容。
-3. 桌面打印需要本机运行 Print Studio 桌面客户端。打开对话框后自动连接；客户端未启动时会持续尝试重连。首次授权时在客户端确认网页来源；启用配对码模式时，先在客户端生成六位码并在网页提交，再在客户端确认授权。已有有效凭据时自动恢复授权。完成授权后可选择打印机，再使用客户端预览打印或静默打印。
-4. 「打印模板」用于维护模板。服务端初始提供多页生产合同、工单条码、入库条码三种模板；合同使用表格展示订单明细，两种条码模板为每条明细输出一张完整标签。新建模板从空白文档开始，点击「设计」打开嵌入式设计器，在设计器中保存可写回服务端。
+前端 HTTP 客户端只在请求成功且业务状态校验通过后显示已配置的成功提示。未在页面内处理的应用错误由全局捕获提示，取消的 HTTP 请求不触发全局提示；意外异常仍交由 Vue 的原有处理器或控制台、浏览器报告。
 
-桌面默认地址为 `ws://127.0.0.1:17890/v1`。任务提交后的状态显示在页面中；`submitted` 表示系统队列已接收，不代表实际出纸。桌面连接、授权与设备配置见[桌面客户端说明](../desktop/README.md)。
+前端语言设置和侧栏折叠状态共用 `printstack-example:` 存储命名空间和 SuperJSON 序列化器。初始化时无法使用浏览器本地存储，则回退到内存，刷新后不会保留；旧 JSON 格式的缓存不迁移。
 
-## 结构与验证
+## 打印流程
 
-服务端使用 Studio 的文档反序列化器读取模板。服务端在 `src/app.ts` 中组装内存仓储、Service 和 Controller；替换仓储接口可接入其他存储。前端在 `src/main.ts` 中按顺序安装状态和路由后挂载应用，业务功能位于 `src/features`。前端配置基于 `create-vue` 生成的 TypeScript、JSX、Router、Pinia、ESLint 和 Prettier 选项，并启用 Vue DevTools；后台侧栏布局改编自 TDesign Vue Next Starter，许可见 [TDESIGN-LICENSE](TDESIGN-LICENSE)。仓库根目录的 ESLint 和 Prettier 配置用于该示例。
+1. 打开「生产订单」或「生产订单报表」，在订单行中点击「打印」。
+2. 在打印弹窗中选择模板。模板输入数据为 `{ order, items }`，其中 `order` 是完整订单，`items` 是订单的全部明细。
+3. 点击「网页预览」打开与示例站点一致的浅色预览界面，或点击「网页打印」调用浏览器打印。预览主题不改变纸张内容。
+4. 使用桌面打印时，先启动 Print Studio 桌面客户端。网页会自动尝试连接客户端；首次连接需要在客户端确认网页来源，启用配对码时还需要输入客户端生成的六位配对码。
+5. 授权完成后，可以获取打印机列表，并选择「客户端预览打印」或「客户端静默打印」。
+6. 打开「打印模板」可以维护模板。点击「设计」进入内嵌设计器，保存设计后会将文档写回后端。
+
+桌面客户端默认连接地址为 `ws://127.0.0.1:17890/v1`。页面显示任务已提交时，只表示客户端队列已经接收任务，不代表打印机已经完成出纸。
+
+## 常用命令
 
 ```bash
-pnpm --filter @printstack/example-server test
-pnpm --filter @printstack/example-web e2e
-pnpm --filter @printstack/example-server build
+# 启动前端
+pnpm --filter @printstack/example-web dev
+
+# 检查前端类型
+pnpm --filter @printstack/example-web typecheck
+
+# 构建前端
 pnpm --filter @printstack/example-web build
+
+# 运行前端端到端测试
+pnpm --filter @printstack/example-web e2e
+
+# 启动后端
+pnpm --filter @printstack/example-server dev
+
+# 检查后端类型
+pnpm --filter @printstack/example-server typecheck
+
+# 运行后端测试
+pnpm --filter @printstack/example-server test
+
+# 构建后端
+pnpm --filter @printstack/example-server build
+
+# 检查 example 目录代码规范
 pnpm exec eslint apps/example
 ```
+
+## 相关文档
+
+- [后端 API 说明](server/README.md)
+- [桌面客户端说明](../desktop/README.md)
+- [Print Studio 文档](../../docs/index.md)

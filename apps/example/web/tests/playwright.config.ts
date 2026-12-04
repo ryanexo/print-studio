@@ -11,11 +11,13 @@ export default defineConfig({
     {
       command: 'pnpm --filter @printstack/example-server dev',
       reuseExistingServer: !process.env.CI,
+      timeout: 120000,
       url: 'http://localhost:3001/api/templates',
     },
     {
       command: 'pnpm --filter @printstack/example-web dev',
       reuseExistingServer: !process.env.CI,
+      timeout: 120000,
       url: 'http://localhost:5176',
     },
   ],

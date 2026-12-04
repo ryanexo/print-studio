@@ -2,6 +2,8 @@ import { Router } from 'express'
 
 import type { createTemplateService } from './service'
 
+import { parseJsonBody } from '../shared/http'
+
 export function createTemplateController(
   service: ReturnType<typeof createTemplateService>,
 ) {
@@ -11,10 +13,10 @@ export function createTemplateController(
     res.json(service.find(req.params.id)),
   )
   router.post('/templates', (req, res) =>
-    res.status(201).json(service.create(req.body)),
+    res.status(201).json(service.create(parseJsonBody(req.body))),
   )
   router.put('/templates/:id', (req, res) =>
-    res.json(service.update(req.params.id, req.body)),
+    res.json(service.update(req.params.id, parseJsonBody(req.body))),
   )
   router.delete('/templates/:id', (req, res) => {
     service.delete(req.params.id)

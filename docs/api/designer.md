@@ -53,6 +53,7 @@ try {
     { name: 'storage', type: 'DocumentStorage | false', default: 'false', description: '自动草稿存储；默认关闭，传入 { get(): string | null; set(document: string): void } 启用' },
     { name: 'onSave', type: '(document: PrintDocument) => Promise<void>', description: '保存回调；配置后 document.save() 才会将当前文档交给宿主，未配置时调用 save() 抛错' },
     { name: 'defaultElementType', type: 'string', default: &quot;'text'&quot;, description: '画布点击创建的默认元素类型' },
+    { name: 'defaultPreferences', type: 'DesignerPreferences', description: '未读取到有效界面偏好时使用的默认值' },
     { name: 'errors', type: 'ErrorRuntime', description: '自定义错误运行时；省略时自动创建独立实例' },
     { name: 'persistPreferences', type: 'boolean', default: 'false', description: '设为 true 后使用 localStorage（或 preferenceStorage）持久化主题、画布背景与面板布局' },
     { name: 'preferenceStorage', type: 'PreferenceStorage', description: '自定义偏好存储实现；仅在 persistPreferences 为 true 时生效' },
@@ -64,6 +65,12 @@ try {
     { name: 'rendering', type: '{ fonts?: PrintFont[]; imageLoadTimeoutMs?: number }', description: '渲染配置；imageLoadTimeoutMs 默认 15000 ms，fonts 配置自定义字体' },
   ]"
 />
+
+### 主题偏好
+
+`DesignerPreferences` 和 `ThemeMode` 可从包的主入口或 `/vue` 子入口导入。`defaultPreferences.themeMode` 可设为 `'light'`（浅色）、`'dark'`（深色）或 `'system'`（跟随系统），缺省为 `'dark'`。默认值在创建工作区时生效，用户可在界面切换主题。
+
+开启 `persistPreferences` 后，设计器优先读取存储中的有效主题。自定义 `preferenceStorage` 时，`get(key)` 返回存储的字符串或 `null`，`set(key, value)` 保存字符串。主题使用 `print-studio:theme-mode` 作为键，值为 `ThemeMode` 中的一个字符串。主题缺失、无效或读取失败时使用 `defaultPreferences.themeMode` 或其缺省值。
 
 ## Designer 实例成员总览
 

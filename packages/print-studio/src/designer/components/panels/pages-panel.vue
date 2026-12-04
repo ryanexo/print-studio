@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, useId } from 'vue'
+import { computed, nextTick, ref, useId } from 'vue'
 
 import type { PagesPanelView } from '../../stores/types'
 
@@ -79,6 +79,12 @@ function round(value: number): number {
 
 function execute(id: string, ...args: unknown[]): void {
   void ctx.commands.dispatch(id, ...args)
+}
+
+async function activateAndLocatePage(pageId: string): Promise<void> {
+  await ctx.commands.dispatch('page.activate', pageId)
+  await nextTick()
+  await ctx.commands.dispatch('view.centerPages', pageId)
 }
 
 function navigateTabs(event: KeyboardEvent): void {
@@ -222,7 +228,7 @@ function onTemplateContextMenu(event: MouseEvent, templateId: string): void {
               ? 'bg-page-selected text-on-page-selected'
               : 'hover:bg-panel-3',
           ]"
-          @click="execute('page.activate', row.id)"
+          @click="activateAndLocatePage(row.id)"
           @dblclick="execute('file.pageSetup', row.id)"
           @contextmenu.stop.prevent="onPageContextMenu($event, row.id)"
         >
