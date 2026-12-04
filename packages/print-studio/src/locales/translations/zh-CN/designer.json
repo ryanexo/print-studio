@@ -812,6 +812,7 @@
   },
   "inspectorField": {
     "invalidNumber": "请输入有效数字",
+    "integerNumber": "请输入整数",
     "minimumNumber": "请输入大于或等于 {min} 的数值",
     "maximumNumber": "请输入小于或等于 {max} 的数值",
     "rowBindingHint": "行数据绑定：{bindingPath}",
@@ -1408,13 +1409,17 @@
   },
   "variableText": {
     "done": "完成",
+    "fieldLabel": "字段",
+    "fieldPathLabel": "字段路径",
     "formatterLabel": "格式化",
     "incompatibleFormatter": "当前格式不适用于该字段类型，请重新选择。",
     "insertVariable": "插入变量",
     "originalFormat": "原始值",
     "pickerTitle": "插入变量",
     "removeVariable": "移除变量",
-    "reselectFormatter": "请选择格式"
+    "reselectFormatter": "请选择格式",
+    "source": "来源",
+    "unresolvedSource": "未解析"
   },
   "formatters": {
     "currency": "金额",

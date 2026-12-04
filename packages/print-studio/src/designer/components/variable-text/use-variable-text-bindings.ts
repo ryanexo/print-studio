@@ -1,3 +1,5 @@
+import { computed } from 'vue'
+
 import type { BindingVariable } from '../../../core/binding-expression'
 
 import {
@@ -13,14 +15,26 @@ import { useEditorContext } from '../../context/editor-context'
 
 export function useVariableTextBindings(
   getRelativeTo: () => string | undefined,
+  getElementId?: () => string | undefined,
 ) {
   const store = useEditorContext().store()
+  const collection = computed(() => {
+    const elementId = getElementId?.()
+    return elementId
+      ? store.repeatGroup.findByElement(elementId)?.collection
+      : undefined
+  })
 
   function resolveField(path: string) {
-    return resolveBindingVariableField(
-      path,
-      store.dataSource.list,
-      getRelativeTo(),
+    const sources = store.dataSource.list
+    const relativeTo = getRelativeTo()
+    if (relativeTo) {
+      return resolveBindingVariableField(path, sources, relativeTo)
+    }
+    return (
+      (collection.value
+        ? resolveBindingVariableField(path, sources, collection.value)
+        : undefined) ?? resolveBindingVariableField(path, sources)
     )
   }
 
@@ -47,5 +61,5 @@ export function useVariableTextBindings(
     }
   }
 
-  return { describe, resolveField }
+  return { collection, describe, resolveField }
 }

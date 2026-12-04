@@ -6,6 +6,7 @@ import { trans } from '../../../locales/runtime'
  * 全部经命令注册表分发，按钮与菜单共用同一批命令。
  */
 import { useEditorContext } from '../../context/editor-context'
+import ValidatedNumberField from '../forms/validated-number-field.vue'
 import { OBJECT_ALIGN_ICON_COMPONENTS } from './align-icons'
 import IconButton from './icon-button.vue'
 
@@ -95,19 +96,19 @@ function updateSpacing(value: unknown): void {
         />
       </icon-button>
     </template>
-    <t-input-number
+    <validated-number-field
       v-if="props.kind === 'spacing'"
       class="w-26 shrink-0"
+      allow-empty
       theme="normal"
       size="small"
-      :allow-input-over-limit="true"
       :decimal-places="2"
       :model-value="store.view.alignPanel.spacing ?? undefined"
       :placeholder="trans('designer.alignGrid.spacingAutoPlaceholder')"
       :suffix="trans('designer.optionsBar.distanceUnit')"
       :title="trans('designer.alignGrid.spacingValueLabel')"
       :aria-label="trans('designer.alignGrid.spacingValueLabel')"
-      @change="updateSpacing"
+      @update:model-value="updateSpacing"
     />
   </div>
 </template>

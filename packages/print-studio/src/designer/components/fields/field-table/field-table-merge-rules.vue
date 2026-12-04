@@ -1,7 +1,10 @@
 <script setup lang="ts">
 import { computed, ref, useId, watch } from 'vue'
 
-import type { TableColumn, TableMergeRule } from '../../../../elements/table/table-style'
+import type {
+  TableColumn,
+  TableMergeRule,
+} from '../../../../elements/table/table-style'
 
 import { useClassPrefix } from '../../../../composables/use-class-prefix'
 import { normalizeTableMergeRules } from '../../../../elements/table/table-style'
@@ -9,6 +12,7 @@ import { trans } from '../../../../locales/runtime'
 import { useEditorContext } from '../../../context/editor-context'
 import BindingPicker from '../../binding/binding-picker.vue'
 import DesignerField from '../../forms/designer-field.vue'
+import { parseNumberDraft, validateNumber } from '../../forms/number-validation'
 import FormBlock from '../../ui/form-block.vue'
 import HintText from '../../ui/hint-text.vue'
 import Icon from '../../ui/icon.vue'
@@ -27,6 +31,7 @@ const store = useEditorContext().store()
 const ruleId = useId()
 const mergeRules = ref<TableMergeRule[]>([])
 const mergeColumnInputs = ref<string[]>([])
+const mergeColumnErrors = ref<(string | undefined)[]>([])
 const mergeFieldInputs = ref<string[]>([])
 const expandedRuleIndex = ref<null | number>(null)
 const pickingMergeRuleIndex = ref<null | number>(null)
@@ -48,13 +53,7 @@ const sectionProps = computed(() => {
 
 function syncFromProps(): void {
   mergeRules.value = normalizeTableMergeRules(props.propsObject.mergeRules)
-  mergeColumnInputs.value = mergeRules.value.map((rule) => {
-    return rule.columns
-      .map((index) => {
-        return index + 1
-      })
-      .join(',')
-  })
+  mergeColumnInputs.value = mergeRules.value.map(formatMergeColumns)
   mergeFieldInputs.value = mergeRules.value.map((rule) => {
     return (rule.fields ?? []).join(',')
   })
@@ -82,6 +81,7 @@ function addMergeRule(): void {
 
 function removeMergeRule(index: number): void {
   mergeRules.value.splice(index, 1)
+  mergeColumnErrors.value.splice(index, 1)
   if (expandedRuleIndex.value === index) {
     expandedRuleIndex.value = null
   } else if (
@@ -122,26 +122,41 @@ function setMergeFields(rule: TableMergeRule, value: unknown): void {
     .filter(Boolean)
 }
 
-function applyMergeRuleInputs(index: number): void {
+function formatMergeColumns(rule: TableMergeRule): string {
+  return rule.columns.map((index) => index + 1).join(',')
+}
+
+function applyMergeColumns(index: number): void {
   const rule = mergeRules.value[index]
   if (!rule) {
     return
   }
-  rule.columns = String(mergeColumnInputs.value[index])
-    .split(',')
-    .filter((entry) => {
-      return entry.trim() !== ''
-    })
-    .map((entry) => {
-      return Number(entry.trim()) - 1
-    })
-    .filter((columnIndex) => {
-      return (
-        Number.isInteger(columnIndex) &&
-        columnIndex >= 0 &&
-        columnIndex < columns.value.length
-      )
-    })
+  const input = (mergeColumnInputs.value[index] ?? '').trim()
+  const entries = input ? input.split(',').map(parseNumberDraft) : []
+  const message = entries
+    .map((value) =>
+      validateNumber(value, {
+        integer: true,
+        max: columns.value.length,
+        min: 1,
+      }),
+    )
+    .find(Boolean)
+  mergeColumnErrors.value[index] = message
+  if (message) {
+    mergeColumnInputs.value[index] = formatMergeColumns(rule)
+    return
+  }
+
+  rule.columns = entries.map((value) => Number(value) - 1)
+  commit()
+}
+
+function applyMergeFields(index: number): void {
+  const rule = mergeRules.value[index]
+  if (!rule) {
+    return
+  }
   setMergeFields(rule, mergeFieldInputs.value[index])
   commit()
 }
@@ -266,13 +281,15 @@ watch(() => props.propsObject, syncFromProps, { immediate: true })
               stacked
               :label="trans('elements.tableElement.mergeColumnsLabel')"
               :help="trans('elements.tableElement.mergeColumnsHelp')"
+              :status="mergeColumnErrors[ruleIndex] ? 'error' : undefined"
+              :tips="mergeColumnErrors[ruleIndex]"
             >
               <t-input
                 v-model="mergeColumnInputs[ruleIndex]"
                 :placeholder="
                   trans('elements.tableElement.mergeColumnsPlaceholder')
                 "
-                @blur="applyMergeRuleInputs(ruleIndex)"
+                @blur="applyMergeColumns(ruleIndex)"
               />
             </designer-field>
             <designer-field
@@ -285,7 +302,7 @@ watch(() => props.propsObject, syncFromProps, { immediate: true })
                 :placeholder="
                   trans('elements.tableElement.mergeFieldsPlaceholder')
                 "
-                @blur="applyMergeRuleInputs(ruleIndex)"
+                @blur="applyMergeFields(ruleIndex)"
               />
               <template #actions>
                 <t-button

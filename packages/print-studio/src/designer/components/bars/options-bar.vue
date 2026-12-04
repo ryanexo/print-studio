@@ -54,12 +54,13 @@ const gridSchema = computed<SFormSchema>(() => {
       field: 'gridSize',
       label: trans('designer.optionsBar.gridLabel'),
       props: {
+        compact: true,
         max: 50,
         min: 1,
         suffix: trans('designer.optionsBar.distanceUnit'),
         theme: 'normal',
       },
-      type: 'inputNumber',
+      type: 'validatedNumber',
     },
   ]
 })
@@ -185,8 +186,8 @@ const zoomSchema = computed<SFormSchema>(() => {
     {
       field: 'zoom',
       label: trans('designer.optionsBar.zoomLabel'),
-      props: { max: 800, min: 5, suffix: '%', theme: 'normal' },
-      type: 'inputNumber',
+      props: { compact: true, max: 800, min: 5, suffix: '%', theme: 'normal' },
+      type: 'validatedNumber',
     },
   ]
 })

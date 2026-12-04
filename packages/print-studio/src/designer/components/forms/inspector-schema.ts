@@ -1,4 +1,4 @@
-import { h, shallowReactive } from 'vue'
+import { h, mergeProps, shallowReactive } from 'vue'
 
 import type { SFormSchemaItem } from '../../../components/s-form'
 import type { ElementRegistry } from '../../../core/element-registry'
@@ -37,10 +37,12 @@ function createVariableTextControl(
   field: InspectorField,
   commit: () => void,
   multiline: boolean,
+  node: ElementNode,
 ): SFormSchemaItem {
   return {
     field: 'value',
     props: {
+      elementId: node.id,
       multiline,
       onCommit: commit,
       placeholder: field.placeholder,
@@ -92,9 +94,9 @@ const builtinControls = {
       type: 'select',
     }
   },
-  string(field, commit) {
+  string(field, commit, node) {
     if (usesVariableText(field)) {
-      return createVariableTextControl(field, commit, false)
+      return createVariableTextControl(field, commit, false, node)
     }
 
     return {
@@ -103,9 +105,9 @@ const builtinControls = {
       type: 'input',
     }
   },
-  textarea(field, commit) {
+  textarea(field, commit, node) {
     if (usesVariableText(field)) {
-      return createVariableTextControl(field, commit, true)
+      return createVariableTextControl(field, commit, true, node)
     }
 
     return {
@@ -152,6 +154,7 @@ export function createInspectorSchema(
     error?: string
     mixed?: boolean
     nodes?: ElementNode[]
+    onNumberInput?: (event: Event) => void
     status?: SFormSchemaItem['status']
   } = {},
 ): SFormSchemaItem[] {
@@ -174,6 +177,12 @@ export function createInspectorSchema(
         ? schema.props.disabled
         : field.controlProps?.disabled))
 
+  const controlProps = { ...field.controlProps, ...schema.props }
+  const inputProps =
+    factory === builtinControls.number && options.onNumberInput
+      ? mergeProps(controlProps, { onInputCapture: options.onNumberInput })
+      : controlProps
+
   return [
     Object.assign({}, schema, {
       itemProps: options.error
@@ -183,8 +192,7 @@ export function createInspectorSchema(
           }
         : schema.itemProps,
       props: {
-        ...field.controlProps,
-        ...schema.props,
+        ...inputProps,
         mixed: options.mixed,
         ...(options.mixed ? { placeholder: '' } : {}),
         disabled,

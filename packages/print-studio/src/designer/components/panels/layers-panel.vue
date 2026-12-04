@@ -13,11 +13,11 @@ import type { LayerRowApi, LayerRowData } from './layer-row-types'
 import { useClassPrefix } from '../../../composables/use-class-prefix'
 import { useKeyboardShortcuts } from '../../../composables/use-keyboard-shortcuts'
 import { buildGroupDisplayRows } from '../../../core/element-group'
-import { clamp } from '../../../core/units'
 import { trans } from '../../../locales/runtime'
 import { commandMenuItems } from '../../commands/menu-adapter'
 import { divider, menuItem } from '../../commands/menu-types'
 import { useEditorContext } from '../../context/editor-context'
+import { validateNativeNumber } from '../forms/number-validation'
 import Icon from '../ui/icon.vue'
 import PanelFrame from '../ui/panel-frame.vue'
 import InspectorButton from './inspector-button.vue'
@@ -134,6 +134,7 @@ const quickOpacityPercent = computed(() => {
   const node = singleSelected.value
   return node ? Math.round(node.opacity * 100) : ''
 })
+const opacityInputError = ref<string>()
 
 /** 元素设置按钮提示：禁用时解释原因而非仅标灰 */
 const elementSettingsTitleKey = computed(() => {
@@ -234,14 +235,15 @@ function onQuickOpacityPercentChange(event: Event): void {
   if (!node || !quickOpacityEnabled.value) {
     return
   }
-  if (!Number.isFinite(input.valueAsNumber)) {
-    input.value = String(quickOpacityPercent.value)
+  opacityInputError.value = validateNativeNumber(
+    input,
+    quickOpacityPercent.value,
+  )
+  if (opacityInputError.value) {
     return
   }
 
-  const percent = clamp(Math.round(input.valueAsNumber), 0, 100)
-  input.value = String(percent)
-  store.element.update(node.id, { opacity: percent / 100 })
+  store.element.update(node.id, { opacity: input.valueAsNumber / 100 })
 }
 
 function onQuickOpacityInput(event: Event): void {
@@ -526,6 +528,9 @@ function execute(id: string, ...args: unknown[]): void {
 }
 
 watch([filter, query, sourceContainer], clearDragState)
+watch([singleSelected, quickOpacityPercent], () => {
+  opacityInputError.value = undefined
+})
 watch(
   renamingId,
   (id) => {
@@ -593,7 +598,7 @@ watch(
         />
         <label
           data-component="layers-panel__opacity"
-          class="flex h-7 w-17 shrink-0 items-center gap-0.5 rounded-md border border-edge bg-(--td-bg-color-specialcomponent) pr-1.5 text-xs tabular-nums has-disabled:text-ink-disabled"
+          class="relative flex h-7 w-17 shrink-0 items-center gap-0.5 rounded-md border border-edge bg-(--td-bg-color-specialcomponent) pr-1.5 text-xs tabular-nums has-disabled:text-ink-disabled has-aria-invalid:border-(--td-error-color)"
           :class="bem('layers-panel__opacity')"
         >
           <input
@@ -603,6 +608,7 @@ watch(
             step="1"
             class="h-full min-w-0 flex-1 bg-transparent pl-1.5 text-ink outline-none placeholder:text-ink-disabled disabled:text-ink-disabled"
             :aria-label="trans('designer.layersPanel.opacityPercentLabel')"
+            :aria-invalid="Boolean(opacityInputError)"
             :value="quickOpacityPercent"
             :disabled="!quickOpacityEnabled"
             :placeholder="trans('designer.layersPanel.opacityUnavailable')"
@@ -610,6 +616,13 @@ watch(
           />
           <span class="pointer-events-none text-caption" aria-hidden="true">
             %
+          </span>
+          <span
+            v-if="opacityInputError"
+            class="number-field-tooltip right-0 left-auto"
+            role="alert"
+          >
+            {{ opacityInputError }}
           </span>
         </label>
         <inspector-button

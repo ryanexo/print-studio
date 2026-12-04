@@ -123,6 +123,7 @@ const wrapperClass = computed(() => {
 
 const editHostRef = ref<HTMLElement>()
 const editText = ref('')
+const editPoint = ref<Pick<MouseEvent, 'clientX' | 'clientY'>>()
 let originalText = ''
 let editingNode: ElementNode | undefined
 
@@ -148,7 +149,7 @@ function onPointerDown(event: PointerEvent): void {
   beginMoveDrag(store, event, props.node.id, props.page)
 }
 
-function onDblClick(): void {
+function onDblClick(event: MouseEvent): void {
   // 仅双击进入内联编辑：选择工具或同类型创建工具（文本工具）下开放，
   // 其余工具下选区内单击/拖动始终是移动；
   // 数据预览模式下展示的是解析后的副本，禁止内联编辑防止把示例值写回模板
@@ -168,7 +169,7 @@ function onDblClick(): void {
     definition.value?.inlineEditable &&
     !store.view.settings.previewWithData
   ) {
-    startEdit()
+    startEdit({ clientX: event.clientX, clientY: event.clientY })
   }
 }
 
@@ -197,13 +198,14 @@ function onPointerLeave(): void {
 
 /* ---------------- 内联文本编辑 ---------------- */
 
-function startEdit(): void {
+function startEdit(point?: Pick<MouseEvent, 'clientX' | 'clientY'>): void {
   const capability = definition.value?.inlineEditable
   const node = store.element.get(props.node.id)
   if (!capability || !node || capability.enabled?.(node) === false) {
     return
   }
   editingNode = node
+  editPoint.value = point
   originalText = capability.read(node)
   editText.value = originalText
   store.selection.setEditingId(props.node.id)
@@ -412,6 +414,8 @@ watch(editing, (value) => {
     >
       <inline-text-editor
         v-model="editText"
+        :edit-point="editPoint"
+        :element-id="node.id"
         :variable-text="definition?.inlineEditable?.variableText"
         :px-per-mm="pxPerMm"
         :style="editStyle"

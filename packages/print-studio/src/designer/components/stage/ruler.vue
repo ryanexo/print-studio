@@ -213,9 +213,11 @@ onBeforeUnmount(() => {
     class="block bg-panel"
     :class="
       orientation === 'horizontal'
-        ? 'h-5 w-full [box-shadow:0_3px_6px_-1px_var(--color-shadow-strong)]'
-        : 'h-full w-5 [box-shadow:3px_0_6px_-1px_var(--color-shadow-strong)]'
+        ? 'h-(--ruler-thickness) w-full'
+        : 'h-full w-(--ruler-thickness)'
     "
+    data-component="ruler"
+    :data-orientation="orientation"
     @pointerdown="onPointerDown"
   ></canvas>
 </template>

@@ -3,7 +3,12 @@ import { onMounted, ref } from 'vue'
 
 import VariableTextCanvasEditor from './variable-text-canvas-editor.vue'
 
-defineProps<{ pxPerMm: number; variableText?: boolean }>()
+const props = defineProps<{
+  editPoint?: Pick<MouseEvent, 'clientX' | 'clientY'>
+  elementId: string
+  pxPerMm: number
+  variableText?: boolean
+}>()
 const emit = defineEmits<{ leave: [] }>()
 const model = defineModel<string>({ required: true })
 const textareaRef = ref<HTMLTextAreaElement>()
@@ -12,14 +17,14 @@ const variableRef = ref<InstanceType<typeof VariableTextCanvasEditor>>()
 function focusEnd(): void {
   const textarea = textareaRef.value
   if (textarea) {
-    textarea.focus()
+    textarea.focus({ preventScroll: true })
     const end = textarea.value.length
     textarea.setSelectionRange(end, end)
     textarea.scrollTop = textarea.scrollHeight
     return
   }
 
-  variableRef.value?.focusEnd()
+  variableRef.value?.focusEnd(props.editPoint)
 }
 
 onMounted(focusEnd)
@@ -30,6 +35,7 @@ onMounted(focusEnd)
     v-if="variableText"
     ref="variableRef"
     v-model="model"
+    :element-id="elementId"
     :px-per-mm="pxPerMm"
     @leave="emit('leave')"
   />

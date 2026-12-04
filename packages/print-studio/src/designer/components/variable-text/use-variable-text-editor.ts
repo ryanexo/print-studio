@@ -262,13 +262,32 @@ export function useVariableTextEditor(options: VariableTextEditorOptions) {
     options.setValue(serialize())
   }
 
-  function focusEnd(): void {
+  function focusEnd(point?: Pick<MouseEvent, 'clientX' | 'clientY'>): void {
     const root = getRoot()
     if (!root) {
       return
     }
 
-    root.focus()
+    root.focus({ preventScroll: true })
+    const range = findCaretInClippedEditor(root, point) ?? createEndRange(root)
+    if (range.startContainer === root) {
+      const offset = range.startOffset
+      const previous = root.childNodes[offset - 1]
+      const next = root.childNodes[offset]
+      if (previous instanceof Text) {
+        range.setStart(previous, previous.length)
+      } else if (next instanceof Text) {
+        range.setStart(next, 0)
+      }
+      range.collapse(true)
+    }
+    const selection = document.getSelection()
+    selection?.removeAllRanges()
+    selection?.addRange(range)
+    savedRange = range.cloneRange()
+  }
+
+  function createEndRange(root: HTMLElement): Range {
     const range = document.createRange()
     const sentinel = root.lastElementChild
     if (sentinel?.hasAttribute('data-sentinel')) {
@@ -277,11 +296,54 @@ export function useVariableTextEditor(options: VariableTextEditorOptions) {
       range.selectNodeContents(root)
     }
     range.collapse(false)
-    const selection = document.getSelection()
-    selection?.removeAllRanges()
-    selection?.addRange(range)
-    savedRange = range.cloneRange()
     root.scrollTop = root.scrollHeight
+    return range
+  }
+
+  function findCaretInClippedEditor(
+    root: HTMLElement,
+    point?: Pick<MouseEvent, 'clientX' | 'clientY'>,
+  ): Range | undefined {
+    if (!point) {
+      return
+    }
+
+    const { clientX, clientY } = point
+    const { left, right } = root.getBoundingClientRect()
+    const hit = document.elementFromPoint(clientX, clientY)
+    if (
+      !root.contains(hit) ||
+      (root.contains(document.elementFromPoint(left + 1, clientY)) &&
+        root.contains(document.elementFromPoint(right - 1, clientY)))
+    ) {
+      return
+    }
+
+    const position = document.caretPositionFromPoint?.(clientX, clientY)
+    const range = position
+      ? document.createRange()
+      : document.caretRangeFromPoint?.(clientX, clientY)
+    if (position && range) {
+      range.setStart(position.offsetNode, position.offset)
+      range.collapse(true)
+    }
+    if (range && root.contains(range.startContainer)) {
+      const chip = (
+        range.startContainer instanceof Element
+          ? range.startContainer
+          : range.startContainer.parentElement
+      )?.closest('[data-expression]')
+      if (chip && root.contains(chip)) {
+        const bounds = chip.getBoundingClientRect()
+        if (clientX < (bounds.left + bounds.right) / 2) {
+          range.setStartBefore(chip)
+        } else {
+          range.setStartAfter(chip)
+        }
+        range.collapse(true)
+      }
+      return range
+    }
   }
 
   /** 聚焦会把光标重置到开头，先取原位置，聚焦后再还原 */

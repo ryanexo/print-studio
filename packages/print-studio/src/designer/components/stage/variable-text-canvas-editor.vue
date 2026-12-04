@@ -8,12 +8,12 @@ import { canvasControlStyle } from './canvas-control-style'
 const bem = useClassPrefix()
 
 const emit = defineEmits<{ leave: [] }>()
-defineProps<{ pxPerMm: number }>()
+defineProps<{ elementId: string; pxPerMm: number }>()
 const model = defineModel<string>({ required: true })
 const fieldRef = ref<InstanceType<typeof VariableTextField>>()
 
-function focusEnd(): void {
-  fieldRef.value?.focusEnd()
+function focusEnd(point?: Pick<MouseEvent, 'clientX' | 'clientY'>): void {
+  fieldRef.value?.focusEnd(point)
 }
 
 defineExpose({ focusEnd })
@@ -26,6 +26,7 @@ defineExpose({ focusEnd })
     data-part="variable-text-canvas-editor"
     :actions-style="canvasControlStyle(pxPerMm, 'right')"
     :class="bem('variable-text-canvas-editor')"
+    :element-id="elementId"
     inline
     multiline
     @leave="emit('leave')"
@@ -48,7 +49,6 @@ defineExpose({ focusEnd })
   width: 100%;
   min-height: 0;
   height: 100%;
-  max-height: none;
   padding: inherit;
   border: 0;
   border-radius: 0;

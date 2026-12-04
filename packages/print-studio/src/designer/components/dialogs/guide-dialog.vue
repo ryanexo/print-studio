@@ -77,7 +77,7 @@ const schema = computed<SFormSchema>(() => {
         suffix: trans('designer.guideDialog.distanceUnit'),
         theme: 'normal',
       },
-      type: 'inputNumber',
+      type: 'validatedNumber',
     },
   ]
 })
