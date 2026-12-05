@@ -1,65 +1,66 @@
-# 产品概览
+# 指南
 
-Print Studio 是一套面向浏览器端的 Web 打印模板设计与输出方案：以「模板与数据分离」为核心，提供可视化模板设计器、动态数据绑定、自动分页排版，以及 HTML、PDF、浏览器打印和桌面静默打印等完整输出能力。
+Print Studio 把打印模板做成 JSON：可视化设计器负责编辑模板，业务页面在打印时注入订单数据。本指南覆盖从安装、嵌入业务系统到输出打印的完整路径，左侧目录即完整地图。
 
-## 核心能力
+与在页面里手工拼 HTML 的普通打印组件相比，差异集中在四处：
 
-| 能力 | 说明 | 关键入口 |
-| --- | --- | --- |
-| 可视化设计器 | 所见即所得编辑画布、多页管理、标尺参考线、对齐吸附与撤销重做，零样式嵌入任意前端框架 | [快速开始](./quick-start) |
-| 九种内置打印元素 | 文本、矩形、圆形与椭圆、线条、钢笔路径、图片、条形码、二维码、表格，全部由注册表驱动 | [内置打印元素](/studio/elements) |
-| 动态数据绑定 | 字符串表达式 <span v-pre>`{{ 路径 \| 格式化 }}`</span>、结构化数组绑定与内置文档变量 | [数据源与动态绑定](/studio/data-binding) |
-| 自动分页与高级布局 | 页面模板母版、网格/列表/整页循环区块、跟随块、表格跨页续排、固定行数补空行与合计 | [页面模板、循环与分页](/studio/layout-and-pagination) |
-| 统一渲染与多端输出 | 浏览器内预览、系统打印对话框、独立 HTML 与 PDF Blob 共用同一条渲染管线 | [打印与输出](/output/) |
-| 桌面静默打印 | 通过 `@printstack/bridge` 连接本地桌面客户端，实现选打印机、静默直打与任务队列追踪 | [桌面打印桥接](/output/desktop-bridge) |
-| 注册表与插件扩展 | 无需修改内核即可扩展自定义元素、输出解析器、命令、面板、国际化与远程模板库 | [插件与自定义扩展](/studio/plugins-and-extensions) |
-
-## 三种使用形态
-
-按业务需求选择入口，不同形态之间只是「谁来创建模板、是否加载可视化界面」的区别：
-
-| 形态 | 适用场景 | 推荐入口 |
-| --- | --- | --- |
-| 嵌入可视化设计器 | 让运营或用户在业务系统内拖拽设计、维护打印模板 | `createDesigner()` + `studio.mount({ el })`（任意框架），或 Vue 组件 `<PrintDesigner>` |
-| 纯代码编辑与输出 | 通过业务代码动态拼装模板并预览、打印或导出，不展示编辑界面 | `createDesigner()`（不调用 `mount()`） |
-| 已有模板纯输出 | 模板 JSON 已由设计器定稿保存，业务页面只注入数据执行预览、打印或导出 | `createPrinter()`（来自 `@printstack/print-studio/printer`，不加载编辑 UI） |
-
-## 典型适用场景
-
-- **业务单据打印**：发货单、销售订单、出入库单，支持跨页明细表、每页小计 / 末页合计与签字区跟随。
-- **标签与码图批量打印**：商品价签、仓库货架标签、资产条码与二维码，按网格自动平铺并跨页分页。
-- **报表导出**：多页财务与业务报表，自动携带页眉页脚与页码，一键生成 PDF Blob。
-- **无人值守与桌面对接**：仓库发货台、门店收银台结合桌面端实现静默直打与指定打印机输出。
-
-## 四个核心对象
-
-| 对象 | 说明 | 常见操作 |
-| --- | --- | --- |
-| `studio`（`Designer`） | 设计器业务操作实例 | `studio.document.loadJson(json)` |
-| 打印文档（`PrintDocument`） | 可序列化为 JSON 的模板模型，包含页面、元素、数据源与布局规则 | `studio.document.data` 读取只读快照 |
-| 打印数据（`input`） | 单次渲染时传入的业务数据（客户、订单、明细等），**不会写回模板** | `studio.preview({ customer: { name: '张女士' } })` |
-| `printer`（`Printer`） | 脱离设计器的纯输出运行时实例 | `printer.toPDF(template, input)` |
-
-::: tip 概念区分
-「打印模板」指整份可复用文档（`PrintDocument`）；「页面模板」指文档内部多页共用的页眉、页脚与背景母版（由 `studio.template` 管理）。HTML 与 PDF 是渲染结果，不能当作可编辑模板 JSON 重新加载。
-:::
-
-## 能力边界
-
-- **浏览器运行时依赖**：模板排版与 PDF / HTML 渲染依赖浏览器 DOM 与 Canvas 能力，**不支持 Node.js SSR**；服务端生成需由无头浏览器承载。
-- **输出格式范围**：支持预览、浏览器打印、桌面打印、HTML 字符串、PDF Blob 与模板 JSON，不提供直接导出位图（PNG / JPG）。
-- **数据持久化由宿主控制**：Print Studio 不内置数据库，模板 JSON 存储通过 `onSave` / `storage` 与业务系统对接。
-
-## 模块导航
-
-| 文档 | 内容说明 |
+| 普通打印组件 | Print Studio |
 | --- | --- |
-| [安装与环境配置](./installation) | 环境要求、npm 与无构建浏览器产物接入方式、草稿与偏好配置项及默认值 |
-| [快速开始](./quick-start) | 5 分钟跑通 DOM 挂载、Vue 组件与纯输出三种最小可运行示例 |
-| [核心概念与架构](./concepts) | 分层架构、mm 坐标系、数据流、生命周期与只读快照约定 |
-| [完整接入流程](./workflow) | 7 步纯代码走通「建实例 → 建模板 → 绘元素 → 绑数据 → 预览 → 打印 → 导出」 |
-| [模板与设计](/studio/) | 文档页面管理、九种内置元素、数据绑定、分页布局、事件命令与插件扩展 |
-| [打印与输出](/output/) | 浏览器预览打印、HTML/PDF 导出、纯输出运行时、桌面桥接与自定义协议 |
-| [API 参考](/api/) | 按功能职责组织的完整接口签名、参数、默认值与返回值参考 |
-| [真实场景](/examples/) | 10 个业务场景和独立模板、可运行 Demo |
-| [工程进阶](/examples/best-practices) | 最佳实践与常见问题排查 |
+| 版式硬编码在页面里，改样式要发版 | 模板是 JSON，可视化编辑或代码生成，换版式不发版 |
+| 表格跨页、多页续打要自己计算 | 内置循环区块、跟随块、表格跨页与附页、页面模板 |
+| 依赖浏览器弹窗，用户手选打印机 | 浏览器直接预览打印；装 Desktop 后经 Bridge 静默直打指定打印机 |
+| 各浏览器渲染样式不一 | 预览、打印、导出走同一条渲染管线，结果一致 |
+
+## 选择接入路径
+
+| 你要做什么 | 从哪里开始 |
+| --- | --- |
+| 在业务页面嵌入可视化设计器，编辑并保存模板 | [嵌入设计器](/integration/print-studio)、[Vue 3 组件集成](/integration/vue)，或跟做 [多框架接入实战](/integration/frameworks) |
+| 已有模板 JSON，页面只负责渲染输出 | [纯输出运行时](/output/headless-printer)，不加载设计器 UI |
+| 用户在浏览器里确认后打印 | [浏览器预览与打印](/output/preview-and-print)，无需桌面客户端 |
+| 静默直打、指定打印机、追踪系统队列 | 安装 [Desktop](/integration/desktop)，网页通过 [Bridge](/integration/bridge) 提交任务 |
+| 迁移 hiprint 存量模板 | 先用 [hiprint 在线转换](/integration/hiprint-converter)，再按 [hiprint 模板迁移](/integration/hiprint-migration) 核对转换结果 |
+| 先验证完整业务流程再动手 | [生产打印工作台](/integration/example-web) |
+
+预览、打印、HTML / PDF 导出共用同一条渲染管线：`input → 绑定求值与文档展开（循环/分页）→ HTML / PDF 解析器`，切换输出方式不需要改模板。
+
+## 最小接入
+
+安装后约 20 行代码即可挂载设计器并用订单数据打印：
+
+```bash
+pnpm add @printstack/print-studio
+```
+
+```ts
+import { createDesigner } from '@printstack/print-studio'
+
+const studio = createDesigner({ storage: false })
+
+// 未传 initialDocument 时打开内置欢迎模板；业务中用
+// studio.document.loadJson(templateJson) 载入服务端模板
+await studio.mount({ el: '#print-designer' })
+
+// 注入业务数据：预览与打印共用同一份 input
+const input = { order: { number: 'SO-1001' } }
+await studio.preview(input, { mode: 'designer' })
+await studio.print(input)
+```
+
+完整可复制的工程文件见[快速开始](./quick-start)；输出选项（超时、目标打印机、批量导出）见[输出与打印](/output/preview-and-print)。
+
+## 开始使用
+
+1. [快速开始](./quick-start)：跑通第一个可运行示例。
+2. [安装与环境配置](./installation)：环境要求、包导出入口与浏览器直连部署。
+3. [完整接入流程](./workflow)：从模板和数据到预览、打印、导出与释放实例。
+4. [核心概念与架构](./concepts)：模板与数据分离、渲染管线和实例生命周期。
+
+## 文档地图
+
+- **业务接入**：嵌入设计器、Vue 3 组件集成、多框架实战、hiprint 在线转换与模板迁移、Bridge / Desktop 桌面打印。
+- **输出与打印**：浏览器打印、HTML / PDF 与批量导出、纯输出运行时、桌面桥接与自定义协议。
+- **[进阶用法](/guide/advanced/)**：模板模型、数据绑定、分页机制、事件命令与插件扩展。
+- **[核心特色功能](/features/)**：数据源、循环区块、跟随块、表格附页、分页布局与套打的使用专题。
+- **[常见问题](/guide/faq/)**：按安装、集成、模板数据、输出分类的排查手册。
+- **[API 参考](/api/)**：实例方法、参数、返回值与类型契约。

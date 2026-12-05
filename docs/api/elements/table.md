@@ -126,7 +126,17 @@ interface TableBorderStyle {
 
 ## 表尾溢出延续（overflow）
 
-配置 `overflow: { templateId }` 可把主票面放不下的长明细延续到专属 `owner: { purpose: 'overflow' }` 页面模板（例如发票主票面 + A4 明细清单页）。延续表列宽与模式独立于主表，省略 `widthMode` 按 `weight` 分配，缺少对应列时沿用主表列配置。
+明细行数**超过** `threshold` 时，主表按 `scope` 输出提示行，并将明细交给 `templateId` 指向的专用附页模板中的 `elementId` 表格。
+
+| 字段 | 作用 |
+| --- | --- |
+| `enabled` | 是否启用，默认 `false`。 |
+| `threshold` | 正整数，默认 `8`；等于上限不触发。 |
+| `scope` | `'all'`（默认）：主表只留提示行，附页输出全部明细；`'remaining'`：主表保留阈值内的明细和提示行，附页只输出超出的明细。 |
+| `message` | 主表提示行文本。`messageAlign`、`messageVAlign` 可覆盖提示行对齐。 |
+| `templateId` / `elementId` | 附页模板及其中承接明细的表格 ID。专用页面模板的 `owner.purpose` 为 `'overflow'`。 |
+
+附页表列宽与模式独立于主表；列宽模式省略时按 `weight` 分配，缺少对应列时沿用主表列配置。界面操作及发票样张见[明细超限附页教程](/features/table-overflow#明细超限附页)。
 
 ## 注意事项
 

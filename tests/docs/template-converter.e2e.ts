@@ -4,9 +4,9 @@ import { readFile } from 'node:fs/promises'
 test('转换器校验输入，并可导入 hiprint JSON 和下载转换结果', async ({
   page,
 }) => {
-  await page.goto('/studio/template-migration')
+  await page.goto('/integration/hiprint-migration')
   await page.getByRole('link', { name: /hiprint.*打开转换器/ }).click()
-  await expect(page).toHaveURL(/\/studio\/hiprint-converter/)
+  await expect(page).toHaveURL(/\/integration\/hiprint-converter/)
   const input = page.getByRole('textbox', { name: '源模板 JSON' })
   const convert = page.getByRole('button', { name: '开始转换' })
   const save = page.getByRole('button', { name: '保存文件' })

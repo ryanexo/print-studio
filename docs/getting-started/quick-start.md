@@ -1,170 +1,44 @@
 # 快速开始
 
-本页通过最小可运行示例，演示在三种典型形态下接入 Print Studio：任意框架 DOM 挂载设计器、Vue 3 组件嵌入设计器、以及基于已有模板的无界面纯输出。
+[在首页直接体验设计器](/#online-demo)不需要安装任何依赖。要接入自己的页面，从下面的订单样张开始：模板可以编辑和保存，预览和打印使用本次传入的订单数据。
 
-## 前置条件
+## 最小接入 {#minimal-integration}
 
-- 已按 [安装与环境配置](./installation) 安装 `@printstack/print-studio`（现代浏览器环境）。
-- 挂载可视化设计器时，宿主容器元素必须具有**明确高度**（例如 `height: 80vh` 或固定像素高度）。
+<!--@include: ./minimal-include.md-->
 
-## 方式一：DOM 挂载设计器（任意前端框架）
+## 用业务数据预览、打印、导出
 
-适用于原生 TypeScript / React / Angular 等任意前端项目，无需手动引入样式文件。
-
-1. 在页面中准备具有明确高度的挂载容器：
-
-```html
-<div id="print-designer" style="height: 80vh"></div>
-```
-
-2. 创建设计器实例并挂载，在页面或组件卸载时释放实例：
+最小接入中的 `preview` / `print` 按钮共用一份 `input`。业务里可以随时换数据、换输出方式，模板不会改变：
 
 ```ts
-import { createDesigner } from '@printstack/print-studio'
-import type { Designer } from '@printstack/print-studio'
-
-export async function initDesigner(container: HTMLElement): Promise<Designer> {
-  const studio = createDesigner({
-    storage: false,
-    onSave: async (document) => {
-      localStorage.setItem('my-print-template', JSON.stringify(document))
-    },
-  })
-
-  try {
-    await studio.mount({ el: container })
-    return studio
-  } catch (error) {
-    studio.dispose()
-    throw error
-  }
+// input 的顶层键与模板数据源 key 对应
+const input = {
+  order: { number: 'SO-2026-001', customer: '华东设备服务中心' },
+  rows: [
+    { name: '工业耗材', qty: 2, amount: 25 },
+    { name: '检修服务', qty: 1, amount: 480 },
+  ],
 }
 
-const container = document.getElementById('print-designer')
-if (container instanceof HTMLElement) {
-  const studio = await initDesigner(container)
-  // 页面卸载或不再需要实例时释放资源：
-  window.addEventListener('beforeunload', () => studio.dispose(), {
-    once: true,
-  })
-}
+// 独立完整打印预览：分页导航、缩放与「打印数据」编辑
+await studio.preview(input, { mode: 'designer' })
+
+// 调起浏览器打印对话框；resolve 仅表示对话框已调起，不代表已出纸
+await studio.print(input)
+
+// 导出结果对象，下载或上传由业务决定
+const { blob, warnings } = await studio.toPDF(input)
+if (warnings.length > 0) console.warn('渲染告警：', warnings)
+const { html } = await studio.toHTML(input, { title: '销售订单' })
 ```
 
-**预期结果**：容器内自动展示内置加载页，加载完成后出现完整设计器界面（含菜单栏、工具栏、画布与右侧属性检查器），默认打开内置欢迎模板；点击「保存」即可触发 `onSave` 回调。
+- 数据字段与模板对不上时不会中断输出，原因会记录在 `warnings` 中——始终检查它。
+- 数据源声明与绑定表达式的写法见[数据源](/features/data-source)；表格、循环等动态排布见[核心特色功能](/features/)。
 
-## 方式二：Vue 3 组件集成
+## 接到业务系统
 
-Vue 3 项目推荐使用 `@printstack/print-studio/vue` 提供的 `useDesigner()` 与 `<PrintDesigner>`，`useDesigner()` 会在当前组件作用域卸载时自动调用 `dispose()`。
+示例用 `localStorage` 保存版式。接入业务时，把 `onSave` 换成写回模板的请求，把 `saved` 换成读取到的模板 JSON，把 `input` 换成当次的完整订单。单页应用应在组件卸载时调用 `studio.dispose()`，不要仅依赖示例中的 `pagehide`。
 
-```vue
-<script setup lang="ts">
-import { PrintDesigner, useDesigner } from '@printstack/print-studio/vue'
-
-const studio = useDesigner({
-  storage: false,
-  onSave: async (document) => {
-    localStorage.setItem('my-print-template', JSON.stringify(document))
-  },
-})
-
-async function handlePreview(): Promise<void> {
-  const handle = await studio.preview({
-    customer: { name: '张女士' },
-  })
-  console.log('预览告警：', handle.warnings)
-}
-</script>
-
-<template>
-  <div style="display: flex; flex-direction: column; height: 80vh">
-    <div style="padding: 8px">
-      <button type="button" @click="handlePreview">预览打印效果</button>
-    </div>
-    <div style="flex: 1; min-height: 0">
-      <PrintDesigner :studio="studio" />
-    </div>
-  </div>
-</template>
-```
-
-**预期结果**：组件渲染出可视化设计器，点击上方按钮即可使用同一份 `studio` 实例打开带业务数据的预览视图。
-
-## 方式三：已有模板的纯输出（无设计器 UI）
-
-模板 JSON 已保存至业务系统、运行页只需预览、打印或导出 PDF 时，使用 `@printstack/print-studio/printer` 的 `createPrinter()`，不加载任何编辑界面代码。
-
-```ts
-import { deserializeDocument } from '@printstack/print-studio/core'
-import { createPrinter } from '@printstack/print-studio/printer'
-
-export async function printOrderFromJson(
-  rawTemplateJson: string,
-  orderInput: Record<string, unknown>,
-): Promise<void> {
-  const printer = createPrinter()
-
-  try {
-    const raw: unknown = JSON.parse(rawTemplateJson)
-    const { document, skippedTypes } = deserializeDocument(
-      raw,
-      printer.elements,
-    )
-    if (skippedTypes.length > 0) {
-      console.warn('存在未注册的元素类型：', skippedTypes)
-    }
-
-    const { warnings } = await printer.print(document, orderInput, {
-      timeoutMs: 30000,
-    })
-    if (warnings.length > 0) {
-      console.warn('打印渲染告警：', warnings)
-    }
-  } finally {
-    printer.dispose()
-  }
-}
-```
-
-**预期结果**：模板经反序列化与默认值补全后直接注入 `orderInput` 渲染，并调起浏览器打印对话框；任务结束后在 `finally` 中安全释放运行时资源。
-
-## 模板保存、加载与业务输出速查
-
-在持有 `studio` 实例的业务页面中，常用操作如下：
-
-```ts
-import { createDesigner } from '@printstack/print-studio'
-
-const studio = createDesigner({ storage: false })
-
-try {
-  // 1. 加载已有 JSON 模板
-  const savedJson = localStorage.getItem('my-print-template')
-  if (savedJson) {
-    studio.document.loadJson(savedJson)
-  }
-
-  // 2. 导出当前模板 JSON 字符串供保存
-  const currentJson = studio.export.json()
-  console.log('模板长度：', currentJson.length)
-
-  // 3. 注入业务数据执行预览、打印或导出
-  const input = { orderNo: 'SO-2026-001', customer: '张女士' }
-  const { html, warnings } = await studio.toHTML(input)
-  const { blob } = await studio.toPDF(input)
-  console.log('HTML 长度：', html.length, 'PDF 大小：', blob.size, warnings)
-} finally {
-  studio.dispose()
-}
-```
-
-## 在线演示
-
-以下示例嵌入设计器并加载独立模板。从设计器菜单保存后，重置预览可验证本地恢复。
-
-<CodeDemo id="workspace" title="嵌入设计器与保存恢复演示" :height="680" />
-
-## 下一步
-
-- 理解文档模型、坐标系与只读快照约定：[核心概念与架构](./concepts)
-- 从加载模板到打印和导出：[完整接入流程](./workflow)
-- 深入模板设计与数据绑定：[模板与设计](/studio/)
+- [嵌入设计器并保存业务模板](/integration/print-studio)，或跟做 [Vue 3、React、Angular 框架示例](/integration/frameworks)。
+- 只输出、不编辑模板时，使用[纯输出运行时](/output/headless-printer)；需要静默打印时，阅读 [Bridge 接入](/integration/bridge)和 [Desktop 配置](/integration/desktop)。
+- 不写代码也能学习模板制作：[设计器使用手册](/designer-guide/)。

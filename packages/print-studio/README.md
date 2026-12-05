@@ -214,7 +214,7 @@ if (warnings.length > 0) {
 studio.document.load(document)
 ```
 
-导入前建议检查 `warnings`；自定义类型（`options.types`）与分页转换限制见 [模板格式与迁移](https://print-studio-docs.github.io/studio/template-migration#hiprint-模板转换)。
+导入前建议检查 `warnings`；自定义类型（`options.types`）与分页转换限制见 [模板格式与迁移](https://print-studio-docs.github.io/integration/hiprint-migration#hiprint-模板转换)。
 
 ## 核心 API 与配置说明
 
@@ -309,6 +309,6 @@ studio.document.load(document)
 ## 文档导航
 
 - **快速上手与设计器**：[快速开始](https://print-studio-docs.github.io/getting-started/quick-start) · [设计器实例 API](https://print-studio-docs.github.io/api/designer) · [Vue 集成接口](https://print-studio-docs.github.io/api/vue)
-- **输出与数据绑定**：[纯输出运行时](https://print-studio-docs.github.io/output/headless-printer) · [数据源与动态绑定](https://print-studio-docs.github.io/studio/data-binding) · [导出与批量输出](https://print-studio-docs.github.io/output/export-and-batch)
-- **扩展与实践**：[插件与自定义扩展](https://print-studio-docs.github.io/studio/plugins-and-extensions) · [桌面打印桥接](https://print-studio-docs.github.io/output/desktop-bridge) · [业务案例](https://print-studio-docs.github.io/examples/) · [常见问题与排查](https://print-studio-docs.github.io/examples/troubleshooting)
+- **输出与数据绑定**：[纯输出运行时](https://print-studio-docs.github.io/output/headless-printer) · [数据源与动态绑定](https://print-studio-docs.github.io/guide/advanced/data-binding) · [导出与批量输出](https://print-studio-docs.github.io/output/export-and-batch)
+- **扩展与实践**：[插件与自定义扩展](https://print-studio-docs.github.io/guide/advanced/plugins-and-extensions) · [桌面打印桥接](https://print-studio-docs.github.io/output/desktop-bridge) · [业务案例](https://print-studio-docs.github.io/examples/) · [常见问题与排查](https://print-studio-docs.github.io/guide/faq/)
 - **在线体验与社区**：[官方文档](https://print-studio-docs.github.io) · [在线设计器](https://print-studio-docs.github.io/designer/index.html) · [在线演练场](https://print-studio-docs.github.io/playground/index.html) · [官方QQ群1128218276](https://qm.qq.com/q/NZeGxPpT6C)

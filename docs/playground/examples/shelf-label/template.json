@@ -24,18 +24,37 @@
           "opacity": 1,
           "props": {
             "fill": "#ffffff",
-            "stroke": "#aebdcc",
-            "strokeWidth": 0.3
+            "stroke": "#b9c9d6",
+            "strokeWidth": 0.3,
+            "radius": 1
+          }
+        },
+        {
+          "type": "rect",
+          "id": "分区色条",
+          "name": "分区色条",
+          "x": 6,
+          "y": 6,
+          "width": 3,
+          "height": 40,
+          "locked": false,
+          "visible": true,
+          "rotation": 0,
+          "opacity": 1,
+          "props": {
+            "fill": "#00a6a6",
+            "stroke": "#00a6a6",
+            "strokeWidth": 0
           }
         },
         {
           "type": "text",
           "id": "库位",
           "name": "库位",
-          "x": 10,
-          "y": 9,
-          "width": 77,
-          "height": 9,
+          "x": 12,
+          "y": 8.5,
+          "width": 50,
+          "height": 10,
           "locked": false,
           "visible": true,
           "rotation": 0,
@@ -43,34 +62,55 @@
           "props": {
             "text": "{{ location }}",
             "fontSize": 17,
-            "fontWeight": "700"
+            "fontWeight": "700",
+            "color": "#12324f"
+          }
+        },
+        {
+          "type": "text",
+          "id": "品牌角标",
+          "name": "品牌角标",
+          "x": 64,
+          "y": 9,
+          "width": 27,
+          "height": 5,
+          "locked": false,
+          "visible": true,
+          "rotation": 0,
+          "opacity": 1,
+          "props": {
+            "text": "PANSHI 磐石",
+            "fontSize": 6.5,
+            "color": "#8aa3ad",
+            "textAlign": "right"
           }
         },
         {
           "type": "text",
           "id": "库区",
           "name": "库区",
-          "x": 10,
+          "x": 12,
           "y": 20,
-          "width": 76,
-          "height": 7,
+          "width": 60,
+          "height": 5.5,
           "locked": false,
           "visible": true,
           "rotation": 0,
           "opacity": 1,
           "props": {
             "text": "{{ zone }} · {{ handling }}",
-            "fontSize": 9
+            "fontSize": 8,
+            "color": "#5a6b7f"
           }
         },
         {
           "type": "barcode",
           "id": "条码",
           "name": "条码",
-          "x": 10,
-          "y": 29,
-          "width": 58,
-          "height": 12,
+          "x": 12,
+          "y": 27.5,
+          "width": 50,
+          "height": 13,
           "locked": false,
           "visible": true,
           "rotation": 0,
@@ -79,17 +119,17 @@
             "value": "{{ location }}",
             "format": "CODE128",
             "displayValue": true,
-            "fontSize": 8
+            "fontSize": 6.5
           }
         },
         {
           "type": "qrcode",
           "id": "二维码",
           "name": "二维码",
-          "x": 75,
-          "y": 26,
-          "width": 15,
-          "height": 15,
+          "x": 70,
+          "y": 23,
+          "width": 17,
+          "height": 17,
           "locked": false,
           "visible": true,
           "rotation": 0,
@@ -108,7 +148,15 @@
       "id": "labels",
       "pageId": "main",
       "name": "标签排版",
-      "elementIds": ["货架边框", "库位", "库区", "条码", "二维码"],
+      "elementIds": [
+        "货架边框",
+        "分区色条",
+        "库位",
+        "品牌角标",
+        "库区",
+        "条码",
+        "二维码"
+      ],
       "collection": "items",
       "direction": "vertical",
       "columns": 1,

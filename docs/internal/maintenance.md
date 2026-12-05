@@ -11,7 +11,7 @@ pnpm docs:dev
 pnpm docs:build
 ```
 
-`pnpm typecheck` 在构建库后对 `docs/designer`、`docs/examples`、`docs/playground` 中的 TS / Vue 示例及 `.vitepress/components` 下的组件与测试进行类型检查。示例从 `@printstack/print-studio`、`@printstack/print-studio/vue`、`@printstack/print-studio/core`、`@printstack/print-studio/printer` 公共入口导入，对照当前构建产物验证。
+`pnpm typecheck` 在构建库后对 `docs/designer`、`docs/getting-started/snippets`、`docs/examples`、`docs/playground` 中的 TS / Vue 示例及 `.vitepress/components` 下的组件与测试进行类型检查。示例从 `@printstack/print-studio`、`@printstack/print-studio/vue`、`@printstack/print-studio/core`、`@printstack/print-studio/printer` 公共入口导入，对照当前构建产物验证。
 
 `docs:build` 先执行上述检查，再构建示例容器和 VitePress 站点。产物为 `docs/dist/`；部署子路径时设置 `DOCS_BASE` 后重新构建。`pnpm build` 包含项目、库与文档站构建。
 
@@ -31,7 +31,7 @@ pnpm docs:build
 
 `docs:designer` 同样基于 `packages/print-studio/dist` 公共入口，将全屏设计器生成到 `docs/dist/designer/`；`docs:dev` 使用 `docs/public/designer/`，可执行 `pnpm --filter @printstack/docs designer:dev` 刷新开发产物。导航栏「设计器」入口指向 `/designer/index.html`；它挂载 `attachDesigner`，优先恢复 localStorage 中的文档，无保存文档时打开内置欢迎模板。
 
-文档通过 `<CodeDemo id="..." />` 嵌入统一预览。代码默认展开，左侧显示文件和只读源码，右侧预览。代码栏右上角的复制图标复制当前文件；底部状态栏可折叠代码、重置预览或打开 Playground 编辑。嵌入预览不读取 Playground 草稿。
+文档通过 `<CodeDemo id="..." />` 嵌入统一预览。代码默认展开；首页体验按需加载且初始折叠，左侧显示文件和只读源码，右侧预览。代码栏右上角的复制图标复制当前文件；底部状态栏可折叠代码、重置预览或打开 Playground 编辑。嵌入预览不读取 Playground 草稿。
 
 在 `playground/examples/scenes.json` 登记真实场景，在 `playground/examples/tutorials.json` 登记只从文档进入的教学示例。教学示例通过 `template` 指定模板目录，并在 `helpers` 中列出用到的 `data`、`designer` 或 `render`。真实场景从 `main.ts` 引入独立的模板 JSON 和业务数据；工厂质检标签在代码中构造模板。编辑器与文档均从同一注册表读取源码。独立 Playground 默认运行快递面单，提供代码、预览、两栏视图；只有真实场景提供示例切换。项目文件仅支持 `.ts` 和 `.json`，不展示运行外壳。
 
@@ -41,7 +41,7 @@ Monaco 从 `packages/print-studio/dist/es` 加载构建后的 `.d.mts` 声明，
 
 执行 `pnpm docs:test` 验证已构建文档站，首次安装浏览器执行 `pnpm exec playwright install chromium`。测试覆盖及人工边界见[浏览器验收](./browser-acceptance)。
 
-教学截图来自实际浏览器，执行 `node tests/docs/capture-screenshots.mjs` 从端口 4174 的文档预览刷新截图，再重新构建文档。可传入完整的示例地址作为第一个参数。截图需检查启动遮罩已经消失、字体与图片完成加载，不能用占位图代替运行结果。
+首页 Hero 和快速开始截图来自实际浏览器，执行 `node tests/docs/capture-screenshots.mjs` 可从端口 4174 的文档预览刷新这两张图，再重新构建文档。设计器使用手册与核心特色功能（现位于 `/features/`）中的数据源、循环区块、跟随块、表格附页、套打和新手教程截图应使用对应真实样张重新采集，检查启动遮罩已经消失、字体与图片完成加载，不能用占位图代替运行结果；`tests/docs/capture-guide-screenshots.mjs` 采集新增的界面与套打截图。
 
 ## 内容与验证边界
 

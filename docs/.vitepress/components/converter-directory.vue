@@ -6,7 +6,7 @@ const converters = [
     description:
       '将 hiprint JSON 模板转换为 Print Studio 文档，继续编辑与打印。',
     format: 'JSON → JSON',
-    href: '/studio/hiprint-converter',
+    href: '/integration/hiprint-converter',
     icon: 'H',
     name: 'hiprint',
     number: '01',
