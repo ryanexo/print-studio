@@ -480,7 +480,7 @@ describe('file menu and layer renaming regressions', () => {
       }
       await nextTick()
 
-      const input = wrapper.get('input[type="text"]')
+      const input = wrapper.get('[data-component="layer-row"] input[type="text"]')
       expect(document.activeElement).toBe(input.element)
       const select = vi.spyOn(store.selection, 'set')
       await input.trigger('click')
@@ -498,7 +498,9 @@ describe('file menu and layer renaming regressions', () => {
 
       expect(node.name).toBe('Renamed layer')
       expect(store.selection.renamingId).toBeNull()
-      expect(wrapper.find('input[type="text"]').exists()).toBe(false)
+      expect(
+        wrapper.find('[data-component="layer-row"] input[type="text"]').exists(),
+      ).toBe(false)
       expect(capture).not.toHaveBeenCalled()
       store.history.undo()
       expect(store.element.get(node.id)?.name).toBe(originalName)

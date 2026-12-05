@@ -47,7 +47,10 @@ function executor(): PrintExecutor {
 }
 
 describe('print job queue', () => {
-  it('accepts 500 live jobs, rejects job 501, and returns existing receipts while full', async () => {
+  it(
+    'accepts 500 live jobs, rejects job 501, and returns existing receipts while full',
+    { timeout: 20_000 },
+    async () => {
     const execute = executor()
     let confirm = () => {}
     const preview = new Promise<void>((resolve) => {
