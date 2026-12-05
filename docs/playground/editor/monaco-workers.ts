@@ -37,7 +37,7 @@ export function configureTypeScript(monaco: typeof Monaco) {
       (['.', './core', './printer'] as const).map((entry) => [
         `${packageName}${entry.slice(1)}`,
         [
-          new URL(packageExports[entry].import.types, printStudioPackageUri)
+          new URL(packageExports[entry].types, printStudioPackageUri)
             .href,
         ],
       ]),
@@ -48,3 +48,4 @@ export function configureTypeScript(monaco: typeof Monaco) {
   ts.typescriptDefaults.setEagerModelSync(true)
   configured = true
 }
+

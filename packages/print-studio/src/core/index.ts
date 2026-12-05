@@ -1,6 +1,6 @@
 export { createBuiltinElementRegistry } from '../elements'
 export { createBem, DEFAULT_CLASS_PREFIX } from './bem'
-export { buildSampleInput } from './data-source'
+export { buildSampleInput, inferSourceSchema } from './data-source'
 export {
   createElement,
   createPage,

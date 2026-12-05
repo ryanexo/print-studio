@@ -7,6 +7,7 @@ import type { EditorContext } from '../context/editor-context'
 import type { DesignerMountOptions, MountedDesigner } from '../types'
 import type { EntityReference } from './entities'
 
+import { inferSourceSchema } from '../../core/data-source'
 import { mountDesignerHost } from '../mount-designer-host'
 import { bindDesignerContext, unbindDesignerContext } from './bindings'
 import { createEditingFacade } from './editing'
@@ -227,6 +228,7 @@ export function createDesignerFacade(
               typeof reference === 'string' ? reference : reference.key,
             ),
         ),
+      infer: inferSourceSchema,
       get list() {
         return cloneDeep(access.store().dataSource.list)
       },

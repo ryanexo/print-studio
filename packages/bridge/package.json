@@ -8,24 +8,12 @@
   ],
   "exports": {
     ".": {
-      "import": {
-        "types": "./dist/es/index.d.mts",
-        "default": "./dist/es/index.js"
-      },
-      "require": {
-        "types": "./dist/cjs/index.d.cts",
-        "default": "./dist/cjs/index.cjs"
-      }
+      "types": "./dist/es/index.d.ts",
+      "import": "./dist/es/index.js"
     },
     "./studio": {
-      "import": {
-        "types": "./dist/es/studio.d.mts",
-        "default": "./dist/es/studio.js"
-      },
-      "require": {
-        "types": "./dist/cjs/studio.d.cts",
-        "default": "./dist/cjs/studio.cjs"
-      }
+      "types": "./dist/es/studio.d.ts",
+      "import": "./dist/es/studio.js"
     },
     "./browser/bridge.es.js": "./dist/browser/bridge.es.js",
     "./browser/bridge.iife.js": "./dist/browser/bridge.iife.js"
@@ -56,9 +44,7 @@
     "registry": "https://registry.npmjs.org/",
     "access": "public"
   },
-  "main": "./dist/cjs/index.cjs",
-  "module": "./dist/es/index.js",
-  "types": "./dist/es/index.d.mts",
+  "types": "./dist/es/index.d.ts",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/ryanexo/print-studio.git",

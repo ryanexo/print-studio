@@ -7,7 +7,7 @@
 | 项目 | 要求与说明 |
 | --- | --- |
 | 浏览器 | Chrome / Edge / Firefox / Safari 现代版本；系统打印对话框行为由浏览器控制，建议按目标浏览器实际验收 |
-| 模块格式 | npm 包提供 ESM 与 CommonJS 入口；同时提供 `dist/browser/` 下的浏览器 ESM 与 IIFE 产物 |
+| 模块格式 | npm 包提供 ESM 入口；同时提供 `dist/browser/` 下的浏览器 ESM 与 IIFE 产物 |
 | 宿主框架 | 框架无关；Vue 是设计器视图的内部依赖，随 `@printstack/print-studio` 自动安装，React / Angular / 原生项目无需搭建 Vue 应用 |
 | 移动端 | 可打开文档并输出；嵌入可视化设计器需要具备足够宽高的容器 |
 | Node.js / SSR | 模板渲染依赖浏览器 DOM 与 Canvas，不在服务端直接运行；服务端输出需借助无头浏览器承载 |
@@ -157,7 +157,7 @@ const studio = createDesigner(options)
 - **样式丢失或界面错乱**：确认项目能解析包内 CSS 入口（`design-system.css`）；无构建工具场景直接部署 `dist/browser/` 并保留 `assets/` 相对路径。
 - **配套包版本**：`@printstack/bridge`、`@printstack/protocol` 与主包同期发布、配套演进，建议统一升级；协议细节见[自定义通信协议](/output/protocol)。
 - **内网 / 离线环境**：包不含字体与业务图片资源；自定义字体通过 `rendering.fonts` 声明，远程图片需允许 CORS。
-- **模块格式报错**：ESM 入口要求宿主支持 `export` 与顶层 `await` 的现代打包配置；CommonJS 项目使用 `dist/cjs/` 入口。
+- **模块格式报错**：npm 入口仅支持 ESM，要求宿主支持 `export` 与顶层 `await` 的现代打包配置；无构建工具场景使用 `dist/browser/` 下的浏览器 ESM 或 IIFE 产物。
 
 更多排查见 [FAQ：安装与初始化](/guide/faq/install-init)。
 

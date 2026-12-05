@@ -385,6 +385,8 @@ export interface Designer {
   readonly dataSource: {
     /** 按 ID 或 `key` 定位数据源；不存在时返回 `undefined`。 */
     get(reference: string | { key: string }): DataSource | undefined
+    /** 根据示例值推断数据源根类型与字段结构。 */
+    infer(value: unknown): Pick<DataSource, 'schema' | 'type'>
     /** 全部数据源列表。 */
     readonly list: DataSource[]
     /** 按 ID 或 `key` 删除数据源。 */
