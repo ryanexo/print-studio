@@ -2,7 +2,7 @@
 import type { ComponentPublicInstance } from 'vue'
 
 import { useResizeObserver } from '@vueuse/core'
-import { computed, ref, shallowReactive, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, shallowReactive, watch } from 'vue'
 
 import { useClassPrefix } from '../../composables/use-class-prefix'
 import { usePopupLayer } from '../popup-layer/use-popup-layer'
@@ -20,6 +20,7 @@ const widths = ref<Record<string, number>>({})
 const availableWidth = ref(0)
 const triggerWidth = ref(0)
 const popupVisible = ref(false)
+let measureFrame: number | undefined
 const { popupProps } = usePopupLayer(
   { onVisibleChange: changePopupVisibility },
   'popupProps',
@@ -79,16 +80,37 @@ function setOverflowHost(
 }
 
 function measure(): void {
-  availableWidth.value = root.value?.clientWidth ?? 0
-  triggerWidth.value = trigger.value?.getBoundingClientRect().width ?? 0
+  const available = root.value?.clientWidth ?? 0
+  const triggerSize = trigger.value?.getBoundingClientRect().width ?? 0
   const nextWidths = { ...widths.value }
+  let widthsChanged = false
   for (const [key, element] of itemElements) {
     const width = element.getBoundingClientRect().width
-    if (width > 0) {
+    if (width > 0 && width !== nextWidths[key]) {
       nextWidths[key] = width
+      widthsChanged = true
     }
   }
-  widths.value = nextWidths
+  if (availableWidth.value !== available) {
+    availableWidth.value = available
+  }
+  if (triggerWidth.value !== triggerSize) {
+    triggerWidth.value = triggerSize
+  }
+  if (widthsChanged) {
+    widths.value = nextWidths
+  }
+}
+
+/** 改变可见项会重新排版，因此在下一帧合并测量，避开观察器当前轮的通知。 */
+function scheduleMeasure(): void {
+  if (measureFrame !== undefined) {
+    return
+  }
+  measureFrame = requestAnimationFrame(() => {
+    measureFrame = undefined
+    measure()
+  })
 }
 
 watch(visibleCount, (count) => {
@@ -97,7 +119,13 @@ watch(visibleCount, (count) => {
   }
 })
 
-useResizeObserver(observedElements, measure)
+useResizeObserver(observedElements, scheduleMeasure)
+
+onBeforeUnmount(() => {
+  if (measureFrame !== undefined) {
+    cancelAnimationFrame(measureFrame)
+  }
+})
 </script>
 
 <template>

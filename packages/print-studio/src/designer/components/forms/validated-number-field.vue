@@ -3,6 +3,7 @@ import type { InputNumberProps, InputProps } from 'tdesign-vue-next'
 
 import { h, ref, watch } from 'vue'
 
+import { vControlAttributes } from './control-attributes'
 import {
   parseNumberDraft,
   readNumberInputText,
@@ -14,6 +15,7 @@ defineOptions({ inheritAttrs: false })
 
 const props = defineProps<{
   allowEmpty?: boolean
+  ariaLabel?: string
   compact?: boolean
   decimalPlaces?: number
   disabled?: boolean
@@ -120,6 +122,7 @@ watch(model, (value) => {
     <div class="w-full min-w-0" @input.capture="readInput">
       <t-input-number
         :key="revision"
+        v-control-attributes="{ 'aria-label': ariaLabel }"
         v-bind="{ ...$attrs, class: undefined }"
         :status="error ? 'error' : undefined"
         :model-value="inputValue"

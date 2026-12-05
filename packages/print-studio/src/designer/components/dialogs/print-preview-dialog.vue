@@ -6,14 +6,17 @@ import type {
   ButtonGroupClickContext,
 } from '../../../components/button-group'
 import type { PreviewDialogOptions } from '../../../designer-types'
+import type { SelectValue } from 'tdesign-vue-next'
 import type { PrintPreviewSource } from './print-preview-source'
 
 import { BaseDialog } from '../../../components/base-dialog'
 import { ButtonGroup } from '../../../components/button-group'
+import { usePopupLayer } from '../../../components/popup-layer/use-popup-layer'
 import { useClassPrefix } from '../../../composables/use-class-prefix'
 import { trans } from '../../../locales/runtime'
+import { vControlAttributes } from '../forms/control-attributes'
 import DesignerField from '../forms/designer-field.vue'
-import { validateNativeNumber } from '../forms/number-validation'
+import ValidatedNumberField from '../forms/validated-number-field.vue'
 import Icon from '../ui/icon.vue'
 import { usePreviewViewport } from './use-preview-viewport'
 import { usePrintPreview } from './use-print-preview'
@@ -31,7 +34,7 @@ const emit = defineEmits<{
 const dialogRef = useTemplateRef('dialogRef')
 const navigationOpen = ref(true)
 const pageListRef = ref<HTMLElement>()
-const pageInputError = ref<string>()
+const { onVisibleChange, popupProps } = usePopupLayer({}, 'popup')
 const {
   dataPanelOpen,
   formatInput,
@@ -81,6 +84,24 @@ const canNavigate = computed(
   () => ready.value && !busy.value && pages.value.length > 0,
 )
 const showPrintData = computed(() => props.source.showPrintData ?? true)
+const zoomOptions = computed(() => {
+  const scales = [0.5, 0.75, 1, 1.5, 2, 3]
+  if (fitMode.value === 'manual' && !scales.includes(zoom.value)) {
+    scales.unshift(zoom.value)
+  }
+  return [
+    { label: trans('designer.previewDialog.fitPage'), value: 'page' },
+    { label: trans('designer.previewDialog.fitWidth'), value: 'width' },
+    ...scales.map((scale) => {
+      return {
+        label: trans('designer.infoBar.zoomPercentage', {
+          percent: Math.round(scale * 100),
+        }),
+        value: String(scale),
+      }
+    }),
+  ]
+})
 const headerActions = computed<ActionProps[]>(() => {
   const actions: ActionProps[] = []
   if (showPrintData.value) {
@@ -127,11 +148,9 @@ function onHeaderClick(context: ButtonGroupClickContext): void {
   }
 }
 
-function onPageChange(event: Event): void {
-  const input = event.currentTarget as HTMLInputElement
-  pageInputError.value = validateNativeNumber(input, currentPage.value)
-  if (!pageInputError.value) {
-    selectPage(input.valueAsNumber)
+function onPageChange(value: number | undefined): void {
+  if (value !== undefined) {
+    selectPage(value)
   }
 }
 
@@ -156,18 +175,14 @@ function revealCurrentThumbnail(): void {
   }
 }
 
-function onZoomChange(event: Event): void {
-  const value = (event.target as HTMLSelectElement).value
+function onZoomChange(value: SelectValue): void {
   if (value === 'page' || value === 'width') {
     setFitMode(value)
-  } else {
+  } else if (typeof value === 'string') {
     setZoom(Number(value))
   }
 }
 
-watch([currentPage, pages], () => {
-  pageInputError.value = undefined
-})
 watch([currentPage, pageListRef, pages], revealCurrentThumbnail, {
   flush: 'post',
 })
@@ -271,25 +286,19 @@ watch(
         >
           <icon name="chevron-right" />
         </button>
-        <div class="relative">
-          <input
-            data-component="preview-dialog__page-input"
-            class="text-center rounded bg-(--td-bg-color-container) text-xs w-12 [padding:0_4px] aria-invalid:outline aria-invalid:outline-(--td-error-color)"
-            :class="bem('preview-dialog__page-input')"
-            type="number"
-            min="1"
-            step="1"
-            :max="pages.length || 1"
-            :value="currentPage"
-            :disabled="!canNavigate"
-            :aria-label="trans('designer.previewDialog.goToPage')"
-            :aria-invalid="Boolean(pageInputError)"
-            @change="onPageChange"
-          />
-          <span v-if="pageInputError" class="number-field-tooltip" role="alert">
-            {{ pageInputError }}
-          </span>
-        </div>
+        <validated-number-field
+          data-component="preview-dialog__page-input"
+          class="w-16"
+          compact
+          integer
+          theme="normal"
+          :min="1"
+          :max="pages.length || 1"
+          :model-value="currentPage"
+          :disabled="!canNavigate"
+          :aria-label="trans('designer.previewDialog.goToPage')"
+          @change="onPageChange"
+        />
         <span
           class="text-compact [color:var(--td-text-color-secondary)] tabular-nums"
           :class="bem('preview-dialog__count')"
@@ -327,43 +336,21 @@ watch(
         >
           <icon name="minus" />
         </button>
-        <select
+        <t-select
+          v-control-attributes="{
+            'aria-label': trans('designer.previewDialog.zoomLabel'),
+          }"
           data-component="preview-dialog__zoom-select"
-          class="rounded bg-(--td-bg-color-container) text-xs w-28 [padding:0_6px]"
+          class="!w-28"
           :class="bem('preview-dialog__zoom-select')"
           :value="fitMode === 'manual' ? String(zoom) : fitMode"
+          :options="zoomOptions"
+          :popup-props="popupProps"
           :disabled="!canNavigate"
           :aria-label="trans('designer.previewDialog.zoomLabel')"
           @change="onZoomChange"
-        >
-          <option value="page">
-            {{ trans('designer.previewDialog.fitPage') }}
-          </option>
-          <option value="width">
-            {{ trans('designer.previewDialog.fitWidth') }}
-          </option>
-          <option
-            v-if="
-              fitMode === 'manual' && ![0.5, 0.75, 1, 1.5, 2, 3].includes(zoom)
-            "
-            :value="String(zoom)"
-          >
-            {{
-              trans('designer.infoBar.zoomPercentage', {
-                percent: Math.round(zoom * 100),
-              })
-            }}
-          </option>
-          <option
-            v-for="scale in [0.5, 0.75, 1, 1.5, 2, 3]"
-            :key="scale"
-            :value="String(scale)"
-          >
-            {{
-              trans('designer.infoBar.zoomPercentage', { percent: scale * 100 })
-            }}
-          </option>
-        </select>
+          @popup-visible-change="onVisibleChange"
+        />
         <button
           data-component="preview-dialog__icon-button"
           class="inline-flex shrink-0 items-center justify-center rounded bg-transparent cursor-pointer w-7 h-7 [border:1px_solid_transparent] [color:var(--td-text-color-secondary)]"
@@ -785,13 +772,6 @@ watch(
 }
 [data-part='preview-dialog__previous'] :deep(svg) {
   transform: rotate(180deg);
-}
-
-[data-component='preview-dialog__page-input'],
-[data-component='preview-dialog__zoom-select'] {
-  height: 28px;
-  border: 1px solid var(--td-border-level-2-color);
-  color: var(--td-text-color-primary);
 }
 
 [data-component='preview-dialog__section-heading'] > span {

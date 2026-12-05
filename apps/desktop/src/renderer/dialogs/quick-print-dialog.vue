@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import { computed, ref, shallowRef, useTemplateRef } from 'vue'
+import type { UploadInstanceFunctions } from 'tdesign-vue-next'
+
+import { computed, ref, shallowRef } from 'vue'
 
 import type {
   DesktopDialogRequest,
@@ -22,7 +24,9 @@ const props = defineProps<{
   request: Extract<DesktopDialogRequest, { kind: 'quick-print' }>['request']
 }>()
 const emit = defineEmits<{ complete: [result: null | true] }>()
-const fileInput = useTemplateRef<HTMLInputElement>('fileInput')
+const upload = ref<null | (UploadInstanceFunctions & { $el: HTMLElement })>(
+  null,
+)
 const template = shallowRef<QuickPrintTemplateRef | undefined>(
   props.request.template,
 )
@@ -42,8 +46,16 @@ const inputError = computed(() =>
 )
 
 /** 选择并校验模板文件；取消选择保留原值。 */
-async function selectFile(): Promise<void> {
-  const file = fileInput.value?.files?.[0]
+function browseTemplate(): void {
+  const input = upload.value?.$el.querySelector('input[type="file"]')
+  if (input instanceof HTMLInputElement) {
+    input.value = ''
+  }
+  upload.value?.triggerUpload()
+}
+
+async function selectFile(files: File[]): Promise<void> {
+  const file = files[0]
   if (!file) {
     return
   }
@@ -64,9 +76,6 @@ async function selectFile(): Promise<void> {
     }
   } finally {
     loading.value = false
-    if (fileInput.value) {
-      fileInput.value.value = ''
-    }
   }
 }
 
@@ -132,16 +141,17 @@ async function confirm(): Promise<void> {
           <t-button
             variant="outline"
             :disabled="loading"
-            @click="fileInput?.click()"
+            @click="browseTemplate"
           >
             {{ trans('client.quickPrint.browse') }}
           </t-button>
-          <input
-            ref="fileInput"
-            type="file"
+          <t-upload
+            ref="upload"
+            theme="custom"
             accept=".json,application/json"
-            hidden
-            @change="selectFile"
+            :auto-upload="false"
+            class="hidden"
+            @select-change="selectFile"
           />
         </div>
       </div>

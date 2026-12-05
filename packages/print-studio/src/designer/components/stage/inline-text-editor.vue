@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 
+import { vControlAttributes } from '../forms/control-attributes'
 import VariableTextCanvasEditor from './variable-text-canvas-editor.vue'
 
 const props = defineProps<{
@@ -11,11 +12,11 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ leave: [] }>()
 const model = defineModel<string>({ required: true })
-const textareaRef = ref<HTMLTextAreaElement>()
+const textareaRef = ref<{ $el: HTMLElement }>()
 const variableRef = ref<InstanceType<typeof VariableTextCanvasEditor>>()
 
 function focusEnd(): void {
-  const textarea = textareaRef.value
+  const textarea = textareaRef.value?.$el.querySelector('textarea')
   if (textarea) {
     textarea.focus({ preventScroll: true })
     const end = textarea.value.length
@@ -39,12 +40,25 @@ onMounted(focusEnd)
     :px-per-mm="pxPerMm"
     @leave="emit('leave')"
   />
-  <textarea
+  <t-textarea
     v-else
     ref="textareaRef"
     v-model="model"
-    class="absolute inset-0 h-full w-full resize-none overflow-hidden border border-dashed border-accent bg-transparent outline-none"
+    v-control-attributes="{ spellcheck: 'false' }"
+    class="absolute inset-0 h-full w-full"
     spellcheck="false"
     @blur="emit('leave')"
-  ></textarea>
+  />
 </template>
+
+<style scoped>
+:deep(.t-textarea__inner) {
+  width: 100%;
+  height: 100%;
+  resize: none;
+  overflow: hidden;
+  border: 1px dashed var(--color-accent);
+  background: transparent;
+  outline: none;
+}
+</style>

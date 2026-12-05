@@ -52,19 +52,3 @@ export function readNumberInputText(event: Event): string | undefined {
     ? event.target.value
     : undefined
 }
-
-/** 校验原生数字输入，非法时恢复传入的已提交值。 */
-export function validateNativeNumber(
-  input: HTMLInputElement,
-  current: number | string,
-): string | undefined {
-  const message = validateNumber(input.valueAsNumber, {
-    integer: input.step === '1',
-    max: input.max ? Number(input.max) : undefined,
-    min: input.min ? Number(input.min) : undefined,
-  })
-  if (message) {
-    input.value = String(current)
-  }
-  return message
-}

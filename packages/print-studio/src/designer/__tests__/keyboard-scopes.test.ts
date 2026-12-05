@@ -183,7 +183,7 @@ describe('keyboard scopes', () => {
     const wrapper = await mountScope(LayersPanel)
     store.selection.setRenamingId(node.id)
     await nextTick()
-    const input = wrapper.find('input[type="text"]')
+    const input = wrapper.get('[data-component="layer-row"] input[type="text"]')
     await input.setValue('Changed')
     pressKey(input.element, 'Enter', { isComposing: true })
     expect(node.name).toBe(originalName)
@@ -195,7 +195,9 @@ describe('keyboard scopes', () => {
     await nextTick()
     store.selection.setRenamingId(node.id)
     await nextTick()
-    const reopened = wrapper.find('input[type="text"]')
+    const reopened = wrapper.get(
+      '[data-component="layer-row"] input[type="text"]',
+    )
     await reopened.setValue('Committed')
     pressKey(reopened.element, 'Enter')
     expect(node.name).toBe('Committed')

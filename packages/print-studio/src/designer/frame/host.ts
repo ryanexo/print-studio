@@ -50,6 +50,15 @@ export function createDesignerFrame(
   }
 
   function captureError(event: ErrorEvent): void {
+    // 浏览器的布局诊断保留在控制台，不作为设计器操作异常转发。
+    if (
+      event.error == null &&
+      (event.message ===
+        'ResizeObserver loop completed with undelivered notifications.' ||
+        event.message === 'ResizeObserver loop limit exceeded')
+    ) {
+      return
+    }
     props.onError(event.error ?? new Error(event.message))
   }
 
