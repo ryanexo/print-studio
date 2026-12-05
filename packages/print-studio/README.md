@@ -27,7 +27,7 @@ npm install @printstack/print-studio
 pnpm add @printstack/print-studio
 ```
 
-本包提供 ESM 与 CommonJS 入口，适用于现代浏览器。设计器挂载和模板渲染均依赖浏览器 DOM 环境，请在客户端执行，勿在 SSR 阶段调用。
+本包提供 ESM 入口，适用于现代浏览器。设计器挂载和模板渲染均依赖浏览器 DOM 环境，请在客户端执行，勿在 SSR 阶段调用。
 
 ### 方式一：嵌入可视化设计器（任意框架 / DOM 挂载）
 

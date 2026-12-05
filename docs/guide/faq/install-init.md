@@ -17,15 +17,15 @@
 
 **相关文档**：[安装与环境配置](/getting-started/installation)
 
-## 模块格式报错（ESM / CommonJS）
+## 模块格式报错（ESM）
 
-**问题现象**：构建或运行时报 `export`、`require` 或模块解析错误。
+**问题现象**：构建或运行时报 `export` 或模块解析错误。
 
-**可能原因**：宿主打包配置过旧；或 CJS 项目误引了 ESM 入口。
+**可能原因**：宿主打包配置过旧，无法处理 ESM 入口。
 
-**排查步骤**：确认 package.json 的 `exports` 与项目模块体系匹配。
+**排查步骤**：确认宿主项目使用 ESM 配置，并检查 package.json 的 `exports`。
 
-**解决方案**：ESM 项目使用默认入口；CommonJS 项目使用 `dist/cjs/` 入口。浏览器直连使用 `print-studio.es.js`（`<script type="module">`）或 `print-studio.iife.js`（全局 `window.PrintStudio`）。
+**解决方案**：npm 项目使用默认 ESM 入口；无构建工具的浏览器场景使用 `print-studio.es.js`（`<script type="module">`）或 `print-studio.iife.js`（全局 `window.PrintStudio`）。
 
 **相关文档**：[安装与环境配置](/getting-started/installation)
 

@@ -19,7 +19,7 @@
 - **强契约扩展机制**：双端共享 `ExtensionContract` 与 `PayloadCodec`，发送端自动 `encode`、接收端自动 `decode`，支持 `'authenticated'` 与 `'negotiated'` 访问分级。
 - **有界资源预算**：内置连接数、全局/单连接/单方法在途请求数、单消息字节数、发送缓冲与客户端排队容量上限，防止慢消费者或异常请求耗尽内存。
 - **清晰的安全与故障边界**：默认拒绝未允许的 `Origin`；未配置 `authenticate` 时须显式开启 `allowUnauthenticated: true`；自动重连仅恢复会话，绝不静默重放业务请求。
-- **多形态产物**：提供 ESM、CommonJS、TypeScript 类型声明及浏览器独立产物（ESM / IIFE），跨端核心零第三方运行时依赖（仅 Node 入口依赖 `ws`）。
+- **多形态产物**：提供 ESM、TypeScript 类型声明及浏览器独立产物（ESM / IIFE），跨端核心零第三方运行时依赖（仅 Node 入口依赖 `ws`）。
 
 ## 快速开始
 
@@ -31,7 +31,7 @@ npm install @printstack/protocol
 pnpm add @printstack/protocol
 ```
 
-本包同时提供 ESM 与 CommonJS 入口，适用于现代浏览器与 Node.js 环境（需支持 WebSocket 与 `AbortSignal`）。
+本包提供 ESM 入口，适用于现代浏览器与 Node.js 环境（需支持 WebSocket 与 `AbortSignal`）。
 
 ### 1. 定义共享扩展契约
 

@@ -1,10 +1,8 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
-import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
 import { runInNewContext } from 'node:vm'
 
-const require = createRequire(import.meta.url)
 const entries = {
   '@printstack/bridge': 'createPrintClient',
   '@printstack/bridge/studio': 'createPrintPlugin',
@@ -18,14 +16,11 @@ const entries = {
 }
 for (const [entry, symbol] of Object.entries(entries)) {
   const esm = await import(entry)
-  const cjs = require(entry)
   assert.ok(esm[symbol], `${entry}: missing ESM export ${symbol}`)
-  assert.ok(cjs[symbol], `${entry}: missing CommonJS export ${symbol}`)
   assert.match(
     fileURLToPath(import.meta.resolve(entry)),
     /[/\\]dist[/\\]es[/\\]/,
   )
-  assert.match(require.resolve(entry), /[/\\]dist[/\\]cjs[/\\]/)
 }
 
 for (const [name, globalName, symbols] of [
@@ -38,7 +33,7 @@ for (const [name, globalName, symbols] of [
 ]) {
   const base = `@printstack/${name}/browser/${name}`
   const esm = await import(`${base}.es.js`)
-  const script = await readFile(require.resolve(`${base}.iife.js`), 'utf8')
+  const script = await readFile(fileURLToPath(import.meta.resolve(`${base}.iife.js`)), 'utf8')
   const context = {
     AbortController,
     clearTimeout,
@@ -65,7 +60,7 @@ for (const [name, globalName, symbols] of [
 
 for (const css of ['design-system.css', 'theme.css']) {
   const text = await readFile(
-    require.resolve(`@printstack/print-studio/${css}`),
+    fileURLToPath(import.meta.resolve(`@printstack/print-studio/${css}`)),
     'utf8',
   )
   assert.match(text, /--color-panel/)
@@ -78,7 +73,7 @@ for (const css of ['design-system.css', 'theme.css']) {
   }
 }
 
-for (const load of [(entry) => import(entry), require]) {
+for (const load of [(entry) => import(entry)]) {
   const { createSeedDocument } = await load('@printstack/print-studio/core')
   const { createPrinter } = await load('@printstack/print-studio/printer')
   const printer = createPrinter()
@@ -91,4 +86,4 @@ for (const load of [(entry) => import(entry), require]) {
   }
 }
 
-console.log('ESM, CommonJS, browser bundles, CSS and HTML rendering verified')
+console.log('ESM, browser bundles, CSS and HTML rendering verified')

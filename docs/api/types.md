@@ -58,6 +58,17 @@ interface ElementNode {
 }
 ```
 
+## 通过示例数据推断数据源结构
+
+```ts
+function inferSourceSchema(value: unknown): {
+  schema: DataSourceField[] | undefined
+  type: SchemaFieldType
+}
+```
+
+函数根据示例值推断根类型与嵌套字段结构，返回结果不包含数据源 `key`、`label` 或 `sampleData`。设计器实例也通过 `studio.dataSource.infer(value)` 提供相同能力。
+
 ## DataSource
 
 ```ts

@@ -2,7 +2,7 @@
   "name": "@printstack/print-studio",
   "license": "Apache-2.0",
   "type": "module",
-  "version": "1.1.2",
+  "version": "1.1.3",
   "files": [
     "dist"
   ],
@@ -14,44 +14,20 @@
   },
   "exports": {
     ".": {
-      "import": {
-        "types": "./dist/es/index.d.mts",
-        "default": "./dist/es/index.js"
-      },
-      "require": {
-        "types": "./dist/cjs/index.d.cts",
-        "default": "./dist/cjs/index.cjs"
-      }
+      "types": "./dist/es/index.d.ts",
+      "import": "./dist/es/index.js"
     },
     "./core": {
-      "import": {
-        "types": "./dist/es/core/index.d.mts",
-        "default": "./dist/es/core.js"
-      },
-      "require": {
-        "types": "./dist/cjs/core/index.d.cts",
-        "default": "./dist/cjs/core.cjs"
-      }
+      "types": "./dist/es/core/index.d.ts",
+      "import": "./dist/es/core.js"
     },
     "./printer": {
-      "import": {
-        "types": "./dist/es/printer.d.mts",
-        "default": "./dist/es/printer.js"
-      },
-      "require": {
-        "types": "./dist/cjs/printer.d.cts",
-        "default": "./dist/cjs/printer.cjs"
-      }
+      "types": "./dist/es/printer.d.ts",
+      "import": "./dist/es/printer.js"
     },
     "./ui": {
-      "import": {
-        "types": "./dist/es/ui.d.mts",
-        "default": "./dist/es/ui.js"
-      },
-      "require": {
-        "types": "./dist/cjs/ui.d.cts",
-        "default": "./dist/cjs/ui.cjs"
-      }
+      "types": "./dist/es/ui.d.ts",
+      "import": "./dist/es/ui.js"
     },
     "./design-system.css": "./dist/design-system.css",
     "./theme.css": "./dist/theme.css",
@@ -59,14 +35,8 @@
     "./browser/print-studio.iife.js": "./dist/browser/print-studio.iife.js",
     "./browser/print-studio.css": "./dist/browser/print-studio.css",
     "./vue": {
-      "import": {
-        "types": "./dist/es/vue.d.mts",
-        "default": "./dist/es/vue.js"
-      },
-      "require": {
-        "types": "./dist/cjs/vue.d.cts",
-        "default": "./dist/cjs/vue.cjs"
-      }
+      "types": "./dist/es/vue.d.ts",
+      "import": "./dist/es/vue.js"
     }
   },
   "dependencies": {
@@ -117,9 +87,7 @@
     "pdf",
     "pdf-export"
   ],
-  "main": "./dist/cjs/index.cjs",
-  "module": "./dist/es/index.js",
-  "types": "./dist/es/index.d.mts",
+  "types": "./dist/es/index.d.ts",
   "publishConfig": {
     "registry": "https://registry.npmjs.org/",
     "access": "public"

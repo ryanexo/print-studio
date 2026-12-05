@@ -2,6 +2,37 @@
 
 本页涵盖 `Designer` 实例的数据源（`studio.dataSource`）、页面模板（`studio.template`）、循环区块（`studio.repeatGroup`）与跟随块（`studio.followBlock`）完整 API。
 
+## 从示例数据推断数据源结构
+
+可以通过 `studio.dataSource.infer(sampleData)` 推断示例数据对应的根类型和字段 schema，再与业务的 `key`、`label`、`sampleData` 组合成数据源：
+
+```ts
+const studio = createDesigner({ storage: false })
+
+const sampleData = {
+  orderNo: 'SO-001',
+  items: [{ name: '商品 A', quantity: 2 }],
+}
+
+const { type, schema } = studio.dataSource.infer(sampleData)
+studio.dataSource.upsert({
+  key: 'order',
+  label: '订单',
+  type,
+  schema,
+  sampleData,
+})
+
+await studio.mount({ el: '#designer' })
+```
+
+也可以直接使用纯函数 `inferSourceSchema(sampleData)`；设计器门面上的方法与其行为一致。
+
+- 数组字段按第一个元素推断结构。
+- 空数组的 `schema` 为空数组。
+- 日期格式字符串会识别为 `date`。
+- 推断结果只包含 `type` 与 `schema`，不会自动生成数据源 `key`、`label` 或 `sampleData`。
+
 ## 数据源管理 studio.dataSource
 
 <ApiParams
