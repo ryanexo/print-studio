@@ -10,9 +10,11 @@ import type { TemplateLibraryEntry } from '../../template-library/types'
 
 import { BaseDialog } from '../../../components/base-dialog'
 import { ButtonGroup } from '../../../components/button-group'
+import { usePopupLayer } from '../../../components/popup-layer/use-popup-layer'
 import { useClassPrefix } from '../../../composables/use-class-prefix'
 import { i18n, trans } from '../../../locales/runtime'
 import { useEditorContext } from '../../context/editor-context'
+import { vControlAttributes } from '../forms/control-attributes'
 import Icon from '../ui/icon.vue'
 import TemplateLibraryFilters from './template-library/template-library-filters.vue'
 import TemplateLibraryResults from './template-library/template-library-results.vue'
@@ -22,6 +24,8 @@ import { useTemplatePreview } from './use-template-preview'
 const bem = useClassPrefix()
 const ctx = useEditorContext()
 const store = ctx.store()
+const providerPopup = usePopupLayer({}, 'popup')
+const categoryPopup = usePopupLayer({}, 'popup')
 
 const { catalog, invalidate, load, loading } = useTemplateCatalog(ctx)
 const {
@@ -74,6 +78,15 @@ const providerOptions = computed(() => {
       }
     }),
   ]
+})
+
+const providerSelectOptions = computed(() => {
+  return providerOptions.value.map((option) => {
+    return {
+      label: `${option.label} (${option.count})`,
+      value: option.value,
+    }
+  })
 })
 
 const filteredSections = computed(() => {
@@ -129,6 +142,33 @@ const categoryOptions = computed(() => {
     .map(([label, count]) => {
       return { count, label }
     })
+})
+
+const categorySelectValue = computed({
+  get: function () {
+    return categoryFilter.value === null
+      ? 'all'
+      : `category:${categoryFilter.value}`
+  },
+  set: function (value: string) {
+    categoryFilter.value =
+      value === 'all' ? null : value.slice('category:'.length)
+  },
+})
+
+const categorySelectOptions = computed(() => {
+  return [
+    {
+      label: trans('designer.templateLibrary.allCategories'),
+      value: 'all',
+    },
+    ...categoryOptions.value.map((option) => {
+      return {
+        label: `${option.label} (${option.count})`,
+        value: `category:${option.label}`,
+      }
+    }),
+  ]
 })
 
 const resultCount = computed(() => {
@@ -432,6 +472,9 @@ onScopeDispose(() => {
         <div class="flex-none" :class="bem('template-library__toolbar')">
           <t-input
             v-model="query"
+            v-control-attributes="{
+              'aria-label': trans('designer.templateLibrary.searchPlaceholder'),
+            }"
             clearable
             :placeholder="trans('designer.templateLibrary.searchPlaceholder')"
             :aria-label="trans('designer.templateLibrary.searchPlaceholder')"
@@ -448,33 +491,26 @@ onScopeDispose(() => {
             class="hidden gap-2 mt-2.5"
             :class="bem('template-library__compact-filters')"
           >
-            <select
+            <t-select
               v-model="providerFilter"
+              v-control-attributes="{
+                'aria-label': trans('designer.templateLibrary.sourcesTitle'),
+              }"
+              :options="providerSelectOptions"
+              :popup-props="providerPopup.popupProps.value"
               :aria-label="trans('designer.templateLibrary.sourcesTitle')"
-            >
-              <option
-                v-for="option in providerOptions"
-                :key="option.value"
-                :value="option.value"
-              >
-                {{ option.label }} ({{ option.count }})
-              </option>
-            </select>
-            <select
-              v-model="categoryFilter"
+              @popup-visible-change="providerPopup.onVisibleChange"
+            />
+            <t-select
+              v-model="categorySelectValue"
+              v-control-attributes="{
+                'aria-label': trans('designer.templateLibrary.categoriesTitle'),
+              }"
+              :options="categorySelectOptions"
+              :popup-props="categoryPopup.popupProps.value"
               :aria-label="trans('designer.templateLibrary.categoriesTitle')"
-            >
-              <option :value="null">
-                {{ trans('designer.templateLibrary.allCategories') }}
-              </option>
-              <option
-                v-for="option in categoryOptions"
-                :key="option.label"
-                :value="option.label"
-              >
-                {{ option.label }} ({{ option.count }})
-              </option>
-            </select>
+              @popup-visible-change="categoryPopup.onVisibleChange"
+            />
           </div>
           <div
             class="flex items-center gap-3 min-h-12.5 text-ink-dim text-xs"
@@ -762,7 +798,7 @@ onScopeDispose(() => {
 
 <style scoped>
 [data-component='template-library'] button:focus-visible,
-[data-component='template-library'] select:focus-visible {
+[data-component='template-library'] .t-select:focus-within {
   outline: 2px solid var(--td-brand-color);
   outline-offset: 2px;
 }
@@ -773,14 +809,9 @@ onScopeDispose(() => {
   color: var(--color-ink-dim);
 }
 
-[data-component='template-library__compact-filters'] select {
+[data-component='template-library__compact-filters'] .t-select {
   min-width: 0;
   flex: 1;
-  padding: 6px;
-  border: 1px solid var(--color-edge);
-  border-radius: 6px;
-  background: var(--color-panel);
-  color: var(--color-ink);
 }
 
 [data-component='template-library__view-switch'] button,

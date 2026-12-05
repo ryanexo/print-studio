@@ -22,6 +22,29 @@ test.beforeEach(async ({ page }) => {
   })
 })
 
+test('filters the template library with compact TDesign selects', async ({
+  page,
+}) => {
+  await page.setViewportSize({ height: 900, width: 1000 })
+  await page.evaluate(() => {
+    window.__designer.commands.invoke('file.templateLibrary')
+  })
+
+  const library = page.getByRole('dialog', { name: '模板库' })
+  const filters = library.locator(
+    '[data-component="template-library__compact-filters"]',
+  )
+  await expect(filters.locator('.t-select')).toHaveCount(2)
+  const category = filters.getByRole('textbox', { name: '分类' })
+  await category.click()
+  await page.getByText('基础 (1)', { exact: true }).click()
+  await expect(library.getByText('找到 1 个模板')).toBeVisible()
+  await expect(library.getByText('欢迎模板（横向 A4）')).toBeVisible()
+  await category.click()
+  await page.getByText('全部分类', { exact: true }).click()
+  await expect(library.getByText('找到 4 个模板')).toBeVisible()
+})
+
 test('keeps ruler shadows off the scales and the corner noninteractive', async ({
   page,
 }) => {
@@ -968,7 +991,7 @@ test('keeps the active thumbnail visible when scrolling the print preview', asyn
   await expect(thumbnails).toHaveCount(count)
   await expect(thumbnails.first()).toHaveAttribute('aria-current', 'page')
   await thumbnails.first().click({ trial: true })
-  const pageNumber = page.getByRole('spinbutton', { name: '跳转到页面' })
+  const pageNumber = page.getByRole('textbox', { name: '跳转到页面' })
   await pageNumber.fill(String(count + 1))
   await pageNumber.press('Tab')
   await expect(pageNumber).toHaveValue('1')
@@ -2309,7 +2332,7 @@ test('filters nested layers and edits opacity through the Inspector', async ({
   const text = layers.locator(`[data-layer-id="${ids.text}"]`)
   const line = layers.locator(`[data-layer-id="${ids.line}"]`)
   const other = layers.locator(`[data-layer-id="${ids.other}"]`)
-  const opacity = layers.getByRole('spinbutton', { name: '不透明度（百分比）' })
+  const opacity = layers.getByRole('textbox', { name: '不透明度（百分比）' })
   const search = layers.getByRole('searchbox')
   await expect(group).toBeVisible()
   await expect(text).toHaveCount(0)

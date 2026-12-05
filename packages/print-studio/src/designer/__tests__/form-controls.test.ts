@@ -819,7 +819,7 @@ describe('designer form controls', () => {
         name: 'DesignerException',
         userMessage: expect.stringContaining(file.name),
       }),
-      { source: 'vue' },
+      { source: 'fieldImage.upload' },
     )
     expect(toast).toHaveBeenCalledExactlyOnceWith(
       expect.stringContaining(file.name),

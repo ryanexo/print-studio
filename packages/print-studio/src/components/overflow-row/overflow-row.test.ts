@@ -23,10 +23,22 @@ afterEach(() => {
     wrapper.unmount()
   }
   vi.restoreAllMocks()
+  vi.unstubAllGlobals()
 })
 
 describe('overflow row', () => {
   it('preserves ordered fields and their instances across overflow and expansion', async () => {
+    let pendingFrame: FrameRequestCallback | undefined
+    vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
+      pendingFrame = callback
+      return 1
+    })
+    function resize(): void {
+      observer.measure()
+      const callback = pendingFrame
+      pendingFrame = undefined
+      callback?.(0)
+    }
     let availableWidth = 230
     let fieldWidth = 100
     let mounted = 0
@@ -69,7 +81,7 @@ describe('overflow row', () => {
     })
     wrappers.push(wrapper)
     await nextTick()
-    observer.measure()
+    resize()
     await nextTick()
     expect(
       wrapper
@@ -88,7 +100,7 @@ describe('overflow row', () => {
         .map((input) => input.attributes('data-field')),
     ).toEqual(['second', 'third'])
     availableWidth = 70
-    observer.measure()
+    resize()
     await nextTick()
     expect(
       wrapper
@@ -96,7 +108,7 @@ describe('overflow row', () => {
         .map((input) => input.attributes('data-field')),
     ).toEqual(['first', 'second', 'third'])
     availableWidth = 400
-    observer.measure()
+    resize()
     await nextTick()
     expect(
       wrapper.findAll(
@@ -106,7 +118,7 @@ describe('overflow row', () => {
     expect(wrapper.get('[data-field="second"]').element).toBe(second)
     expect(second.value).toBe('unfinished edit')
     availableWidth = 70
-    observer.measure()
+    resize()
     await nextTick()
     expect(
       wrapper.findAll('[data-component="overflow-row__popup"] input'),
@@ -116,7 +128,7 @@ describe('overflow row', () => {
 
     fieldWidth = 180
     availableWidth = 400
-    observer.measure()
+    resize()
     await nextTick()
     expect(
       wrapper

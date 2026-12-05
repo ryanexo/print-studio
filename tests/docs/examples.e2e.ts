@@ -276,6 +276,43 @@ for (const example of [
   })
 }
 
+test('工作区选中表格时选项栏溢出不会触发尺寸观察器错误', async ({ page }) => {
+  await page.setViewportSize({ height: 850, width: 1600 })
+  await page.goto(`${playground}?example=workspace&mode=editor`)
+  const designer = page
+    .frameLocator(runner)
+    .frameLocator('iframe[title="Print Studio"]')
+  const table = designer.getByRole('columnheader', {
+    exact: true,
+    name: '包裹',
+  })
+  await expect(table).toBeVisible({ timeout: 45000 })
+  await table.evaluate((element) => {
+    const view = element.ownerDocument.defaultView
+    view?.addEventListener('error', (event) => {
+      if (event.message.startsWith('ResizeObserver loop ')) {
+        element.setAttribute('data-observer-error', event.message)
+      }
+    })
+  })
+
+  await table.click()
+  await expect(designer.getByRole('button', { name: '更多属性' })).toBeVisible()
+  const observerError = await table.evaluate(async (element) => {
+    const view = element.ownerDocument.defaultView
+    if (!view) {
+      throw new Error('Missing designer iframe window')
+    }
+    await new Promise<void>((resolve) => {
+      view.requestAnimationFrame(() => {
+        view.requestAnimationFrame(() => resolve())
+      })
+    })
+    return element.getAttribute('data-observer-error')
+  })
+  expect(observerError).toBeNull()
+})
+
 test('批量面单导出两份命名正确的 PDF', async ({ page }) => {
   await page.goto(`${playground}?example=batch-pdf`)
   const downloads: Download[] = []

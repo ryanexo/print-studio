@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import type { UploadInstanceFunctions } from 'tdesign-vue-next'
+
 import { computed, h, ref } from 'vue'
 
 import type { ActionProps } from '../../../components/button-group'
@@ -7,6 +9,7 @@ import { ButtonGroup } from '../../../components/button-group'
 import { useClassPrefix } from '../../../composables/use-class-prefix'
 import { DesignerException } from '../../../core/errors'
 import { trans } from '../../../locales/runtime'
+import { useEditorContext } from '../../context/editor-context'
 import { readFile } from '../../services/file-reader'
 import Icon from '../ui/icon.vue'
 
@@ -19,7 +22,10 @@ const emit = defineEmits<{
 }>()
 
 const model = defineModel<string>()
-const fileRef = ref<HTMLInputElement | null>(null)
+const uploadRef = ref<null | (UploadInstanceFunctions & { $el: HTMLElement })>(
+  null,
+)
+const ctx = useEditorContext()
 
 const uploadActions = computed<ActionProps[]>(() => {
   return [
@@ -50,16 +56,18 @@ function commitBlur(value: unknown): void {
 }
 
 function pickFile(): void {
-  fileRef.value?.click()
+  const input = uploadRef.value?.$el.querySelector('input[type="file"]')
+  if (input instanceof HTMLInputElement) {
+    input.value = ''
+  }
+  uploadRef.value?.triggerUpload()
 }
 
-async function onFileChange(event: Event): Promise<void> {
-  const input = event.target as HTMLInputElement
-  const file = input.files?.[0]
+async function onFileChange(files: File[]): Promise<void> {
+  const file = files[0]
   if (!file) {
     return
   }
-  input.value = ''
   let result: string
   try {
     result = await readFile(file, 'dataUrl')
@@ -71,6 +79,12 @@ async function onFileChange(event: Event): Promise<void> {
   }
   model.value = result
   emit('commit')
+}
+
+function onSelectFiles(files: File[]): void {
+  void onFileChange(files).catch((error: unknown) => {
+    void ctx.errors.capture(error, { source: 'fieldImage.upload' })
+  })
 }
 
 function clear(): void {
@@ -104,12 +118,13 @@ function clear(): void {
     >
       <img :src="model" class="h-full w-full object-contain" />
     </div>
-    <input
-      ref="fileRef"
-      type="file"
+    <t-upload
+      ref="uploadRef"
+      theme="custom"
       accept="image/*"
+      :auto-upload="false"
       class="hidden"
-      @change="onFileChange"
+      @select-change="onSelectFiles"
     />
   </div>
 </template>

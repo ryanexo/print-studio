@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import type { Directive } from 'vue'
+
 import { computed, ref, watch } from 'vue'
 
 import type {
@@ -17,7 +19,8 @@ import { trans } from '../../../locales/runtime'
 import { commandMenuItems } from '../../commands/menu-adapter'
 import { divider, menuItem } from '../../commands/menu-types'
 import { useEditorContext } from '../../context/editor-context'
-import { validateNativeNumber } from '../forms/number-validation'
+import { vControlAttributes } from '../forms/control-attributes'
+import ValidatedNumberField from '../forms/validated-number-field.vue'
 import Icon from '../ui/icon.vue'
 import PanelFrame from '../ui/panel-frame.vue'
 import InspectorButton from './inspector-button.vue'
@@ -132,9 +135,15 @@ const quickOpacityEnabled = computed(() => {
 
 const quickOpacityPercent = computed(() => {
   const node = singleSelected.value
-  return node ? Math.round(node.opacity * 100) : ''
+  return node ? Math.round(node.opacity * 100) : undefined
 })
-const opacityInputError = ref<string>()
+const vOpacitySlider: Directive<
+  HTMLElement,
+  { disabled: boolean; label: string; value: number }
+> = {
+  mounted: updateOpacitySlider,
+  updated: updateOpacitySlider,
+}
 
 /** 元素设置按钮提示：禁用时解释原因而非仅标灰 */
 const elementSettingsTitleKey = computed(() => {
@@ -229,35 +238,41 @@ function openFilterMenu(event: MouseEvent): void {
   store.ui.openContextMenu(x, y, items)
 }
 
-function onQuickOpacityPercentChange(event: Event): void {
-  const node = singleSelected.value
-  const input = event.currentTarget as HTMLInputElement
-  if (!node || !quickOpacityEnabled.value) {
+function updateOpacitySlider(
+  element: HTMLElement,
+  { value }: { value: { disabled: boolean; label: string; value: number } },
+): void {
+  const slider = element.querySelector('[role="slider"]')
+  const handle = element.querySelector<HTMLElement>('.t-slider__button-wrapper')
+  if (!slider || !handle) {
     return
   }
-  opacityInputError.value = validateNativeNumber(
-    input,
-    quickOpacityPercent.value,
-  )
-  if (opacityInputError.value) {
-    return
-  }
-
-  store.element.update(node.id, { opacity: input.valueAsNumber / 100 })
+  slider.removeAttribute('role')
+  handle.setAttribute('role', 'slider')
+  handle.setAttribute('aria-label', value.label)
+  handle.setAttribute('aria-valuemin', '0')
+  handle.setAttribute('aria-valuemax', '100')
+  handle.setAttribute('aria-valuenow', String(value.value))
+  handle.setAttribute('aria-valuetext', `${value.value}%`)
+  handle.setAttribute('aria-disabled', String(value.disabled))
+  handle.tabIndex = value.disabled ? -1 : 0
 }
 
-function onQuickOpacityInput(event: Event): void {
+function onQuickOpacityPercentChange(value: number | undefined): void {
   const node = singleSelected.value
-  if (!node || !quickOpacityEnabled.value) {
+  if (!node || !quickOpacityEnabled.value || value === undefined) {
+    return
+  }
+  store.element.update(node.id, { opacity: value / 100 })
+}
+
+function onQuickOpacityInput(value: number | number[]): void {
+  const node = singleSelected.value
+  if (!node || !quickOpacityEnabled.value || typeof value !== 'number') {
     return
   }
 
-  const input = event.currentTarget as HTMLInputElement
-  store.element.update(
-    node.id,
-    { opacity: input.valueAsNumber / 100 },
-    { transient: true },
-  )
+  store.element.update(node.id, { opacity: value / 100 }, { transient: true })
 }
 
 function isGroupSelected(group: ElementGroup): boolean {
@@ -528,9 +543,6 @@ function execute(id: string, ...args: unknown[]): void {
 }
 
 watch([filter, query, sourceContainer], clearDragState)
-watch([singleSelected, quickOpacityPercent], () => {
-  opacityInputError.value = undefined
-})
 watch(
   renamingId,
   (id) => {
@@ -549,20 +561,22 @@ watch(
       class="flex shrink-0 flex-col gap-1 border-b border-edge px-2.5 py-1.5"
     >
       <div class="flex items-center gap-1.5">
-        <label
+        <t-input
+          v-model="search"
+          v-control-attributes="{
+            'aria-label': trans('designer.layersPanel.searchPlaceholder'),
+          }"
           data-component="layers-panel__search"
-          class="flex h-7 min-w-0 flex-1 items-center gap-1.5 rounded-md border border-edge bg-(--td-bg-color-specialcomponent) px-2 text-ink-dim"
+          type="search"
+          class="min-w-0 flex-1"
           :class="bem('layers-panel__search')"
+          :aria-label="trans('designer.layersPanel.searchPlaceholder')"
+          :placeholder="trans('designer.layersPanel.searchPlaceholder')"
         >
-          <icon name="search" class="size-4 shrink-0" />
-          <input
-            v-model="search"
-            type="search"
-            class="h-full w-full min-w-0 bg-transparent text-xs text-ink outline-none placeholder:text-ink-muted"
-            :aria-label="trans('designer.layersPanel.searchPlaceholder')"
-            :placeholder="trans('designer.layersPanel.searchPlaceholder')"
-          />
-        </label>
+          <template #prefix-icon>
+            <icon name="search" class="size-4 shrink-0" />
+          </template>
+        </t-input>
         <inspector-button
           icon="filter"
           :active="filter !== 'all'"
@@ -576,55 +590,43 @@ watch(
         <span class="shrink-0 text-xs text-ink-dim">
           {{ trans('designer.layersPanel.opacityLabel') }}
         </span>
-        <input
+        <t-slider
+          v-opacity-slider="{
+            disabled: !quickOpacityEnabled,
+            label: trans('designer.layersPanel.opacityLabel'),
+            value: quickOpacityPercent ?? 100,
+          }"
           data-component="layers-panel__slider"
-          type="range"
-          min="0"
-          max="100"
-          step="1"
-          class="h-6 min-w-0 flex-1 cursor-pointer rounded-sm disabled:cursor-not-allowed"
+          :min="0"
+          :max="100"
+          :step="1"
+          :label="false"
+          class="min-w-0 flex-1"
           :class="bem('layers-panel__slider')"
           :aria-label="trans('designer.layersPanel.opacityLabel')"
-          :aria-valuetext="
-            quickOpacityEnabled ? `${quickOpacityPercent}%` : undefined
-          "
-          :value="quickOpacityPercent === '' ? 100 : quickOpacityPercent"
-          :style="{
-            '--layers-opacity-progress': `${quickOpacityPercent || 0}%`,
-          }"
+          :value="quickOpacityPercent ?? 100"
           :disabled="!quickOpacityEnabled"
-          @input="onQuickOpacityInput"
-          @change="store.history.commit()"
+          @change="onQuickOpacityInput"
+          @change-end="store.history.commit()"
+          @keyup="store.history.commit()"
+          @focusout="store.history.commit()"
         />
-        <label
+        <validated-number-field
           data-component="layers-panel__opacity"
-          class="relative flex h-7 w-17 shrink-0 items-center gap-0.5 rounded-md border border-edge bg-(--td-bg-color-specialcomponent) pr-1.5 text-xs tabular-nums has-disabled:text-ink-disabled has-aria-invalid:border-(--td-error-color)"
+          class="w-20 shrink-0"
           :class="bem('layers-panel__opacity')"
-        >
-          <input
-            type="number"
-            min="0"
-            max="100"
-            step="1"
-            class="h-full min-w-0 flex-1 bg-transparent pl-1.5 text-ink outline-none placeholder:text-ink-disabled disabled:text-ink-disabled"
-            :aria-label="trans('designer.layersPanel.opacityPercentLabel')"
-            :aria-invalid="Boolean(opacityInputError)"
-            :value="quickOpacityPercent"
-            :disabled="!quickOpacityEnabled"
-            :placeholder="trans('designer.layersPanel.opacityUnavailable')"
-            @change="onQuickOpacityPercentChange"
-          />
-          <span class="pointer-events-none text-caption" aria-hidden="true">
-            %
-          </span>
-          <span
-            v-if="opacityInputError"
-            class="number-field-tooltip right-0 left-auto"
-            role="alert"
-          >
-            {{ opacityInputError }}
-          </span>
-        </label>
+          compact
+          integer
+          theme="normal"
+          suffix="%"
+          :min="0"
+          :max="100"
+          :model-value="quickOpacityPercent"
+          :disabled="!quickOpacityEnabled"
+          :aria-label="trans('designer.layersPanel.opacityPercentLabel')"
+          :placeholder="trans('designer.layersPanel.opacityUnavailable')"
+          @change="onQuickOpacityPercentChange"
+        />
         <inspector-button
           icon="sliders"
           :label="trans(elementSettingsTitleKey)"
@@ -676,70 +678,3 @@ watch(
     </div>
   </panel-frame>
 </template>
-
-<style scoped>
-[data-component='layers-panel__slider'] {
-  appearance: none;
-  background: transparent;
-  --layers-opacity-track: linear-gradient(
-    to right,
-    var(--color-accent) var(--layers-opacity-progress),
-    var(--color-edge-2) var(--layers-opacity-progress)
-  );
-}
-
-[data-component='layers-panel__slider']:disabled {
-  --layers-opacity-track: var(--color-edge);
-}
-
-[data-component='layers-panel__slider']::-webkit-slider-runnable-track {
-  height: 4px;
-  border-radius: 2px;
-  background: var(--layers-opacity-track);
-}
-
-[data-component='layers-panel__slider']::-moz-range-track {
-  height: 4px;
-  border-radius: 2px;
-  background: var(--layers-opacity-track);
-}
-
-[data-component='layers-panel__slider']::-webkit-slider-thumb {
-  appearance: none;
-  width: 12px;
-  height: 12px;
-  margin-top: -4px;
-  border: 1px solid var(--color-accent);
-  border-radius: 50%;
-  background: var(--color-on-accent);
-}
-
-[data-component='layers-panel__slider']::-moz-range-thumb {
-  box-sizing: border-box;
-  width: 12px;
-  height: 12px;
-  border: 1px solid var(--color-accent);
-  border-radius: 50%;
-  background: var(--color-on-accent);
-}
-
-[data-component='layers-panel__slider']:disabled::-webkit-slider-thumb {
-  visibility: hidden;
-}
-
-[data-component='layers-panel__slider']:disabled::-moz-range-thumb {
-  visibility: hidden;
-}
-
-[data-component='layers-panel__slider']:focus-visible,
-[data-component='layers-panel__search']:focus-within,
-[data-component='layers-panel__opacity']:focus-within {
-  border-color: var(--color-focus-border);
-  outline: 1px solid var(--color-focus-border);
-}
-
-[data-component='layers-panel__opacity']
-  input:enabled::-webkit-inner-spin-button {
-  opacity: 1;
-}
-</style>

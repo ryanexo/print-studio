@@ -165,6 +165,7 @@ interface DesignerMountOptions {
 - 设计器界面按需加载，默认在隔离 iframe 中挂载工作区；独立部署可指定 `mode: 'standalone'` 接管整页主题、标题与语言（卸载时自动恢复，每页最多挂载一个独立设计器）。
 - 两种模式共用启动阶段：`modules`（10%）→ `designer`（60%）→ `workspace`（95%）→ `ready`（100%）；可通过 `startup.onStageChange` 监听进度、`startup.showLoading: false` 隐藏内置加载页、`startup.onRetry` 接管失败重试。
 - `setup({ use })` 中注册的插件在挂载工作区前依次完成安装，并在卸载或启动失败时自动释放。
+- iframe 模式下，浏览器的 `ResizeObserver` 循环诊断留在浏览器控制台，不触发 `onError` 或设计器错误提示。
 
 ## 国际化 API
 

@@ -6,6 +6,7 @@ import type { WorkspaceCommandId } from '../../services/commands'
 import type { WorkspaceSearchTarget } from '../../services/search'
 
 import ClientIcon from '../../components/client-icon.vue'
+import { vInputAttributes } from '../../components/control-accessibility'
 import { useKeyboardShortcuts } from '../../composables/use-keyboard-shortcuts'
 import { trans } from '../../locales/runtime'
 import { searchWorkspaceCommands } from '../../services/commands'
@@ -26,7 +27,7 @@ const emit = defineEmits<{
 }>()
 const query = ref('')
 const selected = ref(0)
-const input = ref<HTMLInputElement>()
+const input = ref<{ $el: HTMLElement }>()
 const root = ref<HTMLElement>()
 const results = computed(() => {
   const commands = searchWorkspaceCommands(query.value, props.developer, {
@@ -71,7 +72,7 @@ function executeSelection(): void {
   }
 }
 function restoreInputFocus(): void {
-  input.value?.focus()
+  input.value?.$el.querySelector('input')?.focus()
 }
 function selectResult(index: number): void {
   selected.value = index
@@ -106,7 +107,7 @@ watch(selected, () => {
       ?.scrollIntoView({ block: 'nearest' })
   })
 })
-onMounted(() => input.value?.focus())
+onMounted(restoreInputFocus)
 </script>
 
 <template>
@@ -123,20 +124,22 @@ onMounted(() => input.value?.focus())
     >
       <div class="flex min-h-14 items-center gap-3 border-b border-edge px-4">
         <client-icon class="size-4 flex-none text-brand-ink" name="search" />
-        <input
+        <t-input
           ref="input"
           v-model="query"
-          :aria-activedescendant="
-            results.length ? `client-command-${selected}` : undefined
-          "
-          :aria-label="trans('client.workspace.searchCommands')"
+          v-input-attributes="{
+            'aria-activedescendant': results.length
+              ? `client-command-${selected}`
+              : undefined,
+            'aria-label': trans('client.workspace.searchCommands'),
+            'aria-autocomplete': 'list',
+            'aria-controls': 'client-command-results',
+            'aria-expanded': 'true',
+            role: 'combobox',
+          }"
           :placeholder="trans('client.workspace.searchPlaceholder')"
-          aria-autocomplete="list"
-          aria-controls="client-command-results"
-          aria-expanded="true"
-          class="min-w-0 flex-1 border-0 bg-transparent text-[14px] text-ink outline-0"
-          role="combobox"
-          type="text"
+          class="min-w-0 flex-1"
+          borderless
         />
         <kbd
           class="rounded-sm bg-app px-1.25 py-0.5 font-[inherit] text-xs text-ink-dim"
