@@ -1,4 +1,4 @@
-# 模板格式与迁移
+# hiprint 模板迁移
 
 <script setup>
 import ConverterDirectory from '../.vitepress/components/converter-directory.vue'

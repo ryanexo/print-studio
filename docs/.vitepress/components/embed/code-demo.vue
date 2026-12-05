@@ -11,16 +11,17 @@ const props = withDefaults(
     description?: string
     height?: number
     id: string
+    initiallyExpanded?: boolean
     title?: string
   }>(),
-  { height: 470 },
+  { height: 470, initiallyExpanded: true },
 )
 
 const { isDark } = useData()
 const example = computed(() => findEditorExample(props.id))
 const fileNames = computed(() => Object.keys(example.value?.files ?? {}))
 const activeFile = ref('main.ts')
-const expanded = ref(true)
+const expanded = ref(props.initiallyExpanded)
 const feedback = ref('')
 const frame = ref<HTMLIFrameElement>()
 const frameKey = ref(0)
@@ -269,6 +270,7 @@ async function copyCode() {
 }
 
 .ps-code-demo__source {
+  flex: 1 1 auto;
   min-height: 0;
   overflow: auto;
 }

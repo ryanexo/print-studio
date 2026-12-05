@@ -1,28 +1,97 @@
-/**
- * 独立 Web 版设计器（不依赖 Playground 外壳）。
- * attachDesigner 未传 studio 时自建设计器实例。
- */
-import { attachDesigner } from '@printstack/print-studio'
+import type { PrintDocument } from '@printstack/print-studio'
+
+import { attachDesigner, loadBuiltinDocument } from '@printstack/print-studio'
 
 import './styles.css'
 
-const STORAGE_KEY = 'print-studio:designer:document'
+const storageKey = 'print-studio:designer:document'
 
-// 文档持久化到 localStorage：刷新后自动恢复上次编辑内容
-const container = document.getElementById('designer')
-if (!container) {
-  throw new Error('Designer container is missing')
+async function loadExample(
+  id: string | null,
+): Promise<PrintDocument | undefined> {
+  switch (id) {
+    case 'invoice':
+      return loadBuiltinDocument('invoice')
+    case 'shipping-label': {
+      const [{ default: template }, { input }] = await Promise.all([
+        import('../playground/examples/shipping-label/template.json'),
+        import('../playground/examples/shipping-label/data'),
+      ])
+      return {
+        ...(template as PrintDocument),
+        dataSources: template.dataSources.map((source) => ({
+          ...source,
+          sampleData: input[source.key as keyof typeof input],
+        })) as PrintDocument['dataSources'],
+      }
+    }
+    case 'product-label': {
+      const [{ default: template }, { input }] = await Promise.all([
+        import('../playground/examples/product-label/template.json'),
+        import('../playground/examples/product-label/data'),
+      ])
+      return {
+        ...(template as PrintDocument),
+        dataSources: [
+          {
+            key: 'items',
+            label: '商品明细',
+            type: 'array',
+            sampleData: input.items,
+            schema: [
+              { name: 'name', label: '商品名', type: 'string' },
+              { name: 'spec', label: '规格', type: 'string' },
+              { name: 'price', label: '售价', type: 'number' },
+              { name: 'memberPrice', label: '会员价', type: 'number' },
+              { name: 'sku', label: '商品编码', type: 'string' },
+            ],
+          },
+        ],
+      }
+    }
+    case 'sales-order': {
+      const [{ default: template }, { input }] = await Promise.all([
+        import('../playground/examples/sales-order/template.json'),
+        import('../playground/examples/sales-order/data'),
+      ])
+      return {
+        ...(template as PrintDocument),
+        dataSources: [
+          {
+            key: 'order',
+            label: '订单',
+            type: 'object',
+            sampleData: input.order,
+          },
+          {
+            key: 'rows',
+            label: '业务明细',
+            type: 'array',
+            sampleData: input.rows,
+          },
+        ],
+      }
+    }
+  }
 }
 
+const container = document.getElementById('designer')
+if (!container) throw new Error('Designer container is missing')
+
+// 教程样张独立于普通工作区的草稿，刷新时恢复原始样张。
+const initialDocument = await loadExample(
+  new URLSearchParams(window.location.search).get('example'),
+)
 const mounted = attachDesigner(container, {
-  onError: (error) => {
-    console.error(error)
-  },
+  initialDocument,
+  onError: (error) => console.error(error),
   persistPreferences: true,
-  storage: {
-    get: () => localStorage.getItem(STORAGE_KEY),
-    set: (document) => localStorage.setItem(STORAGE_KEY, document),
-  },
+  storage: initialDocument
+    ? false
+    : {
+        get: () => localStorage.getItem(storageKey),
+        set: (document) => localStorage.setItem(storageKey, document),
+      },
 })
 
 void mounted.ready.catch(console.error)

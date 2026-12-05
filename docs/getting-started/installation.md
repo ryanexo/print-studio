@@ -47,6 +47,7 @@ pnpm add @printstack/bridge
 | `@printstack/print-studio/printer` | 纯输出运行时：`createPrinter()` 与 9 种内置元素定义（不含编辑 UI） |
 | `@printstack/print-studio/core` | 框架无关文档模型、元素注册表、纯函数创建器与反序列化工具 |
 | `@printstack/print-studio/vue` | Vue 3 集成：`useDesigner()`、`<PrintDesigner>` 与 `installDesigner()` |
+| `@printstack/print-studio/ui` | 设计器内置 UI 基础件（`SForm`、按钮组等），面向扩展开发者在自定义面板中复用 |
 
 ### 直接使用浏览器产物（无构建工具）
 
@@ -150,6 +151,15 @@ const options: DesignerOptions = {
 
 const studio = createDesigner(options)
 ```
+
+## 常见安装问题
+
+- **样式丢失或界面错乱**：确认项目能解析包内 CSS 入口（`design-system.css`）；无构建工具场景直接部署 `dist/browser/` 并保留 `assets/` 相对路径。
+- **配套包版本**：`@printstack/bridge`、`@printstack/protocol` 与主包同期发布、配套演进，建议统一升级；协议细节见[自定义通信协议](/output/protocol)。
+- **内网 / 离线环境**：包不含字体与业务图片资源；自定义字体通过 `rendering.fonts` 声明，远程图片需允许 CORS。
+- **模块格式报错**：ESM 入口要求宿主支持 `export` 与顶层 `await` 的现代打包配置；CommonJS 项目使用 `dist/cjs/` 入口。
+
+更多排查见 [FAQ：安装与初始化](/guide/faq/install-init)。
 
 ## 下一步
 

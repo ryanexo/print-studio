@@ -87,7 +87,7 @@ try {
 | `dataSource` | 数据 | 数据源管理，见 [数据与布局](./data-and-layout) |
 | `repeatGroup` / `followBlock` | 布局 | 循环区块与跟随块，见 [数据与布局](./data-and-layout) |
 | `preview` / `print` / `toHTML` / `toPDF` / `export` | 输出 | 预览、打印与 HTML/PDF/JSON 导出，见 [输出与渲染](./output) |
-| `events` | 事件 | `events.on(type, handler)`，见 [事件订阅与命令系统](/studio/events-and-commands) |
+| `events` | 事件 | `events.on(type, handler)`，见 [事件订阅与命令系统](/guide/advanced/events-and-commands) |
 | `state` | 状态 | 同步只读状态快照与订阅 |
 | `errors` | 错误 | 统一错误运行时 |
 | `plugins` / `use` | 扩展 | 插件安装与管理，见 [插件与扩展接口](./plugins) |

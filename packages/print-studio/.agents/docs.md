@@ -16,10 +16,10 @@
 
 Document / Page / Element 数据结构、模板 JSON、解析与校验变更时：
 
-- `docs/studio/document-and-pages.md` — 文档与页面管理
-- `docs/studio/layout-and-pagination.md` — 页面模板、循环区块、跟随块与分页
-- `docs/studio/template-migration.md` — 模板格式与迁移、hiprint 转换规则
-- `docs/studio/hiprint-converter.md` — hiprint 模板在线转换工具
+- `docs/guide/advanced/document-and-pages.md` — 文档与页面管理
+- `docs/guide/advanced/layout-and-pagination.md` — 页面模板、循环区块、跟随块与分页
+- `docs/integration/hiprint-migration.md` — hiprint 模板迁移、模板格式与转换规则
+- `docs/integration/hiprint-converter.md` — hiprint 模板在线转换工具
 - `docs/api/document.md` — 文档管理 API
 - `docs/api/page.md` — 页面管理 API
 - `docs/api/data-and-layout.md` — 数据源、页面模板、循环区块与跟随块 API
@@ -29,7 +29,7 @@ Document / Page / Element 数据结构、模板 JSON、解析与校验变更时�
 
 元素操作 API（新增、CRUD、样式图层）变更时：
 
-- `docs/studio/elements.md` — 九种内置打印元素与样式图层
+- `docs/guide/advanced/elements.md` — 九种内置打印元素与样式图层
 - `docs/api/element.md` — 元素通用操作与钢笔几何辅助 API
 
 单个内置元素的 schema、默认值或能力变更时，更新对应页面：
@@ -44,14 +44,13 @@ Document / Page / Element 数据结构、模板 JSON、解析与校验变更时�
 
 ## 数据绑定
 
-- `docs/studio/data-binding.md` — 数据源与动态绑定功能说明
+- `docs/guide/advanced/data-binding.md` — 数据源与动态绑定功能说明
 - `docs/api/data-and-layout.md` — 数据源与绑定 API
 
 ## 输出与渲染
 
 预览、打印、导出（PDF / HTML）、`createPrinter`、批量输出变更时：
 
-- `docs/output/index.md` — 输出方案选型
 - `docs/output/preview-and-print.md` — 浏览器预览与打印
 - `docs/output/export-and-batch.md` — HTML / PDF 导出与批量输出
 - `docs/output/headless-printer.md` — 纯输出运行时
@@ -60,25 +59,25 @@ Document / Page / Element 数据结构、模板 JSON、解析与校验变更时�
 
 ## 事件与命令
 
-- `docs/studio/events-and-commands.md` — 状态快照、事件目录与命令目录
+- `docs/guide/advanced/events-and-commands.md` — 状态快照、事件目录与命令目录
 
 ## 插件与扩展
 
 扩展点（元素、命令、事件、模板库、权限、locale、`createRemoteTemplateProvider` 等）变更时：
 
-- `docs/studio/plugins-and-extensions.md` — 插件与自定义扩展功能说明
+- `docs/guide/advanced/plugins-and-extensions.md` — 插件与自定义扩展功能说明
 - `docs/api/plugins.md` — 插件与扩展接口 API
 
 ## Vue 集成
 
 `@printstack/print-studio/vue` 组件与 composable 变更时：
 
-- `docs/studio/vue-integration.md` — Vue 3 组件集成说明
+- `docs/integration/vue.md` — Vue 3 组件集成说明
 - `docs/api/vue.md` — Vue 集成接口与低阶挂载 API
 
 ## 概念、案例与排查
 
 - `docs/getting-started/concepts.md` — 核心概念与数据流变更时复核
 - `docs/examples/best-practices.md` — 单位、坐标、生命周期与错误处理约定变更时复核
-- `docs/examples/troubleshooting.md` — 常见问题（创建、挂载、渲染）成因变更时复核
+- `docs/guide/faq/` — 安装、集成、模板数据与输出分类的排查手册，问题成因变更时复核对应条目
 - `docs/examples/*.md` — 内置元素与输出 API 行为变更时复核对应案例

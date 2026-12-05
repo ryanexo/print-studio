@@ -13,27 +13,75 @@ function createQualityLabel() {
   page.templateId = 'template-none'
   page.elements.push(
     createElement(
-      'text',
+      'rect',
       {
-        x: 4,
-        y: 4,
-        width: 52,
-        height: 8,
-        props: { text: '质检标签 · {{ inspection.result }}', fontSize: 13 },
+        x: 0,
+        y: 0,
+        width: 60,
+        height: 10,
+        props: {
+          fill: '#14453d',
+          stroke: '#14453d',
+          strokeWidth: 0.3,
+          radius: 1,
+        },
       },
       registry,
     ),
     createElement(
       'text',
       {
-        x: 4,
-        y: 16,
-        width: 52,
-        height: 18,
+        x: 3,
+        y: 0,
+        width: 54,
+        height: 10,
         props: {
-          text: '工单 {{ inspection.order }}\n批次 {{ inspection.lot }}',
-          fontSize: 10,
+          text: '质检标签 · {{ inspection.result }}',
+          fontSize: 11,
+          fontWeight: '700',
+          color: '#ffffff',
+          verticalAlign: 'middle',
         },
+      },
+      registry,
+    ),
+    createElement(
+      'text',
+      {
+        x: 3,
+        y: 14,
+        width: 38,
+        height: 22,
+        props: {
+          text: '工单 {{ inspection.order }}\n批次 {{ inspection.lot }}\n{{ inspection.inspector }}',
+          fontSize: 9,
+          lineHeight: 1.5,
+        },
+      },
+      registry,
+    ),
+    createElement(
+      'qrcode',
+      {
+        x: 44,
+        y: 22,
+        width: 12,
+        height: 12,
+        props: {
+          value: 'QC:{{ inspection.order }}:{{ inspection.lot }}',
+          level: 'M',
+        },
+      },
+      registry,
+    ),
+    createElement(
+      'rect',
+      {
+        x: 0,
+        y: 38.6,
+        width: 60,
+        height: 1.4,
+        props: { fill: '#c9a23f', stroke: '#c9a23f', strokeWidth: 0 },
       },
       registry,
     ),
@@ -42,5 +90,10 @@ function createQualityLabel() {
 }
 
 await renderTemplate(createQualityLabel(), {
-  inspection: { order: 'WO-0842', lot: 'L-1204-A', result: '合格' },
+  inspection: {
+    order: 'WO-0842',
+    lot: 'L-1204-A',
+    result: '合格',
+    inspector: '质检员 韩工',
+  },
 })

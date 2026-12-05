@@ -44,7 +44,7 @@ await studio.mount({ el: '#print-designer' })
 // 不再使用时调用 studio.dispose()
 ```
 
-设计器和模板渲染需要浏览器环境。Vue 组件、React 集成、模板保存和纯输出用法见[快速开始指南](https://print-studio-docs.github.io/getting-started/quick-start)。
+设计器和模板渲染需要浏览器环境。可在[文档首页](https://print-studio-docs.github.io/#online-demo)直接体验设计器；完整的加载、保存、预览与打印示例见[快速开始](https://print-studio-docs.github.io/getting-started/quick-start)。
 
 ## 项目组成
 
@@ -69,11 +69,12 @@ pnpm dev
 
 ## 文档与资源
 
-- [模板与设计](https://print-studio-docs.github.io/studio/)：元素、数据绑定、分页布局和扩展。
-- [打印与输出](https://print-studio-docs.github.io/output/)：浏览器输出、PDF 导出与桌面桥接。
+- [指南](https://print-studio-docs.github.io/getting-started/)：安装、业务系统接入、输出与扩展。
+- [教程](https://print-studio-docs.github.io/designer-guide/)：在设计器中配置数据源、循环区块、跟随块与表格附页。
+- [打印与输出](https://print-studio-docs.github.io/output/preview-and-print)：浏览器输出、PDF 导出与桌面桥接。
 - [API 参考](https://print-studio-docs.github.io/api/)：设计器、打印器、元素、桥接和协议接口。
-- [业务案例](https://print-studio-docs.github.io/examples/)：标签、面单、单据和报表示例。
-- [模板格式与迁移](https://print-studio-docs.github.io/studio/template-migration)：模板格式及 hiprint 转换。
+- [示例](https://print-studio-docs.github.io/examples/)：标签、面单、单据和报表示例。
+- [模板格式与迁移](https://print-studio-docs.github.io/integration/hiprint-migration)：模板格式及 hiprint 转换。
 
 ## 许可证
 

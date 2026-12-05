@@ -19,6 +19,8 @@ try {
   await designer
     .locator('[data-startup-loading]')
     .waitFor({ state: 'detached' })
+  // 启动遮罩挂在 runner 宿主容器上（不在 Print Studio iframe 内），等它完全隐藏再截图。
+  await waitStartupSplashHidden(page.frameLocator(runner))
   await page.screenshot({
     path: 'docs/public/images/designer-first-example.png',
   })
@@ -26,6 +28,7 @@ try {
   const designerUrl = new URL('../designer/index.html', exampleUrl)
   await page.goto(designerUrl.href)
   await waitForDesigner(page.frameLocator('iframe[title="Print Studio"]'))
+  await waitStartupSplashHidden(page)
   await page.screenshot({ path: 'docs/public/images/designer-hero.png' })
 } finally {
   await browser.close()
@@ -39,4 +42,11 @@ async function waitForDesigner(frame) {
     await element.ownerDocument.fonts.ready
   })
   return welcome
+}
+
+async function waitStartupSplashHidden(scope) {
+  const splash = scope
+    .getByText('加载完成，即将进入设计器', { exact: false })
+    .first()
+  await splash.waitFor({ state: 'hidden', timeout: 45000 })
 }

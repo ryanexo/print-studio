@@ -24,89 +24,148 @@
           "opacity": 1,
           "props": {
             "fill": "#ffffff",
-            "stroke": "#aebdcc",
-            "strokeWidth": 0.3
+            "stroke": "#e2cdbd",
+            "strokeWidth": 0.3,
+            "radius": 1.5
           }
         },
         {
           "type": "rect",
-          "id": "价签标题底色",
-          "name": "价签标题底色",
+          "id": "品牌条",
+          "name": "品牌条",
           "x": 8,
           "y": 8,
           "width": 60,
-          "height": 8,
+          "height": 8.5,
           "locked": false,
           "visible": true,
           "rotation": 0,
           "opacity": 1,
           "props": {
-            "fill": "#18334f",
-            "stroke": "#18334f",
-            "strokeWidth": 0.3
+            "fill": "#c2571b",
+            "stroke": "#c2571b",
+            "strokeWidth": 0.3,
+            "radius": 1.5
+          }
+        },
+        {
+          "type": "image",
+          "id": "品牌LOGO",
+          "name": "品牌LOGO",
+          "x": 10.5,
+          "y": 9.5,
+          "width": 12,
+          "height": 5.5,
+          "locked": false,
+          "visible": true,
+          "rotation": 0,
+          "opacity": 1,
+          "props": {
+            "src": "data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20width%3D'240'%20height%3D'44'%3E%3Ccircle%20cx%3D'18'%20cy%3D'22'%20r%3D'13'%20fill%3D'none'%20stroke%3D'%23ffe0c2'%20stroke-width%3D'4'%2F%3E%3Ccircle%20cx%3D'18'%20cy%3D'22'%20r%3D'5.5'%20fill%3D'%23ffe0c2'%2F%3E%3Ctext%20x%3D'40'%20y%3D'28'%20font-family%3D'Arial%2Csans-serif'%20font-size%3D'21'%20font-weight%3D'bold'%20fill%3D'%23ffffff'%3EOLLY%3C%2Ftext%3E%3Ctext%20x%3D'41'%20y%3D'42'%20font-family%3D'sans-serif'%20font-size%3D'11'%20fill%3D'%23ffe0c2'%3E%E7%B2%BE%E5%93%81%E7%94%9F%E6%B4%BB%20BOUTIQUE%3C%2Ftext%3E%3C%2Fsvg%3E",
+            "fit": "contain"
           }
         },
         {
           "type": "text",
           "id": "商品名",
           "name": "商品名",
-          "x": 10,
+          "x": 23.5,
           "y": 9,
-          "width": 56,
-          "height": 6,
+          "width": 43,
+          "height": 6.5,
           "locked": false,
           "visible": true,
           "rotation": 0,
           "opacity": 1,
           "props": {
             "text": "{{ name }}",
-            "fontSize": 10,
-            "color": "#ffffff"
+            "fontSize": 8.5,
+            "fontWeight": "700",
+            "color": "#ffffff",
+            "verticalAlign": "middle"
           }
         },
         {
           "type": "text",
           "id": "规格",
           "name": "规格",
-          "x": 10,
-          "y": 19,
-          "width": 56,
-          "height": 6,
+          "x": 10.5,
+          "y": 18.5,
+          "width": 40,
+          "height": 5,
           "locked": false,
           "visible": true,
           "rotation": 0,
           "opacity": 1,
           "props": {
             "text": "规格 {{ spec }}",
-            "fontSize": 8
+            "fontSize": 8,
+            "color": "#5a4638"
+          }
+        },
+        {
+          "type": "text",
+          "id": "商品编号",
+          "name": "商品编号",
+          "x": 10.5,
+          "y": 24,
+          "width": 40,
+          "height": 4.5,
+          "locked": false,
+          "visible": true,
+          "rotation": 0,
+          "opacity": 1,
+          "props": {
+            "text": "{{ sku }}",
+            "fontSize": 7,
+            "color": "#9c8577"
           }
         },
         {
           "type": "text",
           "id": "售价",
           "name": "售价",
-          "x": 10,
-          "y": 26,
-          "width": 56,
-          "height": 8,
+          "x": 10.5,
+          "y": 29.5,
+          "width": 30,
+          "height": 9,
           "locked": false,
           "visible": true,
           "rotation": 0,
           "opacity": 1,
           "props": {
             "text": "¥{{ price | number:2 }}",
-            "fontSize": 14,
-            "fontWeight": "700"
+            "fontSize": 15,
+            "fontWeight": "700",
+            "color": "#b4500f"
+          }
+        },
+        {
+          "type": "text",
+          "id": "会员价",
+          "name": "会员价",
+          "x": 10.5,
+          "y": 40.5,
+          "width": 30,
+          "height": 4.5,
+          "locked": false,
+          "visible": true,
+          "rotation": 0,
+          "opacity": 1,
+          "props": {
+            "text": "会员 ¥{{ memberPrice | number:2 }}",
+            "fontSize": 7.5,
+            "color": "#9c8577"
           }
         },
         {
           "type": "barcode",
           "id": "条码",
           "name": "条码",
-          "x": 12,
-          "y": 35,
-          "width": 51,
-          "height": 13,
+          "x": 40,
+          "y": 38,
+          "width": 26,
+          "height": 12,
           "locked": false,
           "visible": true,
           "rotation": 0,
@@ -114,8 +173,8 @@
           "props": {
             "value": "{{ sku }}",
             "format": "CODE128",
-            "displayValue": true,
-            "fontSize": 8
+            "displayValue": false,
+            "fontSize": 5.5
           }
         }
       ]
@@ -128,10 +187,13 @@
       "name": "标签排版",
       "elementIds": [
         "价签边框",
-        "价签标题底色",
+        "品牌条",
+        "品牌LOGO",
         "商品名",
         "规格",
+        "商品编号",
         "售价",
+        "会员价",
         "条码"
       ],
       "collection": "items",

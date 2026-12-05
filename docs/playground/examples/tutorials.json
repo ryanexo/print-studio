@@ -2,7 +2,8 @@
   {
     "id": "workspace",
     "label": "嵌入设计器与保存",
-    "template": "shipping-label"
+    "template": "shipping-label",
+    "helpers": ["data"]
   },
   {
     "id": "quick-start",

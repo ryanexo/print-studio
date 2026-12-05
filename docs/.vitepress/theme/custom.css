@@ -450,7 +450,7 @@
   gap: 20px;
 }
 .ps-home__grid--compact {
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   margin-top: 20px;
   gap: 16px;
 }
@@ -679,4 +679,19 @@
   .vp-doc table code {
     white-space: normal;
   }
+}
+
+/* 首页锚点避开固定导航栏。 */
+.ps-home #online-demo,
+.ps-home #minimal-integration {
+  scroll-margin-top: calc(var(--vp-nav-height) + 24px);
+}
+.ps-demo-launch {
+  padding: 8px 16px;
+  border-radius: 8px;
+  background: var(--vp-button-brand-bg);
+  color: var(--vp-button-brand-text);
+}
+.ps-demo-launch:hover {
+  background: var(--vp-button-brand-hover-bg);
 }

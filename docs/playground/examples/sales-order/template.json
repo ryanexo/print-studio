@@ -51,7 +51,10 @@
             "fontSize": 9,
             "heightMode": "auto",
             "stripe": true,
-            "stripeColor": "#f0f5fa",
+            "stripeColor": "#eef4f5",
+            "headerBackground": "#12324f",
+            "headerColor": "#ffffff",
+            "headerFontSize": 9,
             "pagination": {
               "crossPage": true,
               "repeatHeader": true,
@@ -75,7 +78,7 @@
               },
               "style": {
                 "bold": true,
-                "background": "#e8f1fa"
+                "background": "#d9efee"
               }
             }
           },
@@ -84,20 +87,437 @@
           }
         },
         {
-          "type": "text",
-          "id": "签字栏",
-          "name": "签字栏",
+          "type": "rect",
+          "id": "合计框",
+          "name": "合计框",
           "x": 12,
-          "y": 222,
+          "y": 224,
           "width": 186,
-          "height": 9,
+          "height": 14,
           "locked": false,
           "visible": true,
           "rotation": 0,
           "opacity": 1,
           "props": {
-            "text": "制单：____________    客户签收：____________",
-            "fontSize": 10
+            "fill": "#f2f7f7",
+            "stroke": "#12324f",
+            "strokeWidth": 0.4,
+            "radius": 1.5
+          }
+        },
+        {
+          "type": "text",
+          "id": "合计大写",
+          "name": "合计大写",
+          "x": 16,
+          "y": 224,
+          "width": 124,
+          "height": 14,
+          "locked": false,
+          "visible": true,
+          "rotation": 0,
+          "opacity": 1,
+          "props": {
+            "text": "合计金额（大写）：{{ order.totalUpper }}",
+            "fontSize": 9.5,
+            "fontWeight": "700",
+            "color": "#12324f",
+            "verticalAlign": "middle"
+          }
+        },
+        {
+          "type": "text",
+          "id": "合计金额",
+          "name": "合计金额",
+          "x": 142,
+          "y": 224,
+          "width": 52,
+          "height": 14,
+          "locked": false,
+          "visible": true,
+          "rotation": 0,
+          "opacity": 1,
+          "props": {
+            "text": "¥{{ order.total | number:2 }}",
+            "fontSize": 11,
+            "fontWeight": "700",
+            "color": "#12324f",
+            "textAlign": "right",
+            "verticalAlign": "middle"
+          }
+        },
+        {
+          "type": "rect",
+          "id": "供应商框",
+          "name": "供应商框",
+          "x": 12,
+          "y": 241,
+          "width": 91,
+          "height": 24,
+          "locked": false,
+          "visible": true,
+          "rotation": 0,
+          "opacity": 1,
+          "props": {
+            "fill": "#ffffff",
+            "stroke": "#b9c9d6",
+            "strokeWidth": 0.3,
+            "radius": 1.5
+          }
+        },
+        {
+          "type": "text",
+          "id": "供应商标题",
+          "name": "供应商标题",
+          "x": 16,
+          "y": 242.5,
+          "width": 83,
+          "height": 4.5,
+          "locked": false,
+          "visible": true,
+          "rotation": 0,
+          "opacity": 1,
+          "props": {
+            "text": "供应商（卖方）",
+            "fontSize": 7,
+            "color": "#5a7d8c"
+          }
+        },
+        {
+          "type": "text",
+          "id": "供应商名称",
+          "name": "供应商名称",
+          "x": 16,
+          "y": 247.5,
+          "width": 83,
+          "height": 6,
+          "locked": false,
+          "visible": true,
+          "rotation": 0,
+          "opacity": 1,
+          "props": {
+            "text": "{{ order.supplier.name }}",
+            "fontSize": 9,
+            "fontWeight": "700",
+            "color": "#12324f"
+          }
+        },
+        {
+          "type": "text",
+          "id": "供应商联系",
+          "name": "供应商联系",
+          "x": 16,
+          "y": 254.5,
+          "width": 83,
+          "height": 4.5,
+          "locked": false,
+          "visible": true,
+          "rotation": 0,
+          "opacity": 1,
+          "props": {
+            "text": "联系人：{{ order.supplier.contact }}    电话：{{ order.supplier.phone }}",
+            "fontSize": 8,
+            "color": "#33475e"
+          }
+        },
+        {
+          "type": "text",
+          "id": "供应商地址",
+          "name": "供应商地址",
+          "x": 16,
+          "y": 259.5,
+          "width": 83,
+          "height": 4.5,
+          "locked": false,
+          "visible": true,
+          "rotation": 0,
+          "opacity": 1,
+          "props": {
+            "text": "{{ order.supplier.address }}",
+            "fontSize": 7.5,
+            "color": "#5a6b7f"
+          }
+        },
+        {
+          "type": "rect",
+          "id": "采购方框",
+          "name": "采购方框",
+          "x": 107,
+          "y": 241,
+          "width": 91,
+          "height": 24,
+          "locked": false,
+          "visible": true,
+          "rotation": 0,
+          "opacity": 1,
+          "props": {
+            "fill": "#ffffff",
+            "stroke": "#b9c9d6",
+            "strokeWidth": 0.3,
+            "radius": 1.5
+          }
+        },
+        {
+          "type": "text",
+          "id": "采购方标题",
+          "name": "采购方标题",
+          "x": 111,
+          "y": 242.5,
+          "width": 83,
+          "height": 4.5,
+          "locked": false,
+          "visible": true,
+          "rotation": 0,
+          "opacity": 1,
+          "props": {
+            "text": "采购方（买方）",
+            "fontSize": 7,
+            "color": "#5a7d8c"
+          }
+        },
+        {
+          "type": "text",
+          "id": "采购方名称",
+          "name": "采购方名称",
+          "x": 111,
+          "y": 247.5,
+          "width": 83,
+          "height": 6,
+          "locked": false,
+          "visible": true,
+          "rotation": 0,
+          "opacity": 1,
+          "props": {
+            "text": "{{ order.buyer.name }}",
+            "fontSize": 9,
+            "fontWeight": "700",
+            "color": "#12324f"
+          }
+        },
+        {
+          "type": "text",
+          "id": "采购方联系",
+          "name": "采购方联系",
+          "x": 111,
+          "y": 254.5,
+          "width": 83,
+          "height": 4.5,
+          "locked": false,
+          "visible": true,
+          "rotation": 0,
+          "opacity": 1,
+          "props": {
+            "text": "联系人：{{ order.buyer.contact }}    电话：{{ order.buyer.phone }}",
+            "fontSize": 8,
+            "color": "#33475e"
+          }
+        },
+        {
+          "type": "text",
+          "id": "采购方地址",
+          "name": "采购方地址",
+          "x": 111,
+          "y": 259.5,
+          "width": 83,
+          "height": 4.5,
+          "locked": false,
+          "visible": true,
+          "rotation": 0,
+          "opacity": 1,
+          "props": {
+            "text": "{{ order.buyer.address }}",
+            "fontSize": 7.5,
+            "color": "#5a6b7f"
+          }
+        },
+        {
+          "type": "rect",
+          "id": "签收区框",
+          "name": "签收区框",
+          "x": 12,
+          "y": 268,
+          "width": 186,
+          "height": 28,
+          "locked": false,
+          "visible": true,
+          "rotation": 0,
+          "opacity": 1,
+          "props": {
+            "fill": "#f2f7f7",
+            "stroke": "#12324f",
+            "strokeWidth": 0.4,
+            "radius": 1.5
+          }
+        },
+        {
+          "type": "text",
+          "id": "签收制单",
+          "name": "签收制单",
+          "x": 12,
+          "y": 268,
+          "width": 62,
+          "height": 28,
+          "locked": false,
+          "visible": true,
+          "rotation": 0,
+          "opacity": 1,
+          "props": {
+            "text": "制单：____________",
+            "fontSize": 9,
+            "color": "#33475e",
+            "textAlign": "center",
+            "verticalAlign": "middle"
+          }
+        },
+        {
+          "type": "rect",
+          "id": "签收分隔一",
+          "name": "签收分隔一",
+          "x": 74,
+          "y": 268,
+          "width": 0.3,
+          "height": 28,
+          "locked": false,
+          "visible": true,
+          "rotation": 0,
+          "opacity": 1,
+          "props": {
+            "fill": "#9fb6c9",
+            "stroke": "#9fb6c9",
+            "strokeWidth": 0
+          }
+        },
+        {
+          "type": "text",
+          "id": "签收审核",
+          "name": "签收审核",
+          "x": 74,
+          "y": 268,
+          "width": 62,
+          "height": 28,
+          "locked": false,
+          "visible": true,
+          "rotation": 0,
+          "opacity": 1,
+          "props": {
+            "text": "审核：____________",
+            "fontSize": 9,
+            "color": "#33475e",
+            "textAlign": "center",
+            "verticalAlign": "middle"
+          }
+        },
+        {
+          "type": "rect",
+          "id": "签收分隔二",
+          "name": "签收分隔二",
+          "x": 136,
+          "y": 268,
+          "width": 0.3,
+          "height": 28,
+          "locked": false,
+          "visible": true,
+          "rotation": 0,
+          "opacity": 1,
+          "props": {
+            "fill": "#9fb6c9",
+            "stroke": "#9fb6c9",
+            "strokeWidth": 0
+          }
+        },
+        {
+          "type": "text",
+          "id": "签收批准",
+          "name": "签收批准",
+          "x": 136,
+          "y": 268,
+          "width": 62,
+          "height": 28,
+          "locked": false,
+          "visible": true,
+          "rotation": 0,
+          "opacity": 1,
+          "props": {
+            "text": "批准：____________",
+            "fontSize": 9,
+            "color": "#33475e",
+            "textAlign": "center",
+            "verticalAlign": "middle"
+          }
+        },
+        {
+          "type": "ellipse",
+          "id": "印章圆环",
+          "name": "印章圆环",
+          "x": 152,
+          "y": 269,
+          "width": 24,
+          "height": 24,
+          "locked": false,
+          "visible": true,
+          "rotation": -10,
+          "opacity": 1,
+          "props": {
+            "fill": "transparent",
+            "stroke": "#d0342c",
+            "strokeWidth": 0.7
+          }
+        },
+        {
+          "type": "text",
+          "id": "印章单位",
+          "name": "印章单位",
+          "x": 152,
+          "y": 271,
+          "width": 24,
+          "height": 4,
+          "locked": false,
+          "visible": true,
+          "rotation": -10,
+          "opacity": 1,
+          "props": {
+            "text": "磐石供应链",
+            "fontSize": 5.5,
+            "color": "#d0342c",
+            "textAlign": "center"
+          }
+        },
+        {
+          "type": "text",
+          "id": "印章星标",
+          "name": "印章星标",
+          "x": 152,
+          "y": 275.5,
+          "width": 24,
+          "height": 6,
+          "locked": false,
+          "visible": true,
+          "rotation": -10,
+          "opacity": 1,
+          "props": {
+            "text": "★",
+            "fontSize": 11,
+            "color": "#d0342c",
+            "textAlign": "center"
+          }
+        },
+        {
+          "type": "text",
+          "id": "印章文字",
+          "name": "印章文字",
+          "x": 152,
+          "y": 281.5,
+          "width": 24,
+          "height": 4,
+          "locked": false,
+          "visible": true,
+          "rotation": -10,
+          "opacity": 1,
+          "props": {
+            "text": "合同专用章",
+            "fontSize": 5.5,
+            "color": "#d0342c",
+            "textAlign": "center"
           }
         }
       ],
@@ -124,29 +544,46 @@
         "elements": [
           {
             "type": "rect",
-            "id": "标题底色",
-            "name": "标题底色",
-            "x": 12,
-            "y": 10,
-            "width": 186,
-            "height": 19,
+            "id": "品牌头带",
+            "name": "品牌头带",
+            "x": 0,
+            "y": 0,
+            "width": 210,
+            "height": 20,
             "locked": false,
             "visible": true,
             "rotation": 0,
             "opacity": 1,
             "props": {
-              "fill": "#18334f",
-              "stroke": "#18334f",
+              "fill": "#12324f",
+              "stroke": "#12324f",
               "strokeWidth": 0.3
+            }
+          },
+          {
+            "type": "image",
+            "id": "品牌LOGO",
+            "name": "品牌LOGO",
+            "x": 12,
+            "y": 3.5,
+            "width": 30,
+            "height": 12,
+            "locked": false,
+            "visible": true,
+            "rotation": 0,
+            "opacity": 1,
+            "props": {
+              "src": "data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20width%3D'240'%20height%3D'44'%3E%3Crect%20x%3D'4'%20y%3D'8'%20width%3D'28'%20height%3D'28'%20rx%3D'5'%20fill%3D'%2300a6a6'%2F%3E%3Cpath%20d%3D'M10%2028h16M12%2021h12'%20stroke%3D'%230d2b45'%20stroke-width%3D'4'%20stroke-linecap%3D'round'%2F%3E%3Ctext%20x%3D'40'%20y%3D'28'%20font-family%3D'Arial%2Csans-serif'%20font-size%3D'20'%20font-weight%3D'bold'%20fill%3D'%23ffffff'%3EPANSHI%3C%2Ftext%3E%3Ctext%20x%3D'41'%20y%3D'42'%20font-family%3D'sans-serif'%20font-size%3D'11'%20fill%3D'%239fd4d4'%3E%E7%A3%90%E7%9F%B3%E4%BE%9B%E5%BA%94%E9%93%BE%20PANSHI%20SUPPLY%3C%2Ftext%3E%3C%2Fsvg%3E",
+              "fit": "contain"
             }
           },
           {
             "type": "text",
             "id": "标题",
             "name": "标题",
-            "x": 16,
-            "y": 12,
-            "width": 178,
+            "x": 52,
+            "y": 6,
+            "width": 60,
             "height": 9,
             "locked": false,
             "visible": true,
@@ -154,35 +591,55 @@
             "opacity": 1,
             "props": {
               "text": "销售订单",
-              "fontSize": 16,
-              "color": "#ffffff",
-              "fontWeight": "700"
+              "fontSize": 15,
+              "fontWeight": "700",
+              "color": "#ffffff"
             }
           },
           {
             "type": "text",
-            "id": "副标题",
-            "name": "副标题",
-            "x": 16,
-            "y": 22,
-            "width": 178,
-            "height": 6,
+            "id": "单据信息",
+            "name": "单据信息",
+            "x": 120,
+            "y": 6.5,
+            "width": 78,
+            "height": 7,
             "locked": false,
             "visible": true,
             "rotation": 0,
             "opacity": 1,
             "props": {
-              "text": "订单 {{ order.no }}  ·  {{ order.date }}",
-              "fontSize": 9,
-              "color": "#e0eaf6"
+              "text": "订单 {{ order.no }} · {{ order.date }}",
+              "fontSize": 7.5,
+              "color": "#bfe3e2",
+              "textAlign": "right",
+              "verticalAlign": "middle"
+            }
+          },
+          {
+            "type": "rect",
+            "id": "品牌色条",
+            "name": "品牌色条",
+            "x": 0,
+            "y": 20,
+            "width": 210,
+            "height": 1.4,
+            "locked": false,
+            "visible": true,
+            "rotation": 0,
+            "opacity": 1,
+            "props": {
+              "fill": "#00a6a6",
+              "stroke": "#00a6a6",
+              "strokeWidth": 0
             }
           },
           {
             "type": "text",
-            "id": "客户",
-            "name": "客户",
+            "id": "客户信息",
+            "name": "客户信息",
             "x": 12,
-            "y": 33,
+            "y": 26,
             "width": 186,
             "height": 8,
             "locked": false,
@@ -190,8 +647,120 @@
             "rotation": 0,
             "opacity": 1,
             "props": {
-              "text": "客户：{{ order.customer }}     交付：{{ order.delivery }}",
-              "fontSize": 10
+              "text": "客户：{{ order.customer }}    交付：{{ order.delivery }}    联系人：{{ order.contact }}",
+              "fontSize": 9.5,
+              "color": "#33475e"
+            }
+          },
+          {
+            "type": "rect",
+            "id": "条款框",
+            "name": "条款框",
+            "x": 12,
+            "y": 248,
+            "width": 186,
+            "height": 36,
+            "locked": false,
+            "visible": true,
+            "rotation": 0,
+            "opacity": 1,
+            "props": {
+              "fill": "#f7fafc",
+              "stroke": "#b9c9d6",
+              "strokeWidth": 0.3,
+              "radius": 1.5
+            }
+          },
+          {
+            "type": "text",
+            "id": "条款标题",
+            "name": "条款标题",
+            "x": 16,
+            "y": 249.5,
+            "width": 80,
+            "height": 4.5,
+            "locked": false,
+            "visible": true,
+            "rotation": 0,
+            "opacity": 1,
+            "props": {
+              "text": "条款与备注",
+              "fontSize": 7.5,
+              "fontWeight": "700",
+              "color": "#33475e"
+            }
+          },
+          {
+            "type": "text",
+            "id": "条款一",
+            "name": "条款一",
+            "x": 16,
+            "y": 254.5,
+            "width": 178,
+            "height": 5,
+            "locked": false,
+            "visible": true,
+            "rotation": 0,
+            "opacity": 1,
+            "props": {
+              "text": "1. 付款条件：月结 30 天，逾期按日 0.05% 支付违约金。",
+              "fontSize": 7.5,
+              "color": "#5a6b7f"
+            }
+          },
+          {
+            "type": "text",
+            "id": "条款二",
+            "name": "条款二",
+            "x": 16,
+            "y": 260,
+            "width": 178,
+            "height": 5,
+            "locked": false,
+            "visible": true,
+            "rotation": 0,
+            "opacity": 1,
+            "props": {
+              "text": "2. 验收标准：到货 7 日内按订单数量与规格验收，逾期视为合格。",
+              "fontSize": 7.5,
+              "color": "#5a6b7f"
+            }
+          },
+          {
+            "type": "text",
+            "id": "条款三",
+            "name": "条款三",
+            "x": 16,
+            "y": 265.5,
+            "width": 178,
+            "height": 5,
+            "locked": false,
+            "visible": true,
+            "rotation": 0,
+            "opacity": 1,
+            "props": {
+              "text": "3. 本订单经双方盖章后生效，传真件与扫描件具有同等法律效力。",
+              "fontSize": 7.5,
+              "color": "#5a6b7f"
+            }
+          },
+          {
+            "type": "text",
+            "id": "开户信息",
+            "name": "开户信息",
+            "x": 12,
+            "y": 288.5,
+            "width": 186,
+            "height": 4.5,
+            "locked": false,
+            "visible": true,
+            "rotation": 0,
+            "opacity": 1,
+            "props": {
+              "text": "磐石供应链有限公司 · 开户行：苏州银行工业园支行 · 账号：3021 8800 6688 2190 · www.panshi-supply.cn",
+              "fontSize": 6.5,
+              "color": "#8aa3ad",
+              "textAlign": "center"
             }
           }
         ],
@@ -206,11 +775,35 @@
   ],
   "followBlocks": [
     {
-      "id": "sign",
-      "name": "跟随签字",
+      "id": "closing",
+      "name": "结算签收区",
       "pageId": "main",
-      "gap": 6,
-      "elementIds": ["签字栏"],
+      "gap": 10,
+      "elementIds": [
+        "合计框",
+        "合计大写",
+        "合计金额",
+        "供应商框",
+        "供应商标题",
+        "供应商名称",
+        "供应商联系",
+        "供应商地址",
+        "采购方框",
+        "采购方标题",
+        "采购方名称",
+        "采购方联系",
+        "采购方地址",
+        "签收区框",
+        "签收制单",
+        "签收分隔一",
+        "签收审核",
+        "签收分隔二",
+        "签收批准",
+        "印章圆环",
+        "印章单位",
+        "印章星标",
+        "印章文字"
+      ],
       "target": {
         "kind": "element",
         "id": "业务明细"
