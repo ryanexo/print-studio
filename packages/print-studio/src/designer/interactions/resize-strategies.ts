@@ -16,7 +16,10 @@ import {
   rotateVector,
   scaleNodePatch,
 } from '../../core/geometry'
-import { getElementSelectionBox, getLayoutBounds } from '../../core/layout-bounds'
+import {
+  getElementSelectionBox,
+  getLayoutBounds,
+} from '../../core/layout-bounds'
 import { round } from '../../core/units'
 import { computeEdgeSnap } from './snap'
 
@@ -271,9 +274,6 @@ function createGroupResizeStrategy(
   nodes: ElementNode[],
   options: ResizeOptions,
 ): ResizeStrategy | undefined {
-  const snapshots = nodes.map((node) => {
-    return { geometry: nodeGeometrySnapshot(node), node }
-  })
   const bounds = getLayoutBounds(nodes, options.elements)
   if (!bounds) {
     return undefined
@@ -314,12 +314,12 @@ function createGroupResizeStrategy(
 
     return {
       hLines: snapped.hLines,
-      patches: snapshots.map(({ geometry, node }) => {
+      patches: nodes.map((node) => {
         return {
           id: node.id,
           patch: constrainElementSize(
             node,
-            scaleNodePatch(geometry, anchor, scaleX, scaleY),
+            scaleNodePatch(node, anchor, scaleX, scaleY),
             options.elements,
           ),
         }
@@ -355,9 +355,13 @@ export function createResizeStrategy(
   nodes: ElementNode[],
   options: ResizeOptions,
 ): ResizeStrategy | undefined {
-  if (nodes.length === 1) {
-    return createSingleResizeStrategy(nodes[0], options)
+  // 每帧的指针位移都相对拖拽起点计算，因此几何基准必须独立于文档的实时更新。
+  const startNodes = nodes.map((node) => {
+    return { ...node, ...nodeGeometrySnapshot(node) }
+  })
+  if (startNodes.length === 1) {
+    return createSingleResizeStrategy(startNodes[0], options)
   }
 
-  return createGroupResizeStrategy(nodes, options)
+  return createGroupResizeStrategy(startNodes, options)
 }

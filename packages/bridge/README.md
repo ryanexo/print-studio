@@ -31,6 +31,8 @@ npm install @printstack/bridge
 pnpm add @printstack/bridge
 ```
 
+Bridge 2 的 npm 入口仅支持 ESM，不再提供 CommonJS 入口。
+
 ### 最小可运行示例
 
 ```ts
@@ -213,7 +215,7 @@ try {
 
 ## Print Studio 集成
 
-安装 `@printstack/print-studio` 后，通过 `@printstack/bridge/studio` 可将桌面打印接入设计器或无界面打印器：
+使用 `@printstack/bridge/studio` 需要同时安装 `@printstack/print-studio@^1.2.0`，可将桌面打印接入设计器或无界面打印器：
 
 ```ts
 import { createDesigner } from '@printstack/print-studio'
