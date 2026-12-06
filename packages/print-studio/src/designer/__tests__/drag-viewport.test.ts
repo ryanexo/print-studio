@@ -59,7 +59,7 @@ afterEach(() => {
 })
 
 function pointerEvent(type: string, x: number, y: number, shiftKey = false) {
-  const layout = requireValue(store.view.getLayout(store.page.active.id))
+  const layout = requireValue(store.view.getLayout(store.scope.active.id))
   const event = new MouseEvent(type, {
     clientX: origin.x + (layout.x + x) * store.view.pxPerMm,
     clientY: origin.y + (layout.y + y) * store.view.pxPerMm,
@@ -343,6 +343,36 @@ describe('creation snapping', () => {
     expect(store.element.draftElement).toBeNull()
     expect(store.view.snapLines).toEqual({ h: [], pageId: '', v: [] })
   })
+})
+
+describe('resize geometry', () => {
+  it.each([false, true])(
+    'keeps a text edge under the pointer across frames (template: %s)',
+    async (templateEditing) => {
+      if (templateEditing) {
+        const template = store.template.create()
+        store.template.enterEdit(template.id)
+      }
+      const page = store.scope.active
+      const node = requireValue(
+        store.element.add('text', { height: 20, width: 80, x: 10, y: 10 }),
+      )
+      store.selection.set([node.id])
+      const commit = vi.spyOn(store.history, 'commit')
+
+      beginResizeDrag(store, pointerEvent('pointerdown', 90, 20), 'e', page)
+      for (const x of [95, 100, 100, 100, 105, 90, 85, 85, 100]) {
+        dispatchPointer('pointermove', x, 20)
+        expect(node).toMatchObject({ height: 20, width: x - 10, x: 10, y: 10 })
+        expect(store.canvas.getPage(page.id)?.elements[0].width).toBe(x - 10)
+        await nextTick()
+      }
+      dispatchPointer('pointerup', 100, 20)
+      expect(commit).toHaveBeenCalledTimes(1)
+      store.history.undo()
+      expect(store.element.get(node.id)?.width).toBe(80)
+    },
+  )
 })
 
 describe('resize modifiers', () => {

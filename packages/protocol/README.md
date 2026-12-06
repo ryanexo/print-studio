@@ -31,7 +31,7 @@ npm install @printstack/protocol
 pnpm add @printstack/protocol
 ```
 
-本包提供 ESM 入口，适用于现代浏览器与 Node.js 环境（需支持 WebSocket 与 `AbortSignal`）。
+npm 包 2.x 仅提供 ESM 入口，不再提供 CommonJS 入口；线上协议仍为 v1。运行环境需支持 WebSocket 与 `AbortSignal`。
 
 ### 1. 定义共享扩展契约
 

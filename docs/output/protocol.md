@@ -16,6 +16,8 @@
 pnpm add @printstack/protocol
 ```
 
+Protocol 的 npm 包 2.x 仅提供 ESM 入口，不再提供 CommonJS 入口；线上协议仍为 v1。
+
 | 入口 | 内容 |
 | --- | --- |
 | `@printstack/protocol` | `Client`、`Server`、扩展契约校验与编解码器、浏览器 `createWebSocketOpener` 与进程内 `createLoopbackPair` |

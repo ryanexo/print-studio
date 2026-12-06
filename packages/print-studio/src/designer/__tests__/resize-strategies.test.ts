@@ -6,7 +6,10 @@ import type { TableProps } from '../../elements/table/table-style'
 import { createElement, createPage } from '../../core/document-model'
 import { elementRegistry, ElementRegistry } from '../../core/element-registry'
 import { resizeRectByHandle } from '../../core/geometry'
-import { getElementSelectionBox, getLayoutBounds } from '../../core/layout-bounds'
+import {
+  getElementSelectionBox,
+  getLayoutBounds,
+} from '../../core/layout-bounds'
 import { registerBuiltinElements } from '../../elements'
 import { createAnchor } from '../../elements/pen/geometry'
 import {
@@ -368,7 +371,9 @@ describe('resize strategies', () => {
       y: 10,
     })
     const resize = createStrategy([first, line])
-    const result = resize({ x: 50, y: 30 }, { x: 30, y: 20 })
+    const start = { x: 30, y: 20 }
+    const mouse = { x: 50, y: 30 }
+    const result = resize(mouse, start)
 
     expect(result.patches[0].patch).toEqual({
       height: 20,
@@ -379,6 +384,27 @@ describe('resize strategies', () => {
     expect(result.patches[1].patch.points).toEqual([
       { x: 30, y: 10 },
       { x: 50, y: 30 },
+    ])
+
+    Object.assign(first, result.patches[0].patch)
+    Object.assign(line, result.patches[1].patch)
+    expect(resize(mouse, start)).toEqual(result)
+    expect(resize(start, start).patches).toEqual([
+      { id: first.id, patch: { height: 10, width: 10, x: 10, y: 10 } },
+      {
+        id: line.id,
+        patch: {
+          height: 10,
+          points: [
+            { x: 20, y: 10 },
+            { x: 30, y: 20 },
+          ],
+          rotation: 0,
+          width: 10,
+          x: 20,
+          y: 10,
+        },
+      },
     ])
   })
 
