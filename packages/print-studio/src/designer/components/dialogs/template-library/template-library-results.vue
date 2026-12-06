@@ -30,7 +30,8 @@ const bem = useClassPrefix()
 
 <template>
   <div
-    class="flex-1 min-h-0 overflow-auto"
+    data-component="template-library__items"
+    class="flex-1 min-h-0 overflow-auto -mx-[4px] px-[4px]"
     :class="bem('template-library__items')"
   >
     <div

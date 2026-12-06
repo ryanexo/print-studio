@@ -41,7 +41,7 @@ Monaco 从 `packages/print-studio/dist/es` 加载构建后的 `.d.mts` 声明，
 
 执行 `pnpm docs:test` 验证已构建文档站，首次安装浏览器执行 `pnpm exec playwright install chromium`。测试覆盖及人工边界见[浏览器验收](./browser-acceptance)。
 
-首页 Hero 和快速开始截图来自实际浏览器，执行 `node tests/docs/capture-screenshots.mjs` 可从端口 4174 的文档预览刷新这两张图，再重新构建文档。设计器使用手册与核心特色功能（现位于 `/features/`）中的数据源、循环区块、跟随块、表格附页、套打和新手教程截图应使用对应真实样张重新采集，检查启动遮罩已经消失、字体与图片完成加载，不能用占位图代替运行结果；`tests/docs/capture-guide-screenshots.mjs` 采集新增的界面与套打截图。
+首页 Hero 和快速开始截图来自实际浏览器，执行 `node tests/docs/capture-screenshots.mjs` 可从端口 4174 的文档预览刷新这两张图，再重新构建文档。脚本在宿主和设计器 iframe 的启动遮罩都移除后截图。设计器使用手册与核心特色功能（现位于 `/features/`）中的数据源、循环区块、跟随块、表格附页、套打和新手教程截图应使用对应真实样张重新采集，检查启动遮罩已经消失、字体与图片完成加载，不能用占位图代替运行结果；`tests/docs/capture-guide-screenshots.mjs` 采集新增的界面与套打截图。
 
 ## 内容与验证边界
 

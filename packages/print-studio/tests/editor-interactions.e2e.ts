@@ -45,6 +45,44 @@ test('filters the template library with compact TDesign selects', async ({
   await expect(library.getByText('找到 4 个模板')).toBeVisible()
 })
 
+test('keeps selection and keyboard focus outlines visible in template list view', async ({
+  page,
+}) => {
+  await page.evaluate(() => {
+    window.__designer.commands.invoke('file.templateLibrary')
+  })
+
+  const library = page.getByRole('dialog', { name: '模板库' })
+  await library.getByRole('button', { exact: true, name: '列表' }).click()
+  const row = library
+    .locator('[data-view="list"] [data-component="template-library__card"]')
+    .first()
+  await page.keyboard.press('Tab')
+  await expect(row).toBeFocused()
+  await expect(row).toHaveCSS('outline-style', 'solid')
+  await page.keyboard.press('Space')
+  await expect(row).toHaveAttribute('aria-pressed', 'true')
+
+  const sideSpace = await row.evaluate((element) => {
+    const scrollport = element.closest<HTMLElement>(
+      '[data-component="template-library__items"]',
+    )
+    if (!scrollport) {
+      throw new Error('Missing template library scrollport')
+    }
+    const rowBounds = element.getBoundingClientRect()
+    const scrollportLeft =
+      scrollport.getBoundingClientRect().left + scrollport.clientLeft
+    return Math.round(
+      Math.min(
+        rowBounds.left - scrollportLeft,
+        scrollportLeft + scrollport.clientWidth - rowBounds.right,
+      ),
+    )
+  })
+  expect(sideSpace).toBeGreaterThanOrEqual(4)
+})
+
 test('keeps ruler shadows off the scales and the corner noninteractive', async ({
   page,
 }) => {
