@@ -2,8 +2,6 @@
  * PDF 解析器：把打印文档绘制为 PDF（毫米坐标）。
  *
  * 元素通过 toPdf 绘制，旋转使用 PDF 原生坐标变换。
- *
- * pdf-lib 在解析时懒加载。
  */
 
 import type { ElementRegistry } from '../../core/element-registry'
@@ -69,6 +67,7 @@ export class PdfParser implements DocumentParser<Blob, PdfParseOptions> {
     }
     options.signal?.throwIfAborted()
     const pdfLib = await loadPdfLib()
+    options.signal?.throwIfAborted()
     const pdf = await pdfLib.PDFDocument.create()
 
     for (const [pageIndex, page] of document.pages.entries()) {

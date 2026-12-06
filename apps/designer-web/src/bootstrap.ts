@@ -9,9 +9,11 @@ const DOCUMENT_STORAGE_KEY = 'print-studio:document'
 /** 使用 Web 应用的存储和启动选项挂载设计器。 */
 export async function createApp(
   el: HTMLElement,
-  mode: DesignerMountOptions['mode'] = 'iframe',
+  startup: DesignerMountOptions['startup'],
+  signal: AbortSignal,
 ) {
   const welcomeDocument = JSON.stringify(await loadBuiltinDocument('welcome'))
+  signal.throwIfAborted()
   const studio = createDesigner({
     persistPreferences: true,
     storage: {
@@ -22,20 +24,24 @@ export async function createApp(
   })
   const options: DesignerMountOptions = {
     el,
-    mode,
-    startup: {
-      onRetry: () => window.location.reload(),
-    },
+    mode: 'standalone',
+    startup,
   }
   const connection = createPrintClient()
 
-  studio.use(createPrintPlugin({ client: connection }))
-
-  return {
-    dispose() {
+  function dispose(): void {
+    try {
       studio.dispose()
+    } finally {
       connection.dispose()
-    },
-    ready: studio.mount(options),
+    }
+  }
+
+  try {
+    studio.use(createPrintPlugin({ client: connection }))
+    return { dispose, ready: studio.mount(options) }
+  } catch (error) {
+    dispose()
+    throw error
   }
 }

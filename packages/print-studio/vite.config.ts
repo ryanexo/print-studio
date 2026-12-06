@@ -22,6 +22,20 @@ function isLibExternal(id: string): boolean {
 }
 
 export default defineConfig(({ mode }) => {
+  if (mode === 'browser-printer') {
+    return mergeConfig(
+      createBrowserLibraryConfig({
+        entry: 'src/printer.ts',
+        fileName: 'print-studio.printer',
+        name: 'PrintStudioPrinter',
+      }),
+      defineConfig({
+        build: { emptyOutDir: false },
+        define: { 'process.env.NODE_ENV': JSON.stringify('production') },
+      }),
+    )
+  }
+
   const commonConfig = mergeConfig(
     createSharedConfig(),
     defineConfig({
@@ -31,14 +45,33 @@ export default defineConfig(({ mode }) => {
     }),
   )
 
-  if (mode === 'browser') {
+  if (mode === 'browser' || mode === 'browser-iife') {
+    const iife = mode === 'browser-iife'
     return mergeConfig(
       commonConfig,
-      createBrowserLibraryConfig({
-        cssFileName: 'print-studio',
-        entry: 'src/index.ts',
-        fileName: 'print-studio',
-        name: 'PrintStudio',
+      defineConfig({
+        build: {
+          emptyOutDir: !iife,
+          lib: {
+            cssFileName: 'print-studio',
+            entry: iife
+              ? 'src/index.ts'
+              : {
+                  'print-studio.es': 'src/index.ts',
+                  'print-studio.loader': 'src/browser-loader.ts',
+                },
+            fileName: (_format, entryName) =>
+              iife ? 'print-studio.iife.js' : `${entryName}.js`,
+            formats: iife ? ['iife'] : ['es'],
+            name: 'PrintStudio',
+          },
+          outDir: 'dist/browser',
+          rolldownOptions: {
+            output: iife
+              ? { codeSplitting: false }
+              : { chunkFileNames: 'chunks/[name]-[hash].js' },
+          },
+        },
       }),
     )
   }
@@ -59,6 +92,7 @@ export default defineConfig(({ mode }) => {
           core: 'src/core/index.ts',
           index: 'src/index.ts',
           printer: 'src/printer.ts',
+          startup: 'src/startup.ts',
           ui: 'src/ui.ts',
           vue: 'src/vue.ts',
         },

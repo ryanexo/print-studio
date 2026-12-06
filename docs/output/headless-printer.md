@@ -2,6 +2,8 @@
 
 当模板 JSON 已由设计器定稿并保存在服务端，运行态业务页面只需要「加载模板 + 注入业务数据 → 预览 / 打印 / 导出 HTML 或 PDF」时，应使用 `@printstack/print-studio` 提供的 `createPrinter()`，无需创建或挂载设计器。若希望直接隔离编辑器依赖，可从 `@printstack/print-studio/printer` 导入。
 
+无构建工具时可使用独立的 `print-studio.printer.es.js` 或 `print-studio.printer.iife.js`，每种格式只需部署对应的单文件。见[浏览器接入](/getting-started/installation#直接使用浏览器产物无构建工具)。
+
 ## 何时使用纯输出运行时
 
 | 对比维度 | `createDesigner()` | `createPrinter()` |

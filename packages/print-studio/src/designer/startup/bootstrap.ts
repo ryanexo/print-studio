@@ -1,10 +1,13 @@
-import { nextTick } from 'vue'
+import { nextTick, watchEffect } from 'vue'
 
 import type { Designer } from '../../designer-types'
 import type { EditorContext } from '../context/editor-context'
 import type { DesignerViewOptions, StartupStage } from '../types'
 
+import logoUrl from '../../assets/logo.png?url'
+import { trans } from '../../locales/runtime'
 import { createStartupLoading } from '../components/startup/startup-loading'
+import { waitForLoadingPaint } from '../components/startup/startup-loading-motion'
 import { StartupLifecycle } from './lifecycle'
 import { StartupPipeline } from './pipeline'
 
@@ -37,27 +40,43 @@ export function createDesignerBootstrap(
 ) {
   const lifecycle = new StartupLifecycle()
   const abort = new AbortController()
-  const loading =
-    options.startup?.showLoading === false
-      ? undefined
-      : createStartupLoading(
-          parent,
-          options.standalone,
-          options.startup?.onRetry ? retry : undefined,
-          options.classPrefix ?? ctx.classPrefix,
-        )
+  const { startup } = options
+  const loading = startup?.showLoading === false ? undefined : createLoading()
+  const stopViewSync = loading ? watchEffect(loading.refresh) : undefined
 
-  async function retry(): Promise<void> {
-    try {
-      await options.startup?.onRetry?.()
-    } catch (error) {
-      await ctx.errors.capture(error, { source: 'designer.startup.retry' })
-    }
+  function createLoading() {
+    return createStartupLoading(parent, {
+      classPrefix: options.classPrefix ?? ctx.classPrefix,
+      fullscreen: options.standalone,
+      logoUrl,
+      onRetry: startup?.onRetry,
+      async onRetryError(error) {
+        await ctx.errors.capture(error, { source: 'designer.startup.retry' })
+      },
+      translate(key) {
+        return trans(
+          key === 'reload' ? 'app.app.reloadButton' : `app.startup.${key}`,
+        )
+      },
+    })
   }
 
   async function showStage(stage: StartupStage): Promise<void> {
-    options.startup?.onStageChange?.(stage)
-    await loading?.showStage(stage)
+    startup?.onStageChange?.(stage)
+    if (loading) {
+      loading.showStage(stage)
+      await waitForLoadingPaint(abort.signal)
+    }
+  }
+
+  function disposeLoading(): void {
+    stopViewSync?.()
+    loading?.dispose()
+  }
+
+  async function dismissLoading(): Promise<void> {
+    await loading?.dismiss()
+    disposeLoading()
   }
 
   async function run(
@@ -84,7 +103,7 @@ export function createDesignerBootstrap(
         },
         stage: 'workspace',
       },
-      { run: () => loading?.dismiss(), stage: 'ready' },
+      { run: dismissLoading, stage: 'ready' },
     ])
     try {
       await pipeline.run(showStage, abort.signal)
@@ -107,7 +126,7 @@ export function createDesignerBootstrap(
   function dispose(): void {
     abort.abort()
     try {
-      loading?.dispose()
+      disposeLoading()
     } finally {
       disposePlugins()
     }

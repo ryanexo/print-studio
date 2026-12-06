@@ -1,8 +1,10 @@
+import type { Designer } from '../designer-types'
 import type { MountDesignerOptions, MountedDesigner } from './types'
 
 import { createDesigner } from '../create-designer'
 import { mountDesignerHost } from './mount-designer-host'
 import { createPresetDocument } from './presets'
+import { reserveDesignerContainer } from './startup/mount-container'
 
 /**
  * 创建设计器并把可视化界面挂载到指定容器。
@@ -31,18 +33,27 @@ export function attachDesigner(
     return mountDesignerHost(options.studio, container, options)
   }
 
-  const studio = createDesigner({
-    ...options,
-    createDocument:
-      options.createDocument ??
-      (options.presets
-        ? () => createPresetDocument(options.presets)
-        : undefined),
-  })
+  const releaseContainer = reserveDesignerContainer(container)
+  let studio: Designer | undefined
   try {
-    return mountDesignerHost(studio, container, options, studio.dispose)
+    studio = createDesigner({
+      ...options,
+      createDocument:
+        options.createDocument ??
+        (options.presets
+          ? () => createPresetDocument(options.presets)
+          : undefined),
+    })
+    return mountDesignerHost(
+      studio,
+      container,
+      options,
+      studio.dispose,
+      releaseContainer,
+    )
   } catch (error) {
-    studio.dispose()
+    releaseContainer()
+    studio?.dispose()
     throw error
   }
 }

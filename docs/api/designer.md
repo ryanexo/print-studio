@@ -189,3 +189,9 @@ interface DesignerMountOptions {
 <CodeDemo id="quick-start" title="设计器实例快速体验" :height="620" />
 
 <CodeDemo id="mount-designer" title="命令式挂载与卸载演示" :height="600" />
+
+### 宿主启动页
+
+使用 `@printstack/print-studio/startup` 的 `startWithLoading(container, start, options?)`，可在加载宿主模块前先显示加载页。`start(showStage)` 可将 `showStage` 传给设计器的 `startup.onStageChange`，并通过 `startup.showLoading: false` 避免叠加第二张加载页。任务成功时返回任务结果；失败时拒绝 Promise 并保留重试界面。默认重试会重新加载页面，也可传入 `onRetry`，通过 `onRetryError` 接收重试失败。
+
+同一容器一次只能运行一个 `startWithLoading()` 任务。`options.signal` 取消等待并移除加载页；已启动的任务须自行响应同一个信号。无构建工具的设计器挂载见[浏览器接入](/getting-started/installation#直接使用浏览器产物无构建工具)。

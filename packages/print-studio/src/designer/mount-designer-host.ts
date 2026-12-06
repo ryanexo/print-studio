@@ -4,9 +4,8 @@ import type { DesignerHostViewOptions, MountedDesigner } from './types'
 
 import { getDesignerContext, onDesignerDispose } from './facade/bindings'
 import { createDesignerBootstrap } from './startup/bootstrap'
+import { reserveDesignerContainer } from './startup/mount-container'
 
-/** 容器与设计器的挂载占用记录，用于防止重复挂载。 */
-const containers = new WeakMap<HTMLElement, MountedDesigner>()
 /** 已挂载过视图的设计器实例记录，用于防止同一实例重复挂载视图。 */
 const studios = new WeakSet<Designer>()
 
@@ -20,6 +19,7 @@ const studios = new WeakSet<Designer>()
  * @param container - 挂载容器元素。
  * @param options - 视图与启动选项。
  * @param onUnmount - 视图卸载（含启动失败自动卸载）后的回调。
+ * @param releaseContainer - 上游预留的容器占用释放函数；缺省时在本入口预留。
  * @returns 已挂载的设计器句柄；启动失败时 `ready` reject 并自动卸载。
  * @throws 容器重复挂载、容器无效或该门面已有视图时抛出错误。
  */
@@ -28,13 +28,29 @@ export function mountDesignerHost(
   container: HTMLElement,
   options: DesignerHostViewOptions,
   onUnmount?: () => void,
+  releaseContainer = reserveDesignerContainer(container),
 ): MountedDesigner {
-  if (containers.has(container)) {
-    throw new Error('A designer is already mounted in this container')
+  try {
+    return mountReservedView(
+      studio,
+      container,
+      options,
+      releaseContainer,
+      onUnmount,
+    )
+  } catch (error) {
+    releaseContainer()
+    throw error
   }
-  if (typeof document === 'undefined' || !(container instanceof HTMLElement)) {
-    throw new Error('A designer requires an HTML container in a browser')
-  }
+}
+
+function mountReservedView(
+  studio: Designer,
+  container: HTMLElement,
+  options: DesignerHostViewOptions,
+  releaseContainer: () => void,
+  onUnmount?: () => void,
+): MountedDesigner {
   const context = getDesignerContext(studio)
   if (studios.has(studio) || context.root) {
     throw new Error('A view is already mounted for this designer')
@@ -91,14 +107,13 @@ export function mountDesignerHost(
     } catch (error) {
       void context.errors.capture(error, { source: 'designer.cleanup' })
     } finally {
-      containers.delete(container)
+      releaseContainer()
       studios.delete(studio)
       onUnmount?.()
     }
   }
 
   void ready.catch(() => {})
-  containers.set(container, designer)
   studios.add(studio)
 
   async function loadView(): Promise<StartupWorkspace> {
