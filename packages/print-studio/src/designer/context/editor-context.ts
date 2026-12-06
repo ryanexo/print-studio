@@ -176,8 +176,8 @@ export function installDesigner(
   app.provide(ZIndexKey, ctx.zIndex)
   // 全局兜底装配：Vue 组件树错误 + 浏览器未捕获异常 / 未处理的 rejection
   // 统一汇入错误运行时（展示策略由 errorHandlingPlugin 的规则决定）
-  installVueErrors(app, ctx.errors)
-  installBrowserErrors(ctx.errors)
+  app.onUnmount(installVueErrors(app, ctx.errors))
+  app.onUnmount(installBrowserErrors(ctx.errors))
   // 内置能力以插件形式安装（顺序：错误兜底 → 事件绑定 → 内置命令 → …）
   installBuiltinPlugins(ctx)
   if (import.meta.env.DEV) {

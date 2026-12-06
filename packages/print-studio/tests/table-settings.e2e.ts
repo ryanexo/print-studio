@@ -70,7 +70,7 @@ test('guides cost sheet row source selection and applies an array source', async
   ).toBe(true)
 })
 
-test('opens and resizes table structure without resize observer errors', async ({
+test('lays out table structure synchronously without browser layout errors', async ({
   page,
 }) => {
   const errors: string[] = []
@@ -79,6 +79,11 @@ test('opens and resizes table structure without resize observer errors', async (
   const target =
     page.frames().find((frame) => frame.url().includes('designer')) ?? page
   await target.waitForFunction(() => Boolean(window.__designer))
+  const browserErrors = await target.evaluateHandle(() => {
+    const messages: string[] = []
+    window.addEventListener('error', (event) => messages.push(event.message))
+    return messages
+  })
   await target.evaluate(() => {
     const ctx = window.__designer
     const store = ctx.store()
@@ -110,6 +115,36 @@ test('opens and resizes table structure without resize observer errors', async (
   )
   const table = viewport.locator('[data-component="table-structure__table"]')
   await expect(table).toBeVisible()
+  const layouts = await viewport.evaluate((element) => {
+    const table = element.querySelector('table')
+    if (!table) {
+      throw new Error('Missing table structure preview')
+    }
+    const previousWidth = element.style.width
+    try {
+      return [280, 520].map((width) => {
+        element.style.width = `${width}px`
+        return {
+          columns: [...table.querySelectorAll('col')].map((column) => {
+            return column.getBoundingClientRect().width
+          }),
+          viewportWidth: element.clientWidth,
+          width: table.getBoundingClientRect().width,
+        }
+      })
+    } finally {
+      element.style.width = previousWidth
+    }
+  })
+  expect(layouts[1].viewportWidth).toBeGreaterThan(360)
+  for (const { columns, viewportWidth, width } of layouts) {
+    expect(width).toBeCloseTo(Math.max(viewportWidth, columns.length * 120), 0)
+    expect(columns.every((width) => width >= 80)).toBe(true)
+    expect(columns.reduce((sum, width) => sum + width, 0)).toBeCloseTo(
+      width - 1,
+      0,
+    )
+  }
   for (const width of [1200, 800, 1440]) {
     await page.setViewportSize({ height: 1000, width })
     await expect
@@ -128,7 +163,17 @@ test('opens and resizes table structure without resize observer errors', async (
       })
       .toBeLessThan(2)
   }
-  await page.waitForTimeout(100)
+  const errorToasts = await target.evaluate(async () => {
+    await new Promise<void>((resolve) => {
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
+    })
+    return window.__designer.store().ui.toasts.filter(({ kind }) => {
+      return kind === 'error'
+    })
+  })
+  expect(errorToasts).toEqual([])
+  expect(await browserErrors.jsonValue()).toEqual([])
+  await browserErrors.dispose()
   expect(errors).toEqual([])
 })
 

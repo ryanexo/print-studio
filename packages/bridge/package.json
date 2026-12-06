@@ -1,7 +1,7 @@
 {
   "name": "@printstack/bridge",
   "license": "Apache-2.0",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "type": "module",
   "files": [
     "dist"
@@ -27,7 +27,7 @@
     "@printstack/protocol": "workspace:*"
   },
   "peerDependencies": {
-    "@printstack/print-studio": "workspace:^1.2.0"
+    "@printstack/print-studio": "workspace:^1.2.0 || ^2.0.0"
   },
   "peerDependenciesMeta": {
     "@printstack/print-studio": {

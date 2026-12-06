@@ -94,6 +94,8 @@ const client: PrintClient = createPrintClient({
 
 ## Print Studio 集成子入口 @printstack/bridge/studio
 
+此子入口需同时安装 `@printstack/print-studio`（`^1.2.0` 或 `^2.0.0`）。
+
 | 导出 | 签名 | 用途 |
 | --- | --- | --- |
 | `createPrintPlugin` | `(options: PrintPluginOptions) => PluginDefinition` | 为 `Designer` 注册 `desktop` 打印目标（支持 `defaultTarget: 'desktop'`） |

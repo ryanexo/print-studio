@@ -9,8 +9,8 @@ import { resizeTableColumnPair } from '../../../elements/table/table-structure'
 
 export function useTableColumnResize(options: {
   commit: () => void
+  getPixelsPerMm: () => number
   onColumnSelect: (index: number) => void
-  pixelsPerMm: Ref<number>
   table: Ref<TableProps>
   widths: Ref<number[]>
   write: (patch: Record<string, unknown>) => void
@@ -26,7 +26,7 @@ export function useTableColumnResize(options: {
     stopDrag?.()
     options.onColumnSelect(index)
     const target = event.currentTarget as HTMLElement
-    const pixelsPerMm = options.pixelsPerMm.value
+    const pixelsPerMm = options.getPixelsPerMm()
     if (!Number.isFinite(pixelsPerMm) || pixelsPerMm <= 0) {
       return
     }

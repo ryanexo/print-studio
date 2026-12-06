@@ -33,7 +33,7 @@ yarn add @printstack/bridge
 :::
 
 - Bridge 2 的 npm 入口仅支持 ESM；`@printstack/protocol` 作为依赖自动安装，通常无需直接引用。
-- 使用 Studio 插件子入口 `@printstack/bridge/studio` 时需同时安装 `@printstack/print-studio@^1.2.0`。
+- 使用 Studio 插件子入口 `@printstack/bridge/studio` 时需同时安装 `@printstack/print-studio`（`^1.2.0` 或 `^2.0.0`）。
 - 无构建工具场景可直接部署包内 `dist/browser/bridge.es.js` 或 `dist/browser/bridge.iife.js`（全局变量 `window.PrintBridge`，已内置 Protocol 运行时与 Studio 插件入口）。
 
 ## 完整接入示例

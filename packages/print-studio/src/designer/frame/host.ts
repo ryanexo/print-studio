@@ -2,6 +2,7 @@ import frameSource from 'virtual:print-studio-frame'
 
 import type { DesignerFrameProps, mountDesignerView } from './view'
 
+import { listenBrowserErrors } from '../../components/error-fallback/browser'
 import { prefixBem, resolveClassPrefix } from '../../core/bem'
 import { guardDocumentUnload } from '../services/document-unload-guard'
 import { frameShared } from './shared'
@@ -27,9 +28,9 @@ export function createDesignerFrame(
   frame.style.cssText = 'display:block;width:100%;height:100%;border:0'
   let disposeView: (() => void) | undefined
   let disposed = false
-  let view: null | Window = null
   const hostWindow = container.ownerDocument.defaultView
   const { context } = props
+  let stopBrowserErrors: (() => void) | undefined
   let stopUnloadGuard: (() => void) | undefined
 
   function dispose(): void {
@@ -39,8 +40,7 @@ export function createDesignerFrame(
 
     disposed = true
     stopUnloadGuard?.()
-    view?.removeEventListener('error', captureError)
-    view?.removeEventListener('unhandledrejection', captureRejection)
+    stopBrowserErrors?.()
 
     try {
       disposeView?.()
@@ -49,27 +49,10 @@ export function createDesignerFrame(
     }
   }
 
-  function captureError(event: ErrorEvent): void {
-    // 浏览器的布局诊断保留在控制台，不作为设计器操作异常转发。
-    if (
-      event.error == null &&
-      (event.message ===
-        'ResizeObserver loop completed with undelivered notifications.' ||
-        event.message === 'ResizeObserver loop limit exceeded')
-    ) {
-      return
-    }
-    props.onError(event.error ?? new Error(event.message))
-  }
-
-  function captureRejection(event: PromiseRejectionEvent): void {
-    props.onError(event.reason)
-  }
-
   try {
     container.append(frame)
     const owner = frame.contentDocument
-    view = frame.contentWindow
+    const view = frame.contentWindow
     if (!owner || !view) {
       throw new Error('Unable to initialize the designer iframe')
     }
@@ -86,8 +69,9 @@ export function createDesignerFrame(
     }
     owner.open()
     Object.assign(view, { __PRINT_STUDIO_FRAME__: bridge })
-    view.addEventListener('error', captureError)
-    view.addEventListener('unhandledrejection', captureRejection)
+    stopBrowserErrors = listenBrowserErrors((error) => props.onError(error), {
+      target: view,
+    })
     owner.write(
       `<!doctype html><html><head><meta charset="utf-8"><style>${frameSource.css.replaceAll('</style', '<\\/style')}</style></head><body><script>${frameSource.script.replaceAll('</script', '<\\/script')}</script></body></html>`,
     )
