@@ -111,8 +111,10 @@ export function createGuideStore(deps: {
     }
 
     function clearGuides(pageId?: string): void {
-      for (const page of pages.value) {
-        if (!pageId || page.id === pageId) {
+      const targets =
+        pageId === undefined ? pages.value : [getContainer(pageId)]
+      for (const page of targets) {
+        if (page) {
           page.guides = []
         }
       }

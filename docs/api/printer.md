@@ -1,22 +1,17 @@
 # 纯输出打印器
 
 <ApiDoc name="createPrinter" kind="function">
-  来自 <code>@printstack/print-studio/printer</code>：创建无编辑界面、无文档状态、无事件总线的纯输出运行时 <code>Printer</code>。适用于已有模板 JSON 的运行态页面、纯导出模块与静默打印接入。
+  来自 <code>@printstack/print-studio</code>：创建无编辑界面、无文档状态、无事件总线的纯输出运行时 <code>Printer</code>。适用于已有模板 JSON 的运行态页面、纯导出模块与静默打印接入。
 </ApiDoc>
 
 ## 签名与导入
 
 ```ts
-import {
-  builtinElements,
-  createPrinter,
-  tableElement,
-  textElement,
-} from '@printstack/print-studio/printer'
-import type { Printer, PrinterOptions } from '@printstack/print-studio/printer'
+import { createPrinter } from '@printstack/print-studio'
+import type { Printer, PrinterOptions } from '@printstack/print-studio'
 ```
 
-该子入口同时单独导出全部 9 种内置元素定义：`textElement`、`rectElement`、`ellipseElement`、`lineElement`、`penElement`、`imageElement`、`barcodeElement`、`qrcodeElement`、`tableElement`，以及 `builtinElements`、`createBuiltinElementRegistry`、`deserializeDocument`。
+打印器实例会自动使用内置元素；外部文档请通过 `printer.document.normalize(raw)` 规范化，不需要创建注册表。
 
 ## 创建选项 PrinterOptions
 
@@ -41,8 +36,9 @@ import type { Printer, PrinterOptions } from '@printstack/print-studio/printer'
     { name: 'toPDF(template, input, options?, execution?)', type: 'Promise<PdfResult>', description: '生成 PDF Blob；options 为 PdfParseOptions' },
     { name: 'preview(template, input, options?)', type: 'Promise<PreviewHandle>', description: '在 iframe 中预览渲染结果（options 仅支持 container / signal / timeoutMs）' },
     { name: 'print(template, input, options?)', type: 'Promise<…>', description: '调起浏览器打印（返回 { warnings }）或路由至已注册的 printTargets' },
-    { name: 'elements', type: 'ElementRegistry', description: '当前打印器元素注册表；用于 deserializeDocument(raw, printer.elements)' },
-    { name: 'parsers', type: 'ParserRegistry', description: '当前打印器解析器注册表' },
+    { name: 'document.getSampleInput(template)', type: '(template: PrintDocument) => Record<string, unknown>', description: '根据模板数据源构建示例打印输入快照' },
+    { name: 'document.normalize(raw)', type: '(raw: unknown) => { document: PrintDocument; skippedTypes: string[] }', description: '按当前打印器元素配置规范化外部文档' },
+    { name: 'document.resolveTemplate(document, page, pageNumber?)', type: '(template: PrintDocument, page: PageNode, pageNumber?: number) => PageTemplate | undefined', description: '解析页面实际生效的页面模板' },
     { name: 'errors', type: 'ErrorRuntime', description: '统一错误运行时' },
     { name: 'dispose()', type: '() => void', description: '释放资源、取消待完成任务并关闭未关闭的预览窗口，可重复调用' },
   ]"
@@ -58,7 +54,7 @@ import type { Printer, PrinterOptions } from '@printstack/print-studio/printer'
 未配置 `printTargets` 时，省略 `target` 的 `printer.print()` 返回类型直接推导为 `Promise<{ warnings: string[] }>`。自定义打印目标提供方可通过 TypeScript 模块声明合并扩展目标 ID、选项与返回值类型：
 
 ```ts
-declare module '@printstack/print-studio/printer' {
+declare module '@printstack/print-studio' {
   interface PrintTargetTypes {
     custom: {
       options: { copies?: number }

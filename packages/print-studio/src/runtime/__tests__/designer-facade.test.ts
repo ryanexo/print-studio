@@ -119,6 +119,7 @@ describe('public designer facade', () => {
       'builtin:events',
       'builtin:domain-commands',
       'builtin:follow-layout',
+      'builtin:template-library',
     ])
     expect(context.commands.get('file.print')).toBeUndefined()
     expect(context.elements.get('text')?.previewComponent).toBeUndefined()

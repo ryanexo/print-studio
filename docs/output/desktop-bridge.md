@@ -94,7 +94,7 @@ export async function printOrderHtml(
 
 ```ts
 import { client } from './print-client'
-import type { PrintDocument } from '@printstack/print-studio/core'
+import type { PrintDocument } from '@printstack/print-studio'
 
 export async function submitAndTrackTemplate(
   template: PrintDocument,

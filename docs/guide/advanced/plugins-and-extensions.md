@@ -18,9 +18,11 @@ Print Studio 的元素、解析器、命令、面板、工具提示、打印目�
 使用 `defineElement()` 定义元素后，将其封装为 `PluginResources` 同时传给 `createDesigner({ resources })` 与 `createPrinter({ resources })`，保证编辑与无界面输出行为一致：
 
 ```ts
-import { createDesigner } from '@printstack/print-studio'
-import { defineElement } from '@printstack/print-studio/core'
-import { createPrinter } from '@printstack/print-studio/printer'
+import {
+  createDesigner,
+  createPrinter,
+  defineElement,
+} from '@printstack/print-studio'
 import type { PluginResources } from '@printstack/print-studio'
 
 const watermarkElement = defineElement({

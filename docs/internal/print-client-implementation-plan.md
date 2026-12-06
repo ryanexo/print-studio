@@ -89,7 +89,7 @@ const job = await studio.print(input, {
 无 UI 场景复用同一个打印目标，不安装设计器插件：
 
 ```ts
-import { createPrinter } from '@printstack/print-studio/printer'
+import { createPrinter } from '@printstack/print-studio'
 import { createPrintTarget } from '@printstack/bridge/studio'
 
 const printer = createPrinter({ printTargets: [createPrintTarget({ client })] })

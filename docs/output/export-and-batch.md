@@ -97,8 +97,8 @@ const studio = createDesigner({
 | 每条数据各自生成**一份独立 PDF** | 复用同一个 `studio` 或 `printer` 实例，循环调用 `await printer.toPDF(template, item)` | [批量面单 PDF](/examples/batch-pdf) |
 
 ```ts
-import { createPrinter } from '@printstack/print-studio/printer'
-import type { PrintDocument } from '@printstack/print-studio/core'
+import { createPrinter } from '@printstack/print-studio'
+import type { PrintDocument } from '@printstack/print-studio'
 
 interface RecipientInput {
   trackingNo: string

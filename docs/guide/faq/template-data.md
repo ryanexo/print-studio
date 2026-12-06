@@ -106,7 +106,7 @@
 
 ## 载入历史 JSON 报未注册元素
 
-**问题现象**：`deserializeDocument` 返回的 `skippedTypes` 不为空，或挂载报 `document.unsupported-elements`。
+**问题现象**：实例的 `document.normalize()` 返回的 `skippedTypes` 不为空，或挂载报 `document.unsupported-elements`。
 
 **解决方案**：先注册对应自定义元素再载入；或创建实例时配置 `strictInitialDocument` 决定报错还是跳过。迁移外部模板见[hiprint 模板迁移](/integration/hiprint-migration#校验迁移后的模板)。
 

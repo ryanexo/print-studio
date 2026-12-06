@@ -61,7 +61,7 @@ export function createTemplateStore(deps: {
   document: Pick<ReturnType<typeof createDocumentStore>, 'data'>
   elements?: ElementRegistry
   history: Pick<ReturnType<typeof createHistoryStore>, 'commit'>
-  page: Pick<ReturnType<typeof createPageStore>, 'active'>
+  page: Pick<ReturnType<typeof createPageStore>, 'active' | 'get'>
   ui: Pick<ReturnType<typeof createUiStore>, 'toast'>
 }) {
   return defineStore('editor-template', () => {
@@ -206,8 +206,9 @@ export function createTemplateStore(deps: {
     }
 
     /** 以当前活动页内容为初始内容新建模板（元素 / 参考线拷贝，重新编号） */
-    function createFromPage(): null | PageTemplate {
-      const source = deps.page.active
+    function createFromPage(pageId?: string): null | PageTemplate {
+      const source =
+        pageId === undefined ? deps.page.active : deps.page.get(pageId)
       if (!source) {
         return null
       }

@@ -4,6 +4,7 @@ import type { PageNode } from '../../core/types'
 import type { PageOptions, PagePatch } from '../../designer-types'
 import type { EntityReference, FacadeAccess } from './entities'
 
+import { PAGE_PRESETS } from '../../core/types'
 import { createElementsFacade } from './elements'
 import { createEntityCollection, entityId, requireResult } from './entities'
 
@@ -76,6 +77,19 @@ export function createPagesFacade(
     get,
     get list() {
       return access.store().page.list.map((page) => requireResult(get(page)))
+    },
+    move(reference: EntityReference, position: null | PageNode['position']) {
+      access.command('page.move', entityId(reference), position)
+    },
+    get presets() {
+      access.store()
+      return PAGE_PRESETS.map((preset) => {
+        return {
+          height: preset.height,
+          label: preset.label,
+          width: preset.width,
+        }
+      })
     },
     remove: collection.remove,
     setActive(reference: EntityReference) {

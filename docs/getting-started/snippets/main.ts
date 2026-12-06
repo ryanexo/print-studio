@@ -1,10 +1,8 @@
 import { createDesigner } from '@printstack/print-studio'
-import { createSeedDocument } from '@printstack/print-studio/core'
 
 const storageKey = 'print-studio:first-order'
 const saved = localStorage.getItem(storageKey)
 const studio = createDesigner({
-  initialDocument: createSeedDocument(),
   onSave: async (template) => {
     localStorage.setItem(storageKey, JSON.stringify(template))
   },

@@ -1,7 +1,5 @@
 // @vitest-environment jsdom
-import { createDesigner } from '@printstack/print-studio'
-import { createPage } from '@printstack/print-studio/core'
-import { createPrinter } from '@printstack/print-studio/printer'
+import { createDesigner, createPrinter } from '@printstack/print-studio'
 import { createLoopbackPair, Server } from '@printstack/protocol'
 import { expect, expectTypeOf, it, vi } from 'vitest'
 
@@ -43,7 +41,9 @@ it('routes the Studio command and headless printer without rendering a desktop t
     },
     storage: null,
   })
-  const document = { name: 'Template', pages: [createPage()], version: '1.0' }
+  const fixtureStudio = createDesigner({ storage: false })
+  const document = fixtureStudio.document.data
+  fixtureStudio.dispose()
   const studio = createDesigner({ initialDocument: document })
   const printer = createPrinter({
     printTargets: [createPrintTarget({ client })],

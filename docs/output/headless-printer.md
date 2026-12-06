@@ -1,6 +1,6 @@
 # 纯输出运行时
 
-当模板 JSON 已由设计器定稿并保存在服务端，运行态业务页面只需要「加载模板 + 注入业务数据 → 预览 / 打印 / 导出 HTML 或 PDF」时，应使用 `@printstack/print-studio/printer` 提供的 `createPrinter()`，避免加载可视化设计器界面与编辑状态管理代码。
+当模板 JSON 已由设计器定稿并保存在服务端，运行态业务页面只需要「加载模板 + 注入业务数据 → 预览 / 打印 / 导出 HTML 或 PDF」时，应使用 `@printstack/print-studio` 提供的 `createPrinter()`，无需创建或挂载设计器。若希望直接隔离编辑器依赖，可从 `@printstack/print-studio/printer` 导入。
 
 ## 何时使用纯输出运行时
 
@@ -13,12 +13,10 @@
 
 ## 完整使用示例
 
-从业务接口获取模板 JSON 后，先经 `deserializeDocument(raw, printer.elements)` 反序列化并检查 `skippedTypes`，再执行输出并在 `finally` 中释放实例：
+从业务接口获取模板 JSON 后，先经 `printer.document.normalize(raw)` 规范化并检查 `skippedTypes`，再执行输出并在 `finally` 中释放实例：
 
 ```ts
-import { createErrorRuntime } from '@printstack/print-studio'
-import { deserializeDocument } from '@printstack/print-studio/core'
-import { createPrinter } from '@printstack/print-studio/printer'
+import { createErrorRuntime, createPrinter } from '@printstack/print-studio'
 
 export async function renderInvoicePdf(
   templateUrl: string,
@@ -41,10 +39,7 @@ export async function renderInvoicePdf(
       throw new Error(`模板拉取失败：HTTP ${response.status}`)
     }
     const raw: unknown = await response.json()
-    const { document, skippedTypes } = deserializeDocument(
-      raw,
-      printer.elements,
-    )
+    const { document, skippedTypes } = printer.document.normalize(raw)
     if (skippedTypes.length > 0) {
       console.warn('已跳过未注册的元素类型：', skippedTypes)
     }
@@ -71,7 +66,7 @@ import {
   createPrinter,
   tableElement,
   textElement,
-} from '@printstack/print-studio/printer'
+} from '@printstack/print-studio'
 
 const minimalPrinter = createPrinter({
   elements: [textElement, tableElement],
@@ -79,15 +74,11 @@ const minimalPrinter = createPrinter({
 ```
 
 ::: warning `elements` 选项会替换内置元素
-向 `createPrinter({ elements })` 传入数组后，**不会**自动注册其余内置元素。如需在全部内置元素基础上追加自定义元素，请合并传入 `[...builtinElements, customElement]`，或使用 `resources` 选项（`resources` 会在内置元素基础上追加）。
+向 `createPrinter({ elements })` 传入数组后，**不会**自动注册其余内置元素。如需在内置元素基础上追加自定义元素，使用 `resources` 选项注册元素。
 :::
 
 ```ts
-import {
-  builtinElements,
-  createPrinter,
-} from '@printstack/print-studio/printer'
-import { defineElement } from '@printstack/print-studio/core'
+import { createPrinter, defineElement } from '@printstack/print-studio'
 
 const customBadge = defineElement({
   type: 'custom-badge',
@@ -98,7 +89,7 @@ const customBadge = defineElement({
 })
 
 const printer = createPrinter({
-  elements: [...builtinElements, customBadge],
+  resources: [{ elements: () => [customBadge] }],
 })
 ```
 
@@ -109,8 +100,8 @@ const printer = createPrinter({
 ```ts
 import { createPrintClient } from '@printstack/bridge'
 import { createPrintTarget } from '@printstack/bridge/studio'
-import { createPrinter } from '@printstack/print-studio/printer'
-import type { PrintDocument } from '@printstack/print-studio/core'
+import { createPrinter } from '@printstack/print-studio'
+import type { PrintDocument } from '@printstack/print-studio'
 
 export async function silentPrintOrder(
   template: PrintDocument,

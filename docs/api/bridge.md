@@ -99,7 +99,7 @@ const client: PrintClient = createPrintClient({
 | `createPrintPlugin` | `(options: PrintPluginOptions) => PluginDefinition` | 为 `Designer` 注册 `desktop` 打印目标（支持 `defaultTarget: 'desktop'`） |
 | `createPrintTarget` | `(options: PrintPluginOptions) => PrintTarget` | 为 `createPrinter({ printTargets })` 注册 `desktop` 打印目标 |
 
-导入 `@printstack/bridge/studio` 会自动通过模块声明合并为 `@printstack/print-studio/printer` 的 `PrintTargetTypes` 注入 `desktop: { options: DesktopPrintOptions; result: PrintJob }`。
+导入 `@printstack/bridge/studio` 会自动通过模块声明合并为 `@printstack/print-studio` 的 `PrintTargetTypes` 注入 `desktop: { options: DesktopPrintOptions; result: PrintJob }`。
 
 ## 宿主注册 registerPrintClient()
 

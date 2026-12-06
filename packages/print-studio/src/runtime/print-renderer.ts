@@ -3,7 +3,7 @@ import { cloneDeep } from 'es-toolkit'
 import type { ErrorRuntime } from '../components/error-fallback/core'
 import type { ElementRegistry } from '../core/element-registry'
 import type { RuntimeConfigOptions } from '../core/runtime-config'
-import type { PrintDocument } from '../core/types'
+import type { PageNode, PrintDocument } from '../core/types'
 import type { HtmlResult, PdfResult } from '../designer-types'
 import type {
   HtmlParseOptions,
@@ -24,6 +24,11 @@ import type {
 import type { RegistryOptions } from './registries'
 
 import { createErrorRuntime } from '../components/error-fallback/core'
+import { buildSampleInput } from '../core/data-source'
+import {
+  deserializeDocument,
+  resolveDocumentTemplate,
+} from '../core/document-model'
 import { createRuntimeConfig } from '../core/runtime-config'
 import { builtinElements } from '../elements'
 import { createRenderRuntime } from '../parser'
@@ -48,7 +53,7 @@ export interface PrinterOptions extends RegistryOptions, RuntimeConfigOptions {
  * 经 `errors.capture` 上报并原样抛出。实例用完调用 `dispose()` 释放。
  *
  * @returns 打印器实例：`toHTML` / `toPDF` / `preview` / `print` 输出方法，
- * `elements` / `parsers` 注册表、`errors` 错误出口与 `dispose`。
+ * `document` 文档查询、`errors` 错误出口与 `dispose`。
  *
  * @example
  * ```ts
@@ -76,8 +81,8 @@ export function createPrinter<
   const errors = options?.errors ?? createErrorRuntime()
   const registries: { elements: ElementRegistry; parsers: ParserRegistry } =
     createRegistries({
-      ...options,
       builtinElements: options?.elements ? [] : builtinElements,
+      ...options,
     })
   const { elements, parsers } = registries
   const runtime = createRenderRuntime({
@@ -87,20 +92,19 @@ export function createPrinter<
   })
   const browser = createBrowserOutput(() => config.rendering.imageLoadTimeoutMs)
   let disposed = false
-  const output = createDocumentOutput(runtime, browser, () => {
+  function assertActive(): void {
     if (disposed) {
       throw new Error('Print renderer has been disposed')
     }
-  })
+  }
+  const output = createDocumentOutput(runtime, browser, assertActive)
 
   /** 统一执行输出操作：实例已释放时抛错，异常经错误运行时捕获后原样抛出。 */
   async function execute<Result>(
     source: string,
     operation: () => Promise<Result>,
   ): Promise<Result> {
-    if (disposed) {
-      throw new Error('Print renderer has been disposed')
-    }
+    assertActive()
     try {
       return await operation()
     } catch (error) {
@@ -188,7 +192,42 @@ export function createPrinter<
     browser.dispose()
   }
 
-  return { dispose, elements, errors, parsers, preview, print, toHTML, toPDF }
+  return {
+    dispose,
+    document: {
+      /** 生成模板中声明的示例打印输入。 */
+      getSampleInput(template: PrintDocument) {
+        assertActive()
+        return cloneDeep(buildSampleInput(template))
+      },
+      /** 按本实例的元素配置规范化外部文档。 */
+      normalize(raw: unknown) {
+        assertActive()
+        try {
+          return deserializeDocument(cloneDeep(raw), elements)
+        } catch (error) {
+          void errors.capture(error, { source: 'runtime.document.normalize' })
+          throw error
+        }
+      },
+      /** 解析指定页面的生效模板；页码从 1 开始。 */
+      resolveTemplate(
+        template: PrintDocument,
+        page: PageNode,
+        pageNumber?: number,
+      ) {
+        assertActive()
+        return cloneDeep(resolveDocumentTemplate(template, page, pageNumber))
+      },
+    },
+    elements,
+    errors,
+    parsers,
+    preview,
+    print,
+    toHTML,
+    toPDF,
+  }
 }
 
 /** 打印器实例：{@link createPrinter} 的返回值。 */

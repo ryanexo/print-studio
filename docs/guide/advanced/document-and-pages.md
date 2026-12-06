@@ -15,7 +15,7 @@ PrintDocument（打印模板文档）
 
 ## 加载模板与读取文档
 
-`createDesigner()` 默认加载内置欢迎模板。业务页面应使用单独保存的 JSON 文件，调用 `studio.document.loadJson(JSON.stringify(template))` 加载，再从 `studio.document.data` 读取快照。以下示例中的 `template.json` 可在源码面板中查看。
+`createDesigner()` 默认加载空白文档。业务页面应使用单独保存的 JSON 文件，调用 `studio.document.loadJson(JSON.stringify(template))` 加载，再从 `studio.document.data` 读取快照。以下示例中的 `template.json` 可在源码面板中查看。
 
 <CodeDemo id="tutorial-create-template" />
 
@@ -26,7 +26,7 @@ PrintDocument（打印模板文档）
 Print Studio 使用 **mm（毫米）** 作为所有页面与元素的物理单位，坐标原点位于页面左上角，X 向右、Y 向下。
 
 - **横竖版规则**：页面没有单独的方向字段，`width > height` 即横版，HTML / PDF 与打印管线会自动识别。
-- **内置纸张预设**：可从 `@printstack/print-studio/core` 导入 `PAGE_PRESETS`（含 A4 纵横、A5、Letter、80×200mm 与 58×160mm 小票），按尺寸查找使用。
+- **内置纸张预设**：从 `studio.page.presets` 读取（含 A4 纵横、A5、Letter、80×200mm 与 58×160mm 小票），按尺寸查找使用。
 - **页面模板覆盖规则**：关联了页面模板（含默认空白模板）的页面，其尺寸、背景色和页边距由页面模板决定；如需为单页设置独立背景或尺寸，应先调用 `studio.template.detach(page)` 解除关联（或创建独立模板）。
 
 在 `template.json` 的 `pages` 中配置物理尺寸与页边距，加载后从 `studio.page.active.data` 读取当前页面配置。
@@ -43,15 +43,10 @@ Print Studio 使用 **mm（毫米）** 作为所有页面与元素的物理单�
 
 ### 宽容加载与反序列化
 
-从服务端或本地存储加载外部 JSON 时，推荐使用 `deserializeDocument(raw, registry)` 显式检查 `skippedTypes`（未注册元素类型会被剔除，不会导致整份文档无法打开），再交由 `studio.document.load(document)` 装载：
+从服务端或本地存储加载外部 JSON 时，推荐使用 `studio.document.normalize(raw)` 显式检查 `skippedTypes`（未注册元素类型会被剔除，不会导致整份文档无法打开），再交由 `studio.document.load(document)` 装载：
 
 ```ts
-import { createDesigner } from '@printstack/print-studio'
-import {
-  createBuiltinElementRegistry,
-  deserializeDocument,
-  DesignerException,
-} from '@printstack/print-studio/core'
+import { createDesigner, DesignerException } from '@printstack/print-studio'
 
 const studio = createDesigner({
   storage: false,
@@ -66,10 +61,7 @@ try {
   const rawJson = localStorage.getItem('saved-template')
   if (rawJson) {
     const parsed: unknown = JSON.parse(rawJson)
-    const { document, skippedTypes } = deserializeDocument(
-      parsed,
-      createBuiltinElementRegistry(),
-    )
+    const { document, skippedTypes } = studio.document.normalize(parsed)
     if (skippedTypes.length > 0) {
       console.warn('已跳过未注册的元素类型：', skippedTypes)
     }

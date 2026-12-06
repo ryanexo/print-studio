@@ -41,19 +41,25 @@ vi.mock('../renderer/components/printing/print-sheet-preview.vue', async () => {
   }
 })
 
-vi.mock('@printstack/print-studio/core', () => {
+vi.mock('@printstack/print-studio', () => {
   return {
-    createBuiltinElementRegistry() {
-      return {}
-    },
-    createElement() {
-      return {}
-    },
-    createPage() {
-      return { elements: [] }
-    },
-    createSeedDocument() {
-      return { name: '', pages: [], version: '1.0' }
+    createDesigner() {
+      const document = { name: '', pages: [{ elements: [] }], version: '1.0' }
+      return {
+        dispose() {},
+        document: {
+          data: document,
+          rename(name: string) {
+            document.name = name
+          },
+        },
+        page: {
+          active: {
+            elements: { add() {} },
+            update() {},
+          },
+        },
+      }
     },
   }
 })

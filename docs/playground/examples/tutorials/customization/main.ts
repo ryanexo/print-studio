@@ -1,5 +1,4 @@
-import { createDesigner } from '@printstack/print-studio'
-import { defineElement } from '@printstack/print-studio/core'
+import { createDesigner, defineElement } from '@printstack/print-studio'
 
 import template from './template.json'
 

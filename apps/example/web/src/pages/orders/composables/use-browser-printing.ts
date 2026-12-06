@@ -1,9 +1,7 @@
-import type { Designer } from '@printstack/print-studio'
-import type { PrintDocument } from '@printstack/print-studio/core'
+import type { Designer, PrintDocument } from '@printstack/print-studio'
 import type { Ref } from 'vue'
 
-import { createDesigner } from '@printstack/print-studio'
-import { createPrinter } from '@printstack/print-studio/printer'
+import { createDesigner, createPrinter } from '@printstack/print-studio'
 import { MessagePlugin } from 'tdesign-vue-next'
 import { onBeforeUnmount, ref, watch } from 'vue'
 

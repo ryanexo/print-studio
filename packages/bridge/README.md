@@ -239,7 +239,7 @@ const job = await studio.print(
 console.log(job.id)
 ```
 
-- 导入 `@printstack/bridge/studio` 提供 `desktop` 的选项和结果类型；安装插件才会注册该目标。显式 `target` 优先于默认目标。
+- 导入 `@printstack/bridge/studio` 会扩充 `@printstack/print-studio` 的 `PrintTargetTypes`，提供 `desktop` 的选项和结果类型；安装插件才会注册该目标。显式 `target` 优先于默认目标。
 - 卸载插件仅注销 `'desktop'` 打印目标，不会关闭或释放传入的共享 `client`。
 - 无界面打印器可使用 `createPrintTarget({ client, defaultTarget })` 注册桌面打印目标。
 

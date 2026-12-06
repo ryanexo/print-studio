@@ -1,5 +1,4 @@
-import type { Designer } from '@printstack/print-studio'
-import type { PrintDocument } from '@printstack/print-studio/core'
+import type { Designer, PrintDocument } from '@printstack/print-studio'
 
 import { createDesigner } from '@printstack/print-studio'
 import { nextTick, onBeforeUnmount, ref, shallowRef } from 'vue'

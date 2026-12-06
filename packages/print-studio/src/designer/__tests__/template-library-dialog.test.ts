@@ -9,9 +9,12 @@ import { registerBuiltinElements } from '../../elements'
 import TemplateLibraryDialog from '../components/dialogs/template-library-dialog.vue'
 import { getEditorContext } from '../context/editor-context'
 import { builtinEventsPlugin } from '../plugins/domain-builtins'
-import { templateLibraryPlugin } from '../plugins/template-library'
+import {
+  templateLibraryPlugin,
+  templateLibraryViewPlugin,
+} from '../plugins/template-library'
 // @vitest-environment jsdom
-import { createWelcomeDocument } from '../template-library/builtin-templates'
+import { loadBuiltinDocument } from '../template-library/builtin-templates'
 
 registerBuiltinElements()
 
@@ -50,7 +53,12 @@ beforeEach(() => {
   pinia = createPinia()
   setActivePinia(pinia)
   ctx.store().document.create()
-  disposePlugin = templateLibraryPlugin.setup(ctx)
+  const disposeDomain = templateLibraryPlugin.setup(ctx)
+  const disposeView = templateLibraryViewPlugin.setup(ctx)
+  disposePlugin = () => {
+    disposeView?.()
+    disposeDomain?.()
+  }
   loadFrame.mockReset()
   loadFrame.mockResolvedValue(undefined)
   vi.spyOn(ctx.store().rendering, 'html').mockResolvedValue({
@@ -115,7 +123,7 @@ describe('template library dialog', () => {
       configurable: true,
       value: { load: loadFont },
     })
-    const raw = createWelcomeDocument()
+    const raw = await loadBuiltinDocument('welcome')
     const source = JSON.stringify(raw)
     const current = JSON.stringify(ctx.store().document.data)
     const disposeProvider = ctx.templateLibrary.register({

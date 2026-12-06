@@ -55,7 +55,7 @@ await studio.mount({ el: '#designer' })
 
 ## 页面模板 studio.template
 
-页面模板（`PageTemplate`）是文档内部的多页母版，支持继承（`baseTemplateId`）、双面奇偶页（`facingPages` + `evenPage`）与表尾溢出延续（`owner: { purpose: 'overflow' }`）。独立读取文档时可从 `@printstack/print-studio/core` 导入 `resolveDocumentTemplate(document, page, pageNumber?)` 获取页面实际生效的模板。
+页面模板（`PageTemplate`）是文档内部的多页母版，支持继承（`baseTemplateId`）、双面奇偶页（`facingPages` + `evenPage`）与表尾溢出延续（`owner: { purpose: 'overflow' }`）。使用 `studio.template.resolveFor(page, pageNumber?)` 查询当前文档页面实际生效的模板；纯输出场景使用 `printer.document.resolveTemplate(document, page, pageNumber?)`。
 
 <ApiParams
   label="成员"

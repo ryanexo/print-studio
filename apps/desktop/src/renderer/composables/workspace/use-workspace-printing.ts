@@ -1,12 +1,7 @@
 import type { PrintRequest } from '@printstack/bridge'
 
 import { parsePrintRequest } from '@printstack/bridge'
-import {
-  createBuiltinElementRegistry,
-  createElement,
-  createPage,
-  createSeedDocument,
-} from '@printstack/print-studio/core'
+import { createDesigner } from '@printstack/print-studio'
 import { v7 as uuidv7 } from 'uuid'
 import { onBeforeUnmount, ref } from 'vue'
 
@@ -17,25 +12,23 @@ import { trans } from '../../locales/runtime'
 
 /** 创建系统打印测试页。 */
 function createTestDocument() {
-  const document = createSeedDocument()
-  document.name = trans('client.printers.testDocument')
-  const page = createPage(210, 297, trans('client.printers.testPage'))
-  page.elements.push(
-    createElement(
-      'text',
-      {
-        height: 20,
-        name: trans('client.printers.testPage'),
-        props: { fontSize: 18, text: trans('client.printers.testContent') },
-        width: 170,
-        x: 20,
-        y: 25,
-      },
-      createBuiltinElementRegistry(),
-    ),
-  )
-  document.pages = [page]
-  return document
+  const studio = createDesigner({ storage: false })
+  try {
+    studio.document.rename(trans('client.printers.testDocument'))
+    studio.page.active.update({ name: trans('client.printers.testPage') })
+    studio.page.active.elements.add({
+      height: 20,
+      name: trans('client.printers.testPage'),
+      props: { fontSize: 18, text: trans('client.printers.testContent') },
+      type: 'text',
+      width: 170,
+      x: 20,
+      y: 25,
+    })
+    return studio.document.data
+  } finally {
+    studio.dispose()
+  }
 }
 
 /** 校验打印机并提交本地任务，同时跟踪快速打印提交结果。 */

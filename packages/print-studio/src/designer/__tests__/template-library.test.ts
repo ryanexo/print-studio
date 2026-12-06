@@ -1,8 +1,9 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import { DesignerException } from '../../core/errors'
 // @vitest-environment jsdom
 import { registerBuiltinElements } from '../../elements'
+import { createBlankDocument, createDesigner } from '../../index'
 import { createEditorContext } from '../context/editor-context'
 import { TemplateLibraryRegistry } from '../template-library/registry'
 import { createRemoteTemplateProvider } from '../template-library/remote-provider'
@@ -10,6 +11,48 @@ import { createRemoteTemplateProvider } from '../template-library/remote-provide
 registerBuiltinElements()
 
 describe('template library providers', () => {
+  it('uses template providers before mounting and respects explicit document snapshots', async () => {
+    const studio = createDesigner({ storage: false })
+    const document = createBlankDocument()
+    document.name = 'External document'
+    const create = vi.fn(async () => {})
+    const update = vi.fn(async () => {})
+    const remove = vi.fn(async () => {})
+    const entry = {
+      id: 'entry',
+      load: () => document,
+      name: 'Entry',
+      remove,
+      update,
+    }
+    const provider = {
+      create,
+      id: 'test',
+      list: () => [entry],
+      title: () => 'Test',
+    }
+    try {
+      expect(studio.templateLibrary.get('builtin')).toBeDefined()
+      const unregister = studio.templateLibrary.register(provider)
+      const snapshot = await studio.templateLibrary.load('test', 'entry')
+      expect(snapshot).toEqual(document)
+      expect(snapshot).not.toBe(document)
+      await studio.templateLibrary.create('test', document)
+      await studio.templateLibrary.update(entry, document)
+      expect(create).toHaveBeenCalledWith(document)
+      expect(update).toHaveBeenCalledWith(document)
+      expect(create.mock.calls).toHaveLength(1)
+      await studio.templateLibrary.apply(entry)
+      expect(studio.document.data.name).toBe(document.name)
+      await studio.templateLibrary.remove(entry)
+      expect(remove).toHaveBeenCalledOnce()
+      unregister()
+      expect(studio.templateLibrary.get('test')).toBeUndefined()
+    } finally {
+      studio.dispose()
+    }
+  })
+
   it('preserves landscape dimensions when applying the builtin welcome template', async () => {
     const ctx = createEditorContext()
     try {

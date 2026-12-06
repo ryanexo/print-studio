@@ -101,14 +101,7 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
 
   /** 按倍率缩放画布视图：stage 控制器可用时经控制器缩放，否则直接设置 zoom。 */
   function scaleCanvas(factor: number): void {
-    const editor = store()
-    const value = editor.view.zoom * factor
-    const stage = getStageService(editor).getStageController()
-    if (stage?.zoomTo) {
-      stage.zoomTo(value)
-    } else {
-      editor.view.setZoom(value)
-    }
+    ctx.commands.invoke('view.setZoom', store().view.zoom * factor)
   }
 
   /** 平滑滚动画布容器，使指定元素整体居中于视口。 */
@@ -454,50 +447,6 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
       shortcut: 'Ctrl+-',
       get title() {
         return trans('designer.builtins.zoomOutTitle')
-      },
-    },
-    {
-      group: 'view',
-      icon: 'fit',
-      id: 'view.zoomFit',
-      order: 3,
-      run: () => getStageService(store()).getStageController()?.fitToViewport(),
-      shortcut: 'Ctrl+0',
-      get title() {
-        return trans('designer.builtins.fitToWindowTitle')
-      },
-    },
-    {
-      group: 'view',
-      icon: 'zoom',
-      id: 'view.zoomActual',
-      order: 4,
-      run: () => getStageService(store()).getStageController()?.zoomReset(),
-      shortcut: 'Ctrl+1',
-      get title() {
-        return trans('designer.builtins.actualSizeTitle')
-      },
-    },
-    {
-      group: 'view',
-      get help() {
-        return trans('designer.builtins.locatePageHelp')
-      },
-      icon: 'locate',
-      // 带参命令：args = [pageId]；缺省定位当前页（视图菜单与画布定位按钮共用）
-      id: 'view.centerPages',
-      order: 5,
-      run: (ctx_, ...args) => {
-        const pageId = args[0] as string | undefined
-        const page = pageId
-          ? ctx_.store().page.get(pageId)
-          : ctx_.store().page.active
-        if (page) {
-          getStageService(store()).getStageController()?.centerPages(page)
-        }
-      },
-      get title() {
-        return trans('designer.builtins.locatePageTitle')
       },
     },
     {

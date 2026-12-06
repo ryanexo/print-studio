@@ -1,4 +1,4 @@
-import type { PrintDocument } from '@printstack/print-studio/core'
+import type { PrintDocument } from '@printstack/print-studio'
 
 export interface PrintTemplate {
   createdAt: string

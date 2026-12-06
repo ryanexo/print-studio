@@ -6,7 +6,7 @@ import type { Designer } from '../../designer-types'
 import type { MountedDesigner } from '../types'
 
 import { createDesigner, createErrorRuntime, trans } from '../..'
-import { createPage } from '../../core/document-model'
+import { BLANK_TEMPLATE_ID, createPage } from '../../core/document-model'
 // @vitest-environment jsdom
 import { registerBuiltinElements } from '../../elements'
 import { getDesignerContext } from '../facade/bindings'
@@ -109,7 +109,7 @@ function mountDesigner(
 }
 
 describe('framework independent designer mounting', () => {
-  it('opens the welcome document and allows programmatic creation in a mounted designer', async () => {
+  it('opens a blank document and allows programmatic creation in a mounted designer', async () => {
     const designer = mountDesigner({
       storage: { get: () => null, set: vi.fn() },
     })
@@ -118,7 +118,25 @@ describe('framework independent designer mounting', () => {
     await designer.ready
     const ctx = getDesignerContext(designer.studio)
     expect(ctx.commands.get('file.new')?.group).toBe('file')
-    expect(designer.studio.document.data.name).toBe('欢迎模板（横向 A4）')
+    const document = designer.studio.document.data
+    expect(document.name).toBe(trans('core.documentModel.defaultDocumentName'))
+    expect(document.pages).toHaveLength(1)
+    expect(document.pages[0]).toMatchObject({
+      elements: [],
+      guides: [],
+      height: 297,
+      width: 210,
+    })
+    expect(document.templates).toEqual([
+      expect.objectContaining({
+        id: BLANK_TEMPLATE_ID,
+        page: expect.objectContaining({ elements: [], guides: [] }),
+      }),
+    ])
+    expect(document.dataSources).toEqual([])
+    expect(document.repeatGroups).toEqual([])
+    expect(designer.studio.document.dirty).toBe(false)
+    expect(ctx.getSelection().ids).toEqual([])
     designer.studio.document.create()
     expect(ctx.store().ui.activeDialog.name).toBeNull()
     expect(designer.studio.document.data.pages[0].elements).toHaveLength(0)
@@ -764,10 +782,10 @@ describe('studio unified mounting', () => {
 })
 
 describe('Vue iframe designer mounting', () => {
-  it('opens the welcome document when creating its own context without presets', () => {
+  it('opens a blank document when creating its own context without presets', () => {
     const wrapper = mount(PrintDesignerFrame, { attachTo: createContainer() })
     try {
-      expect(wrapper.vm.getDocument().name).toBe('欢迎模板（横向 A4）')
+      expect(wrapper.vm.getDocument().name).toBe('未命名模板')
     } finally {
       wrapper.unmount()
     }

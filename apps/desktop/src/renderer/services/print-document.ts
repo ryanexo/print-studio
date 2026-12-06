@@ -1,7 +1,6 @@
 import type { PrintSettings } from '@printstack/bridge'
 
-import { deserializeDocument } from '@printstack/print-studio/core'
-import { createPrinter } from '@printstack/print-studio/printer'
+import { createPrinter } from '@printstack/print-studio'
 
 import {
   composePrintHtml,
@@ -38,10 +37,7 @@ export async function renderPrintDocument(
 ) {
   const printer = createPrinter()
   try {
-    const { document, skippedTypes } = deserializeDocument(
-      raw,
-      printer.elements,
-    )
+    const { document, skippedTypes } = printer.document.normalize(raw)
     if (skippedTypes.length > 0) {
       throw new Error(`Unsupported element types: ${skippedTypes.join(', ')}`)
     }

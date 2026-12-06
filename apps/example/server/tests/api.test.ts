@@ -1,6 +1,6 @@
 import type { Server } from 'node:http'
 
-import { createSeedDocument } from '@printstack/print-studio/core'
+import { createDesigner } from '@printstack/print-studio'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import { createApp } from '../src/app'
@@ -86,7 +86,9 @@ describe('example API', () => {
       options('POST', { document: {}, name: '工单' }),
     )
     expect(invalid.response.status).toBe(400)
-    const document = createSeedDocument()
+    const studio = createDesigner({ storage: false })
+    const document = studio.document.data
+    studio.dispose()
     const created = await json(
       '/templates',
       options('POST', { document, name: '工单' }),

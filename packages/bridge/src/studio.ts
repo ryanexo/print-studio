@@ -1,5 +1,4 @@
-import type { PluginDefinition } from '@printstack/print-studio'
-import type { PrintTarget } from '@printstack/print-studio/printer'
+import type { PluginDefinition, PrintTarget } from '@printstack/print-studio'
 
 import type { PrintClient } from './client/index'
 import type { PrintJob, SubmitOptions } from './contracts'
@@ -9,7 +8,7 @@ import { failure, PrintClientError } from './client/error'
 /** 桌面打印目标接受 SDK 提交选项，模板在桌面端渲染。 */
 export type DesktopPrintOptions = SubmitOptions & { render?: 'desktop' }
 
-declare module '@printstack/print-studio/printer' {
+declare module '@printstack/print-studio' {
   interface PrintTargetTypes {
     desktop: { options: DesktopPrintOptions; result: PrintJob }
   }

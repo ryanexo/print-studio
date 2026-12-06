@@ -1,5 +1,4 @@
-import { createPrinter } from '@printstack/print-studio/printer'
-import { deserializeDocument } from '@printstack/print-studio/core'
+import { createPrinter } from '@printstack/print-studio'
 
 export interface PdfFile {
   blob: Blob
@@ -30,10 +29,8 @@ export async function renderTemplate(
 ) {
   const printer = createPrinter()
   window.addEventListener('pagehide', () => printer.dispose(), { once: true })
-  const { document: printDocument, skippedTypes } = deserializeDocument(
-    template,
-    printer.elements,
-  )
+  const { document: printDocument, skippedTypes } =
+    printer.document.normalize(template)
   if (skippedTypes.length) console.warn('未注册的元素：', skippedTypes)
 
   const { html, warnings } = await printer.toHTML(printDocument, input)

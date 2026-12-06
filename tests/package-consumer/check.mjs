@@ -3,18 +3,18 @@ import { readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { runInNewContext } from 'node:vm'
 
-const entries = {
-  '@printstack/bridge': 'createPrintClient',
-  '@printstack/bridge/studio': 'createPrintPlugin',
-  '@printstack/print-studio': 'createDesigner',
-  '@printstack/print-studio/core': 'createBem',
-  '@printstack/print-studio/printer': 'createPrinter',
-  '@printstack/print-studio/ui': 'SForm',
-  '@printstack/print-studio/vue': 'useDesigner',
-  '@printstack/protocol': 'Client',
-  '@printstack/protocol/node': 'createWebSocketServer',
-}
-for (const [entry, symbol] of Object.entries(entries)) {
+const entries = [
+  ['@printstack/bridge', 'createPrintClient'],
+  ['@printstack/bridge/studio', 'createPrintPlugin'],
+  ['@printstack/print-studio', 'createBem'],
+  ['@printstack/print-studio', 'createDesigner'],
+  ['@printstack/print-studio', 'createPrinter'],
+  ['@printstack/print-studio/ui', 'SForm'],
+  ['@printstack/print-studio/vue', 'useDesigner'],
+  ['@printstack/protocol', 'Client'],
+  ['@printstack/protocol/node', 'createWebSocketServer'],
+]
+for (const [entry, symbol] of entries) {
   const esm = await import(entry)
   assert.ok(esm[symbol], `${entry}: missing ESM export ${symbol}`)
   assert.match(
@@ -33,7 +33,10 @@ for (const [name, globalName, symbols] of [
 ]) {
   const base = `@printstack/${name}/browser/${name}`
   const esm = await import(`${base}.es.js`)
-  const script = await readFile(fileURLToPath(import.meta.resolve(`${base}.iife.js`)), 'utf8')
+  const script = await readFile(
+    fileURLToPath(import.meta.resolve(`${base}.iife.js`)),
+    'utf8',
+  )
   const context = {
     AbortController,
     clearTimeout,
@@ -74,11 +77,15 @@ for (const css of ['design-system.css', 'theme.css']) {
 }
 
 for (const load of [(entry) => import(entry)]) {
-  const { createSeedDocument } = await load('@printstack/print-studio/core')
-  const { createPrinter } = await load('@printstack/print-studio/printer')
+  const { createDesigner, createPrinter } = await load(
+    '@printstack/print-studio',
+  )
+  const studio = createDesigner({ storage: false })
+  const document = studio.document.data
+  studio.dispose()
   const printer = createPrinter()
   try {
-    const result = await printer.toHTML(createSeedDocument(), {})
+    const result = await printer.toHTML(document, {})
     assert.match(result.html, /<section data-print-page/)
     assert.deepEqual(result.warnings, [])
   } finally {

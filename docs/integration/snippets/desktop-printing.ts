@@ -1,5 +1,5 @@
 import { createPrintClient, PrintClientError } from '@printstack/bridge'
-import type { PrintDocument } from '@printstack/print-studio/core'
+import type { PrintDocument } from '@printstack/print-studio'
 
 export function createDesktopPrinting() {
   const client = createPrintClient({ account: '生产订单打印教程' })

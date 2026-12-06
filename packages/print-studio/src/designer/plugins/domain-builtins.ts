@@ -7,6 +7,7 @@ import {
   bindStoreEvents,
 } from '../events/store-event-bindings'
 import { followLayoutPlugin } from './follow-layout'
+import { templateLibraryPlugin } from './template-library'
 
 /** 领域事件桥接插件：把 store 状态与 action 翻译为全局设计器事件。 */
 export const builtinEventsPlugin: DesignerPlugin = {
@@ -24,12 +25,13 @@ export const builtinEventsPlugin: DesignerPlugin = {
   },
 }
 
-/** 安装领域内置插件：事件桥接、领域命令与跟随块布局。 */
+/** 安装领域内置插件：事件桥接、领域命令、跟随块布局和模板库。 */
 export function installDomainPlugins(ctx: EditorContext): void {
   for (const plugin of [
     builtinEventsPlugin,
     domainCommandsPlugin,
     followLayoutPlugin,
+    templateLibraryPlugin,
   ]) {
     if (!ctx.plugins.has(plugin.name)) {
       ctx.plugins.trustHostPlugin(plugin)

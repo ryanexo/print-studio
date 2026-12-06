@@ -11,7 +11,7 @@ pnpm docs:dev
 pnpm docs:build
 ```
 
-`pnpm typecheck` 在构建库后对 `docs/designer`、`docs/getting-started/snippets`、`docs/examples`、`docs/playground` 中的 TS / Vue 示例及 `.vitepress/components` 下的组件与测试进行类型检查。示例从 `@printstack/print-studio`、`@printstack/print-studio/vue`、`@printstack/print-studio/core`、`@printstack/print-studio/printer` 公共入口导入，对照当前构建产物验证。
+`pnpm typecheck` 在构建库后对 `docs/designer`、`docs/getting-started/snippets`、`docs/examples`、`docs/playground` 中的 TS / Vue 示例及 `.vitepress/components` 下的组件与测试进行类型检查。示例从 `@printstack/print-studio` 与 `@printstack/print-studio/vue` 公共入口导入，对照当前构建产物验证。
 
 `docs:build` 先执行上述检查，再构建示例容器和 VitePress 站点。产物为 `docs/dist/`；部署子路径时设置 `DOCS_BASE` 后重新构建。`pnpm build` 包含项目、库与文档站构建。
 
@@ -29,7 +29,7 @@ pnpm docs:build
 
 `docs:playground` 使用构建后的 `packages/print-studio/dist` 公共入口，将独立 Vue 应用生成到 `docs/dist/playground/`。`docs:build` 在生成文档站后构建该应用；`docs:dev` 则先生成到 `docs/public/playground/`。修改示例源码后，在开发模式下可执行 `pnpm --filter @printstack/docs playground:dev` 刷新。
 
-`docs:designer` 同样基于 `packages/print-studio/dist` 公共入口，将全屏设计器生成到 `docs/dist/designer/`；`docs:dev` 使用 `docs/public/designer/`，可执行 `pnpm --filter @printstack/docs designer:dev` 刷新开发产物。导航栏「设计器」入口指向 `/designer/index.html`；它挂载 `attachDesigner`，优先恢复 localStorage 中的文档，无保存文档时打开内置欢迎模板。
+`docs:designer` 同样基于 `packages/print-studio/dist` 公共入口，将全屏设计器生成到 `docs/dist/designer/`；`docs:dev` 使用 `docs/public/designer/`，可执行 `pnpm --filter @printstack/docs designer:dev` 刷新开发产物。导航栏「设计器」入口指向 `/designer/index.html`；它挂载 `attachDesigner`，优先恢复 localStorage 中的文档，无保存文档时打开内置欢迎模板（由 docs 宿主注入）。
 
 文档通过 `<CodeDemo id="..." />` 嵌入统一预览。代码默认展开；首页体验按需加载且初始折叠，左侧显示文件和只读源码，右侧预览。代码栏右上角的复制图标复制当前文件；底部状态栏可折叠代码、重置预览或打开 Playground 编辑。嵌入预览不读取 Playground 草稿。
 
