@@ -183,18 +183,6 @@ function onEditorClick(event: MouseEvent): void {
   openFormatterEditor(chip)
 }
 
-function onEditorInput(event: Event): void {
-  if (!editable.value) {
-    return
-  }
-
-  if (event instanceof InputEvent && event.isComposing) {
-    model.value = editor.serialize()
-    return
-  }
-  editor.commitChange()
-}
-
 function onEditorFocus(event: FocusEvent): void {
   emit('focus', event)
 }
@@ -377,7 +365,7 @@ onBeforeUnmount(() => {
       @focus="onEditorFocus"
       @copy="editor.onCopy"
       @cut="editor.onCut"
-      @input="onEditorInput"
+      @input="editor.onInput"
       @paste="editor.onPaste"
       @scroll.passive="positionFormatterEditor"
     ></div>
