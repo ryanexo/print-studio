@@ -1558,6 +1558,7 @@ test('keeps the panned canvas stationary when entering text editing at 318%', as
       throw new Error('Missing text fixture')
     }
     store.element.updateProps(node.id, {
+      padding: 2,
       text: 'Editable text',
       textAlign: 'right',
       verticalAlign: 'middle',
@@ -1676,6 +1677,7 @@ test('fills the inline editor width and keeps the scrollbar thickness across zoo
         return editor.evaluate((element) => {
           const field = element.parentElement
           return (
+            element instanceof HTMLElement &&
             element.offsetWidth === field?.clientWidth &&
             element.scrollHeight > element.clientHeight
           )
