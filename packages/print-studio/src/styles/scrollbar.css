@@ -1,6 +1,6 @@
 ::-webkit-scrollbar {
-  width: 10px;
-  height: 10px;
+  width: calc(10px * var(--scrollbar-scale, 1));
+  height: calc(10px * var(--scrollbar-scale, 1));
 }
 
 ::-webkit-scrollbar-track {
@@ -9,14 +9,13 @@
 
 ::-webkit-scrollbar-thumb {
   background: var(--scrollbar-thumb, var(--color-edge-2));
-  border-radius: 5px;
-  border: 2px solid transparent;
+  border-radius: calc(5px * var(--scrollbar-scale, 1));
+  border: calc(2px * var(--scrollbar-scale, 1)) solid transparent;
   background-clip: padding-box;
 }
 
 ::-webkit-scrollbar-thumb:hover {
   background: var(--scrollbar-thumb-hover, var(--color-ink-dim));
-  border: 2px solid transparent;
   background-clip: padding-box;
 }
 

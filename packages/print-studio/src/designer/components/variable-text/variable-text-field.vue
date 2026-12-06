@@ -447,7 +447,7 @@ onBeforeUnmount(() => {
 <style src="./variable-text-chip.css"></style>
 
 <style scoped>
-[data-component='variable-text'][data-editable='true']
+[data-component='variable-text'][data-editable='true']:not([data-inline='true'])
   [data-component='variable-text__editor'] {
   width: calc(100% - 32px);
 }

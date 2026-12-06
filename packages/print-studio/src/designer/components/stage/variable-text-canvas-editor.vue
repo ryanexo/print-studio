@@ -1,16 +1,20 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 
 import { useClassPrefix } from '../../../composables/use-class-prefix'
+import { PX_PER_MM } from '../../../core/units'
 import VariableTextField from '../variable-text/variable-text-field.vue'
 import { canvasControlStyle } from './canvas-control-style'
 
 const bem = useClassPrefix()
 
 const emit = defineEmits<{ leave: [] }>()
-defineProps<{ elementId: string; pxPerMm: number }>()
+const props = defineProps<{ elementId: string; pxPerMm: number }>()
 const model = defineModel<string>({ required: true })
 const fieldRef = ref<InstanceType<typeof VariableTextField>>()
+const scrollbarScale = computed(() => {
+  return PX_PER_MM / props.pxPerMm
+})
 
 function focusEnd(point?: Pick<MouseEvent, 'clientX' | 'clientY'>): void {
   fieldRef.value?.focusEnd(point)
@@ -43,10 +47,11 @@ defineExpose({ focusEnd })
 }
 [data-part='variable-text-canvas-editor']
   :deep([data-component='variable-text__editor']) {
+  --scrollbar-scale: v-bind(scrollbarScale);
+
   position: absolute;
   inset: 0;
   align-content: inherit;
-  width: 100%;
   min-height: 0;
   height: 100%;
   padding: inherit;
