@@ -1645,6 +1645,54 @@ test('opens inline text editing at the visible end of overflowing content', asyn
   await expect.poll(() => readText(page, id)).toBe(source + 'Appended')
 })
 
+test('fills the inline editor width and keeps the scrollbar thickness across zoom levels', async ({
+  page,
+}) => {
+  const id = await page.evaluate(() => {
+    const store = window.__designer.store()
+    const node = store.element.add('text', {
+      height: 18,
+      width: 80,
+      x: 20,
+      y: 20,
+    })
+    if (!node) {
+      throw new Error('Missing text fixture')
+    }
+    store.element.updateProps(node.id, { text: 'Line of text\n'.repeat(25) })
+    return node.id
+  })
+  const text = page.locator(`[data-element-id="${id}"]`)
+  await text.dblclick()
+  const field = text.locator('[data-part="variable-text-canvas-editor"]')
+  const editor = field.getByRole('textbox')
+  await expect(editor).toBeFocused()
+  for (const zoom of [0.5, 1, 1.5]) {
+    await page.evaluate((zoom) => {
+      window.__designer.store().view.setZoom(zoom)
+    }, zoom)
+    await expect
+      .poll(() => {
+        return editor.evaluate((element) => {
+          const field = element.parentElement
+          return (
+            element.offsetWidth === field?.clientWidth &&
+            element.scrollHeight > element.clientHeight
+          )
+        })
+      })
+      .toBe(true)
+    await expect
+      .poll(async () => {
+        const width = await editor.evaluate((element) => {
+          return getComputedStyle(element, '::-webkit-scrollbar').width
+        })
+        return Number.parseFloat(width) * zoom
+      })
+      .toBeCloseTo(10)
+  }
+})
+
 test('shows a transparent canvas editor with a compact variable button', async ({
   page,
 }) => {
