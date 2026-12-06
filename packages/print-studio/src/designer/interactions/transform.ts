@@ -94,14 +94,14 @@ export function beginResizeDrag(
         store.history.commit()
       }
     },
-    onMove(session) {
+    onMove(session, shiftPressed) {
       const mouse = pagePointFromEvent(
         session,
         store,
         layoutOffset,
         store.view.zoom,
       )
-      const result = resize(mouse, session.startPoint, session.event.shiftKey)
+      const result = resize(mouse, session.startPoint, shiftPressed)
       const corrections = updateGeometry(result.patches)
       const corrected = corrections.some((entry) =>
         result.patches.some((patch) => patch.id === entry.id),
@@ -170,20 +170,13 @@ export function beginRotateDrag(
     y: startNodeCenter.y - center.y,
   }
   const updateGeometry = createGeometryUpdater(store, page)
-  let shiftPressed = event.shiftKey
-  let lastPointerEvent: PointerEvent | undefined
-
   startStagePointerDrag(store, {
     onEnd(_session, moved) {
       if (moved) {
         store.history.commit()
       }
     },
-    onMove(session) {
-      if (session.event !== lastPointerEvent) {
-        lastPointerEvent = session.event
-        shiftPressed = session.event.shiftKey
-      }
+    onMove(session, shiftPressed) {
       const mouse = pagePointFromEvent(
         session,
         store,
@@ -204,14 +197,12 @@ export function beginRotateDrag(
       }
       updateGeometry([{ id: nodeId, patch }])
     },
-    onShiftChange(pressed) {
-      shiftPressed = pressed
-    },
     pointerId: event.pointerId,
     startClient: { x: event.clientX, y: event.clientY },
     startPoint: startMouse,
     tag: 'rotate',
     target,
     threshold: 1,
+    trackShift: true,
   })
 }

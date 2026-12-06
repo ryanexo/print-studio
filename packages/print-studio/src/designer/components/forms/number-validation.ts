@@ -3,13 +3,14 @@ import { trans } from '../../../locales/runtime'
 /** 声明数字字段接受的空值、整数和区间约束。 */
 export interface NumberConstraints {
   allowEmpty?: boolean
+  exclusiveMax?: number
   integer?: boolean
   max?: number
   min?: number
 }
 
 /**
- * 返回无效数值草稿的提示；有限数值须落在声明的闭区间内。
+ * 返回无效数值草稿的提示；有限数值须满足声明的边界约束。
  *
  * @example
  * ```ts
@@ -18,7 +19,7 @@ export interface NumberConstraints {
  */
 export function validateNumber(
   value: unknown,
-  { allowEmpty, integer, max, min }: NumberConstraints,
+  { allowEmpty, exclusiveMax, integer, max, min }: NumberConstraints,
 ): string | undefined {
   if (allowEmpty && value === undefined) {
     return
@@ -34,6 +35,11 @@ export function validateNumber(
   }
   if (max !== undefined && value > max) {
     return trans('designer.inspectorField.maximumNumber', { max })
+  }
+  if (exclusiveMax !== undefined && value >= exclusiveMax) {
+    return trans('designer.inspectorField.exclusiveMaximumNumber', {
+      max: exclusiveMax,
+    })
   }
 }
 

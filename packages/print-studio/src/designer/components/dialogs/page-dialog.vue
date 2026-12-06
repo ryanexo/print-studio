@@ -39,6 +39,12 @@ const { cancel, confirm, dialog, isActive } = useDialogSession(
   () => props.session,
 )
 const validationRequested = ref(false)
+const marginFields = [
+  ['marginTop', 'height', 'bottom'],
+  ['marginRight', 'width', 'left'],
+  ['marginBottom', 'height', 'top'],
+  ['marginLeft', 'width', 'right'],
+] as const
 
 /**
  * 表单值：preset 为派生字段（与宽高联动，见 syncPreset / onPresetChange），
@@ -124,24 +130,23 @@ const schema = computed<SFormSchema>(() => {
       },
       type: 'colorField',
     },
-    ...(['top', 'right', 'bottom', 'left'] as const).map(
-      (side): SFormSchema[number] => {
-        return {
-          field: `margin${side[0].toUpperCase()}${side.slice(1)}`,
-          label: trans(
-            `designer.pageDialog.margin${side[0].toUpperCase()}${side.slice(1)}Label`,
-          ),
-          props: {
-            disabled: inheritedTemplate.value !== undefined,
-            min: 0,
-            step: 0.5,
-            suffix: trans('designer.pageDialog.distanceUnit'),
-            theme: 'normal',
-          },
-          type: 'validatedNumber' as const,
-        }
-      },
-    ),
+    ...marginFields.map(([field, dimension, opposite]): SFormSchema[number] => {
+      return {
+        field,
+        label: trans(`designer.pageDialog.${field}Label`),
+        props: {
+          disabled: inheritedTemplate.value !== undefined,
+          exclusiveMax:
+            pageLayout.value[dimension] -
+            (pageLayout.value.margins?.[opposite] ?? 0),
+          min: 0,
+          step: 0.5,
+          suffix: trans('designer.pageDialog.distanceUnit'),
+          theme: 'normal',
+        },
+        type: 'validatedNumber',
+      }
+    }),
   ]
 })
 

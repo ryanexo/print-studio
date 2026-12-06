@@ -123,7 +123,7 @@ try {
   :rows="[
     { name: 'history.canUndo / history.canRedo', type: 'boolean', description: '当前是否可撤销 / 重做' },
     { name: 'history.commit()', type: '() => void', description: '显式提交连续编辑结果至历史栈' },
-    { name: 'history.undo() / history.redo()', type: '() => void', description: '执行撤销 / 重做' },
+    { name: 'history.undo() / history.redo()', type: '() => void', description: '执行撤销 / 重做，保留画布缩放比例' },
     { name: 'state.getSnapshot()', type: '() => DesignerSnapshot', description: '同步读取只读快照（活动页、历史可用性、dirty、选区等）' },
     { name: 'state.subscribe(listener)', type: '(listener: () => void) => () => void', description: '订阅状态变化（同步触发），返回解绑函数' },
   ]"

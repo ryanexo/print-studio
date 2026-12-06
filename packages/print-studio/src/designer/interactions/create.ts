@@ -10,10 +10,11 @@
  */
 
 import type { Point } from '../../core/geometry'
-import type { DragSession, PointerDragOptions } from '../../core/pointer-drag'
+import type { DragSession } from '../../core/pointer-drag'
 import type { PageNode } from '../../core/types'
 import type { EditorContext } from '../context/editor-context'
 import type { EditorStore } from '../stores/editor-store'
+import type { StagePointerDragOptions } from './pointer-drag'
 
 import { globalToLocal } from '../../core/coordinate-space'
 import {
@@ -26,7 +27,7 @@ import { getEditorElements } from '../services/editor-resources'
 import { getStageService } from '../services/stage-service'
 import { finishElementCreation } from '../tools'
 import { startStagePointerDrag } from './pointer-drag'
-import { computePointSnap, snapThresholdMm } from './snap'
+import { computePointSnap, pointSnapLines, snapThresholdMm } from './snap'
 
 function createCreationSnap(store: EditorStore, page: PageNode) {
   const excludeIds = new Set<string>()
@@ -48,20 +49,22 @@ function createCreationSnap(store: EditorStore, page: PageNode) {
     )
   }
 
-  function snapEnd(point: Point): Point {
-    const snapped = snapPoint(point)
-    const end = {
-      x: clamp(snapped.x, 0, page.width),
-      y: clamp(snapped.y, 0, page.height),
-    }
-
+  function snapEnd(point: Point, constrain?: (point: Point) => Point): Point {
+    const snapped = snapPoint(clampToPage(point))
+    const bounded = clampToPage(snapped)
+    const end = constrain ? constrain(bounded) : bounded
     store.view.setSnapLines({
-      h: end.y === snapped.y ? snapped.hLines : [],
+      ...pointSnapLines(snapped, end),
       pageId: page.id,
-      v: end.x === snapped.x ? snapped.vLines : [],
     })
-
     return end
+  }
+
+  function clampToPage(point: Point): Point {
+    return {
+      x: clamp(point.x, 0, page.width),
+      y: clamp(point.y, 0, page.height),
+    }
   }
 
   function clearSnapLines(): void {
@@ -116,7 +119,7 @@ export function beginCreateDrag(
     store.element.cancelDraft()
   }
 
-  function startCreationDrag(options: PointerDragOptions): void {
+  function startCreationDrag(options: StagePointerDragOptions): void {
     const drag = startStagePointerDrag(store, options)
     function checkAvailability(): void {
       if (!elements.getCreatable(type)) {
@@ -163,7 +166,7 @@ export function beginCreateDrag(
           finishElementCreation(store, type)
         }
       },
-      onMove(session: DragSession) {
+      onMove(session, shiftPressed) {
         if (cancelled) {
           return
         }
@@ -172,25 +175,16 @@ export function beginCreateDrag(
           session.event.clientY,
           store.view.zoom,
         )
-        let end: Point = {
-          x: clamp(toLocal(current).x, 0, page.width),
-          y: clamp(toLocal(current).y, 0, page.height),
-        }
-        end = snapEnd(end)
-        if (session.event.shiftKey) {
-          end = constrainPointToAngle(startPoint, end, 45)
-        } else {
+        const end = snapEnd(toLocal(current), (point) => {
+          if (shiftPressed) {
+            return constrainPointToAngle(startPoint, point)
+          }
           // 无 Shift 时按容差吸附水平 / 竖直意图，保证横向拖动生成与单击创建一致的水平线
-          end = alignPointToAxis(
+          return alignPointToAxis(
             startPoint,
-            end,
+            point,
             snapThresholdMm(store.view.zoom),
           )
-        }
-        store.view.setSnapLines({
-          h: store.view.snapLines.h.filter((position) => position === end.y),
-          pageId: page.id,
-          v: store.view.snapLines.v.filter((position) => position === end.x),
         })
         applyPointDraft(pointCapability.createPoints(startPoint, end))
       },
@@ -200,6 +194,7 @@ export function beginCreateDrag(
       tag: 'create',
       target,
       threshold: 3,
+      trackShift: true,
     })
     return
   }
@@ -270,10 +265,7 @@ export function beginCreateDrag(
         session.event.clientY,
         store.view.zoom,
       )
-      const end = snapEnd({
-        x: clamp(toLocal(current).x, 0, page.width),
-        y: clamp(toLocal(current).y, 0, page.height),
-      })
+      const end = snapEnd(toLocal(current))
       applyDraft(
         Math.min(startX, end.x),
         Math.min(startY, end.y),

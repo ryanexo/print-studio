@@ -68,7 +68,7 @@ describe('composed editor stores', () => {
       throw new Error('Missing feedback')
     }
 
-    vi.advanceTimersByTime(4000)
+    vi.advanceTimersByTime(2000)
     expect(store.ui.toasts).toContainEqual(saved)
     store.ui.pauseToast(saved.id)
     store.ui.pauseToast(failed.id)
@@ -78,10 +78,10 @@ describe('composed editor stores', () => {
 
     store.ui.resumeToast(saved.id)
     store.ui.resumeToast(failed.id)
-    vi.advanceTimersByTime(5000)
+    vi.advanceTimersByTime(2500)
     expect(store.ui.toasts).not.toContainEqual(saved)
     expect(store.ui.toasts).toContainEqual(failed)
-    vi.advanceTimersByTime(3000)
+    vi.advanceTimersByTime(2500)
     expect(store.ui.toasts).not.toContainEqual(failed)
     store.$dispose()
     expect(vi.getTimerCount()).toBe(0)
@@ -92,9 +92,9 @@ describe('composed editor stores', () => {
     store.ui.toast('Failed', 'error')
     store.ui.toast('Saved', 'success')
     store.ui.toast('Information')
-    vi.advanceTimersByTime(5000)
+    vi.advanceTimersByTime(2500)
     expect(store.ui.toasts.map((item) => item.text)).toEqual(['Failed'])
-    vi.advanceTimersByTime(3000)
+    vi.advanceTimersByTime(2500)
     expect(store.ui.toasts).toEqual([])
 
     store.ui.toast('Dismissed', 'error')

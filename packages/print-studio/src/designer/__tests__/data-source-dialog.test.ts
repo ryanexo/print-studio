@@ -183,8 +183,8 @@ describe('data source dialog', () => {
   it('restores a dismissed alert only when the draft status changes', async () => {
     const wrapper = mountDialog()
     const dismissButton = 'button[aria-label="关闭状态提示"]'
-    await wrapper.get(dismissButton).trigger('click')
     expect(wrapper.find(dismissButton).exists()).toBe(false)
+    expect(wrapper.find('[role="status"]').exists()).toBe(false)
 
     const form = wrapper.getComponent(DesignerForm)
     form.vm.$emit('update:modelValue', { key: 'data', label: '修改后的订单' })
@@ -198,6 +198,11 @@ describe('data source dialog', () => {
 
     await clickButton(wrapper, '保存')
     expect(wrapper.get('[role="status"]').text()).toBe('数据源已保存')
+    form.vm.$emit('update:modelValue', { key: 'data', label: '临时修改' })
+    await nextTick()
+    form.vm.$emit('update:modelValue', { key: 'data', label: '订单详情' })
+    await nextTick()
+    expect(wrapper.find('[role="status"]').exists()).toBe(false)
   })
 
   it('shows a live draft in place of the empty list without saving it', async () => {

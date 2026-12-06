@@ -7,7 +7,7 @@
  */
 
 import type { ElementRegistry } from '../../core/element-registry'
-import type { Rect } from '../../core/geometry'
+import type { Point, Rect } from '../../core/geometry'
 import type { PageNode } from '../../core/types'
 
 import { getElementLayoutBounds } from '../../core/layout-bounds'
@@ -207,6 +207,17 @@ export interface PointSnapResult {
   x: number
   /** 吸附并舍入后的页面 Y 坐标，单位 mm */
   y: number
+}
+
+/** 筛选几何约束生效后，仍在最终点位置上的吸附提示线。 */
+export function pointSnapLines(
+  { hLines, vLines }: PointSnapResult,
+  point: Point,
+): { h: number[]; v: number[] } {
+  return {
+    h: hLines.filter((position) => round(position) === point.y),
+    v: vLines.filter((position) => round(position) === point.x),
+  }
 }
 
 /**

@@ -52,6 +52,8 @@ export function createHistoryStore(deps: {
     const temporarySession = ref<null | { index: number; stack: string[] }>(
       null,
     )
+    /** 每次撤销或重做恢复快照后递增。 */
+    const restoredRevision = ref(0)
 
     const canUndo = computed(() => historyIndex.value > 0)
 
@@ -127,6 +129,7 @@ export function createHistoryStore(deps: {
       }
       deps.applyLayout()
       deps.resetSession()
+      restoredRevision.value += 1
     }
 
     const undo = action((): void => {
@@ -215,6 +218,7 @@ export function createHistoryStore(deps: {
       finishTemporary,
       redo,
       reset,
+      restoredRevision,
       undo,
     }
   })()

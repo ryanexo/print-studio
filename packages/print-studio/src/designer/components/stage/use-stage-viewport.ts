@@ -12,14 +12,12 @@ import { getStageService } from '../../services/stage-service'
 import { RULER_THICKNESS_PX, STAGE_PADDING_MM } from '../../stores/types'
 
 export function useStageViewport(options: {
-  bannerHeight: Ref<number>
+  bannerEl: Ref<HTMLElement | null>
   contentEl: Ref<HTMLElement | null>
-  isTemplateEditing: Ref<boolean>
   scrollEl: Ref<HTMLElement | null>
   store: EditorStore
 }) {
-  const { bannerHeight, contentEl, isTemplateEditing, scrollEl, store } =
-    options
+  const { bannerEl, contentEl, scrollEl, store } = options
   let cursorClient: null | Point = null
 
   useResizeObserver(scrollEl, () => {
@@ -36,7 +34,8 @@ export function useStageViewport(options: {
   }
 
   function bannerPadding(): number {
-    return isTemplateEditing.value ? bannerHeight.value + 40 : 0
+    const banner = bannerEl.value
+    return banner ? banner.offsetHeight + 40 : 0
   }
 
   function onScroll(): void {
@@ -244,14 +243,17 @@ export function useStageViewport(options: {
   )
 
   watch(
-    () => [
-      store.scope.id,
-      store.template.editingTemplate?.facingPages,
-      bannerHeight.value,
+    [
+      () => store.history.restoredRevision,
+      () => store.scope.id,
+      () => store.template.editingTemplate?.facingPages,
     ],
-    () => {
-      void nextTick(fitToViewport)
+    ([revision], [previousRevision]) => {
+      if (revision === previousRevision) {
+        fitToViewport()
+      }
     },
+    { flush: 'post' },
   )
 
   onMounted(() => {

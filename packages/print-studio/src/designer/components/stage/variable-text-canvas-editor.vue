@@ -40,7 +40,9 @@ defineExpose({ focusEnd })
 <style scoped>
 [data-part='variable-text-canvas-editor'] {
   height: 100%;
-  border: 1px dashed var(--color-accent);
+  border: 0;
+  outline: 1px dashed var(--color-accent);
+  outline-offset: -1px;
   background: transparent;
   overflow: visible !important;
   cursor: text;
@@ -60,7 +62,7 @@ defineExpose({ focusEnd })
   background: transparent;
   color: inherit;
   font: inherit;
-  line-height: inherit;
+  line-height: calc(1lh - min(1px, 5%));
   box-shadow: none;
 }
 [data-part='variable-text-canvas-editor']

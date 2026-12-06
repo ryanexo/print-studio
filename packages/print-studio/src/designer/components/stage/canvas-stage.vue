@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onClickOutside, useElementSize } from '@vueuse/core'
+import { onClickOutside } from '@vueuse/core'
 import { computed, ref } from 'vue'
 
 import type { PageNode } from '../../../core/types'
@@ -31,7 +31,6 @@ const contentEl = ref<HTMLElement | null>(null)
 const locateGroupRef = ref<HTMLElement | null>(null)
 const pageMenuOpen = ref(false)
 const bannerRef = ref<HTMLElement | null>(null)
-const { height: bannerHeight } = useElementSize(bannerRef)
 useKeyboardShortcuts([{ run: closePageMenu, shortcut: 'Escape' }], {
   enabled: () => pageMenuOpen.value,
   target: () => document,
@@ -50,9 +49,8 @@ const isTemplateEditing = computed(() => {
 const { onStagePointerDown, panningClass } = useStagePan(store.view, scrollEl)
 const { onScroll, onStagePointerLeave, onStagePointerMove, onWheel } =
   useStageViewport({
-    bannerHeight,
+    bannerEl: bannerRef,
     contentEl,
-    isTemplateEditing,
     scrollEl,
     store,
   })
