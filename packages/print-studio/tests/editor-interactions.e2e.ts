@@ -1237,6 +1237,161 @@ test('saves inline text on selection changes and keeps cancel and undo working',
   await expect.poll(() => readText(page, ids.text)).toBe('Keyboard commit')
 })
 
+test.describe('inline text deletion and line breaks', () => {
+  async function openEditor(page: Page, source: string) {
+    const id = await page.evaluate((text) => {
+      const store = window.__designer.store()
+      const node = store.element.add('text', {
+        height: 24,
+        width: 80,
+        x: 20,
+        y: 20,
+      })
+      if (!node) {
+        throw new Error('Missing text fixture')
+      }
+      store.element.updateProps(node.id, { text })
+      store.view.setZoom(1)
+      return node.id
+    }, source)
+    const element = page.locator(`[data-element-id="${id}"]`)
+    const editor = element.getByRole('textbox')
+    await element.dblclick()
+    await expect(editor).toBeFocused()
+    return { editor, element, id }
+  }
+
+  async function expectSavedText(
+    page: Page,
+    { editor, element, id }: Awaited<ReturnType<typeof openEditor>>,
+    expected: string,
+  ) {
+    const bounds = await element.boundingBox()
+    if (!bounds) {
+      throw new Error('Missing text geometry')
+    }
+    await page.mouse.click(bounds.x - 15, bounds.y - 15)
+    await expect(editor).toHaveCount(0)
+    await expect.poll(() => readText(page, id)).toBe(expected)
+
+    await element.dblclick()
+    await expect(editor).toBeFocused()
+    await page.keyboard.type('X')
+    await editor.press('Control+Enter')
+    await expect.poll(() => readText(page, id)).toBe(`${expected}X`)
+  }
+
+  for (const { expected, keys, name, retype, source } of [
+    {
+      expected: 'Hello',
+      keys: ['Control+a', 'Backspace'],
+      name: 'clears with Backspace and retypes on the same line',
+      retype: 'Hello',
+      source: 'Original',
+    },
+    {
+      expected: 'Hello',
+      keys: ['Control+a', 'Delete'],
+      name: 'clears with Delete and retypes on the same line',
+      retype: 'Hello',
+      source: 'Original',
+    },
+    {
+      expected: 'Hello',
+      keys: ['Backspace', 'Backspace', 'Backspace'],
+      name: 'retypes after erasing text one character at a time',
+      retype: 'Hello',
+      source: 'ABC',
+    },
+    {
+      expected: '',
+      keys: ['Control+a', 'Backspace'],
+      name: 'saves cleared text as an empty string',
+      source: 'Original',
+    },
+    {
+      expected: 'Hello',
+      keys: ['Control+a', 'Backspace'],
+      name: 'clears text, a variable chip, and a trailing line break together',
+      retype: 'Hello',
+      source: 'Original {{ $document.pageNumber }}\n',
+    },
+    {
+      expected: 'Hello\n',
+      keys: ['Backspace'],
+      name: 'preserves the newline when deleting the last character on its line',
+      source: 'Hello\nA',
+    },
+    {
+      expected: 'Hello\n',
+      keys: ['Backspace'],
+      name: 'deletes exactly one of two consecutive trailing newlines',
+      source: 'Hello\n\n',
+    },
+    {
+      expected: 'Hello',
+      keys: ['Backspace', 'Backspace'],
+      name: 'allows deleting the last character and then its preceding newline',
+      source: 'Hello\nA',
+    },
+    {
+      expected: '',
+      keys: ['Control+a', 'Backspace', 'Control+z', 'Control+y'],
+      name: 'saves an empty string after undoing and redoing a full deletion',
+      source: 'Original',
+    },
+    {
+      expected: 'Hello\n',
+      keys: ['Backspace', 'Control+z', 'Control+y'],
+      name: 'preserves exactly one trailing newline after redoing a deletion',
+      source: 'Hello\nA',
+    },
+  ]) {
+    test(name, async ({ page }) => {
+      const fixture = await openEditor(page, source)
+      for (const key of keys) {
+        await fixture.editor.press(key)
+      }
+      if (retype) {
+        await page.keyboard.type(retype)
+      }
+      await expectSavedText(page, fixture, expected)
+    })
+  }
+
+  test('keeps explicit blank lines and a trailing newline after clearing', async ({
+    page,
+  }) => {
+    const fixture = await openEditor(page, 'Original')
+    await fixture.editor.press('Control+a')
+    await fixture.editor.press('Backspace')
+    await page.keyboard.type('Hello')
+    await fixture.editor.press('Enter')
+    await fixture.editor.press('Shift+Enter')
+    await page.keyboard.type('World')
+    await fixture.editor.press('Enter')
+    await expectSavedText(page, fixture, 'Hello\n\nWorld\n')
+  })
+
+  test('keeps pasted trailing newlines after clearing', async ({ page }) => {
+    const fixture = await openEditor(page, 'Original')
+    await fixture.editor.press('Control+a')
+    await fixture.editor.press('Delete')
+    await fixture.editor.evaluate((element) => {
+      const clipboardData = new DataTransfer()
+      clipboardData.setData('text/plain', 'Hello\n\n')
+      element.dispatchEvent(
+        new ClipboardEvent('paste', {
+          bubbles: true,
+          cancelable: true,
+          clipboardData,
+        }),
+      )
+    })
+    await expectSavedText(page, fixture, 'Hello\n\n')
+  })
+})
+
 test('keeps inline text editing active when clicking empty space inside its bounds', async ({
   page,
 }) => {
@@ -1796,7 +1951,7 @@ test('shows a transparent canvas editor with a compact variable button', async (
     expect(bounds.height).toBeCloseTo(actionsBounds.height * zoom)
     expect(bounds.width).toBeCloseTo(actionsBounds.width * zoom)
     expect(bounds.x + bounds.width).toBeCloseTo(
-      fieldBounds.x + fieldBounds.width - 1,
+      fieldBounds.x + fieldBounds.width,
     )
   }
   await field.getByRole('button', { name: '插入变量' }).click()

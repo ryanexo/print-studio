@@ -36,16 +36,21 @@ function isChip(node: Node | null | undefined): node is HTMLElement {
   return node instanceof HTMLElement && node.dataset.expression !== undefined
 }
 
+function isSentinel(node: Element): boolean {
+  return node.hasAttribute('data-sentinel')
+}
+
+function readTextNode(node: Text): string {
+  return node.data.replaceAll(CARET_GUARD, '')
+}
+
 function isGuardText(node: Node | null | undefined): boolean {
-  return (
-    node?.nodeType === Node.TEXT_NODE &&
-    (node.textContent ?? '').replaceAll(CARET_GUARD, '') === ''
-  )
+  return node instanceof Text && readTextNode(node) === ''
 }
 
 function serializeNode(node: Node, isFirst: boolean): string {
-  if (node.nodeType === Node.TEXT_NODE) {
-    return (node.textContent ?? '').replaceAll(CARET_GUARD, '')
+  if (node instanceof Text) {
+    return readTextNode(node)
   }
   if (!(node instanceof HTMLElement)) {
     return ''
@@ -53,7 +58,7 @@ function serializeNode(node: Node, isFirst: boolean): string {
   if (node.dataset.expression !== undefined) {
     return node.dataset.expression
   }
-  if (node.dataset.sentinel !== undefined) {
+  if (isSentinel(node)) {
     return ''
   }
   if (node.tagName === 'BR') {
@@ -181,6 +186,52 @@ export function useVariableTextEditor(options: VariableTextEditorOptions) {
       })
   }
 
+  /** 删除或恢复浏览器编辑历史时，空编辑区或末尾空行可能出现用于放置光标的 BR。 */
+  function removeNativePlaceholder(): void {
+    const root = getRoot()
+    if (!root) {
+      return
+    }
+
+    const nodes = [...root.childNodes].filter((node) => {
+      return (
+        !isGuardText(node) && !(node instanceof HTMLElement && isSentinel(node))
+      )
+    })
+    const last = nodes.at(-1)
+    const previous = nodes.at(-2)
+    if (
+      last instanceof HTMLBRElement &&
+      (!previous ||
+        (previous instanceof Text && readTextNode(previous).endsWith('\n')))
+    ) {
+      last.remove()
+    }
+  }
+
+  function onInput(event: Event): void {
+    if (!options.editable()) {
+      return
+    }
+
+    if (event instanceof InputEvent) {
+      if (event.isComposing) {
+        options.setValue(serialize())
+        return
+      }
+
+      const { inputType } = event
+      if (
+        inputType.startsWith('delete') ||
+        inputType === 'historyUndo' ||
+        inputType === 'historyRedo'
+      ) {
+        removeNativePlaceholder()
+      }
+    }
+    commitChange()
+  }
+
   function commitChange(): void {
     if (!options.editable()) {
       return
@@ -290,7 +341,7 @@ export function useVariableTextEditor(options: VariableTextEditorOptions) {
   function createEndRange(root: HTMLElement): Range {
     const range = document.createRange()
     const sentinel = root.lastElementChild
-    if (sentinel?.hasAttribute('data-sentinel')) {
+    if (sentinel && isSentinel(sentinel)) {
       range.setStartBefore(sentinel)
     } else {
       range.selectNodeContents(root)
@@ -509,6 +560,7 @@ export function useVariableTextEditor(options: VariableTextEditorOptions) {
     insertText,
     onCopy,
     onCut,
+    onInput,
     onPaste,
     refreshChips,
     removeAdjacentChip,
