@@ -22,4 +22,5 @@
 
 ## 验证
 
+- 修改端到端测试时，使用 `pnpm --filter @printstack/print-studio typecheck:tests` 单独检查测试类型；构建产物和启动端到端测试服务器前会自动执行此检查。
 - 涉及事件流的修改，在 Dev 控制台用 `window.__designer.events.on('*', console.log)` 观察事件流。

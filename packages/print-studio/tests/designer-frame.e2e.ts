@@ -607,7 +607,9 @@ test('keeps keyboard focus and invalid field styles visible in the light theme',
   )
   await preview.getByRole('button', { exact: true, name: '打印数据' }).click()
 
-  const printData = preview.getByRole('textbox')
+  const printData = preview
+    .locator('[data-component="preview-dialog__json"]')
+    .getByRole('textbox')
   await printData.focus()
   await expect(printData).toHaveCSS('border-top-color', 'rgb(0, 82, 217)')
   await printData.fill('{')

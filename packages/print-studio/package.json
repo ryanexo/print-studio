@@ -2,15 +2,16 @@
   "name": "@printstack/print-studio",
   "license": "Apache-2.0",
   "type": "module",
-  "version": "1.2.1",
+  "version": "1.2.2",
   "files": [
     "dist"
   ],
   "scripts": {
-    "build": "vue-tsc --noEmit && vite build && node scripts/build-styles.mjs && pnpm build:browser",
+    "build": "pnpm typecheck && vite build && node scripts/build-styles.mjs && pnpm build:browser",
     "build:browser": "vite build --mode browser",
     "e2e": "playwright test --config tests/playwright.config.ts",
-    "typecheck": "vue-tsc --noEmit && vue-tsc --noEmit -p tests/tsconfig.json"
+    "typecheck": "vue-tsc --noEmit && pnpm typecheck:tests",
+    "typecheck:tests": "vue-tsc --noEmit -p tests/tsconfig.json"
   },
   "exports": {
     ".": {
