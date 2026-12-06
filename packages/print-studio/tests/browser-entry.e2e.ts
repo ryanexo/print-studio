@@ -13,6 +13,60 @@ declare global {
   }
 }
 
+for (const mode of ['iframe', 'standalone'] as const) {
+  test(`forwards browser errors without an exception object (${mode})`, async ({
+    page,
+  }) => {
+    await page.goto('/tests/standalone-print-preview.html')
+    const result = await page.locator('#preview').evaluate(
+      async (host, { entry, mode }) => {
+        const { createDesigner }: BrowserSdk = await import(entry)
+        const studio = createDesigner({ storage: false })
+        const captured: string[] = []
+        try {
+          await studio.mount({
+            el: '#preview',
+            mode,
+            onError(error) {
+              captured.push(String(error))
+            },
+          })
+          const view =
+            mode === 'iframe'
+              ? host.querySelector('iframe')?.contentWindow
+              : window
+          if (!view) {
+            throw new Error('Missing designer window')
+          }
+          const message =
+            'ResizeObserver loop completed with undelivered notifications.'
+          const event = new ErrorEvent('error', {
+            cancelable: true,
+            message,
+          })
+          view.dispatchEvent(event)
+          await Promise.resolve()
+
+          return {
+            captured,
+            defaultPrevented: event.defaultPrevented,
+          }
+        } finally {
+          studio.dispose()
+        }
+      },
+      { entry: sdkEntry, mode },
+    )
+
+    expect(result).toEqual({
+      captured: [
+        'Error: ResizeObserver loop completed with undelivered notifications.',
+      ],
+      defaultPrevented: false,
+    })
+  })
+}
+
 for (const { mode, outcome } of [
   { mode: 'iframe', outcome: 'ready' },
   { mode: 'standalone', outcome: 'ready' },

@@ -86,7 +86,7 @@ const runtime = createErrorRuntime({
 
 Vue 适配器将未知错误交给已有 `errorHandler`；处理器自身同步或异步失败由运行时捕获。卸载时仅在当前处理器属于本适配器时恢复原值。每个应用安装一次；叠加安装需逆序卸载。组件实例不进入默认上报数据，阶段信息保留在 `context.info`。
 
-浏览器适配器默认保留普通错误的默认报告。`suppressDefault: true` 对所有捕获错误同步抑制默认报告，仅在宿主已接管日志时启用。`captureResources: true` 捕获资源加载事件。SSR 没有 `window` 时安装返回空卸载函数。一个页面通常只安装一次浏览器监听；组件库应接受宿主运行时，避免自行安装全局监听。
+浏览器适配器默认保留普通错误的默认报告。脚本错误缺少原始异常值时，适配器使用事件消息构造 `Error`。`suppressDefault: true` 对所有捕获错误同步抑制默认报告，仅在宿主已接管日志时启用。`captureResources: true` 捕获资源加载事件。SSR 没有 `window` 时安装返回空卸载函数。一个页面通常只安装一次浏览器监听；组件库应接受宿主运行时，避免自行安装全局监听。
 
 ```vue
 <error-boundary :runtime="runtime">

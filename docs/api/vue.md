@@ -101,6 +101,6 @@ if (container instanceof HTMLElement) {
 
 ### installDesigner() / installBuiltinCommands() / getDesignerContext()
 
-- `installDesigner()`（`@printstack/print-studio/vue`）：在 Vue 应用层注册设计器能力。
+- `installDesigner()`（`@printstack/print-studio/vue`）：在 Vue 应用层注册设计器能力；应用卸载时解除其浏览器错误监听，并在未被替换时恢复先前的 Vue 错误处理器。
 - `installBuiltinCommands(ctx)`（`@printstack/print-studio`）：向自定义上下文单独安装设计器内置命令，返回卸载函数。
 - `getDesignerContext(studio)`（`@printstack/print-studio`）：读取仍有效的 `Designer` 实例所关联的 `EditorContext`。

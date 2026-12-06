@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import { useResizeObserver } from '@vueuse/core'
-import { computed, onBeforeUnmount, ref } from 'vue'
+import { computed, ref } from 'vue'
 
 import type { ElementNode } from '../../../core/types'
 import type { TableProps } from '../../../elements/table/table-style'
@@ -29,7 +28,10 @@ import Icon from '../ui/icon.vue'
 import VariableTextField from '../variable-text/variable-text-field.vue'
 import FieldBoolean from './field-boolean.vue'
 import FieldTable from './field-table.vue'
-import { resolveTablePreviewLayout } from './table-preview-layout'
+import {
+  MINIMUM_PREVIEW_COLUMN_WIDTH,
+  resolveTablePreviewLayout,
+} from './table-preview-layout'
 import { useTableColumnResize } from './use-table-column-resize'
 import { useTableColumns } from './use-table-columns'
 import { useTableHeaderSelection } from './use-table-header-selection'
@@ -46,9 +48,7 @@ const emit = defineEmits<{ commit: [] }>()
 const ctx = useEditorContext()
 const store = ctx.store()
 const selectedColumn = ref(0)
-const viewport = ref<HTMLElement>()
-const viewportWidth = ref(0)
-let resizeFrame: number | undefined
+const previewColumns = ref<HTMLTableColElement>()
 const tableProps = computed(() => {
   return normalizeTableProps(model.value) as unknown as TableProps
 })
@@ -68,10 +68,7 @@ const columnWidths = computed(() => {
   return resolveColumnWidthsMm(tableProps.value, props.node?.width ?? 120)
 })
 const previewLayout = computed(() => {
-  return resolveTablePreviewLayout(columnWidths.value, viewportWidth.value)
-})
-const pixelsPerMm = computed(() => {
-  return previewLayout.value.pixelsPerMm
+  return resolveTablePreviewLayout(columnWidths.value)
 })
 const previewRows = computed(() => {
   let resolved = tableProps.value
@@ -168,8 +165,11 @@ const {
 })
 const { blockedColumn, resizeColumn } = useTableColumnResize({
   commit,
+  getPixelsPerMm() {
+    const width = previewColumns.value?.getBoundingClientRect().width ?? 0
+    return previewLayout.value.pixelsPerMm(width)
+  },
   onColumnSelect: setSelectedColumn,
-  pixelsPerMm,
   table: tableProps,
   widths: columnWidths,
   write: updateProps,
@@ -248,23 +248,6 @@ function selectColumn(index: number): void {
 
 useRestoredUiState('column', (column) => {
   selectedColumn.value = column ?? 0
-})
-
-useResizeObserver(viewport, (entries) => {
-  const width = entries[0]?.contentRect.width ?? 0
-  if (resizeFrame !== undefined) {
-    cancelAnimationFrame(resizeFrame)
-  }
-  resizeFrame = requestAnimationFrame(() => {
-    viewportWidth.value = width
-    resizeFrame = undefined
-  })
-})
-
-onBeforeUnmount(() => {
-  if (resizeFrame !== undefined) {
-    cancelAnimationFrame(resizeFrame)
-  }
 })
 </script>
 
@@ -352,22 +335,25 @@ onBeforeUnmount(() => {
           </template>
         </div>
         <div
-          ref="viewport"
           data-test-part="table-structure__viewport"
-          class="overflow-x-auto max-w-full"
+          class="@container overflow-x-auto max-w-full"
           :class="bem('table-structure__viewport')"
         >
           <table
             data-component="table-structure__table"
-            class="w-full min-w-70 table-fixed border-collapse"
+            class="table-fixed border-collapse"
             :class="bem('table-structure__table')"
-            :style="{ width: `${previewLayout.width}px` }"
+            :style="{
+              '--table-preview-minimum-width': `${previewLayout.minimumWidth}px`,
+              '--table-preview-minimum-column-width': `${MINIMUM_PREVIEW_COLUMN_WIDTH}px`,
+              '--table-preview-reserved-width': `${previewLayout.reservedWidth}px`,
+            }"
           >
-            <colgroup>
+            <colgroup ref="previewColumns">
               <col
-                v-for="(width, index) in previewLayout.columnWidths"
+                v-for="(ratio, index) in previewLayout.columnRatios"
                 :key="index"
-                :style="{ width: `${width}px` }"
+                :style="{ '--table-preview-column-ratio': ratio }"
               />
             </colgroup>
             <thead>
@@ -576,6 +562,25 @@ onBeforeUnmount(() => {
   container-type: inline-size;
 }
 
+[data-component='table-structure__table'] {
+  --table-preview-border-width: 1px;
+  --table-preview-columns-width: calc(
+    var(--table-preview-width) - var(--table-preview-border-width)
+  );
+  --table-preview-width: max(100cqi, var(--table-preview-minimum-width));
+  width: var(--table-preview-width);
+}
+
+[data-component='table-structure__table'] col {
+  width: calc(
+    var(--table-preview-minimum-column-width) +
+      (
+        var(--table-preview-columns-width) - var(--table-preview-reserved-width)
+      ) *
+      var(--table-preview-column-ratio)
+  );
+}
+
 [data-component='table-structure__header'][data-selected='true'] {
   background: var(--td-brand-color-light);
   box-shadow: inset 0 0 0 1px var(--td-brand-color);
@@ -589,7 +594,7 @@ onBeforeUnmount(() => {
 [data-component='table-structure__table'] th,
 [data-component='table-structure__table'] td {
   padding: 4px;
-  border: 1px solid var(--color-edge);
+  border: var(--table-preview-border-width) solid var(--color-edge);
   font-weight: normal;
 }
 [data-component='table-structure__column-button'],

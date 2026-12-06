@@ -76,6 +76,11 @@
 - 全局错误出口唯一：`ctx.errors`（`ErrorRuntime`）。
 - 命令异常经 `command:error` 自动汇入。
 - 组件树错误经 ErrorBoundary / Vue errorHandler 汇入。
+- iframe、独立模式与 Vue 安装入口共用浏览器异常适配器；监听在工作区或应用卸载时释放。
 - 独立异步任务，如定时器、回调，显式调用 `ctx.errors.capture(...)`。
 - 深异步链中已提示过、无需上报的中止使用 `SilentException`。
 - 展示策略通过规则扩展，不修改内核，具体方式见 [extension-guide.md](extension.md)。
+
+## 响应式布局
+
+- 容器与子组件之间的响应式布局优先由 CSS 计算；尺寸观察器不得通过回写被观察容器的布局形成测量反馈。

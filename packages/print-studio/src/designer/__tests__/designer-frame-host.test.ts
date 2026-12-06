@@ -107,25 +107,6 @@ describe('designer iframe lifecycle', () => {
     expect(props.onError).toHaveBeenCalledTimes(2)
   })
 
-  it.each([
-    'ResizeObserver loop completed with undelivered notifications.',
-    'ResizeObserver loop limit exceeded',
-  ])(
-    'leaves browser layout diagnostics out of designer errors: %s',
-    (message) => {
-      const { dispose, props, view } = mountFrame()
-      const diagnostic = new ErrorEvent('error', { cancelable: true, message })
-      view.dispatchEvent(diagnostic)
-      expect(props.onError).not.toHaveBeenCalled()
-      expect(diagnostic.defaultPrevented).toBe(false)
-
-      const error = new Error(message)
-      view.dispatchEvent(new ErrorEvent('error', { error, message }))
-      expect(props.onError).toHaveBeenCalledExactlyOnceWith(error)
-      dispose()
-    },
-  )
-
   it('removes the iframe even when view cleanup fails', () => {
     const error = new Error('cleanup failed')
     const { container, dispose, disposeView } = mountFrame(

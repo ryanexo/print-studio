@@ -12,6 +12,9 @@ export interface BrowserErrorOptions {
   target?: Window
 }
 
+type BrowserErrorSource =
+  'browser.error' | 'browser.rejection' | 'browser.resource'
+
 /**
  * 将 `window` 的脚本错误与未处理的 Promise 拒绝汇入错误运行时。
  *
@@ -28,30 +31,53 @@ export function installBrowserErrors(
   runtime: ErrorRuntime,
   options: BrowserErrorOptions = {},
 ): () => void {
+  return listenBrowserErrors((error, source) => {
+    void runtime.capture(error, { source })
+  }, options)
+}
+
+/**
+ * 监听指定窗口的浏览器异常，并将异常和来源交给回调。
+ *
+ * @param report - 接收异常和来源的回调。
+ * @param options - 监听目标、捕获范围和默认报告策略。
+ * @returns 移除浏览器事件监听的函数。
+ * @example
+ * ```ts
+ * const dispose = listenBrowserErrors((error) => onError(error), { target })
+ * ```
+ */
+export function listenBrowserErrors(
+  report: (error: unknown, source: BrowserErrorSource) => void,
+  options: BrowserErrorOptions = {},
+): () => void {
   const target = options.target ?? globalThis.window
 
   if (!target) {
     return function dispose() {}
   }
 
-  function onError(event: Event) {
-    if ('error' in event) {
-      if (options.suppressDefault || isSilentException(event.error)) {
-        event.preventDefault()
-      }
+  function capture(event: Event, error: unknown, source: BrowserErrorSource) {
+    if (options.suppressDefault || isSilentException(error)) {
+      event.preventDefault()
+    }
+    report(error, source)
+  }
 
-      void runtime.capture(event.error, { source: 'browser.error' })
+  function onError(event: Event) {
+    if (
+      'error' in event &&
+      'message' in event &&
+      typeof event.message === 'string'
+    ) {
+      capture(event, event.error ?? new Error(event.message), 'browser.error')
     } else if (options.captureResources) {
-      void runtime.capture(event, { source: 'browser.resource' })
+      capture(event, event, 'browser.resource')
     }
   }
 
   function onRejection(event: PromiseRejectionEvent) {
-    if (options.suppressDefault || isSilentException(event.reason)) {
-      event.preventDefault()
-    }
-
-    void runtime.capture(event.reason, { source: 'browser.rejection' })
+    capture(event, event.reason, 'browser.rejection')
   }
 
   target.addEventListener('error', onError, true)
