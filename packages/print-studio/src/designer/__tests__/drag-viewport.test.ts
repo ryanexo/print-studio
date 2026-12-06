@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 
 import { createErrorRuntime } from '../../components/error-fallback/core'
+import { NO_TEMPLATE_ID } from '../../core/document-model'
 import { PX_PER_MM } from '../../core/units'
 import { registerBuiltinElements } from '../../elements'
 import { getEditorContext } from '../context/editor-context'
@@ -321,6 +322,68 @@ describe('creation snapping', () => {
     expect(points[1].x).toBeCloseTo(points[0].x)
     expect(store.view.snapLines.v).toEqual([])
   })
+
+  it.each(['create', 'endpoint'] as const)(
+    'immediately applies and releases Shift without moving the pointer (%s)',
+    (gesture) => {
+      const page = store.page.active
+      const left = 50.004
+      store.view.updateSettings({ snapToMargins: true })
+      store.page.update(page.id, {
+        margins: { bottom: 0, left, right: 0, top: 0 },
+        templateId: NO_TEMPLATE_ID,
+      })
+      const node =
+        gesture === 'endpoint'
+          ? requireValue(
+              store.element.add('line', {
+                points: [
+                  { x: 20, y: 20 },
+                  { x: 40, y: 20 },
+                ],
+              }),
+            )
+          : undefined
+      if (node) {
+        beginPointDrag(
+          store,
+          pointerEvent('pointerdown', 40, 20),
+          node.id,
+          1,
+          page,
+        )
+      } else {
+        beginCreateDrag(
+          store,
+          pointerEvent('pointerdown', 20, 20),
+          'line',
+          page,
+          getEditorContext(),
+        )
+      }
+      const readPoints = () =>
+        requireValue((node ?? store.element.draftElement)?.points)
+
+      dispatchPointer('pointermove', 50, 43)
+      const freePoints = [
+        { x: 20, y: 20 },
+        { x: 50, y: 43 },
+      ]
+      expect(readPoints()).toEqual(freePoints)
+      expect(store.view.snapLines.v).toEqual([left])
+      window.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Shift', shiftKey: true }),
+      )
+      const end = readPoints()[1]
+      expect(end.x).toBeCloseTo(end.y)
+      expect(end.x).toBeGreaterThan(20)
+      expect(store.view.snapLines.v).toEqual([])
+      window.dispatchEvent(new KeyboardEvent('keyup', { key: 'Shift' }))
+      expect(readPoints()).toEqual(freePoints)
+      expect(store.view.snapLines.v).toEqual([left])
+      dispatchPointer('pointerup', 50, 43)
+    },
+  )
 
   it('cancels creation without committing a draft or retaining snap hints', async () => {
     const page = store.page.active

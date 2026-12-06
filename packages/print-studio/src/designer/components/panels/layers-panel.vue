@@ -613,7 +613,7 @@ watch(
         />
         <validated-number-field
           data-component="layers-panel__opacity"
-          class="w-20 shrink-0"
+          class="ms-2 w-14 shrink-0"
           :class="bem('layers-panel__opacity')"
           compact
           integer

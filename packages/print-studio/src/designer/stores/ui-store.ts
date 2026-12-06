@@ -199,7 +199,7 @@ export function createUiStore(deps: {
       clearDialogs('disposed')
     })
 
-    /** 弹出全局通知，自动消失（错误 8 秒，其余 5 秒）。 */
+    /** 弹出全局通知，自动消失（错误 5 秒，其余 2.5 秒）。 */
     function toast(text: string, kind: ToastItem['kind'] = 'info'): void {
       const id = Date.now() + Math.random()
       toasts.value.push({ id, kind, text })
@@ -227,7 +227,7 @@ export function createUiStore(deps: {
         () => {
           dismissToast(id)
         },
-        item.kind === 'error' ? 8000 : 5000,
+        item.kind === 'error' ? 5000 : 2500,
       )
       toastTimers.set(id, timer)
     }

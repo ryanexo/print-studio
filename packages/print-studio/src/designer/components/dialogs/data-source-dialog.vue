@@ -61,6 +61,7 @@ const {
   source: () => draft.value,
 })
 const statusVisible = ref(true)
+const savedInCurrentDraft = ref(false)
 const keyTouched = ref(false)
 const savedDraft = ref('')
 const pendingRemoval = ref<DataSource | null>(null)
@@ -80,7 +81,11 @@ const editingSource = computed(() => {
   return store.dataSource.get(editingKey.value ?? '')
 })
 const draftSnapshot = computed(() => {
-  return JSON.stringify([draft.value, sampleJson.value])
+  const source = draft.value
+  return JSON.stringify([
+    source && { ...source, description: source.description || undefined },
+    sampleJson.value,
+  ])
 })
 const isDirty = computed(() => {
   return draft.value !== null && draftSnapshot.value !== savedDraft.value
@@ -104,10 +109,13 @@ const previewSource = computed(() => {
   }
   return { ...draft.value, key: draft.value.key.trim() || 'data' }
 })
-const draftStatus = computed<{
-  messageKey: string
-  theme: 'info' | 'success' | 'warning'
-}>(() => {
+const draftStatus = computed<
+  | undefined
+  | {
+      messageKey: string
+      theme: 'info' | 'success' | 'warning'
+    }
+>(() => {
   if (editingKey.value === null) {
     return {
       messageKey: 'designer.dataSourceDialog.newDraftHint',
@@ -122,7 +130,14 @@ const draftStatus = computed<{
     }
   }
 
-  return { messageKey: 'designer.dataSourceDialog.savedHint', theme: 'success' }
+  if (savedInCurrentDraft.value) {
+    return {
+      messageKey: 'designer.dataSourceDialog.savedHint',
+      theme: 'success',
+    }
+  }
+
+  return undefined
 })
 
 const keyErrorKey = computed(() => {
@@ -234,9 +249,7 @@ const footerActions = computed<ActionProps[]>(() => {
     return actions
   }
   actions.push({
-    disabled:
-      !draft.value ||
-      (editingKey.value !== null && draftSnapshot.value === savedDraft.value),
+    disabled: editingKey.value !== null && !isDirty.value,
     id: 'save',
     slots: {
       icon: () => [
@@ -333,6 +346,7 @@ function selectSource(key: string): void {
     return
   }
   statusVisible.value = true
+  savedInCurrentDraft.value = false
   activeTab.value = 'basic'
   editingKey.value = key
   draft.value = JSON.parse(JSON.stringify(source)) as DataSource
@@ -343,6 +357,7 @@ function selectSource(key: string): void {
 
 function createSource(): void {
   statusVisible.value = true
+  savedInCurrentDraft.value = false
   activeTab.value = 'basic'
   editingKey.value = null
   draft.value = {
@@ -413,6 +428,9 @@ function save(): boolean {
   if (!draft.value) {
     return false
   }
+  if (editingKey.value !== null && !isDirty.value) {
+    return true
+  }
   keyTouched.value = true
   if (keyErrorKey.value) {
     activeTab.value = 'basic'
@@ -448,6 +466,7 @@ function save(): boolean {
   editingKey.value = source.key
   draft.value = cloneDeep(source)
   savedDraft.value = draftSnapshot.value
+  savedInCurrentDraft.value = true
   store.ui.toast(
     trans(
       isCreating
@@ -500,16 +519,23 @@ useRestoredUiState('dataSource', (state) => {
   if (state.saved) {
     editingKey.value = state.draft.key
     savedDraft.value = draftSnapshot.value
+    savedInCurrentDraft.value = true
   }
   pendingReplacement.value = state.replacement ? applySchemaFromSample : null
 })
 
 watch(
-  () => draftStatus.value.messageKey,
+  () => draftStatus.value?.messageKey,
   () => {
     statusVisible.value = true
   },
 )
+
+watch(isDirty, (dirty) => {
+  if (dirty) {
+    savedInCurrentDraft.value = false
+  }
+})
 
 watch(
   () => {
@@ -733,7 +759,7 @@ watch(
             </template>
           </t-button>
         </div>
-        <div v-if="statusVisible" class="px-3 pb-2">
+        <div v-if="statusVisible && draftStatus" class="px-3 pb-2">
           <t-alert :theme="draftStatus.theme">
             <span role="status">{{ trans(draftStatus.messageKey) }}</span>
             <template #operation>

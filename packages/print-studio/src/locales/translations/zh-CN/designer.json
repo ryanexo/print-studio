@@ -815,6 +815,7 @@
     "integerNumber": "请输入整数",
     "minimumNumber": "请输入大于或等于 {min} 的数值",
     "maximumNumber": "请输入小于或等于 {max} 的数值",
+    "exclusiveMaximumNumber": "请输入小于 {max} 的数值",
     "rowBindingHint": "行数据绑定：{bindingPath}",
     "bindFieldTitle": "绑定数据字段",
     "boundFieldTitle": "已绑定字段：{bindingPath}，单击修改绑定",

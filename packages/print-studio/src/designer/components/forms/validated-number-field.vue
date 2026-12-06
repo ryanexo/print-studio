@@ -19,6 +19,7 @@ const props = defineProps<{
   compact?: boolean
   decimalPlaces?: number
   disabled?: boolean
+  exclusiveMax?: number
   inputProps?: InputProps
   integer?: boolean
   max?: number
@@ -149,6 +150,10 @@ watch(model, (value) => {
 <style scoped>
 .t-form__item {
   margin-bottom: 0;
+}
+.number-field--compact :deep(.t-input-number) {
+  width: 100%;
+  min-width: 0;
 }
 .number-field--compact :deep(.t-tips) {
   margin: 0;

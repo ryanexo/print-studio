@@ -110,6 +110,24 @@ describe('command shortcuts', () => {
     },
   )
 
+  it('keeps canvas zoom unchanged when undo is triggered by Ctrl+Z', async () => {
+    const store = ctx.store()
+    store.view.setZoom(1.75)
+    const node = store.element.add('rect')
+    if (!node) {
+      throw new Error('Missing test element')
+    }
+
+    disposers.push(installBuiltinCommands(ctx))
+    await nextTick()
+
+    const event = dispatchKey('z', 'KeyZ', { ctrlKey: true })
+
+    expect(event.defaultPrevented).toBe(true)
+    expect(store.element.get(node.id)).toBeUndefined()
+    expect(store.view.zoom).toBe(1.75)
+  })
+
   it('preserves explicit millimeter nudges regardless of zoom', async () => {
     const store = ctx.store()
     const node = store.element.add('rect')

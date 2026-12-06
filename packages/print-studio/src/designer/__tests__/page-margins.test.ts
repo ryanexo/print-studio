@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import type { VueWrapper } from '@vue/test-utils'
 
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, disposePinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, nextTick } from 'vue'
@@ -18,6 +18,7 @@ import { installBuiltinCommands } from '../commands/builtins'
 import DialogSessionHost from '../components/dialogs/dialog-session-host.vue'
 import PageDialog from '../components/dialogs/page-dialog.vue'
 import DesignerForm from '../components/forms/designer-form.vue'
+import ValidatedNumberField from '../components/forms/validated-number-field.vue'
 import PageView from '../components/stage/page-view.vue'
 import { getEditorContext } from '../context/editor-context'
 import { bindStoreEvents } from '../events/store-event-bindings'
@@ -78,6 +79,35 @@ function mountDialog(): VueWrapper {
 }
 
 describe('page margin editing', () => {
+  it('restores margins that leave no printable area when the input blurs', async () => {
+    const store = ctx.store()
+    const page = store.page.active
+    store.page.update(page.id, { height: 120, margins, width: 100 })
+    store.ui.openDialog('page', page.id)
+    const wrapper = mountDialog()
+    await nextTick()
+
+    for (const [label, limit, original] of [
+      [trans('designer.pageDialog.marginLeftLabel'), 80, 10],
+      [trans('designer.pageDialog.marginBottomLabel'), 95, 15],
+    ] as const) {
+      const field = wrapper
+        .findAllComponents(ValidatedNumberField)
+        .find((candidate) => {
+          return candidate.props('exclusiveMax') === limit
+        })
+      expect(field?.props('modelValue'), label).toBe(original)
+      if (!field) {
+        throw new Error(`Missing margin field: ${label}`)
+      }
+      await field.get('input').setValue(String(limit))
+      await field.get('input').trigger('blur')
+      await flushPromises()
+      expect(field.get('input').element.value).toBe(String(original))
+      expect(field.get('[role="alert"]').text()).toContain(`小于 ${limit}`)
+    }
+  })
+
   it('renders translucent page and inherited template backgrounds on white paper', async () => {
     const store = ctx.store()
     store.page.update(store.page.activeId, {

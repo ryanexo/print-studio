@@ -1646,6 +1646,51 @@ test('opens inline text editing at the visible end of overflowing content', asyn
   await expect.poll(() => readText(page, id)).toBe(source + 'Appended')
 })
 
+test('keeps a snug single line free of scrollbars across zoom levels', async ({
+  page,
+}) => {
+  const id = await page.evaluate(() => {
+    const store = window.__designer.store()
+    const node = store.element.add('text', {
+      height: 7.93,
+      width: 27.2,
+      x: 20,
+      y: 20,
+    })
+    if (!node) {
+      throw new Error('Missing text fixture')
+    }
+    store.element.updateProps(node.id, {
+      fontFamily: 'Arial',
+      fontSize: 12,
+      lineHeight: 1.4,
+      padding: 1,
+      text: '1234567890',
+    })
+    store.view.setZoom(1)
+    return node.id
+  })
+  const text = page.locator(`[data-element-id="${id}"]`)
+  await text.dblclick()
+  const editor = text.getByRole('textbox')
+  await expect(editor).toBeFocused()
+  for (const zoom of [1, 0.75, 1.1, 1.25, 1.5, 2, 3.18, 4]) {
+    await page.evaluate(
+      (scale) => window.__designer.store().view.setZoom(scale),
+      zoom,
+    )
+    await expect
+      .poll(
+        () =>
+          editor.evaluate((element) => {
+            return element.scrollHeight - element.clientHeight
+          }),
+        { message: `vertical overflow at zoom ${zoom}` },
+      )
+      .toBe(0)
+  }
+})
+
 test('fills the inline editor width and keeps the scrollbar thickness across zoom levels', async ({
   page,
 }) => {
@@ -2412,6 +2457,65 @@ test('filters nested layers and edits opacity through the Inspector', async ({
 
   await other.getByRole('button', { exact: true, name: '独立图层' }).click()
   await expect(opacity).toHaveValue('100')
+  await page.evaluate(() => {
+    const { panel } = window.__designer.store()
+    const column = panel.dockedColumns.find((entry) =>
+      entry.groups.some((group) => group.panelIds.includes('layers')),
+    )
+    if (!column) {
+      throw new Error('Missing layers panel column')
+    }
+    panel.resizeColumn(column.id, 240)
+  })
+  await expect
+    .poll(() =>
+      layers.evaluate((element) => {
+        const handle = element.querySelector('[role="slider"]')
+        const field = element.querySelector(
+          '[data-component="layers-panel__opacity"]',
+        )
+        if (!handle || !field) {
+          throw new Error('Missing layer opacity controls')
+        }
+        return (
+          field.getBoundingClientRect().left -
+          handle.getBoundingClientRect().right
+        )
+      }),
+    )
+    .toBeGreaterThanOrEqual(8)
+  await expect
+    .poll(() =>
+      layers.evaluate((element) => element.scrollWidth - element.clientWidth),
+    )
+    .toBe(0)
+  const opacityField = layers.locator(
+    '.t-input-number[data-component="layers-panel__opacity"]',
+  )
+  await expect(opacityField).toHaveCSS('width', '56px')
+  expect(
+    await opacity.evaluate((input) => {
+      const { font, paddingLeft, paddingRight } = getComputedStyle(input)
+      const context = document.createElement('canvas').getContext('2d')
+      if (!context) {
+        throw new Error('Missing text measurement context')
+      }
+      context.font = font
+      const availableWidth =
+        input.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight)
+      return availableWidth - context.measureText('100').width
+    }),
+  ).toBeGreaterThanOrEqual(0)
+  await expect
+    .poll(() =>
+      opacityField.evaluate((element) => {
+        const container = element.parentElement
+        return (
+          element.getBoundingClientRect().width - (container?.clientWidth ?? 0)
+        )
+      }),
+    )
+    .toBeLessThan(1)
   await opacity.fill('101')
   await opacity.press('Tab')
   await expect(opacity).toHaveValue('100')

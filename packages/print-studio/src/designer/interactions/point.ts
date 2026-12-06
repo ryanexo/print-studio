@@ -6,7 +6,6 @@
  */
 
 import type { Point } from '../../core/geometry'
-import type { DragSession } from '../../core/pointer-drag'
 import type { PageNode } from '../../core/types'
 import type { EditorStore } from '../stores/editor-store'
 import type { SnapOptions } from './snap'
@@ -17,7 +16,7 @@ import { getEditorElements } from '../services/editor-resources'
 import { getStageService } from '../services/stage-service'
 import { createGeometryUpdater } from './geometry-update'
 import { startStagePointerDrag } from './pointer-drag'
-import { computePointSnap, snapThresholdMm } from './snap'
+import { computePointSnap, pointSnapLines, snapThresholdMm } from './snap'
 
 export function beginPointDrag(
   store: EditorStore,
@@ -77,30 +76,29 @@ export function beginPointDrag(
         store.history.commit()
       }
     },
-    onMove(session: DragSession) {
+    onMove(session, shiftPressed) {
       const current = getStageService(store).contentMmFromClient(
         session.event.clientX,
         session.event.clientY,
         store.view.zoom,
       )
-      let moved = globalToLocal(origin, current)
-      if (event.shiftKey && anchor) {
-        moved = constrainPointToAngle(anchor, moved, 45)
-      }
       const snapped = computePointSnap(
-        moved,
+        globalToLocal(origin, current),
         store.canvas.getPage(page.id) ?? page,
         excludeIds,
         snapOptions,
       )
+      const moved =
+        shiftPressed && anchor
+          ? constrainPointToAngle(anchor, snapped)
+          : snapped
       const corrections = updateGeometry([
-        { id: nodeId, patch: pointsNodePatch(node, withMovedPoint(snapped)) },
+        { id: nodeId, patch: pointsNodePatch(node, withMovedPoint(moved)) },
       ])
       const corrected = corrections.some((entry) => entry.id === nodeId)
       store.view.setSnapLines({
-        h: corrected ? [] : snapped.hLines,
+        ...(corrected ? { h: [], v: [] } : pointSnapLines(snapped, moved)),
         pageId: page.id,
-        v: corrected ? [] : snapped.vLines,
       })
     },
     pointerId: event.pointerId,
@@ -109,5 +107,6 @@ export function beginPointDrag(
     tag: 'point-drag',
     target,
     threshold: 1,
+    trackShift: true,
   })
 }
