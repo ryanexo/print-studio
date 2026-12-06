@@ -66,6 +66,52 @@ function readAlignPanelOptions(ctx: EditorContext): AlignOptions {
   return { keyId: ctx.store().selection.keyId ?? '', target }
 }
 
+/** 声明宿主保存和本地下载；快捷键归属随宿主保存能力与命令覆盖变化。 */
+function createFileSaveCommands(ctx: EditorContext): CommandDefinition[] {
+  const hasSaveHandler = () => ctx.store().document.hasSaveHandler
+  const saveAsJson = () => useDocumentActions(ctx).saveAsJson()
+  const shortcut = 'Ctrl+S'
+  const save: CommandDefinition = {
+    group: 'file',
+    icon: 'download',
+    id: 'file.save',
+    menuItems: () => (hasSaveHandler() ? [{}] : []),
+    order: 3,
+    run: () => {
+      if (hasSaveHandler()) {
+        return ctx.store().document.save()
+      }
+      saveAsJson()
+    },
+    get shortcut() {
+      return hasSaveHandler() ? shortcut : undefined
+    },
+    get title() {
+      return trans('designer.builtins.saveTemplateTitle')
+    },
+  }
+
+  return [
+    save,
+    {
+      group: 'file',
+      icon: 'download',
+      id: 'file.saveAsJson',
+      order: 4,
+      run: saveAsJson,
+      get shortcut() {
+        if (!hasSaveHandler() && ctx.commands.get(save.id) === save) {
+          return shortcut
+        }
+        return undefined
+      },
+      get title() {
+        return trans('designer.builtins.saveAsJsonTitle')
+      },
+    },
+  ]
+}
+
 /**
  * 安装设计器全部内置命令：菜单 / 快捷键命令、工具切换命令与领域命令，
  * 已被扩展命令占用的同 id 条目以兜底优先级注册、保持扩展覆盖。
@@ -231,21 +277,7 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
         return trans('designer.builtins.openDocumentTitle')
       },
     },
-    {
-      group: 'file',
-      icon: 'download',
-      id: 'file.save',
-      order: 3,
-      run: () => actions().saveJson(),
-      shortcut: 'Ctrl+S',
-      get title() {
-        return trans(
-          store().document.hasSaveHandler
-            ? 'designer.builtins.saveTemplateTitle'
-            : 'designer.builtins.saveDocumentTitle',
-        )
-      },
-    },
+    ...createFileSaveCommands(ctx),
     {
       dividerBefore: true,
       group: 'page',

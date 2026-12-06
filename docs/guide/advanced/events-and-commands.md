@@ -149,9 +149,11 @@ await studio.use(commandPlugin)
 
 ### 常用内置菜单命令速查
 
+默认情况下，`Ctrl+S` 在配置 `onSave` 时触发 `file.save`，否则触发 `file.saveAsJson`。覆盖 `file.save` 时，可在替换命令中声明自己的保存快捷键。
+
 | 分组 | 命令 ID | 默认快捷键 | 说明 |
 | --- | --- | --- | --- |
-| 文件 | `file.new`、`file.open`、`file.save`、`file.pageSetup`、`file.templateLibrary` | `Ctrl+O` / `Ctrl+S` | 新建（有内容时确认）、打开、保存、页面设置、模板库 |
+| 文件 | `file.new`、`file.open`、`file.save`、`file.saveAsJson`、`file.pageSetup`、`file.templateLibrary` | `Ctrl+O` / `Ctrl+S` | 新建（有内容时确认）、打开、保存模板（只在配置 `onSave` 时显示）、另存为 JSON、页面设置、模板库 |
 | 编辑 | `edit.undo`、`edit.redo`、`edit.copy`、`edit.cut`、`edit.paste`、`edit.pasteInPlace`、`edit.pasteAtCursor`、`edit.pasteSamePagePosition`、`edit.duplicate`、`edit.delete`、`edit.selectAll`、`edit.cancel`、`edit.clearPage` | `Ctrl+Z` / `Ctrl+Shift+Z` / `Ctrl+C` / `Ctrl+V` / `Ctrl+D` / `Ctrl+A` / `Esc` | 撤销重做、四种粘贴策略与选区操作 |
 | 页面 | `page.add`、`page.copy`、`page.remove`、`page.applyTemplate`、`page.detachTemplate` | — | 页面增删与页面模板关联 |
 | 布局 | `element.align.{mode}`、`element.distribute.{mode}`、`element.distributeSpacing.{h\|v}`、`element.group`、`element.ungroup`、`element.bringFront`、`element.sendBack`、`element.toggleLock`、`element.toggleVisibility` | — | 对齐、分布、成组、图层与锁定显隐 |

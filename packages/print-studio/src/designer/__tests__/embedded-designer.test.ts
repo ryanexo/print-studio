@@ -9,9 +9,11 @@ import { createDesigner } from '../..'
 import { getSFormComponent } from '../../components/s-form'
 import { createPage } from '../../core/document-model'
 import { registerBuiltinElements } from '../../elements'
+import { buildCommandMenuItems } from '../commands/menu-adapter'
 import { createEditorContext } from '../context/editor-context'
 import { getDesignerContext } from '../facade/bindings'
 import { createPresetsPlugin } from '../presets'
+import * as fileService from '../services/file-service'
 import { getStageService } from '../services/stage-service'
 
 registerBuiltinElements()
@@ -61,6 +63,78 @@ describe('embedded designer', () => {
     second.store().element.add('text')
     expect(second.store().page.active?.elements).toHaveLength(1)
     disposePinia(host)
+  })
+
+  it.each([false, true])(
+    'separates host saving from JSON downloads (has onSave: %s)',
+    async (hasSaveHandler) => {
+      const onSave = vi.fn(async () => {})
+      const download = vi
+        .spyOn(fileService, 'downloadText')
+        .mockImplementation(() => {})
+      const ctx = createContext(hasSaveHandler ? { onSave } : {})
+      const menu = buildCommandMenuItems(ctx.commands.byGroup('file'), vi.fn())
+
+      const saveItem = menu.find((item) => {
+        return item.type === 'item' && item.commandId === 'file.save'
+      })
+      if (hasSaveHandler) {
+        expect(saveItem).toMatchObject({
+          label: '保存模板',
+          shortcut: 'Ctrl+S',
+        })
+      } else {
+        expect(saveItem).toBeUndefined()
+      }
+      expect(menu).toContainEqual(
+        expect.objectContaining({
+          commandId: 'file.saveAsJson',
+          label: '另存为 JSON',
+          shortcut: hasSaveHandler ? undefined : 'Ctrl+S',
+        }),
+      )
+      const saveShortcuts = ctx.commands.list().filter((command) => {
+        return command.shortcut === 'Ctrl+S'
+      })
+      expect(saveShortcuts.map(({ id }) => id)).toEqual([
+        hasSaveHandler ? 'file.save' : 'file.saveAsJson',
+      ])
+
+      await ctx.commands.execute('file.saveAsJson')
+      expect(download).toHaveBeenCalledExactlyOnceWith(
+        'Saved template.json',
+        expect.any(String),
+      )
+      expect(JSON.parse(download.mock.calls[0][1])).toEqual(
+        ctx.store().document.getDocument(),
+      )
+      expect(onSave).not.toHaveBeenCalled()
+
+      await ctx.commands.execute('file.save')
+      expect(onSave).toHaveBeenCalledTimes(hasSaveHandler ? 1 : 0)
+      expect(download).toHaveBeenCalledTimes(hasSaveHandler ? 1 : 2)
+    },
+  )
+
+  it('lets extensions take over the save shortcut without hiding JSON downloads', () => {
+    const { commands } = createContext()
+    const download = commands.get('file.saveAsJson')
+    expect(download?.shortcut).toBe('Ctrl+S')
+
+    const override = {
+      group: 'file',
+      id: 'file.save',
+      run: vi.fn(),
+      shortcut: 'Ctrl+S',
+      title: 'Custom save',
+    } as const
+    const release = commands.registerScoped([override])
+    expect(commands.get('file.save')).toBe(override)
+    expect(download?.shortcut).toBeUndefined()
+    expect(commands.byGroup('file')).toContain(download)
+
+    release()
+    expect(download?.shortcut).toBe('Ctrl+S')
   })
 
   it('saves an immutable snapshot and retains edits made while saving', async () => {

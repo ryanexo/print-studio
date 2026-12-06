@@ -20,6 +20,7 @@ export type { DocumentNormalizationResult } from './core/document-model'
 export { defineElement } from './core/element-registry'
 export type { ElementDefinition } from './core/element-registry'
 export { DesignerException } from './core/errors'
+export type { DesignerToastKind } from './core/events'
 export { INITIAL_PARSER_VERSION } from './core/parser-version'
 export type {
   FontRequest,

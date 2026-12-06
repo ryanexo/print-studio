@@ -6,7 +6,7 @@
 
 **问题现象**：保存动作失败，或刷新页面后模板回退。
 
-**可能原因**：`studio.document.save()` 依赖创建时的 `onSave` 回调，未配置时直接抛错且界面保存按钮不可用；自动草稿 `storage` 默认 `false`；隐私模式下 `localStorage` 可能抛错。
+**可能原因**：`studio.document.save()` 依赖创建时的 `onSave` 回调，未配置时直接抛错，菜单也不会显示「保存模板」；自动草稿 `storage` 默认 `false`；隐私模式下 `localStorage` 可能抛错。
 
 **解决方案**：配置 `onSave` 持久化；`studio.export.json()` 只返回字符串，不会写存储或触发下载，需要持久化请自行处理。统一用[最佳实践](/examples/best-practices#统一错误处理与告警检查)捕获异常。
 

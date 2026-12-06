@@ -1,8 +1,8 @@
 import { promiseTimeout } from '@vueuse/core'
 import { nextTick } from 'vue'
 /**
- * 文档级动作：新建 / 打开 / 保存 JSON，导出 HTML / PDF，打印与预览。
- * 所有输出动作都通过解析器完成，设计器本身不产生任何输出格式。
+ * 文档级动作：打开 / 另存为 JSON，导出 HTML / PDF，打印与预览。
+ * JSON 保存当前文档快照；打印和 HTML / PDF 导出复用解析器。
  * 打印链路统一走 renderPrintTemplate：先按打印输入（默认示例数据）展开
  * 数据绑定与循环区块，再交给 HTML / PDF 解析器。
  */
@@ -11,6 +11,7 @@ import type { RenderExecutionOptions } from '../../parser'
 import type { EditorContext } from '../context/editor-context'
 
 import { buildSampleInput } from '../../core/data-source'
+import { serializeDocument } from '../../core/document-model'
 import { DesignerException } from '../../core/errors'
 import { trans } from '../../locales/runtime'
 import { pickFile, readFile } from './file-reader'
@@ -44,16 +45,12 @@ export function useDocumentActions(ctx: EditorContext) {
     }
   }
 
-  async function saveJson(): Promise<void> {
-    if (store.document.hasSaveHandler) {
-      await store.document.save()
-      return
-    }
+  /** 将当前文档快照下载为模板 JSON 文件。 */
+  function saveAsJson(): void {
     const document = store.document.getDocument()
-    const json = JSON.stringify(document, null, 2)
     downloadText(
       `${document.name || trans('designer.documentActions.defaultFilename')}.json`,
-      json,
+      serializeDocument(document),
     )
     store.ui.toast(
       trans('designer.documentActions.documentSavedMessage'),
@@ -187,6 +184,6 @@ export function useDocumentActions(ctx: EditorContext) {
     printDocument,
     renderPreviewHtml,
     resumeExport,
-    saveJson,
+    saveAsJson,
   }
 }

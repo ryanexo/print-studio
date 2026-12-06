@@ -10,7 +10,11 @@ import type {
   SpacingDirection,
 } from './core/align'
 import type { DocumentNormalizationResult } from './core/document-model'
-import type { DesignerEventMap, TypedEventBus } from './core/events'
+import type {
+  DesignerEventMap,
+  DesignerToastKind,
+  TypedEventBus,
+} from './core/events'
 import type { Rect } from './core/geometry'
 import type { RenderProgress } from './core/render/render-task'
 import type { RuntimeConfigOptions } from './core/runtime-config'
@@ -767,6 +771,17 @@ export interface Designer {
     remove(entry: TemplateLibraryEntry): Promise<void>
     update(entry: TemplateLibraryEntry, document?: PrintDocument): Promise<void>
   }
+  /**
+   * 在已挂载的设计器视图中显示一条自动消失的提示。
+   *
+   * @param text - 提示文本。
+   * @param kind - 提示类型，默认为 `info`。
+   * @example
+   * ```ts
+   * studio.toast('模板已保存', 'success')
+   * ```
+   */
+  toast(text: string, kind?: DesignerToastKind): void
   /** 将当前文档渲染为 HTML；`input` 为注入的打印数据。 */
   toHTML(
     input?: Record<string, unknown>,

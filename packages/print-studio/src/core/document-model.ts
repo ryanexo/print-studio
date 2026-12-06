@@ -591,6 +591,11 @@ export function assertDocumentHasPages(
   }
 }
 
+/** 将模板快照序列化为可读的 JSON 字符串。 */
+export function serializeDocument(document: PrintDocument): string {
+  return JSON.stringify(document, null, 2)
+}
+
 /** 外部文档规范化结果。 */
 export interface DocumentNormalizationResult {
   /** 完成字段补全与类型检查的文档快照。 */

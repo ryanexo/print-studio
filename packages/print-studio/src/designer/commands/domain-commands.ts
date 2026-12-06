@@ -16,6 +16,7 @@ import type { EditorStore } from '../stores/editor-store'
 import type { CommandDefinition } from './types'
 
 import { buildSampleInput } from '../../core/data-source'
+import { serializeDocument } from '../../core/document-model'
 import { trans } from '../../locales/runtime'
 import { createDocumentOutput } from '../../runtime/document-output'
 import { PRINT_TARGET_POINT, routePrint } from '../../runtime/print-target'
@@ -107,7 +108,7 @@ export function installDomainCommands(
     createDomainCommand(
       'output.json',
       editTitle,
-      (store) => () => JSON.stringify(store.document.getDocument(), null, 2),
+      (store) => () => serializeDocument(store.document.getDocument()),
     ),
     createDomainCommand('page.create', pageTitle, (store) => store.page.add),
     createDomainCommand('page.move', pageTitle, (store) => store.page.move),

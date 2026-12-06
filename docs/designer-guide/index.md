@@ -28,4 +28,4 @@
 ## 打印与复用
 
 - [预览、打印与导出](./preview-print-export)：确认最终页面并选择输出方式。
-- [保存和复用模板](./template-management)：保存 JSON、模板库和业务系统保存。
+- [保存和复用模板](./template-management)：另存为 JSON、模板库和业务系统保存。

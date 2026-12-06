@@ -24,6 +24,29 @@ afterEach(() => {
 })
 
 describe('public designer facade', () => {
+  it('shows feedback through the UI store and emits toast events', () => {
+    const studio = createStudio()
+    const listener = vi.fn()
+    const off = studio.events.on('toast:shown', listener)
+
+    studio.toast('Information')
+    studio.toast('Saved', 'success')
+    studio.toast('Failed', 'error')
+
+    const feedback = [
+      { kind: 'info', text: 'Information' },
+      { kind: 'success', text: 'Saved' },
+      { kind: 'error', text: 'Failed' },
+    ]
+    const { toasts } = getDesignerContext(studio).store().ui
+    expect(toasts).toMatchObject(feedback)
+    expect(listener.mock.calls).toEqual(feedback.map((item) => [item]))
+    off()
+
+    studio.dispose()
+    expect(() => studio.toast('After disposal')).toThrow('disposed')
+  })
+
   it('reads a non-null active page without changing the document or history', () => {
     const studio = createStudio()
     const snapshot = studio.export.json()
