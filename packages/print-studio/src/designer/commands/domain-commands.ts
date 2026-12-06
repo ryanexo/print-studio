@@ -19,6 +19,7 @@ import { buildSampleInput } from '../../core/data-source'
 import { trans } from '../../locales/runtime'
 import { createDocumentOutput } from '../../runtime/document-output'
 import { PRINT_TARGET_POINT, routePrint } from '../../runtime/print-target'
+import { getStageService } from '../services/stage-service'
 import { runPaste } from './paste-commands'
 
 /** 构造直接转发 store action 的命令定义：执行时解析 store 并透传实参。 */
@@ -56,7 +57,7 @@ export function installDomainCommands(
   const templateTitle = () => trans('designer.pagesPanel.templatesSection')
   const dataTitle = () => trans('designer.types.data')
   const editTitle = () => trans('designer.types.edit')
-  const commands = [
+  const commands: CommandDefinition[] = [
     createDomainCommand(
       'preview.print',
       () => trans('designer.builtins.printTitle'),
@@ -109,6 +110,7 @@ export function installDomainCommands(
       (store) => () => JSON.stringify(store.document.getDocument(), null, 2),
     ),
     createDomainCommand('page.create', pageTitle, (store) => store.page.add),
+    createDomainCommand('page.move', pageTitle, (store) => store.page.move),
     createDomainCommand('page.update', pageTitle, (store) => store.page.update),
     createDomainCommand('page.activate', pageTitle, (store) => (id: string) => {
       store.navigation.reset()
@@ -172,6 +174,11 @@ export function installDomainCommands(
         store.navigation.enterTemplate(id)
       },
       { icon: 'rename' },
+    ),
+    createDomainCommand(
+      'template.activatePage',
+      templateTitle,
+      (store) => store.template.activatePage,
     ),
     createDomainCommand(
       'template.exitEdit',
@@ -255,6 +262,26 @@ export function installDomainCommands(
     ),
     createDomainCommand('guide.create', pageTitle, (store) => store.guide.add),
     createDomainCommand('guide.move', pageTitle, (store) => store.guide.move),
+    createDomainCommand(
+      'guide.remove',
+      pageTitle,
+      (store) => store.guide.remove,
+    ),
+    createDomainCommand('guide.clear', pageTitle, (store) => store.guide.clear),
+    createDomainCommand(
+      'selection.setKey',
+      editTitle,
+      (store) => store.selection.setKeyId,
+    ),
+    createDomainCommand(
+      'selection.selectGuide',
+      editTitle,
+      (store) => (id: null | string) => {
+        if (id === null || store.guide.find(id)) {
+          store.selection.selectGuide(id)
+        }
+      },
+    ),
     createDomainCommand(
       'element.add',
       elementTitle,
@@ -420,6 +447,97 @@ export function installDomainCommands(
       'selection.clear',
       editTitle,
       (store) => store.selection.clear,
+    ),
+    createDomainCommand(
+      'view.setZoom',
+      pageTitle,
+      (store) => (value: number) => {
+        if (!Number.isFinite(value)) {
+          throw new Error('Zoom must be finite')
+        }
+        const stage = getStageService(store).getStageController()
+        if (stage?.zoomTo) {
+          stage.zoomTo(value)
+        } else {
+          store.view.setZoom(value)
+        }
+      },
+    ),
+    createDomainCommand(
+      'view.setTool',
+      pageTitle,
+      (store) => store.view.setTool,
+    ),
+    createDomainCommand(
+      'view.updateSettings',
+      pageTitle,
+      (store) => store.view.updateSettings,
+    ),
+    {
+      group: 'view',
+      icon: 'fit',
+      id: 'view.zoomFit',
+      order: 3,
+      run: (context: EditorContext) =>
+        getStageService(context.store()).getStageController()?.fitToViewport(),
+      shortcut: 'Ctrl+0',
+      get title() {
+        return trans('designer.builtins.fitToWindowTitle')
+      },
+    },
+    {
+      group: 'view',
+      icon: 'zoom',
+      id: 'view.zoomActual',
+      order: 4,
+      run: (context: EditorContext) => {
+        const store = context.store()
+        const stage = getStageService(store).getStageController()
+        if (stage) {
+          stage.zoomReset()
+        } else {
+          store.view.setZoom(1)
+        }
+      },
+      shortcut: 'Ctrl+1',
+      get title() {
+        return trans('designer.builtins.actualSizeTitle')
+      },
+    },
+    {
+      group: 'view',
+      get help() {
+        return trans('designer.builtins.locatePageHelp')
+      },
+      icon: 'locate',
+      id: 'view.centerPages',
+      order: 5,
+      run: (context: EditorContext, ...args: unknown[]) => {
+        const store = context.store()
+        const id = args[0] as string | undefined
+        const page = id === undefined ? store.scope.active : store.scope.get(id)
+        if (page) {
+          getStageService(store).getStageController()?.centerPages(page)
+        }
+      },
+      get title() {
+        return trans('designer.builtins.locatePageTitle')
+      },
+    },
+    createDomainCommand(
+      'export.pause',
+      editTitle,
+      (store) => store.rendering.pause,
+    ),
+    createDomainCommand(
+      'export.resume',
+      editTitle,
+      (store) => store.rendering.resume,
+    ),
+    createDomainCommand(
+      'export.cancel',
+      editTitle,
+      (store) => store.rendering.cancel,
     ),
     createDomainCommand(
       'canvas.setBackground',

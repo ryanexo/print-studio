@@ -39,21 +39,21 @@ PrintDocument
 
 ## 校验迁移后的模板
 
-把转换产物保存为独立 JSON，再用 `deserializeDocument()` 读取。未注册的元素类型会出现在 `skippedTypes` 中，应先核对后再使用。示例模板可取自[快递面单](/examples/shipping-label)。
+把转换产物保存为独立 JSON，再用 `studio.document.normalize()` 读取。未注册的元素类型会出现在 `skippedTypes` 中，应先核对后再使用。示例模板可取自[快递面单](/examples/shipping-label)。
 
 ```ts
-import {
-  createBuiltinElementRegistry,
-  deserializeDocument,
-} from '@printstack/print-studio/core'
+import { createDesigner } from '@printstack/print-studio'
 import template from './template.json'
 
-const { document, skippedTypes } = deserializeDocument(
-  template,
-  createBuiltinElementRegistry(),
-)
-if (skippedTypes.length)
-  throw new Error(`存在未注册元素：${skippedTypes.join(', ')}`)
+const studio = createDesigner({ storage: false })
+try {
+  const { document, skippedTypes } = studio.document.normalize(template)
+  if (skippedTypes.length)
+    throw new Error(`存在未注册元素：${skippedTypes.join(', ')}`)
+  studio.document.load(document)
+} finally {
+  studio.dispose()
+}
 ```
 
 ## hiprint 模板转换
@@ -71,7 +71,7 @@ import {
   convertHiprintTemplate,
   createDesigner,
 } from '@printstack/print-studio'
-import { DesignerException } from '@printstack/print-studio/core'
+import { DesignerException } from '@printstack/print-studio'
 
 export function migrateHiprintJson(
   hiprintJson: string | Record<string, unknown>,

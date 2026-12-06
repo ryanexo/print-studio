@@ -2,7 +2,7 @@
 
 本页汇总 Print Studio 常用公开 TypeScript 类型。单位统一约定：位置、尺寸、边距与线宽为 **mm**，字号为 **pt**，旋转为 **度**，原点位于页面左上角。
 
-导入来源：`RepeatGroup`、`FollowBlock`、`LayoutTarget`、`SchemaFieldType`、`InspectorField`、`PageMargins`、`Guide`、`ElementGroup`、`PAGE_PRESETS` 与 `DesignerException` 从 `@printstack/print-studio/core` 导入；其余实例、输出与扩展类型从 `@printstack/print-studio` 导入。
+实例、文档、输出与扩展类型从 `@printstack/print-studio` 导入。纸张预设通过 `studio.page.presets` 读取。
 
 ## PrintDocument
 

@@ -46,15 +46,37 @@ export function createEditingFacade(access: FacadeAccess) {
     },
     selection: {
       all: () => access.command('edit.selectAll'),
+      get bounds() {
+        return cloneDeep(access.store().selection.bounds)
+      },
       clear: () => access.command('selection.clear'),
       get ids() {
         return [...access.store().selection.ids]
       },
+      get keyId() {
+        return access.store().selection.keyId
+      },
       get nodes() {
         return cloneDeep(access.store().selection.nodes)
       },
+      get primary() {
+        return cloneDeep(access.store().selection.primary)
+      },
+      get selectedGuideId() {
+        return access.store().selection.selectedGuide?.guide.id ?? null
+      },
+      selectGuide: (reference?: EntityReference) =>
+        access.command(
+          'selection.selectGuide',
+          reference === undefined ? null : entityId(reference),
+        ),
       set: (references: EntityReference[]) =>
         access.command('selection.set', references.map(entityId)),
+      setKey: (reference?: EntityReference) =>
+        access.command(
+          'selection.setKey',
+          reference === undefined ? null : entityId(reference),
+        ),
     },
   }
 }

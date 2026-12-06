@@ -43,9 +43,9 @@ pnpm add @printstack/bridge
 
 | 导出路径 | 用途 |
 | --- | --- |
-| `@printstack/print-studio` | 主入口：设计器实例、挂载函数、插件、国际化、hiprint 迁移工具与核心类型 |
-| `@printstack/print-studio/printer` | 纯输出运行时：`createPrinter()` 与 9 种内置元素定义（不含编辑 UI） |
-| `@printstack/print-studio/core` | 框架无关文档模型、元素注册表、纯函数创建器与反序列化工具 |
+| `@printstack/print-studio` | 主入口：`createDesigner()`、`createPrinter()`、挂载函数、插件、国际化、迁移工具与公开类型 |
+| `@printstack/print-studio/core` | 框架无关的文档模型与底层工具 |
+| `@printstack/print-studio/printer` | 不引入编辑器的纯输出子入口 |
 | `@printstack/print-studio/vue` | Vue 3 集成：`useDesigner()`、`<PrintDesigner>` 与 `installDesigner()` |
 | `@printstack/print-studio/ui` | 设计器内置 UI 基础件（`SForm`、按钮组等），面向扩展开发者在自定义面板中复用 |
 
@@ -94,7 +94,7 @@ pnpm add @printstack/bridge
 | --- | --- | --- | --- |
 | `storage` | `DocumentStorage \| false` | `false` | 自动草稿存储；默认关闭，传入 `{ get(), set() }` 后自动保存与恢复本地草稿 |
 | `onSave` | `(document: PrintDocument) => Promise<void>` | 未配置 | 业务保存回调；配置后界面「保存」按钮与 `studio.document.save()` 才可用 |
-| `initialDocument` | `PrintDocument` | 未配置 | 初始文档对象；优先于自动草稿，省略且无草稿时打开内置欢迎模板 |
+| `initialDocument` | `PrintDocument` | 未配置 | 初始文档对象；优先于自动草稿，省略且无草稿时打开空白文档 |
 | `persistPreferences` | `boolean` | `false` | 界面偏好持久化（主题、画布背景、面板布局）；设为 `true` 后默认使用 `localStorage` |
 | `preferenceStorage` | `PreferenceStorage` | `localStorage` 实现 | 自定义偏好存储位置，仅在 `persistPreferences: true` 时生效 |
 | `defaultPreferences` | `DesignerPreferences` | `{}` | 默认界面偏好。`themeMode` 可选 `'light'`、`'dark'` 或 `'system'`，省略时使用 `'system'` |

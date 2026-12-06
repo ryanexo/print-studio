@@ -25,7 +25,7 @@
 ## 统一错误处理与告警检查
 
 - **不要忽略 `warnings`**：数据绑定缺失、图片加载超时或格式异常不会中断输出，但全部会写入返回结果的 `warnings` 数组中。
-- **按错误码分支**：领域异常类型为 `DesignerException`（`@printstack/print-studio/core`），Bridge 异常类型为 `PrintClientError`（`@printstack/bridge`），控制流应依据 `error.code` 而非错误文案。
+- **按错误码分支**：领域异常类型为 `DesignerException`（`@printstack/print-studio`），Bridge 异常类型为 `PrintClientError`（`@printstack/bridge`），控制流应依据 `error.code` 而非错误文案。
 - **接入统一错误运行时**：在 Vue 宿主中可使用 `installVueErrors(app, runtime)` 与 `installBrowserErrors(runtime)` 将未捕获异常汇入同一个 `ErrorRuntime`；外部异步失败可调用 `studio.errors.capture(error, context)` 统一上报。
 
 ```ts
@@ -34,7 +34,7 @@ import {
   createErrorRuntime,
   installBrowserErrors,
 } from '@printstack/print-studio'
-import { DesignerException } from '@printstack/print-studio/core'
+import { DesignerException } from '@printstack/print-studio'
 
 const errors = createErrorRuntime({
   report(event) {
@@ -69,7 +69,7 @@ try {
 
 ## 模板 JSON 与扩展维护
 
-- 加载外部或历史 JSON 时始终经过 `deserializeDocument(raw, registry)` 并检查 `skippedTypes`。
+- 加载外部或历史 JSON 时始终经过 `studio.document.normalize(raw)` 或 `printer.document.normalize(raw)` 并检查 `skippedTypes`。
 - 不要绕过序列化 API 手工拼接或假设内部字段格式；重命名数据源 `key` 后同步更新表达式、表格 `bindings.rows` 与循环 `collection`。
 - 新增元素类型一律通过 `defineElement()` 注册（并通过 `resources` 在设计器与打印器间共享），不在业务侧按 `type` 硬编码渲染分支。
 - 自定义字体在 `rendering.fonts` 显式声明，确保 `fontFamily` 与 `family` 精确匹配，粗体单独提供对应字重文件。

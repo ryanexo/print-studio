@@ -82,6 +82,9 @@ if (!container) throw new Error('Designer container is missing')
 const initialDocument = await loadExample(
   new URLSearchParams(window.location.search).get('example'),
 )
+const welcomeDocument = initialDocument
+  ? undefined
+  : JSON.stringify(await loadBuiltinDocument('welcome'))
 const mounted = attachDesigner(container, {
   initialDocument,
   onError: (error) => console.error(error),
@@ -89,7 +92,7 @@ const mounted = attachDesigner(container, {
   storage: initialDocument
     ? false
     : {
-        get: () => localStorage.getItem(storageKey),
+        get: () => localStorage.getItem(storageKey) ?? welcomeDocument ?? null,
         set: (document) => localStorage.setItem(storageKey, document),
       },
 })

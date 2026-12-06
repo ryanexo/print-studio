@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import type { PrintDocument } from '@printstack/print-studio/core'
+import type { PrintDocument } from '@printstack/print-studio'
 
-import { createSeedDocument } from '@printstack/print-studio/core'
+import { createBlankDocument } from '@printstack/print-studio'
 import dayjs from 'dayjs'
 import { MessagePlugin } from 'tdesign-vue-next'
 import { onMounted, ref } from 'vue'
@@ -67,7 +67,7 @@ async function saveMetadata() {
   await run(async () => {
     const data = {
       description: description.value,
-      document: editing.value?.document ?? createSeedDocument(),
+      document: editing.value?.document ?? createBlankDocument(),
       name: name.value,
     }
     if (editing.value) {

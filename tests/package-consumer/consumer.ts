@@ -1,11 +1,20 @@
 import type { PrintJob } from '@printstack/bridge'
-import type { PrintDocument } from '@printstack/print-studio'
+import type {
+  DocumentNormalizationResult,
+  PrintDocument,
+  Printer,
+  PrinterOptions,
+} from '@printstack/print-studio'
 
 import { createPrintClient } from '@printstack/bridge'
 import { createPrintPlugin, createPrintTarget } from '@printstack/bridge/studio'
-import { createDesigner } from '@printstack/print-studio'
-import { createBem } from '@printstack/print-studio/core'
-import { createPrinter } from '@printstack/print-studio/printer'
+import {
+  createBem,
+  createBlankDocument,
+  createDesigner,
+  createPrinter,
+  defineElement,
+} from '@printstack/print-studio'
 import { SForm } from '@printstack/print-studio/ui'
 import { useDesigner } from '@printstack/print-studio/vue'
 import { Client } from '@printstack/protocol'
@@ -15,16 +24,18 @@ export type { PrintDocument }
 export {
   Client,
   createBem,
+  createBlankDocument,
   createDesigner,
   createPrintClient,
   createPrinter,
   createPrintPlugin,
   createWebSocketServer,
+  defineElement,
   SForm,
   useDesigner,
 }
 
-declare module '@printstack/print-studio/printer' {
+declare module '@printstack/print-studio' {
   interface PrintTargetTypes {
     custom: { options: { queue: string }; result: { ticket: number } }
   }
@@ -33,11 +44,12 @@ declare module '@printstack/print-studio/printer' {
 // 校验声明在两种模块格式下均保留具体类型。
 type IsAny<T> = 0 extends 1 & T ? true : false
 type AssertNotAny<T extends false> = T
-type Printer = ReturnType<typeof createPrinter>
 type HtmlOutput = Awaited<ReturnType<Printer['toHTML']>>
 type PdfOutput = Awaited<ReturnType<Printer['toPDF']>>
 export type PublicTypes = [
   AssertNotAny<IsAny<PrintDocument>>,
+  AssertNotAny<IsAny<PrinterOptions>>,
+  AssertNotAny<IsAny<DocumentNormalizationResult>>,
   AssertNotAny<IsAny<Printer['elements']>>,
   AssertNotAny<IsAny<Printer['parsers']>>,
   AssertNotAny<IsAny<HtmlOutput['html']>>,

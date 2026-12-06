@@ -1,5 +1,5 @@
 import type { PrintClientState } from '@printstack/bridge'
-import type { PrintDocument } from '@printstack/print-studio/core'
+import type { PrintDocument } from '@printstack/print-studio'
 import type { Ref } from 'vue'
 
 import { createPrintClient, PrintClientError } from '@printstack/bridge'

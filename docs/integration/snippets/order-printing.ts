@@ -1,4 +1,4 @@
-import type { PrintDocument } from '@printstack/print-studio/core'
+import type { PrintDocument } from '@printstack/print-studio'
 import type { createDesktopPrinting } from './desktop-printing'
 
 type Template = {
@@ -39,10 +39,8 @@ export async function mountOrderPrinting(
   let saved = await request<Template>('/templates/contract')
   const order = await request<Order>('/orders/1')
   const input = { order, items: order.details }
-  const [{ createDesigner }, { createPrinter }] = await Promise.all([
-    import('@printstack/print-studio'),
-    import('@printstack/print-studio/printer'),
-  ])
+  const { createDesigner, createPrinter } =
+    await import('@printstack/print-studio')
   signal.throwIfAborted()
 
   const studio = createDesigner({

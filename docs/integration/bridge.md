@@ -13,7 +13,7 @@ pnpm add @printstack/bridge
 ```ts
 // print-client.ts
 import { createPrintClient, PrintClientError } from '@printstack/bridge'
-import type { PrintDocument } from '@printstack/print-studio/core'
+import type { PrintDocument } from '@printstack/print-studio'
 
 export const client = createPrintClient({ account: '订单工作台' })
 

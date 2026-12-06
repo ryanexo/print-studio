@@ -8,8 +8,6 @@
       ],
       "/tests/*": ["./*"],
       "@printstack/print-studio": ["../src/index.ts"],
-      "@printstack/print-studio/core": ["../src/core/index.ts"],
-      "@printstack/print-studio/printer": ["../src/printer.ts"],
       "@printstack/print-studio/ui": ["../src/ui.ts"],
       "@printstack/print-studio/vue": ["../src/vue.ts"],
       "/@sdk-release/index.js": ["../src/index.ts"],

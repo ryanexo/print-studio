@@ -11,13 +11,12 @@ import type { createUiStore } from './ui-store'
 
 import {
   assertDocumentHasPages,
-  createSeedDocument,
+  createBlankDocument,
   deserializeDocument,
 } from '../../core/document-model'
 import { DesignerException } from '../../core/errors'
 import { trans } from '../../locales/runtime'
 import { getErrorRuntime } from '../plugins/error-handling'
-import { createWelcomeDocument } from '../template-library/builtin-templates'
 
 const STORAGE_KEY = 'print-studio:document'
 
@@ -26,7 +25,7 @@ export type { DocumentStorage } from '../../designer-types'
 
 /** 文档域 store 的装配选项。 */
 export interface DocumentStoreOptions {
-  /** 新建文档工厂；缺省使用内置种子文档 */
+  /** 新建文档工厂；缺省使用内置空白文档 */
   createDocument?: () => PrintDocument
   /** 元素注册表：反序列化时识别与跳过未知元素类型 */
   elements?: ElementRegistry
@@ -50,7 +49,7 @@ export interface DocumentStoreOptions {
 
 /**
  * 解析初始文档：依次尝试 `initialDocument`、持久化存储中的自动保存文档，
- * 都不可用时回退到 `createDocument` 工厂或内置欢迎模板。
+ * 都不可用时回退到 `createDocument` 工厂或内置空白文档。
  */
 function loadInitialDocument(options: DocumentStoreOptions): PrintDocument {
   if (options.initialDocument) {
@@ -90,7 +89,6 @@ function loadInitialDocument(options: DocumentStoreOptions): PrintDocument {
       return doc
     }
   } catch (error) {
-    // 自动保存损坏：重置为种子文档，并经全局兜底告知用户。
     // capture 是微任务异步执行，toast 触发时 store 与 toast 管道均已就绪。
     const exception = new DesignerException(
       trans('designer.documentStore.autoSaveRestoreFailed'),
@@ -104,11 +102,7 @@ function loadInitialDocument(options: DocumentStoreOptions): PrintDocument {
       source: 'store.init',
     })
   }
-  // 无业务上下文（无 initialDocument、无存储文档、无自定义工厂）时
-  // 打开内置欢迎模板：自洽、可直接试用，避免空白画布或缺失数据源的困惑。
-  const document =
-    options.createDocument?.() ??
-    deserializeDocument(createWelcomeDocument(), options.elements).document
+  const document = options.createDocument?.() ?? createBlankDocument()
 
   assertDocumentHasPages(document)
   return document
@@ -118,7 +112,7 @@ function loadInitialDocument(options: DocumentStoreOptions): PrintDocument {
  * 文档领域 store：打印文档数据（PrintDocument）的唯一来源与持久化入口。
  *
  * 职责：
- * - 初始文档加载（注入文档 / 自动恢复 / 欢迎模板）；
+ * - 初始文档加载（注入文档 / 自动恢复 / 空白文档）；
  * - 自动保存：文档变更后防抖写入存储通道；
  * - 脏标记 `dirty`：当前文档与最近一次保存快照的差异；
  * - 保存（`save`，需配置 `onSave`）、新建（`create`）、加载（`load` / `loadJson`）；
@@ -230,7 +224,7 @@ export function createDocumentStore(
     }
 
     function newDocument(): void {
-      const nextDocument = deps.createDocument?.() ?? createSeedDocument()
+      const nextDocument = deps.createDocument?.() ?? createBlankDocument()
       assertDocumentHasPages(nextDocument)
 
       discardPreviews()

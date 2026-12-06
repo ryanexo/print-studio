@@ -40,18 +40,17 @@ type PagePatch = Partial<Omit<PageOptions, 'id'>>
 - **横竖版规则**：无独立方向属性，`width > height` 自动按横版渲染与打印。
 - **PageHandle 成员**：除通用 `{ id, data, update, remove }` 外，还暴露 `elements` 元素集合（见 [元素通用操作](./element)）。页面被删除后句柄 `data` 为 `undefined`。
 
-## 纸张预设 PAGE_PRESETS
+## 纸张预设 `studio.page.presets`
 
-从 `@printstack/print-studio/core` 导入 `PAGE_PRESETS`，包含 A4 纵横、A5、Letter 与 80mm / 58mm 热敏小票预设。条目形状为 `{ width, height, label }`（`label` 为随语言变化的 getter），应按尺寸匹配读取：
+`studio.page.presets` 包含 A4 纵横、A5、Letter 与 80mm / 58mm 热敏小票预设。条目形状为 `{ width, height, label }`（`label` 使用当前语言），应按尺寸匹配读取：
 
 ```ts
 import { createDesigner } from '@printstack/print-studio'
-import { PAGE_PRESETS } from '@printstack/print-studio/core'
 
 const studio = createDesigner({ storage: false })
 
 try {
-  const receipt80 = PAGE_PRESETS.find(
+  const receipt80 = studio.page.presets.find(
     (preset) => preset.width === 80 && preset.height === 200,
   )
 
@@ -61,6 +60,7 @@ try {
     height: receipt80?.height ?? 200,
     margins: { top: 4, right: 4, bottom: 4, left: 4 },
   })
+  studio.template.detach(page)
   studio.page.setActive(page)
 
   const copy = studio.page.duplicate(page)

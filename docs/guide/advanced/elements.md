@@ -41,4 +41,4 @@ Print Studio 内置九种常用打印元素，均通过元素注册表驱动。�
 
 - **数组类属性必须整体替换**：修改表格 `columns` / `rows`、线条 `points`、钢笔路径 `anchors` 时，需提交新数组而非就地修改原快照数组。
 - **点驱动线条特性**：`line` 元素的 `rotation` 恒为 `0`，斜线通过两点坐标直接表达。
-- **无实例环境创建节点**：需要在脱离设计器场景组装 `ElementNode` 时，可使用 `@printstack/print-studio/core` 的 `createElement()`，详见 [元素通用操作 API](/api/element)。
+- **通过代码创建节点**：使用 `studio.page.active.elements.add()`，详见 [元素通用操作 API](/api/element)。

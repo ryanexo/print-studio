@@ -37,7 +37,7 @@ import { createDesigner } from '@printstack/print-studio'
 
 const studio = createDesigner({ storage: false })
 
-// 未传 initialDocument 时打开内置欢迎模板；业务中用
+// 未传 initialDocument 时打开空白文档；业务中用
 // studio.document.loadJson(templateJson) 载入服务端模板
 await studio.mount({ el: '#print-designer' })
 

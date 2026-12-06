@@ -86,7 +86,7 @@ void openTemplateEditor('contract-a4')
 模板保存后，打印页面只需读取同一份模板 JSON，注入订单数据输出：
 
 ```ts
-import { createPrinter } from '@printstack/print-studio/printer'
+import { createPrinter } from '@printstack/print-studio'
 
 // 打印页不需要加载设计器 UI
 const printer = createPrinter()

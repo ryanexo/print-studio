@@ -1,7 +1,4 @@
-import {
-  createBuiltinElementRegistry,
-  deserializeDocument,
-} from '@printstack/print-studio/core'
+import { createPrinter } from '@printstack/print-studio'
 import { randomUUID } from 'node:crypto'
 
 import type { PrintTemplate, TemplateInput } from './types'
@@ -37,15 +34,18 @@ export function createTemplateRepository(
   }
 }
 
-const elements = createBuiltinElementRegistry()
-
 /** 按 Studio 的文档契约读取模板，不接受无法渲染的未知元素。 */
 function readDocument(input: unknown) {
-  const { document, skippedTypes } = deserializeDocument(input, elements)
-  if (skippedTypes.length) {
-    throw new Error('Unsupported template elements')
+  const printer = createPrinter()
+  try {
+    const { document, skippedTypes } = printer.document.normalize(input)
+    if (skippedTypes.length) {
+      throw new Error('Unsupported template elements')
+    }
+    return document
+  } finally {
+    printer.dispose()
   }
-  return document
 }
 
 function validate(value: Record<string, unknown>): TemplateInput {

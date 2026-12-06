@@ -1,26 +1,42 @@
 import type { ErrorRuntime } from './components/error-fallback/core'
 import type {
+  HiprintConversionOptions,
+  HiprintConversionResult,
+} from './converters/hiprint'
+import type {
   AlignMode,
   AlignOptions,
   DistributeSpacingOptions,
   SpacingDirection,
 } from './core/align'
+import type { DocumentNormalizationResult } from './core/document-model'
 import type { DesignerEventMap, TypedEventBus } from './core/events'
+import type { Rect } from './core/geometry'
+import type { RenderProgress } from './core/render/render-task'
 import type { RuntimeConfigOptions } from './core/runtime-config'
 import type {
   DataSource,
+  ElementGroup,
   ElementNode,
   FollowBlock,
+  Guide,
   PageNode,
   PageTemplate,
   PrintDocument,
   RepeatGroup,
 } from './core/types'
+import type { CanvasBackgroundId } from './designer/config/canvas-background'
 import type {
   PluginManager,
   PluginPolicy,
 } from './designer/plugins/plugin-manager'
-import type { ThemeMode } from './designer/stores/types'
+import type { PageLayoutMode, ThemeMode } from './designer/stores/types'
+import type { RemoteTemplateProviderOptions } from './designer/template-library/remote-provider'
+import type {
+  TemplateLibraryCatalog,
+  TemplateLibraryEntry,
+  TemplateLibraryProvider,
+} from './designer/template-library/types'
 import type { DesignerMountOptions } from './designer/types'
 import type {
   HtmlParseOptions,
@@ -40,7 +56,12 @@ import type {
 } from './runtime/print-target'
 import type { RegistryOptions } from './runtime/registries'
 
-export type { DesignerMountOptions, ThemeMode }
+export type {
+  CanvasBackgroundId,
+  DesignerMountOptions,
+  PageLayoutMode,
+  ThemeMode,
+}
 
 /** 设计器模式预览的选项：预览视图中附带可交互的设计器界面。 */
 export interface DesignerPreviewOptions extends BrowserOutputOptions {
@@ -135,7 +156,7 @@ export interface DesignerPreferences {
 export interface DesignerOptions extends RegistryOptions, RuntimeConfigOptions {
   /** 自定义 BEM 与 TDesign 组件类名前缀；缺省为 `ps`。 */
   classPrefix?: string
-  /** `document.create()` 新建文档时使用的文档工厂；缺省时使用内置种子文档。 */
+  /** `document.create()` 新建文档时使用的文档工厂；缺省时使用内置空白文档。 */
   createDocument?: () => PrintDocument
   /** 集成 API 创建元素时省略 `type` 的缺省元素类型；缺省为 `'text'`。 */
   defaultElementType?: string
@@ -215,6 +236,39 @@ export type RepeatGroupPatch = Partial<Omit<RepeatGroup, 'id' | 'pageId'>>
 export type FollowBlockPatch = Partial<
   Pick<FollowBlock, 'gap' | 'name' | 'target'>
 >
+
+/** 图层组更新补丁。 */
+export type ElementGroupPatch = Partial<Pick<ElementGroup, 'name'>>
+
+/** 只读已排版 HTML 预览的门面选项。 */
+export interface PreviewHtmlOptions {
+  container: HTMLElement
+  dialog?: PreviewDialogOptions
+  load: (signal: AbortSignal) => Promise<string>
+  name: string
+  onClose?: () => void
+  onError?: (error: unknown, phase: 'mount' | 'preview') => void
+  /** 中止预览加载并卸载窗口。 */
+  signal?: AbortSignal
+  themeMode?: ThemeMode
+}
+
+/** 设计器画布视图设置。 */
+export interface DesignerViewSettings {
+  clickToCreate: boolean
+  gridSize: number
+  guidesLocked: boolean
+  pageLayoutMode: PageLayoutMode
+  previewWithData: boolean
+  showGrid: boolean
+  showGuides: boolean
+  showMargins: boolean
+  showRulers: boolean
+  snapToElements: boolean
+  snapToGrid: boolean
+  snapToGuides: boolean
+  snapToMargins: boolean
+}
 
 /**
  * 单个实体的操作句柄，实时反映实体当前状态。
@@ -385,6 +439,8 @@ export interface Designer {
   readonly dataSource: {
     /** 按 ID 或 `key` 定位数据源；不存在时返回 `undefined`。 */
     get(reference: string | { key: string }): DataSource | undefined
+    /** 根据当前文档的数据源生成可渲染的示例输入。 */
+    getSampleInput(): Record<string, unknown>
     /** 根据示例值推断数据源根类型与字段结构。 */
     infer(value: unknown): Pick<DataSource, 'schema' | 'type'>
     /** 全部数据源列表。 */
@@ -398,20 +454,31 @@ export interface Designer {
   dispose(): void
   /** 文档域：加载、保存与查询当前文档。 */
   readonly document: {
+    /** 转换 hiprint 模板，返回转换告警及本实例跳过的元素类型。 */
+    convertHiprint(
+      raw: unknown,
+      options?: HiprintConversionOptions,
+    ): DocumentNormalizationResult & HiprintConversionResult
     /** 新建文档替换当前文档。 */
     create(): void
-    /** 当前文档数据（响应式）。 */
+    /** 当前文档快照，不包含尚未确认的预览修改。 */
     readonly data: PrintDocument
     /** 文档是否存在未保存的修改。 */
     readonly dirty: boolean
+    /** 读取当前持久化语义下的文档快照。 */
+    getPersistent(): PrintDocument
     /** 加载文档对象替换当前文档。 */
     load(document: PrintDocument): void
     /** 解析 JSON 字符串并加载替换当前文档。 */
     loadJson(json: string): void
+    /** 解析并规范化外部文档，不替换当前文档。 */
+    normalize(raw: unknown): DocumentNormalizationResult
     /** 修改文档名称。 */
     rename(name: string): void
     /** 保存文档：调用 `onSave` 回调并清除脏标记。 */
     save(): Promise<void>
+    /** 暂停自动持久化，返回恢复持久化的函数。 */
+    suspendPersistence(): () => void
   }
   /** 编辑域：对当前选区执行复制、粘贴、对齐、分布等编辑命令。 */
   readonly edit: {
@@ -441,6 +508,23 @@ export interface Designer {
     /** 将选中元素移到图层最前或最后。 */
     sendTo(edge: 'back' | 'front'): void
   }
+  /** 图层组域：管理元素分组及其成员。 */
+  readonly elementGroup: EntityCollection<ElementGroup, ElementGroupPatch> & {
+    create(
+      elements?: EntityReference[],
+      name?: string,
+    ): EntityHandle<ElementGroup, ElementGroupPatch> | undefined
+    getByPage(
+      page: EntityReference,
+    ): EntityHandle<ElementGroup, ElementGroupPatch>[]
+    getMembers(reference: EntityReference): ElementNode[]
+    remove(reference: EntityReference, deleteElements?: boolean): void
+    rename(reference: EntityReference, name: string): void
+    selectMembers(reference: EntityReference): void
+    toggleCollapsed(reference: EntityReference): void
+    toggleFlag(reference: EntityReference, flag: 'locked' | 'visible'): void
+    ungroup(reference: EntityReference): void
+  }
   /** 错误运行时：宿主可捕获、上报集成过程中产生的错误。 */
   readonly errors: ErrorRuntime
   /** 事件订阅入口；返回的解绑函数需在宿主侧自行清理。 */
@@ -456,11 +540,46 @@ export interface Designer {
   }
   /** 跟随块集合：绑定到循环区块、随其展开排布的元素组。 */
   readonly followBlock: EntityCollection<FollowBlock, FollowBlockPatch> & {
+    addMembers(
+      reference: EntityReference,
+      elementIds: EntityReference[],
+    ): boolean
     /** 创建跟随块；需指定成员元素、所属页面与目标循环区块。 */
     create(
       options: Partial<Pick<FollowBlock, 'gap' | 'id' | 'name'>> &
         Pick<FollowBlock, 'elementIds' | 'pageId' | 'target'>,
     ): EntityHandle<FollowBlock, FollowBlockPatch> | undefined
+    getByElements(
+      elements: EntityReference[],
+    ): EntityHandle<FollowBlock, FollowBlockPatch>[]
+    getByPage(
+      page: EntityReference,
+    ): EntityHandle<FollowBlock, FollowBlockPatch>[]
+    removeMembers(elementIds: EntityReference[]): void
+  }
+  /** 参考线域：编辑页面或页面模板中的辅助线。 */
+  readonly guide: {
+    add(
+      page: EntityReference,
+      orientation: Guide['orientation'],
+      position: number,
+      options?: MutationOptions,
+    ): Guide | undefined
+    /** 未指定页面时清除当前编辑范围的参考线。 */
+    clear(page?: EntityReference): void
+    get(page: EntityReference, guide: EntityReference): Guide | undefined
+    list(page: EntityReference): Guide[]
+    move(
+      page: EntityReference,
+      guide: EntityReference,
+      position: number,
+      options?: MutationOptions,
+    ): void
+    remove(
+      page: EntityReference,
+      guide: EntityReference,
+      options?: MutationOptions,
+    ): void
   }
   /** 历史域：撤销、重做与临时修改的统一提交。 */
   readonly history: {
@@ -489,6 +608,13 @@ export interface Designer {
     get(reference: EntityReference): PageHandle | undefined
     /** 全部页面句柄列表，按文档顺序排列。 */
     readonly list: PageHandle[]
+    /** 设置画板在画布全局空间的位置；传 null 恢复自动布局。 */
+    move(
+      reference: EntityReference,
+      position: null | { x: number; y: number },
+    ): void
+    /** 读取当前语言下的内置纸张预设。 */
+    readonly presets: { height: number; label: string; width: number }[]
     /** 按 ID 或句柄引用删除页面。 */
     remove(reference: EntityReference): void
     /** 将指定页面设为活动页。 */
@@ -515,6 +641,8 @@ export interface Designer {
     input?: Record<string, unknown>,
     options?: PreviewOptions,
   ): Promise<PreviewHandle>
+  /** 挂载已排版 HTML 的只读预览，返回卸载函数。 */
+  previewHtml(options: PreviewHtmlOptions): () => void
   /** 调用指定的打印目标并返回其结果。 */
   print<T extends PrintTargetId>(
     input: Record<string, unknown> | undefined,
@@ -525,13 +653,31 @@ export interface Designer {
     input?: Record<string, unknown>,
     options?: DefaultPrintOptions,
   ): Promise<unknown>
+  /** 当前渲染任务状态与控制。 */
+  readonly rendering: {
+    readonly active: boolean
+    cancel(): void
+    readonly pausable: boolean
+    pause(): void
+    readonly paused: boolean
+    readonly progress: RenderProgress
+    resume(): void
+  }
   /** 循环区块集合：绑定数组数据并在页面内重复排布的元素组。 */
   readonly repeatGroup: EntityCollection<RepeatGroup, RepeatGroupPatch> & {
+    applyToSelection(
+      options: Partial<Omit<RepeatGroup, 'elementIds' | 'pageId'>> &
+        Pick<RepeatGroup, 'elementIds' | 'pageId'>,
+    ): EntityHandle<RepeatGroup, RepeatGroupPatch> | undefined
     /** 创建循环区块；需指定成员元素与所属页面。 */
     create(
       options: Partial<Omit<RepeatGroup, 'elementIds' | 'pageId'>> &
         Pick<RepeatGroup, 'elementIds' | 'pageId'>,
     ): EntityHandle<RepeatGroup, RepeatGroupPatch> | undefined
+    getByPage(
+      page: EntityReference,
+    ): EntityHandle<RepeatGroup, RepeatGroupPatch>[]
+    getMembers(reference: EntityReference): ElementNode[]
     /** 删除循环区块；`deleteElements` 决定是否同时删除成员元素。 */
     remove(reference: EntityReference, deleteElements?: boolean): void
   }
@@ -539,14 +685,26 @@ export interface Designer {
   readonly selection: {
     /** 全选当前页面元素。 */
     all(): void
+    /** 当前选区包围盒。 */
+    readonly bounds: null | Rect
     /** 清空选区。 */
     clear(): void
     /** 当前选中元素 ID 列表。 */
     readonly ids: string[]
+    /** 当前对齐关键对象 ID。 */
+    readonly keyId: null | string
     /** 当前选中元素的快照副本。 */
     readonly nodes: ElementNode[]
+    /** 当前选区主元素。 */
+    readonly primary: ElementNode | null
+    /** 当前选中的参考线 ID。 */
+    readonly selectedGuideId: null | string
+    /** 选择或清除参考线。 */
+    selectGuide(reference?: EntityReference): void
     /** 按 ID 或句柄引用设置选区。 */
     set(references: EntityReference[]): void
+    /** 设置或清除对齐关键对象。 */
+    setKey(reference?: EntityReference): void
   }
   /** 状态域：以快照 + 订阅方式与外部状态系统同步。 */
   readonly state: {
@@ -561,8 +719,20 @@ export interface Designer {
     apply(reference: EntityReference, pages: EntityReference[]): void
     /** 创建空模板。 */
     create(options?: Partial<Pick<PageTemplate, 'id' | 'name'>>): TemplateHandle
+    /** 将指定普通页面（缺省为活动页）复制为页面模板。 */
+    createFromPage(page?: EntityReference): TemplateHandle | undefined
     /** 解除页面与模板的关联。 */
     detach(reference: EntityReference): void
+    /** 当前编辑中的模板。 */
+    readonly editing: TemplateHandle | undefined
+    /** 模板编辑范围中当前活动的模板页。 */
+    readonly editingPage: TemplatePageHandle | undefined
+    /** 获取普通页面的生效背景。 */
+    effectiveBackground(page: EntityReference): string | undefined
+    /** 进入指定模板的编辑范围。 */
+    enterEdit(reference: EntityReference): void
+    /** 退出模板编辑范围。 */
+    exitEdit(): void
     /** 按 ID 或句柄引用定位模板；不存在时返回 `undefined`。 */
     get(reference: EntityReference): TemplateHandle | undefined
     /** 导入外部模板对象。 */
@@ -571,8 +741,31 @@ export interface Designer {
     readonly list: TemplateHandle[]
     /** 按 ID 或句柄引用删除模板。 */
     remove(reference: EntityReference): void
+    /** 解析页面当前实际生效的模板。 */
+    resolveFor(
+      page: EntityReference,
+      pageNumber?: number,
+    ): PageTemplate | undefined
+    /** 切换模板编辑范围内的活动页。 */
+    setEditingPage(page: EntityReference): void
     /** 按 ID 或句柄引用以补丁更新模板。 */
     update(reference: EntityReference, patch: TemplatePatch): void
+    /** 统计直接使用该模板的普通页面数。 */
+    usageCount(template: EntityReference): number
+  }
+  /** 模板库域：访问和管理外部模板来源。 */
+  readonly templateLibrary: {
+    apply(entry: TemplateLibraryEntry): Promise<void>
+    collect(): Promise<TemplateLibraryCatalog>
+    create(providerId: string, document?: PrintDocument): Promise<void>
+    get(providerId: string): TemplateLibraryProvider | undefined
+    list(): TemplateLibraryProvider[]
+    load(entry: TemplateLibraryEntry): Promise<PrintDocument>
+    load(providerId: string, entryId: string): Promise<PrintDocument>
+    register(provider: TemplateLibraryProvider): () => void
+    registerRemote(options: RemoteTemplateProviderOptions): () => void
+    remove(entry: TemplateLibraryEntry): Promise<void>
+    update(entry: TemplateLibraryEntry, document?: PrintDocument): Promise<void>
   }
   /** 将当前文档渲染为 HTML；`input` 为注入的打印数据。 */
   toHTML(
@@ -590,4 +783,19 @@ export interface Designer {
   unmount(): void
   /** 安装业务插件。 */
   readonly use: PluginManager['use']
+  /** 画布视图状态与控制。 */
+  readonly view: {
+    readonly activeTool: string
+    readonly canvasBackground: string
+    readonly canvasBackgroundPreset: CanvasBackgroundId
+    centerPages(page?: EntityReference): void
+    fit(): void
+    setCanvasBackground(preset: CanvasBackgroundId, customColor?: string): void
+    readonly settings: DesignerViewSettings
+    setTool(tool: string): void
+    setZoom(value: number): void
+    updateSettings(patch: Partial<DesignerViewSettings>): void
+    readonly zoom: number
+    zoomActual(): void
+  }
 }

@@ -50,7 +50,7 @@ try {
   label="选项"
   :rows="[
     { name: 'classPrefix', type: 'string', default: &quot;'ps'&quot;, description: '设计器自有 BEM 类名前缀；以小写字母开头，允许小写字母、数字及单个连字符分隔的非空段' },
-    { name: 'initialDocument', type: 'PrintDocument', description: '初始文档对象；优先于自动草稿，仅在未提供该选项时读取草稿' },
+    { name: 'initialDocument', type: 'PrintDocument', description: '初始文档对象；优先于自动草稿，未提供时依次使用草稿、自定义文档工厂和空白文档' },
     { name: 'createDocument', type: '() => PrintDocument', description: '自定义新建文档工厂；用于新建文档与无 initialDocument 且无草稿时的初始化，返回的文档必须至少包含一页' },
     { name: 'storage', type: 'DocumentStorage | false', default: 'false', description: '自动草稿存储；默认关闭，传入 { get(): string | null; set(document: string): void } 启用' },
     { name: 'onSave', type: '(document: PrintDocument) => Promise<void>', description: '保存回调；配置后 document.save() 才会将当前文档交给宿主，未配置时调用 save() 抛错' },
@@ -81,6 +81,8 @@ try {
 | `document` | 文档 | 新建 / 重命名 / 加载 / 保存，见 [文档管理](./document) |
 | `page` | 页面 | 页面增删改、复制与活动页，见 [页面管理](./page) |
 | `template` | 页面模板 | 母版创建 / 应用 / 解除，见 [数据与布局](./data-and-layout) |
+| `templateLibrary` | 模板库 | 无需挂载即可注册来源、加载模板并应用到当前文档；`create` 和 `update` 未指定文档时保存当前快照 |
+| `view` / `guide` | 画布 | 缩放、视图设置与参考线；适应视口和居中操作需要已挂载的画布 |
 | `page.active.elements` | 元素 | 当前页元素增删改与图层，见 [元素通用操作](./element) |
 | `edit` / `selection` | 编辑 | 对齐、分布、剪贴板、选区 |
 | `history` | 历史 | 撤销 / 重做 / 提交 |

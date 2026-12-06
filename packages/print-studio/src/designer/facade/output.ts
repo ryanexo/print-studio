@@ -1,6 +1,9 @@
+import type { ErrorRuntime } from '../../components/error-fallback/core'
 import type {
+  Designer,
   HtmlResult,
   PdfResult,
+  PreviewHtmlOptions,
   PreviewOptions,
 } from '../../designer-types'
 import type {
@@ -17,6 +20,8 @@ import type {
   PrintTargetResult,
 } from '../../runtime/print-target'
 import type { FacadeAccess } from './entities'
+
+import { attachPrintPreview } from '../attach-print-preview'
 
 /**
  * 创建输出门面：对应 `Designer` 的 `toHTML` / `toPDF` / `export` / `preview` /
@@ -77,5 +82,46 @@ export function createOutputFacade(access: FacadeAccess) {
     print,
     toHTML,
     toPDF,
+  }
+}
+
+/** 组装已排版 HTML 的预览及释放流程。 */
+export function createHtmlPreview(
+  access: FacadeAccess,
+  errors: ErrorRuntime,
+  onDispose: (cleanup: () => void) => () => void,
+): Designer['previewHtml'] {
+  return function previewHtml(options: PreviewHtmlOptions) {
+    return access.run('previewHtml', () => {
+      const { signal } = options
+      if (signal?.aborted) {
+        return () => {}
+      }
+      const release = attachPrintPreview({
+        ...options,
+        onClose() {
+          close()
+          options.onClose?.()
+        },
+        onError(error, phase) {
+          if (phase === 'mount') {
+            close()
+          }
+          void errors.capture(error, {
+            source: `studio.previewHtml.${phase}`,
+          })
+          options.onError?.(error, phase)
+        },
+        themeMode: options.themeMode ?? access.store().ui.themeMode,
+      })
+      const forget = onDispose(close)
+      function close() {
+        signal?.removeEventListener('abort', close)
+        forget()
+        release()
+      }
+      signal?.addEventListener('abort', close, { once: true })
+      return close
+    })
   }
 }

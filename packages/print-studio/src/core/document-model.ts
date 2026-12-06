@@ -460,19 +460,22 @@ export function resolvePageTemplates(
   return { ...doc, pages, templates: undefined }
 }
 
-/** 首次运行的默认文档：空白画布与内置示例数据源。初始模板由应用启动入口加载。 */
-export function createSeedDocument(): PrintDocument {
-  const page = createPage(210, 297, trans('core.documentModel.initialPageName'))
-
+/** 创建不含数据源与元素的空白文档，保留一页空白页面和内置空白模板。 */
+export function createBlankDocument(): PrintDocument {
   return {
-    dataSources: createSeedDataSources(),
+    dataSources: [],
     name: trans('core.documentModel.defaultDocumentName'),
-    pages: [page],
+    pages: [createPage(210, 297, trans('core.documentModel.initialPageName'))],
     parserVersion: INITIAL_PARSER_VERSION,
     repeatGroups: [],
     templates: [createBlankTemplate()],
     version: DOCUMENT_VERSION,
   }
+}
+
+/** 创建带内置示例数据源的空白文档。 */
+export function createSeedDocument(): PrintDocument {
+  return { ...createBlankDocument(), dataSources: createSeedDataSources() }
 }
 
 /** 种子文档的示例数据源：结构与需求示例 input 对应（input.data / input.customer / input.items） */
@@ -588,17 +591,22 @@ export function assertDocumentHasPages(
   }
 }
 
+/** 外部文档规范化结果。 */
+export interface DocumentNormalizationResult {
+  /** 完成字段补全与类型检查的文档快照。 */
+  document: PrintDocument
+  /** 因未注册而跳过的元素类型。 */
+  skippedTypes: string[]
+}
+
 /**
- * 反序列化外部 JSON：宽容校验 + 字段补全 + 剔除未注册的元素类型。
- * 返回 { document, skippedTypes }，调用方据此提示用户。
+ * 反序列化外部 JSON：宽容校验、字段补全并剔除未注册的元素类型。
+ * 返回文档与跳过的元素类型，供调用方提示用户。
  */
 export function deserializeDocument(
   raw: unknown,
   elements: ElementRegistry = elementRegistry,
-): {
-  document: PrintDocument
-  skippedTypes: string[]
-} {
+): DocumentNormalizationResult {
   if (!raw || typeof raw !== 'object') {
     throw new DesignerException(trans('core.documentModel.invalidDocument'), {
       code: 'document.invalid',

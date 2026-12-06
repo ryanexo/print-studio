@@ -33,19 +33,14 @@ export function configureTypeScript(monaco: typeof Monaco) {
     allowNonTsExtensions: true,
     module: ts.ModuleKind.ESNext,
     moduleResolution: ts.ModuleResolutionKind.NodeJs,
-    paths: Object.fromEntries(
-      (['.', './core', './printer'] as const).map((entry) => [
-        `${packageName}${entry.slice(1)}`,
-        [
-          new URL(packageExports[entry].types, printStudioPackageUri)
-            .href,
-        ],
-      ]),
-    ),
+    paths: {
+      [packageName]: [
+        new URL(packageExports['.'].types, printStudioPackageUri).href,
+      ],
+    },
     resolveJsonModule: true,
     target: ts.ScriptTarget.ES2020,
   })
   ts.typescriptDefaults.setEagerModelSync(true)
   configured = true
 }
-

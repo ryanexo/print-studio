@@ -6,7 +6,7 @@
 
 ## 自定义元素 defineElement()
 
-从 `@printstack/print-studio/core` 导入 `defineElement(definition)`。常用能力字段如下：
+从 `@printstack/print-studio` 导入 `defineElement(definition)`。常用能力字段如下：
 
 <ApiParams
   label="ElementDefinition 核心字段"

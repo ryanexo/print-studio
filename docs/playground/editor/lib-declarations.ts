@@ -1,6 +1,6 @@
 /** 注入完整的声明树，保留相对导入以供 TypeScript 解析。 */
 const declarations = import.meta.glob<string>(
-  '../../../packages/print-studio/dist/es/**/*.d.mts',
+  '../../../packages/print-studio/dist/es/**/*.d.ts',
   {
     eager: true,
     import: 'default',

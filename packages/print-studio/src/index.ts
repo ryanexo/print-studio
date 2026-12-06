@@ -15,6 +15,11 @@ export type {
 } from './converters/hiprint'
 export { createBem, DEFAULT_CLASS_PREFIX } from './core/bem'
 export { inferSourceSchema } from './core/data-source'
+export { createBlankDocument } from './core/document-model'
+export type { DocumentNormalizationResult } from './core/document-model'
+export { defineElement } from './core/element-registry'
+export type { ElementDefinition } from './core/element-registry'
+export { DesignerException } from './core/errors'
 export { INITIAL_PARSER_VERSION } from './core/parser-version'
 export type {
   FontRequest,
@@ -87,6 +92,8 @@ export type {
 } from './designer/types'
 export { builtinElements } from './elements'
 export { penElement } from './elements/definitions/pen-element'
+export { tableElement } from './elements/definitions/table-element'
+export { textElement } from './elements/definitions/text-element'
 export { penPointToPage, readPenPath } from './elements/pen/geometry'
 export type { TableProps } from './elements/table/table-style'
 export {
@@ -117,6 +124,7 @@ export type {
   PreviewHandle,
 } from './runtime/browser-output'
 export { createPrinter } from './runtime/print-renderer'
+export type { Printer, PrinterOptions } from './runtime/print-renderer'
 
 export type {
   BrowserPrintResult,

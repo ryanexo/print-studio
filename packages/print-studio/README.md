@@ -105,13 +105,10 @@ const studio = useDesigner()
 
 ### 方式三：不挂载设计器，直接打印与导出 PDF
 
-已有模板时，任何前端项目都可以直接引入轻量的 `/printer` 入口：
+已有模板时，任何前端项目都可以直接引入主入口的纯输出打印器：
 
 ```ts
-import {
-  createPrinter,
-  type PrintDocument,
-} from '@printstack/print-studio/printer'
+import { createPrinter, type PrintDocument } from '@printstack/print-studio'
 
 // 应用内复用实例，页面或组件卸载时再调用 printer.dispose()
 const printer = createPrinter()
@@ -164,7 +161,7 @@ IIFE 入口通过 `window.PrintStudio` 暴露同一套主入口 API：
 ### 1. 读取、保存与解析模板 JSON
 
 ```ts
-import { resolveDocumentTemplate } from '@printstack/print-studio/core'
+import { createPrinter } from '@printstack/print-studio'
 
 // 加载业务系统保存的模板 JSON
 studio.document.loadJson(templateJson)
@@ -173,7 +170,9 @@ studio.document.loadJson(templateJson)
 const updatedTemplateJson = studio.export.json()
 
 // 不挂载设计器时，解析某页实际生效的页面模板（自动处理继承与奇偶页变体）
-const activeTemplate = resolveDocumentTemplate(doc, doc.pages[0], 1)
+const printer = createPrinter()
+const activeTemplate = printer.document.resolveTemplate(doc, doc.pages[0], 1)
+printer.dispose()
 ```
 
 需要响应设计器顶部「保存」按钮时，在 `createDesigner({ onSave })` 中传入保存回调即可。
@@ -222,8 +221,8 @@ studio.document.load(document)
 
 | 配置项 | 类型 | 默认值 | 说明 |
 | --- | --- | --- | --- |
-| `initialDocument` | `PrintDocument` | 内置欢迎模板 | 启动时加载的文档，优先于 `storage` 与 `createDocument` |
-| `createDocument` | `() => PrintDocument` | 内置空白种子文档 | 执行新建文档时的文档工厂函数 |
+| `initialDocument` | `PrintDocument` | 未配置 | 启动时加载的文档，优先于 `storage` 与 `createDocument` |
+| `createDocument` | `() => PrintDocument` | 内置空白文档 | 用于新建文档，以及未提供初始文档且无草稿时的初始化 |
 | `onSave` | `(document: PrintDocument) => Promise<void>` | `undefined` | 触发 `document.save()` 或点击保存按钮时的持久化回调 |
 | `storage` | `DocumentStorage \| false` | `false` | 文档草稿自动保存存储（默认关闭，不写 `localStorage`） |
 | `persistPreferences` | `boolean` | `false` | 是否持久化主题、画布背景与面板布局等界面偏好；设为 `true` 时默认使用 `localStorage` |
@@ -303,8 +302,8 @@ studio.document.load(document)
 ### 运行时扩展能力
 
 - **插件**：通过 `definePlugin({ manifest, setup })` 声明所需权限并在 `setup(ctx)` 中注册命令、面板、菜单、工具、打印目标或语言包；第三方不可信脚本可使用 `createSandboxedPlugin()` 在隔离沙箱中运行。
-- **自定义元素**：通过 `@printstack/print-studio/core` 的 `defineElement()` 定义元素模型与 `toHtml` / `toPdf` 渲染逻辑，在初始化或插件 `ctx.canvas.registerElement()` 中注册。
-- **自定义解析器与打印目标**：实现 `DocumentParser` 或 `PrintTarget` 即可扩展新的输出格式与打印通道；打印插件通过 `declare module '@printstack/print-studio/printer'` 向 `PrintTargetTypes` 声明自己的目标类型。
+- **自定义元素**：通过 `@printstack/print-studio` 的 `defineElement()` 定义元素模型与 `toHtml` / `toPdf` 渲染逻辑，在初始化或插件 `ctx.canvas.registerElement()` 中注册。
+- **自定义解析器与打印目标**：实现 `DocumentParser` 或 `PrintTarget` 即可扩展新的输出格式与打印通道；打印插件通过 `declare module '@printstack/print-studio'` 向 `PrintTargetTypes` 声明自己的目标类型。
 
 ## 文档导航
 

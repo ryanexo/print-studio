@@ -87,7 +87,7 @@
 模板保存的是数据源**声明**；实际打印时由业务代码传入同结构的 `input`。键名对上，数据即生效：
 
 ```ts
-import { createPrinter } from '@printstack/print-studio/printer'
+import { createPrinter } from '@printstack/print-studio'
 import template from './shipping-label.json' // 含 dataSources 声明
 
 const printer = createPrinter()

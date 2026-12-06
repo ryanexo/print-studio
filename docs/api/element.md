@@ -48,13 +48,9 @@ interface ElementOptions {
 type ElementPatch = Partial<Omit<ElementOptions, 'id' | 'type'>>
 ```
 
-## 无实例纯函数创建
+## 通过设计器创建元素
 
-常规模板从独立 JSON 加载。`createElement()` 和 `createPage()` 是低阶工厂 API；需要阅读完整的代码构造示例时，见[工厂质检标签](/examples/quality-label)。
-
-::: warning 注册表显式传入
-`@printstack/print-studio/core` 导出的默认 `elementRegistry` 不依赖模块加载副作用，不保证已预装内置元素。在纯函数环境使用时，应通过 `createBuiltinElementRegistry()` 创建独立注册表并传入 `createElement()` / `deserializeDocument()`。
-:::
+业务接入优先创建 `Designer` 实例，通过 `studio.page.active.elements.add()` 创建和编辑元素；元素注册与归一化由实例自动管理。
 
 ## 钢笔路径几何辅助函数
 

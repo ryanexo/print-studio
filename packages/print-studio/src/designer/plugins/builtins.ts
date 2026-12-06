@@ -16,7 +16,7 @@ import { elementPreviewsPlugin } from './element-previews'
 import { errorHandlingPlugin } from './error-handling'
 import { panelsPlugin } from './panels'
 import { tdesignFormsPlugin } from './tdesign-forms'
-import { templateLibraryPlugin } from './template-library'
+import { templateLibraryViewPlugin } from './template-library'
 import { tutorialsPlugin } from './tutorials'
 
 export { builtinEventsPlugin } from './domain-builtins'
@@ -51,7 +51,7 @@ export function installBuiltinPlugins(
   for (const plugin of [
     builtinCommandsPlugin,
     tutorialsPlugin,
-    templateLibraryPlugin,
+    templateLibraryViewPlugin,
     panelsPlugin,
     elementPreviewsPlugin,
     tdesignFormsPlugin,

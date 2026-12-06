@@ -139,11 +139,9 @@ test('Playground 解析运行入口的真实类型并报告类型错误', async 
   await expect(page.locator(status)).toHaveText('运行完成', { timeout: 45000 })
   await page.locator('input[type=file]').setInputFiles({
     buffer:
-      Buffer.from(`import { createDesigner } from '@printstack/print-studio'
-import { deserializeDocument } from '@printstack/print-studio/core'
-import { createPrinter } from '@printstack/print-studio/printer'
+      Buffer.from(`import { createDesigner, createPrinter } from '@printstack/print-studio'
 
-export const api = { createDesigner, deserializeDocument }
+export const api = { createDesigner, createPrinter }
 export const count: number = createPrinter()
 `),
     mimeType: 'text/typescript',

@@ -1,3 +1,2 @@
-// 主入口、core 和 printer 在沙盒中共用一个 ESM 实例。
+// 沙盒统一使用 Print Studio 主入口。
 export * from '@printstack/print-studio'
-export * from '@printstack/print-studio/core'
