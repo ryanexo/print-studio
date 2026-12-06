@@ -10,6 +10,7 @@ import {
   trans,
 } from '../..'
 import { registerBuiltinElements } from '../../elements'
+import { startWithLoading } from '../../startup'
 import { createStartupLoading } from '../components/startup/startup-loading'
 import { getDesignerContext } from '../facade/bindings'
 import PrintDesigner from '../print-designer.vue'
@@ -295,11 +296,22 @@ describe('embedded startup loading', () => {
 })
 
 describe('startup loading lifecycle', () => {
+  function createLoading(
+    parent: HTMLElement,
+    options: { fullscreen?: boolean; onRetry?: () => void } = {},
+  ) {
+    return createStartupLoading(parent, {
+      ...options,
+      logoUrl: 'logo.png',
+      translate: (key) => key,
+    })
+  }
+
   it.each([false, true])(
     'keeps the loading identity fixed when fullscreen is %s',
     (fullscreen) => {
       const parent = document.createElement('div')
-      const loading = createStartupLoading(parent, fullscreen)
+      const loading = createLoading(parent, { fullscreen })
       const element = parent.querySelector('[data-startup-loading]')
 
       expect(element?.getAttribute('data-component')).toBe('startup-loading')
@@ -314,18 +326,21 @@ describe('startup loading lifecycle', () => {
       const parent = document.createElement('div')
       parent.style.position = 'static'
       const existingStyles = document.head.querySelectorAll('style').length
-      const loading = createStartupLoading(parent)
-      const paint = loading.showStage('designer')
+      const lifetime = new AbortController()
+      const start = vi.fn()
+      const paint = startWithLoading(parent, start, { signal: lifetime.signal })
+      const result = expect(paint).rejects.toMatchObject({ name: 'AbortError' })
       vi.advanceTimersByTime(elapsed)
       const cancelPendingPaint = vi.spyOn(
         globalThis,
         elapsed === 0 ? 'cancelAnimationFrame' : 'clearTimeout',
       )
 
-      loading.dispose()
-      await paint
+      lifetime.abort()
+      await result
 
       expect(cancelPendingPaint).toHaveBeenCalledOnce()
+      expect(start).not.toHaveBeenCalled()
       expect(parent.childElementCount).toBe(0)
       expect(parent.style.position).toBe('static')
       expect(document.head.querySelectorAll('style')).toHaveLength(
@@ -336,7 +351,7 @@ describe('startup loading lifecycle', () => {
 
   it('shares a pending dismissal and cancels its minimum display timer on dispose', async () => {
     const parent = document.createElement('div')
-    const loading = createStartupLoading(parent)
+    const loading = createLoading(parent)
     const cancelTimer = vi.spyOn(globalThis, 'clearTimeout')
     const first = loading.dismiss()
     const second = loading.dismiss()
@@ -351,7 +366,7 @@ describe('startup loading lifecycle', () => {
 
   it('preserves the final fade frame until the view is removed', async () => {
     const parent = document.createElement('div')
-    const loading = createStartupLoading(parent)
+    const loading = createLoading(parent)
     const element = parent.querySelector<HTMLElement>('[data-startup-loading]')
     if (!element) {
       throw new Error('Missing loading view')
@@ -375,6 +390,8 @@ describe('startup loading lifecycle', () => {
       await dismissal
 
       expect(cancel).toHaveBeenCalledOnce()
+      expect(element.style.opacity).toBe('0')
+      loading.dispose()
       expect(parent.childElementCount).toBe(0)
     } finally {
       loading.dispose()
@@ -384,7 +401,7 @@ describe('startup loading lifecycle', () => {
   it('propagates fade failures and leaves the failure view available for retry', async () => {
     const parent = document.createElement('div')
     const onRetry = vi.fn()
-    const loading = createStartupLoading(parent, false, onRetry)
+    const loading = createLoading(parent, { onRetry })
     const element = parent.querySelector<HTMLElement>('[data-startup-loading]')
     if (!element) {
       throw new Error('Missing loading view')
@@ -420,5 +437,24 @@ describe('startup loading lifecycle', () => {
     } finally {
       loading.dispose()
     }
+  })
+
+  it('rejects overlapping shell tasks without replacing the first view', async () => {
+    const parent = document.createElement('div')
+    const first = startWithLoading(parent, async () => 'ready')
+    const duplicate = vi.fn()
+
+    await expect(startWithLoading(parent, duplicate)).rejects.toThrow(
+      'already running',
+    )
+    expect(duplicate).not.toHaveBeenCalled()
+    expect(parent.querySelectorAll('[data-startup-loading]')).toHaveLength(1)
+
+    await vi.advanceTimersByTimeAsync(1300)
+    await expect(first).resolves.toBe('ready')
+    expect(parent.childElementCount).toBe(0)
+    await expect(
+      startWithLoading(parent, async () => 'next', { showLoading: false }),
+    ).resolves.toBe('next')
   })
 })

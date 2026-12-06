@@ -1,53 +1,44 @@
-import { watchEffect } from 'vue'
-
 import type { StartupStage } from '../../types'
+import type { LoadingViewOptions } from './startup-loading-view'
 
-import { trans } from '../../../locales/runtime'
-import { playLoadingExit, waitForLoadingPaint } from './startup-loading-motion'
+import { playLoadingExit } from './startup-loading-motion'
 import { mountLoadingView } from './startup-loading-view'
 
-const STAGE_PROGRESS: Record<StartupStage, number> = {
-  designer: 60,
-  modules: 10,
-  ready: 100,
-  workspace: 95,
+/** 加载视图与重试生命周期的配置。 */
+interface StartupLoadingOptions extends LoadingViewOptions {
+  onRetryError?: (error: unknown) => Promise<void> | void
 }
 
+/** 管理加载页的阶段、退场动画和重试状态。 */
 export function createStartupLoading(
   parent: HTMLElement,
-  fullscreen = false,
-  onRetry?: () => Promise<void> | void,
-  classPrefix?: string,
+  { onRetry, onRetryError = console.error, ...options }: StartupLoadingOptions,
 ) {
   const startedAt = performance.now()
   const lifetime = new AbortController()
   const { signal } = lifetime
   let stage: StartupStage = 'modules'
   let failed = false
+  let retrying = false
   let dismissal: Promise<void> | undefined
 
-  const view = mountLoadingView(parent, fullscreen, onRetry, classPrefix)
-  const stopViewSync = watchEffect(syncView)
+  const view = mountLoadingView(parent, {
+    ...options,
+    onRetry: onRetry ? retry : undefined,
+  })
+  refresh()
 
-  function syncView(): void {
-    view.update({
-      failed,
-      hint: trans('app.startup.hint'),
-      percentage: STAGE_PROGRESS[stage],
-      productName: trans('app.startup.productName'),
-      retry: trans(fullscreen ? 'app.app.reloadButton' : 'app.startup.retry'),
-      status: trans(failed ? 'app.startup.failed' : `app.startup.${stage}`),
-    })
+  function refresh(): void {
+    view.update(stage, failed)
   }
 
-  async function showStage(nextStage: StartupStage): Promise<void> {
-    if (signal.aborted) {
+  function showStage(nextStage: StartupStage): void {
+    if (signal.aborted || failed) {
       return
     }
 
     stage = nextStage
-    syncView()
-    await waitForLoadingPaint(signal)
+    refresh()
   }
 
   function fail(): void {
@@ -56,25 +47,33 @@ export function createStartupLoading(
     }
 
     failed = true
-    syncView()
+    refresh()
+  }
+
+  async function retry(): Promise<void> {
+    if (signal.aborted || !failed || retrying) {
+      return
+    }
+
+    retrying = true
+    view.setRetryPending(true)
+    try {
+      await onRetry?.()
+    } catch (error) {
+      try {
+        await onRetryError(error)
+      } catch (reportError) {
+        console.error(reportError)
+      }
+    } finally {
+      retrying = false
+      view.setRetryPending(false)
+    }
   }
 
   function dismiss(): Promise<void> {
-    if (signal.aborted) {
-      return Promise.resolve()
-    }
-
-    dismissal ??= finishDismissal()
+    dismissal ??= playLoadingExit(view.element, startedAt, signal)
     return dismissal
-  }
-
-  async function finishDismissal(): Promise<void> {
-    try {
-      await playLoadingExit(view.element, startedAt, signal)
-      dispose()
-    } finally {
-      dismissal = undefined
-    }
   }
 
   function dispose(): void {
@@ -83,9 +82,8 @@ export function createStartupLoading(
     }
 
     lifetime.abort()
-    stopViewSync()
     view.dispose()
   }
 
-  return { dismiss, dispose, fail, showStage }
+  return { dismiss, dispose, fail, refresh, showStage }
 }

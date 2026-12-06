@@ -46,30 +46,49 @@ pnpm add @printstack/bridge
 | `@printstack/print-studio` | 主入口：`createDesigner()`、`createPrinter()`、挂载函数、插件、国际化、迁移工具与公开类型 |
 | `@printstack/print-studio/core` | 框架无关的文档模型与底层工具 |
 | `@printstack/print-studio/printer` | 不引入编辑器的纯输出子入口 |
+| `@printstack/print-studio/startup` | 为宿主的异步启动任务先显示轻量加载页 |
 | `@printstack/print-studio/vue` | Vue 3 集成：`useDesigner()`、`<PrintDesigner>` 与 `installDesigner()` |
 | `@printstack/print-studio/ui` | 设计器内置 UI 基础件（`SForm`、按钮组等），面向扩展开发者在自定义面板中复用 |
 
 ### 直接使用浏览器产物（无构建工具）
 
-不使用 Vite / Webpack 等构建工具时，可下载并解压 `@printstack/print-studio`，将整个 `dist/browser/` 目录部署到静态资源服务器，并保留其中的 `assets/` 相对路径：
+不使用 Vite / Webpack 等构建工具时，可下载并解压 `@printstack/print-studio`，将整个 `dist/browser/` 目录部署到静态资源服务器，保留 `chunks/` 和加载页 `logo.png` 等文件的相对路径：
 
-- `print-studio.es.js`：浏览器原生 ESM 入口
-- `print-studio.iife.js`：普通 `<script>` 入口，通过全局变量 `window.PrintStudio` 访问
+- `print-studio.loader.js`：设计器的渐进式 ESM 挂载入口，先显示加载页，再请求设计器运行时
+- `print-studio.printer.es.js`：独立纯输出 ESM 入口，导入即可创建打印器
+- `print-studio.printer.iife.js`：独立纯输出普通脚本入口，通过 `window.PrintStudioPrinter` 访问
+- `print-studio.es.js`：直接使用 SDK API 的浏览器 ESM 入口
+- `print-studio.iife.js`：普通 `<script>` 的单文件入口，通过 `window.PrintStudio` 访问，加载页在脚本执行后出现
 - `print-studio.css`：预编译样式（可选，设计器挂载时亦可按需加载）
 
-浏览器 ESM 接入示例：
+只需预览、打印或导出 HTML / PDF 时，部署相应的 `print-studio.printer.*.js` 单文件即可。它不依赖设计器、额外脚本或外部样式表：
 
 ```html
-<link rel="stylesheet" href="./dist/browser/print-studio.css" />
+<script type="module">
+  import { createPrinter } from './dist/browser/print-studio.printer.es.js'
+
+  const printer = createPrinter()
+  // 已有模板 JSON 时：await printer.preview(template, data)
+</script>
+```
+
+设计器渐进式挂载示例：
+
+```html
 <div id="print-designer" style="height: 80vh"></div>
 
 <script type="module">
-  import { createDesigner } from './dist/browser/print-studio.es.js'
+  import { mountDesigner } from './dist/browser/print-studio.loader.js'
 
-  const studio = createDesigner()
-  await studio.mount({ el: '#print-designer' })
+  const mounted = await mountDesigner(document.querySelector('#print-designer'))
 </script>
 ```
+
+`mountDesigner(container, options?)` 接收 `attachDesigner` 的选项，并额外接受 `signal: AbortSignal`。挂载就绪后，用 `mounted.studio` 操作文档，用 `mounted.unmount()` 卸载。就绪前可通过 `signal` 取消挂载；容器被移出页面也会中止启动。浏览器已发起的模块请求可以继续完成，但不会因此重新挂载。
+
+同一容器只允许一个启动或挂载任务。启动失败会拒绝 Promise；启用加载页时保留重试按钮，默认重新加载页面。`startup.onRetry` 可接管重试；再次在同一容器调用 `mountDesigner()` 会替换上一次失败页。启动下载及自定义重试错误也会传给 `onError`。若传入已有 `studio`，请使用同一套 `print-studio.es.js` 产物创建实例，勿混用 IIFE 或另一份 SDK。
+
+默认 `iframe` 模式在同源 iframe 内写入运行时脚本。禁止 iframe 内联脚本的 CSP 会阻止该模式启动。
 
 普通 `<script>`（IIFE）接入示例：
 

@@ -2,13 +2,13 @@
   "name": "@printstack/print-studio",
   "license": "Apache-2.0",
   "type": "module",
-  "version": "1.2.4",
+  "version": "1.3.0",
   "files": [
     "dist"
   ],
   "scripts": {
     "build": "pnpm typecheck && vite build && node scripts/build-styles.mjs && pnpm build:browser",
-    "build:browser": "vite build --mode browser",
+    "build:browser": "vite build --mode browser && vite build --mode browser-iife && vite build --mode browser-printer",
     "e2e": "playwright test --config tests/playwright.config.ts",
     "typecheck": "vue-tsc --noEmit && pnpm typecheck:tests",
     "typecheck:tests": "vue-tsc --noEmit -p tests/tsconfig.json"
@@ -31,9 +31,22 @@
       "import": "./dist/es/ui.js"
     },
     "./design-system.css": "./dist/design-system.css",
+    "./startup": {
+      "types": "./dist/es/startup.d.ts",
+      "import": "./dist/es/startup.js"
+    },
     "./theme.css": "./dist/theme.css",
     "./browser/print-studio.es.js": "./dist/browser/print-studio.es.js",
+    "./browser/print-studio.loader.js": {
+      "types": "./dist/es/browser-loader.d.ts",
+      "import": "./dist/browser/print-studio.loader.js"
+    },
     "./browser/print-studio.iife.js": "./dist/browser/print-studio.iife.js",
+    "./browser/print-studio.printer.es.js": {
+      "types": "./dist/es/printer.d.ts",
+      "import": "./dist/browser/print-studio.printer.es.js"
+    },
+    "./browser/print-studio.printer.iife.js": "./dist/browser/print-studio.printer.iife.js",
     "./browser/print-studio.css": "./dist/browser/print-studio.css",
     "./vue": {
       "types": "./dist/es/vue.d.ts",

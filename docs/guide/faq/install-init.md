@@ -25,7 +25,9 @@
 
 **排查步骤**：确认宿主项目使用 ESM 配置，并检查 package.json 的 `exports`。
 
-**解决方案**：npm 项目使用默认 ESM 入口；无构建工具的浏览器场景使用 `print-studio.es.js`（`<script type="module">`）或 `print-studio.iife.js`（全局 `window.PrintStudio`）。
+**解决方案**：npm 项目使用默认 ESM 入口；无构建工具的浏览器场景使用 `print-studio.loader.js` 渐进式挂载，或使用 `print-studio.es.js` 直接访问 ESM API。普通 `<script>` 使用 `print-studio.iife.js`（全局 `window.PrintStudio`）。
+
+只需要输出时，使用独立的 `print-studio.printer.es.js` 或 `print-studio.printer.iife.js`（全局 `window.PrintStudioPrinter`）。
 
 **相关文档**：[安装与环境配置](/getting-started/installation)
 

@@ -13,7 +13,7 @@
 - **框架无关与样式隔离**：默认在隔离 `iframe` 中挂载设计器，加载页与内部样式由库自动管理，避免污染宿主页面；也支持 `mode: 'standalone'` 独立接管页面。
 - **9 种内置打印元素**：文本（支持画布内联编辑与变量插入）、矩形、圆形、线条、钢笔路径、图片、条形码（10 种码制）、二维码（支持 Logo 与纠错级别）及表格（多级表头、跨页分页、动态合行与汇总行）。
 - **数据驱动与自动分页**：支持 `{{ expr | formatter }}` 数据绑定、数据源 Schema、循环区块、跟随块、页面模板（含继承与奇偶页变体）及溢出延续页。
-- **纯输出运行时（`/printer`）**：无需加载任何编辑界面，轻量独立完成打印预览、浏览器打印、HTML 导出与 PDF 导出（`pdf-lib` 按需懒加载）。
+- **纯输出运行时（`/printer`）**：无需加载编辑界面，独立完成打印预览、浏览器打印、HTML 导出与 PDF 导出；npm ESM 入口按需加载 PDF 绘制库。
 - **可扩展机制**：支持权限受控插件（`definePlugin` / `createSandboxedPlugin`）、自定义元素（`defineElement`）、自定义解析器（`DocumentParser`）、自定义打印目标（`PrintTarget`）与远程模板库。
 - **平滑迁移 hiprint**：内置 `convertHiprintTemplate`，兼容 `getJson()` 与 `getJsonTid()` 模板转换，并输出结构化告警。
 
@@ -129,21 +129,21 @@ export async function exportOrderPdf(template: PrintDocument, orderNo: string) {
 
 ### 方式四：无构建工具直接使用浏览器产物
 
-不使用 npm 构建工具时，部署包中的 `dist/browser/` 目录并保留文件相对路径：
+只需预览、打印或导出时，部署 `dist/browser/print-studio.printer.es.js` 或 `dist/browser/print-studio.printer.iife.js` 单文件即可。ESM 直接导入 `createPrinter`，IIFE 使用 `window.PrintStudioPrinter.createPrinter()`；两者均无需加载设计器或额外样式。
+
+需要设计器时，部署整个 `dist/browser/` 目录并保留文件相对路径。推荐使用 ESM 轻入口：先显示加载页，再请求运行时；`mountDesigner` 返回就绪后的挂载句柄。
 
 ```html
-<link rel="stylesheet" href="./dist/browser/print-studio.css" />
 <div id="print-designer" style="height: 80vh"></div>
 
 <script type="module">
-  import { createDesigner } from './dist/browser/print-studio.es.js'
+  import { mountDesigner } from './dist/browser/print-studio.loader.js'
 
-  const studio = createDesigner()
-  await studio.mount({ el: '#print-designer' })
+  const mounted = await mountDesigner(document.querySelector('#print-designer'))
 </script>
 ```
 
-IIFE 入口通过 `window.PrintStudio` 暴露同一套主入口 API：
+`print-studio.es.js` 直接暴露 SDK API。IIFE 单文件通过 `window.PrintStudio` 暴露同一套 API，不支持在脚本下载期间显示加载页：
 
 ```html
 <link rel="stylesheet" href="./dist/browser/print-studio.css" />

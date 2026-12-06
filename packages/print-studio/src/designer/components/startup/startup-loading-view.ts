@@ -1,25 +1,45 @@
-import logoUrl from '../../../assets/logo.png?url'
+import type { StartupStage } from '../../types'
+
 import { createBem, resolveClassPrefix } from '../../../core/bem'
 import darkTheme from '../../../styles/dark-theme.css?raw'
 import css from './startup-loading.css?inline'
 
-interface LoadingText {
-  failed: boolean
-  hint: string
-  percentage: number
-  productName: string
-  retry: string
-  status: string
+const STAGE_PROGRESS: Record<StartupStage, number> = {
+  designer: 60,
+  modules: 10,
+  ready: 100,
+  workspace: 95,
+}
+
+/** 加载界面的布局、品牌资源与文案配置。 */
+export interface LoadingViewOptions {
+  classPrefix?: string
+  fullscreen?: boolean
+  logoUrl: string
+  onRetry?: () => Promise<void> | void
+  translate: (
+    key: 'failed' | 'hint' | 'productName' | 'reload' | 'retry' | StartupStage,
+  ) => string
 }
 
 export function mountLoadingView(
   parent: HTMLElement,
-  fullscreen: boolean,
-  onRetry?: () => Promise<void> | void,
-  classPrefix?: string,
+  options: LoadingViewOptions,
 ) {
+  const {
+    classPrefix,
+    fullscreen = false,
+    logoUrl,
+    onRetry,
+    translate,
+  } = options
   const prefix = resolveClassPrefix(classPrefix)
-  const elements = buildLoadingView(parent.ownerDocument, fullscreen, prefix)
+  const elements = buildLoadingView(
+    parent.ownerDocument,
+    fullscreen,
+    prefix,
+    logoUrl,
+  )
   const { element, retry } = elements
   const unmount = attachLoadingView(parent, element, fullscreen)
   retry.addEventListener('click', requestRetry)
@@ -28,8 +48,26 @@ export function mountLoadingView(
     void onRetry?.()
   }
 
-  function update(text: LoadingText): void {
-    renderLoadingView(elements, text, Boolean(onRetry))
+  function update(stage: StartupStage, failed = false): void {
+    const { bar, hint, logo, percentage, progress, status, title } = elements
+    const productName = translate('productName')
+    const progressValue = String(STAGE_PROGRESS[stage])
+    logo.alt = productName
+    title.textContent = productName
+    status.textContent = translate(failed ? 'failed' : stage)
+    percentage.textContent = `${progressValue}%`
+    percentage.hidden = failed
+    progress.hidden = failed
+    progress.setAttribute('aria-label', productName)
+    progress.setAttribute('aria-valuenow', progressValue)
+    bar.style.width = `${progressValue}%`
+    hint.textContent = translate('hint')
+    retry.textContent = translate(fullscreen ? 'reload' : 'retry')
+    retry.hidden = !failed || !onRetry
+  }
+
+  function setRetryPending(pending: boolean): void {
+    retry.disabled = pending
   }
 
   function dispose(): void {
@@ -37,13 +75,14 @@ export function mountLoadingView(
     unmount()
   }
 
-  return { dispose, element, update }
+  return { dispose, element, setRetryPending, update }
 }
 
 function buildLoadingView(
   owner: Document,
   fullscreen: boolean,
   prefix: string,
+  logoUrl: string,
 ) {
   const bem = createBem('startup-loading', prefix)
   function create<K extends keyof HTMLElementTagNameMap>(
@@ -135,27 +174,4 @@ function attachLoadingView(
       parent.style.position = originalPosition
     }
   }
-}
-
-function renderLoadingView(
-  elements: ReturnType<typeof buildLoadingView>,
-  text: LoadingText,
-  canRetry: boolean,
-): void {
-  const { bar, hint, logo, percentage, progress, retry, status, title } =
-    elements
-  logo.alt = text.productName
-  title.textContent = text.productName
-  status.textContent = text.status
-
-  percentage.textContent = `${text.percentage}%`
-  percentage.hidden = text.failed
-  progress.hidden = text.failed
-  progress.setAttribute('aria-label', text.productName)
-  progress.setAttribute('aria-valuenow', String(text.percentage))
-  bar.style.width = `${text.percentage}%`
-
-  hint.textContent = text.hint
-  retry.textContent = text.retry
-  retry.hidden = !text.failed || !canRetry
 }
