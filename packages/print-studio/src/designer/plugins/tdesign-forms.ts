@@ -32,6 +32,7 @@ import FieldTableBorders from '../components/fields/field-table-borders.vue'
 import FieldTableContinuationLayout from '../components/fields/field-table-continuation-layout.vue'
 import FieldTableInheritedStyle from '../components/fields/field-table-inherited-style.vue'
 import CollectionPickerField from '../components/forms/collection-picker-field.vue'
+import IconChoiceField from '../components/forms/icon-choice-field.vue'
 import { registerInspectorControl } from '../components/forms/inspector-schema'
 import TableInspectorControl from '../components/forms/table-inspector-control.vue'
 import ValidatedNumberField from '../components/forms/validated-number-field.vue'
@@ -46,6 +47,8 @@ declare module '../../components/s-form/types' {
   interface SFormComponentRegistry {
     /** 布尔开关字段。 */
     booleanField: typeof FieldBoolean
+    /** 图标单选字段。 */
+    iconChoiceField: typeof IconChoiceField
     /** 图片字段。 */
     imageField: typeof FieldImage
     /** 表格边框组合编辑字段：边框模式与外框、内线、四边独立设置。 */
@@ -119,6 +122,7 @@ export const tdesignFormsPlugin: DesignerPlugin = {
       ['imageField', FieldImage],
       ['colorField', FieldColor],
       ['collectionPicker', CollectionPickerField],
+      ['iconChoiceField', IconChoiceField],
       ['tableField', TableInspectorControl],
       ['tableBordersField', FieldTableBorders],
       ['tableInheritedStyleField', FieldTableInheritedStyle],

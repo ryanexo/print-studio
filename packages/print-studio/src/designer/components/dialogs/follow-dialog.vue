@@ -11,6 +11,7 @@ import type { DialogSession } from '../../stores/types'
 
 import { BaseDialog } from '../../../components/base-dialog'
 import { ButtonGroup } from '../../../components/button-group'
+import { PopupLayerSelect } from '../../../components/popup-layer/popup-layer-select'
 import {
   getFollowBlockIssue,
   layoutTargetKey,
@@ -357,7 +358,7 @@ watch(
       v-if="!isJoining"
       :label="trans('designer.followBlock.membersLabel')"
     >
-      <t-select
+      <popup-layer-select
         v-if="!meta.id"
         v-model="meta.elementIds"
         multiple

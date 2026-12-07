@@ -17,16 +17,9 @@ const props = withDefaults(
     /** 节点数据绑定（表格控件据此派生行绑定状态与相对绑定根路径） */
     bindings?: Record<string, string>
     node?: ElementNode
-    tableMode?:
-      | 'columns'
-      | 'headers'
-      | 'layout'
-      | 'mergeRules'
-      | 'rows'
-      | 'structure'
-      | 'summary'
+    tableMode?: 'columns' | 'layout' | 'mergeRules' | 'structure' | 'summary'
   }>(),
-  { bindings: undefined, node: undefined, tableMode: 'rows' },
+  { bindings: undefined, node: undefined, tableMode: 'structure' },
 )
 
 const model = defineModel<Record<string, unknown>>({
@@ -66,7 +59,7 @@ function commit(): void {
 <template>
   <div class="min-w-0 w-full" :class="bem('table-inspector-control')">
     <field-table-data-source
-      v-if="node && (tableMode === 'rows' || tableMode === 'structure')"
+      v-if="node && tableMode === 'structure'"
       :node="node"
       :props-object="model"
       @commit="commit"
@@ -87,7 +80,7 @@ function commit(): void {
       @commit="commit"
     />
     <field-table
-      v-else-if="tableMode !== 'rows' || !bindings?.rows"
+      v-else
       v-model:props-object="model"
       :bindings="bindings"
       :table-mode="tableMode"

@@ -47,8 +47,7 @@ const marginFields = [
 ] as const
 
 /**
- * 表单值：preset 为派生字段（与宽高联动，见 syncPreset / onPresetChange），
- * 其余字段「应用」时收敛写回文档。
+ * 页面设置草稿；预设与宽高联动，纸张方向由宽高派生。
  */
 const values = ref<SFormValues>({
   background: '#ffffff',
@@ -64,6 +63,12 @@ const values = ref<SFormValues>({
 })
 
 const schema = computed<SFormSchema>(() => {
+  const {
+    height,
+    orientation,
+    preset: selectedPreset,
+    width,
+  } = formValues.value
   return [
     {
       field: 'name',
@@ -80,14 +85,43 @@ const schema = computed<SFormSchema>(() => {
         options: [
           { label: trans('designer.pageDialog.customPresetOption'), value: '' },
           ...PAGE_PRESETS.map((preset) => {
+            const key = toCombo(preset.width, preset.height)
+            const isSwappedPreset =
+              selectedPreset === key && toCombo(height, width) === key
+            const size = isSwappedPreset
+              ? `${width} × ${height}`
+              : `${preset.width} × ${preset.height}`
             return {
-              label: `${preset.label}（${preset.width} × ${preset.height} mm）`,
-              value: toCombo(preset.width, preset.height),
+              label: `${preset.label}（${size} mm）`,
+              value: key,
             }
           }),
         ],
       },
       type: 'select',
+    },
+    {
+      field: 'orientation',
+      label: trans('designer.pageDialog.orientationLabel'),
+      props: {
+        disabled: inheritedTemplate.value !== undefined || !orientation,
+        label: trans('designer.pageDialog.orientationLabel'),
+        onChange: onOrientationChange,
+        options: [
+          {
+            icon: 'paper-portrait',
+            label: trans('designer.pageDialog.portraitOption'),
+            value: 'portrait',
+          },
+          {
+            icon: 'paper-landscape',
+            label: trans('designer.pageDialog.landscapeOption'),
+            value: 'landscape',
+          },
+        ],
+        showLabels: true,
+      },
+      type: 'iconChoiceField',
     },
     {
       field: 'width',
@@ -215,7 +249,8 @@ const formValues = computed<SFormValues>({
   get() {
     const template = inheritedTemplate.value
     if (!template) {
-      return values.value
+      const { height, width } = values.value
+      return { ...values.value, orientation: getOrientation(width, height) }
     }
     const { height, width } = template.page
     const margins = resolvePageMargins(template.page.margins)
@@ -227,6 +262,7 @@ const formValues = computed<SFormValues>({
       marginLeft: margins.left,
       marginRight: margins.right,
       marginTop: margins.top,
+      orientation: getOrientation(width, height),
       preset: getPreset(width, height),
       width,
     }
@@ -239,7 +275,9 @@ const formValues = computed<SFormValues>({
         templateMode: value.templateMode,
       }
     } else {
-      values.value = value
+      const draft = { ...value }
+      delete draft.orientation
+      values.value = draft
     }
   },
 })
@@ -310,11 +348,35 @@ function toCombo(width: unknown, height: unknown): string {
 
 function getPreset(width: unknown, height: unknown): string {
   const combo = toCombo(width, height)
-  return PAGE_PRESETS.some((item) => {
-    return toCombo(item.width, item.height) === combo
-  })
-    ? combo
-    : ''
+  const swapped = toCombo(height, width)
+  const presets = PAGE_PRESETS.map((item) => toCombo(item.width, item.height))
+  if (presets.includes(combo)) {
+    return combo
+  }
+  return presets.includes(swapped) ? swapped : ''
+}
+
+/** 用宽高判断纸张方向；正方形没有方向。 */
+function getOrientation(width: unknown, height: unknown): string | undefined {
+  if (Number(width) === Number(height)) {
+    return undefined
+  }
+  return Number(width) > Number(height) ? 'landscape' : 'portrait'
+}
+
+/** 切换方向只交换草稿中的宽高，保留各边页边距。 */
+function onOrientationChange(value: number | string): void {
+  const { height, width } = values.value
+  const orientation = getOrientation(width, height)
+  if (inheritedTemplate.value || !orientation || value === orientation) {
+    return
+  }
+  values.value = {
+    ...values.value,
+    height: width,
+    preset: getPreset(height, width),
+    width: height,
+  }
 }
 
 /** 宽高变化后回推 preset 字段：命中预设显示预设，否则回到「自定义」 */

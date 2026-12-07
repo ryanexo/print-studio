@@ -123,7 +123,7 @@
   "types": {
     "a4Portrait": "A4 纵向",
     "a4Landscape": "A4 横向",
-    "a5Portrait": "A5 纵向",
+    "a5Portrait": "A5",
     "receipt80mm": "热敏小票 80mm",
     "receipt58mm": "热敏小票 58mm",
     "letter": "Letter"

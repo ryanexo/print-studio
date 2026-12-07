@@ -316,7 +316,7 @@ describe('table settings', () => {
         onCommit() {
           ctx.store().history.commit()
         },
-        tableMode: 'rows',
+        tableMode: 'structure',
       },
     })
     wrappers.push(editor)
@@ -336,12 +336,18 @@ describe('table settings', () => {
     await nextTick()
     const picker = sourceEditor.getComponent({ name: 'binding-picker' })
     expect(picker.props('mode')).toBe('collection')
+    expect(picker.props('replaceWarning')).toContain('清除静态数据行')
     picker.vm.$emit('apply', 'orders')
     await nextTick()
     await editor.setProps({ bindings: node.bindings, modelValue: node.props })
     expect(node.bindings).toEqual({ name: 'title', rows: 'orders' })
     expect(node.props.rows).toEqual([])
-    expect(editor.find('[data-test-part="table-rows"]').exists()).toBe(false)
+    expect(editor.find('[data-test-part="table-grid-body"]').exists()).toBe(
+      false,
+    )
+    expect(
+      editor.findAll('[data-test-part="table-grid-samples"] tr'),
+    ).toHaveLength(2)
     expect(sourceEditor.text()).toContain('订单')
     expect(sourceEditor.text()).toContain('orders')
     expect(editor.text()).not.toContain('行数据绑定：')
@@ -862,7 +868,7 @@ describe('table settings', () => {
       editor.find('[data-component="field-table__advanced"]').exists(),
     ).toBe(true)
     await editor
-      .get('[data-component="table-structure__data"]')
+      .get('[data-test-part="table-grid-body"] [aria-label="A1"]')
       .trigger('click')
     expect(editor.text()).toContain('第 1 列')
     expect(editor.find('.table-cell-style').exists()).toBe(false)
@@ -1022,11 +1028,11 @@ describe('table settings', () => {
     expect(node.props.rows).toEqual(originalRows)
   })
 
-  it('places data source and empty values under basic settings and removes duplicate borders', () => {
+  it('keeps empty values under basic settings and removes duplicate data controls', () => {
     const sections = tableElement.inspectorSections
     const data = sections.find((section) => section.title === '数据源')
     const empty = sections.find((section) => section.title === '空值处理')
-    expect(data?.tab).toBe('基本设置')
+    expect(data).toBeUndefined()
     expect(empty?.tab).toBe('基本设置')
     const borders = sections.find((section) => section.title === '表头边框')
     expect(borders?.fields.map((field) => field.key)).toEqual(['headerBorders'])
@@ -1171,6 +1177,7 @@ describe('table settings', () => {
       headerStructure.findAllComponents({ name: 'TRadioGroup' }),
     ).toHaveLength(0)
     await setHeaderValue(editor.get('[data-header-col="0"]'), '自定义标题')
+    await editor.get('[data-header-col="0"] [role="textbox"]').trigger('focus')
     await getButton(editor, '添加表头行').trigger('click')
     expect(node.props.headerRows).toEqual([
       ['自定义标题', '数量', '备注'],
@@ -1251,6 +1258,7 @@ describe('table settings', () => {
     ctx.store().element.updateProps(node.id, { headerRows: [['A', 'B', 'C']] })
     await nextTick()
     const originalRows = structuredClone(toRaw(node.props.rows))
+    await editor.get('[data-header-col="0"] [role="textbox"]').trigger('focus')
     await getButton(editor, '添加表头行').trigger('click')
     expect(node.props.headerRows).toHaveLength(2)
     await editor
@@ -1259,6 +1267,32 @@ describe('table settings', () => {
     await getButton(editor, '删除表头行').trigger('click')
     expect(node.props.headerRows).toEqual([['A', 'B', 'C']])
     expect(node.props.rows).toEqual(originalRows)
+  })
+
+  it('adds a shared column and preserves static cell overrides when deleting a data row', async () => {
+    const { editor, node } = mountStructure()
+    ctx.store().element.updateProps(node.id, {
+      cellOverrides: { '0:0': { bold: true }, '1:1': { color: '#123456' } },
+      headerRows: [['A', 'B', 'C']],
+      rows: [
+        ['a', 'b', 'c'],
+        ['d', 'e', 'f'],
+      ],
+    })
+    await nextTick()
+    await getButton(editor, '添加列').trigger('click')
+    expect(node.props.headerRows).toEqual([['A', 'B', 'C', '']])
+    expect(node.props.rows).toEqual([
+      ['a', 'b', 'c', ''],
+      ['d', 'e', 'f', ''],
+    ])
+    await editor
+      .get('[data-test-part="table-grid-body"] [aria-label="A1"]')
+      .trigger('click')
+    await getButton(editor, '删除数据行').trigger('click')
+    expect(node.props.headerRows).toEqual([['A', 'B', 'C', '']])
+    expect(node.props.rows).toEqual([['d', 'e', 'f', '']])
+    expect(node.props.cellOverrides).toEqual({ '0:1': { color: '#123456' } })
   })
 
   it('allows typing comma-separated merge fields without dropping the delimiter', async () => {

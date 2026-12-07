@@ -32,7 +32,7 @@ test('guides cost sheet row source selection and applies an array source', async
   const target =
     page.frames().find((frame) => frame.url().includes('designer')) ?? page
   await target.waitForFunction(() => Boolean(window.__designer))
-  await target.evaluate((document) => {
+  const id = await target.evaluate((document) => {
     const ctx = window.__designer
     ctx.events.on('*', console.log)
     const store = ctx.store()
@@ -43,11 +43,15 @@ test('guides cost sheet row source selection and applies an array source', async
     if (!node) {
       throw new Error('Missing cost sheet table')
     }
+    store.element.updateProps(node.id, {
+      cellOverrides: { '0:0': { bold: true } },
+    })
     store.selection.set([node.id])
     store.ui.openDialog('element')
+    return node.id
   }, costSheet)
   const workspace = target.locator('[data-component="settings-workspace"]')
-  await workspace.getByRole('button', { exact: true, name: '数据源' }).click()
+  await workspace.getByRole('button', { exact: true, name: '结构与列' }).click()
   await workspace.getByRole('button', { exact: true, name: '更换' }).click()
   const picker = target.locator('[data-test-part="binding-picker"]')
   await picker.getByRole('button', { name: /核算单位/ }).click()
@@ -65,6 +69,10 @@ test('guides cost sheet row source selection and applies an array source', async
   await expect(
     workspace.locator('[data-test-part="table-data-source__binding"]'),
   ).toContainText('costSummary')
+  const overrides = await target.evaluate((nodeId) => {
+    return window.__designer.store().element.get(nodeId)?.props.cellOverrides
+  }, id)
+  expect(overrides).toMatchObject({ '0:0': { bold: true } })
   expect(
     events.some((event) => event.startsWith('action:element.update')),
   ).toBe(true)
@@ -272,7 +280,13 @@ test('switches row data sources atomically and edits independent column header a
     store.dataSource.upsert({
       key: 'order',
       label: '订单数据',
-      sampleData: { items: [{ name: '动态商品', quantity: 3 }] },
+      sampleData: {
+        items: [
+          { name: '动态商品', quantity: 3 },
+          { name: '第二条示例', quantity: 4 },
+          { name: '第三条不进网格', quantity: 5 },
+        ],
+      },
       schema: [
         { name: 'id', type: 'string' },
         {
@@ -309,7 +323,10 @@ test('switches row data sources atomically and edits independent column header a
   await expect(
     workspace.getByRole('button', { exact: true, name: '空值处理' }),
   ).toBeVisible()
-  await workspace.getByRole('button', { exact: true, name: '数据源' }).click()
+  await expect(
+    workspace.getByRole('button', { exact: true, name: '数据源' }),
+  ).toHaveCount(0)
+  await workspace.getByRole('button', { exact: true, name: '结构与列' }).click()
   const dataSource = workspace.locator(
     '[data-test-part="table-data-source"]:visible',
   )
@@ -338,7 +355,7 @@ test('switches row data sources atomically and edits independent column header a
   expect(contentBox?.x ?? 0).toBeGreaterThan(labelBox?.x ?? 0)
   expect(Math.abs((contentBox?.y ?? 0) - (labelBox?.y ?? 0))).toBeLessThan(12)
   await expect(
-    workspace.getByRole('grid', { name: '数据行网格' }),
+    workspace.locator('[data-test-part="table-grid-body"]'),
   ).toBeVisible()
   await expect(
     workspace.locator('[data-inspector-key="dataPreview"]'),
@@ -357,7 +374,7 @@ test('switches row data sources atomically and edits independent column header a
     workspace.getByRole('radio', { name: '动态数据' }),
   ).not.toBeChecked()
   await expect(
-    workspace.getByRole('grid', { name: '数据行网格' }),
+    workspace.locator('[data-test-part="table-grid-body"]'),
   ).toBeVisible()
   await expect(preview).toContainText('静态商品')
   await workspace.getByText('动态数据', { exact: true }).click()
@@ -365,10 +382,15 @@ test('switches row data sources atomically and edits independent column header a
   await picker.getByRole('button', { name: /订单数据/ }).click()
   await picker.locator('button[title="order.items"]').click()
   await picker.locator('#replace').click()
+  await expect(picker.getByText(/将清除静态数据行/)).toBeVisible()
+  await picker.locator('#cancel-replace').click()
+  await expect(preview).toContainText('静态商品')
+  await picker.locator('#replace').click()
+  await picker.locator('#confirm-replace').click()
   await expect(picker).toHaveCount(0)
-  await expect(workspace.getByRole('grid', { name: '数据行网格' })).toHaveCount(
-    0,
-  )
+  await expect(
+    workspace.locator('[data-test-part="table-grid-body"]'),
+  ).toHaveCount(0)
   await expect(
     workspace.locator('[data-test-part="table-data-source__binding"]'),
   ).toContainText('订单数据')
@@ -381,6 +403,22 @@ test('switches row data sources atomically and edits independent column header a
   expect(sourceContentGap).toBe('12px')
   await expect(preview).toContainText('动态商品')
   await expect(preview).not.toContainText('静态商品')
+  const samples = workspace.locator('[data-test-part="table-grid-samples"]')
+  await expect(samples.locator('tr')).toHaveCount(2)
+  await expect(samples.locator('td[aria-readonly="true"]')).toHaveCount(4)
+  await expect(samples).toContainText('第二条示例')
+  await expect(samples).not.toContainText('第三条不进网格')
+  await samples.locator('td').first().dblclick()
+  await expect(samples.locator('[contenteditable]')).toHaveCount(0)
+  await expect(
+    workspace.getByRole('button', { name: '添加数据行' }),
+  ).toHaveCount(0)
+  await expect(
+    workspace.getByRole('button', { name: '删除数据行' }),
+  ).toHaveCount(0)
+  await expect(
+    workspace.locator('[data-header-row="0"] [contenteditable]').first(),
+  ).toBeEditable()
   await workspace.getByRole('button', { exact: true, name: '更换' }).click()
   await expect(picker).toBeVisible()
   await expect(picker.locator('button[title="order.items"]')).toHaveAttribute(
@@ -393,17 +431,16 @@ test('switches row data sources atomically and edits independent column header a
     .click()
   await workspace.getByText('静态数据', { exact: true }).click()
   await expect(
-    workspace.getByRole('grid', { name: '数据行网格' }),
+    workspace.locator('[data-test-part="table-grid-body"]'),
   ).toBeVisible()
   await expect(
     workspace.locator('[data-test-part="table-data-source__binding"]'),
   ).toHaveCount(0)
   await workspace.getByRole('button', { exact: true, name: '撤销' }).click()
   await expect(preview).toContainText('动态商品')
-  await expect(workspace.getByRole('grid', { name: '数据行网格' })).toHaveCount(
-    0,
-  )
-  await workspace.getByRole('button', { name: '结构与列' }).click()
+  await expect(
+    workspace.locator('[data-test-part="table-grid-body"]'),
+  ).toHaveCount(0)
   const structureDataSource = workspace.locator(
     '[data-test-part="table-data-source"]:visible',
   )
@@ -967,6 +1004,14 @@ test('edits table settings with navigation, search, live feedback and undo', asy
   await fontSize.getByText('跟随表格', { exact: true }).click()
   await expect(fontSize.getByText('当前：9 pt')).toBeVisible()
   await workspace.getByRole('button', { name: '对齐与间距' }).click()
+  const headerAlign = workspace.locator('[data-inspector-key="headerAlign"]')
+  const inheritAlignment = headerAlign.getByRole('button', { name: '跟随列' })
+  const rightAlign = headerAlign.getByRole('button', { name: '右对齐' })
+  await expect(inheritAlignment).toHaveAttribute('aria-pressed', 'true')
+  await rightAlign.click()
+  await expect(rightAlign).toHaveAttribute('aria-pressed', 'true')
+  await inheritAlignment.click()
+  await expect(inheritAlignment).toHaveAttribute('aria-pressed', 'true')
   await expect(
     workspace.locator('[data-inspector-key="headerWrap"]').getByRole('switch'),
   ).toHaveAttribute('aria-checked', 'true')
@@ -1084,7 +1129,7 @@ test('keeps neutral switch and radio controls visible in dark theme', async ({
   )
 
   await workspace.getByRole('button', { exact: true, name: '基本设置' }).click()
-  await workspace.getByRole('button', { exact: true, name: '数据源' }).click()
+  await workspace.getByRole('button', { exact: true, name: '结构与列' }).click()
   const dataSource = workspace.locator(
     '[data-test-part="table-data-source"]:visible',
   )
@@ -1175,7 +1220,7 @@ test('keeps neutral switch and radio controls visible in dark theme', async ({
   await expect(customBorder).toBeChecked()
   await expect(customBorderLabel).toHaveCSS('outline-style', 'none')
   await workspace.getByRole('button', { exact: true, name: '基本设置' }).click()
-  await workspace.getByRole('button', { exact: true, name: '数据源' }).click()
+  await workspace.getByRole('button', { exact: true, name: '结构与列' }).click()
   await expect(radioGroup).toHaveCSS('background-color', 'rgb(242, 242, 242)')
   await expect(radioGroup).toHaveCSS('box-shadow', 'none')
   await expect(dataSource.locator('.t-radio-group__bg-block')).toHaveCSS(

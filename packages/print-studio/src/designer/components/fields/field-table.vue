@@ -31,7 +31,6 @@ import VariableTextField from '../variable-text/variable-text-field.vue'
 import FieldBoolean from './field-boolean.vue'
 import FieldTableColumnStyle from './field-table/field-table-column-style.vue'
 import FieldTableMergeRules from './field-table/field-table-merge-rules.vue'
-import FieldTableRows from './field-table/field-table-rows.vue'
 import FieldTableSummary from './field-table/field-table-summary.vue'
 import { useTableColumns } from './use-table-columns'
 import { useTableDraft } from './use-table-draft'
@@ -45,7 +44,7 @@ const props = defineProps<{
   /** 只读输入，编辑副本经 update:propsObject 提交 */
   propsObject: Record<string, unknown>
   showMergeRules?: boolean
-  tableMode: 'columns' | 'headers' | 'rows' | 'summary'
+  tableMode: 'columns' | 'summary'
   widthOnly?: boolean
 }>()
 
@@ -91,15 +90,23 @@ const {
 })
 /** 行数据绑定的数组路径（如 data.items）；未绑定时列不可从数据源选取 */
 const rowsBinding = computed(() => {
-  if (props.tableMode === 'headers') {
-    return undefined
-  }
   return props.bindings?.rows
 })
 
 /* ------------------------------------------------------------------ */
 /* 列定义模式                                                          */
 /* ------------------------------------------------------------------ */
+
+const columnEntries = computed(() => {
+  const index = props.columnIndex
+  if (index === undefined) {
+    return columns.value.map((column, index) => {
+      return { column, index }
+    })
+  }
+  const column = columns.value[index]
+  return column ? [{ column, index }] : []
+})
 
 const widthModeOptions = computed(() => {
   return [
@@ -365,8 +372,7 @@ function applyColumnBinding(path: string): void {
     <!-- ============================== 列定义 ============================== -->
     <template v-if="tableMode === 'columns'">
       <div
-        v-for="(column, index) in columns"
-        v-show="columnIndex === undefined || columnIndex === index"
+        v-for="{ column, index } in columnEntries"
         :key="index"
         data-test-part="field-table__entry"
         data-sortable="true"
@@ -738,14 +744,6 @@ function applyColumnBinding(path: string): void {
         @commit="emit('commit')"
       />
     </template>
-
-    <!-- ============================== 默认数据 ============================== -->
-    <field-table-rows
-      v-else-if="tableMode === 'rows' || tableMode === 'headers'"
-      :props-object="propsObject"
-      @update:props-object="emit('update:propsObject', $event)"
-      @commit="emit('commit')"
-    />
 
     <!-- ============================== 汇总列配置 ============================== -->
     <field-table-summary

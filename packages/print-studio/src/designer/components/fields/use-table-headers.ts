@@ -2,7 +2,10 @@ import type { Ref } from 'vue'
 
 import { computed, ref } from 'vue'
 
-import type { TableCellMerge, TableProps } from '../../../elements/table/table-style'
+import type {
+  TableCellMerge,
+  TableProps,
+} from '../../../elements/table/table-style'
 
 import {
   createDataContext,
@@ -25,36 +28,6 @@ export function useTableHeaders(options: {
   const edited = ref(false)
   const rows = computed(() => tableHeaderRows(table.value))
   const isCustom = computed(() => Boolean(table.value.headerRows?.length))
-  const canMerge = computed(() => {
-    const current = selection.value
-    return Boolean(
-      current &&
-      (current.colspan > 1 || current.rowspan > 1) &&
-      !(table.value.headerMerges ?? []).some((merge) => {
-        return (
-          current.row === merge.row &&
-          current.col === merge.col &&
-          current.rowspan === merge.rowspan &&
-          current.colspan === merge.colspan
-        )
-      }),
-    )
-  })
-  const canSplit = computed(() =>
-    (table.value.headerMerges ?? []).some(isMergeSelected),
-  )
-
-  function isMergeSelected(merge: TableCellMerge): boolean {
-    const current = selection.value
-    return Boolean(
-      current &&
-      merge.row >= current.row &&
-      merge.row < current.row + current.rowspan &&
-      merge.col >= current.col &&
-      merge.col < current.col + current.colspan,
-    )
-  }
-
   function setText(row: number, col: number, value: unknown): void {
     const text = String(value)
     if ((rows.value[row]?.[col] ?? '') === text) {
@@ -94,30 +67,6 @@ export function useTableHeaders(options: {
     }
   }
 
-  function mergeSelection(): void {
-    if (!selection.value || !canMerge.value) {
-      return
-    }
-    options.write({
-      headerMerges: [
-        ...(table.value.headerMerges ?? []).filter(
-          (merge) => !isMergeSelected(merge),
-        ),
-        { ...selection.value },
-      ],
-    })
-    options.commit()
-  }
-
-  function splitSelection(): void {
-    options.write({
-      headerMerges: (table.value.headerMerges ?? []).filter(
-        (merge) => !isMergeSelected(merge),
-      ),
-    })
-    options.commit()
-  }
-
   function addRow(): void {
     options.write({
       headerRows: [...rows.value, table.value.columns.map(() => '')],
@@ -152,13 +101,8 @@ export function useTableHeaders(options: {
 
   return {
     addRow,
-    canMerge,
-    canSplit,
     commitText,
-    mergeSelection,
     removeRow,
-    rows,
     setText,
-    splitSelection,
   }
 }

@@ -98,7 +98,7 @@ export function registerBuiltinGuideTargets(ctx: EditorContext): () => void {
       getElement: (context) => {
         return dialogQuery(
           context,
-          `[data-inspector-key="rows"] label:has(input[value="dynamic"])`,
+          `[data-test-part="table-data-source"] label:has(input[value="dynamic"])`,
         )
       },
       id: 'dialog.dynamic-rows',

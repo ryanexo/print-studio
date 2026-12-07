@@ -321,6 +321,7 @@ describe('page margin editing', () => {
     const schema = form.props('schema')
     for (const field of [
       'preset',
+      'orientation',
       'width',
       'height',
       'marginTop',
@@ -404,6 +405,59 @@ describe('page margin editing', () => {
       name: 'Unsaved page name',
     })
   })
+
+  it.each([
+    { height: 210, preset: '148x210', width: 148 },
+    { height: 170, preset: '', width: 105 },
+  ])(
+    'switches paper orientation without changing margins ($width × $height)',
+    async ({ height, preset, width }) => {
+      const store = ctx.store()
+      const page = store.page.active
+      store.page.update(page.id, { height, margins, width })
+      store.history.reset()
+      await ctx.commands.execute('file.pageSetup')
+      const wrapper = mountDialog()
+      const form = wrapper.getComponent(DesignerForm)
+      const buttons = wrapper.get('[role="group"][aria-label="方向"]')
+      const landscape = buttons.get('button[aria-label="横向"]')
+      const portrait = buttons.get('button[aria-label="纵向"]')
+
+      expect(portrait.attributes('aria-pressed')).toBe('true')
+      await landscape.trigger('click')
+      expect(landscape.attributes('aria-pressed')).toBe('true')
+      expect(form.props('modelValue')).toMatchObject({
+        height: width,
+        preset,
+        width: height,
+      })
+      if (preset) {
+        const presetField = form.props('schema').find((item) => {
+          return 'field' in item && item.field === 'preset'
+        })
+        expect(presetField).toMatchObject({
+          props: {
+            options: expect.arrayContaining([
+              { label: `A5（${height} × ${width} mm）`, value: preset },
+            ]),
+          },
+        })
+      }
+      expect(store.page.active).toMatchObject({ height, margins, width })
+      await portrait.trigger('click')
+      expect(form.props('modelValue')).toMatchObject({ height, preset, width })
+      await landscape.trigger('click')
+
+      wrapper.getComponent(ButtonGroup).vm.$emit('click', { id: 'apply' })
+      expect(store.page.active).toMatchObject({
+        height: width,
+        margins,
+        width: height,
+      })
+      store.history.undo()
+      expect(store.page.active).toMatchObject({ height, margins, width })
+    },
+  )
 
   it('closes page settings when the target page is removed', async () => {
     const store = ctx.store()

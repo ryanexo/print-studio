@@ -11,15 +11,7 @@ export function useTableDraft(
 ) {
   const draft = ref<TableProps>(createDraft())
   const columns = field('columns')
-  const rows = field('rows')
-  const merges = computed({
-    get: () => draft.value.merges ?? [],
-    set: (value) => {
-      draft.value.merges = value
-    },
-  })
   const summary = field('summary')
-  const columnCount = computed(() => columns.value.length)
 
   function createDraft(): TableProps {
     const source = normalizeTableProps(cloneDeep(getProps()))
@@ -56,5 +48,5 @@ export function useTableDraft(
     draft.value = createDraft()
   })
 
-  return { columnCount, columns, commit, draft, merges, replace, rows, summary }
+  return { columns, commit, draft, replace, summary }
 }

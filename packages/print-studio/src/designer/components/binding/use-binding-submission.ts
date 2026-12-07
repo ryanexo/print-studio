@@ -7,7 +7,7 @@ type BindingApplyMode = 'append' | 'replace'
 export function useBindingSubmission(options: {
   canSubmit: Ref<boolean>
   expression: Ref<string>
-  getContent: () => string | undefined
+  needsReplaceConfirmation: () => boolean
   onApply: (path: string, mode: BindingApplyMode) => void
   onInvalid: () => void
 }) {
@@ -30,7 +30,7 @@ export function useBindingSubmission(options: {
       options.onInvalid()
       return
     }
-    if (mode === 'replace' && options.getContent()?.trim()) {
+    if (mode === 'replace' && options.needsReplaceConfirmation()) {
       setConfirmingReplace(true)
       return
     }

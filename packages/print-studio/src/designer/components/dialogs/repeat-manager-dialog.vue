@@ -4,6 +4,7 @@ import { computed, ref } from 'vue'
 import type { DialogSession } from '../../stores/types'
 
 import { BaseDialog } from '../../../components/base-dialog'
+import { PopupLayerSelect } from '../../../components/popup-layer/popup-layer-select'
 import { useClassPrefix } from '../../../composables/use-class-prefix'
 import { trans } from '../../../locales/runtime'
 import { useDialogSession } from '../../composables/use-dialog-session'
@@ -85,7 +86,7 @@ async function removePageGroups(): Promise<void> {
           />
         </div>
         <div class="w-45 shrink-0">
-          <t-select
+          <popup-layer-select
             v-model="pageId"
             :aria-label="trans('designer.repeatManager.pageLabel')"
             :options="pageOptions"

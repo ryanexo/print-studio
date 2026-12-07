@@ -4,6 +4,7 @@ import { computed, ref } from 'vue'
 
 import type { ElementNode, InspectorSection } from '../../../core/types'
 
+import { PopupLayerSelect } from '../../../components/popup-layer/popup-layer-select'
 import { useClassPrefix } from '../../../composables/use-class-prefix'
 import {
   createDataContext,
@@ -351,7 +352,7 @@ useRestoredUiState('section', (section) => {
         :class="bem('settings-workspace__toolbar')"
       >
         <strong>{{ trans('designer.elementWorkspace.preview') }}</strong>
-        <t-select
+        <popup-layer-select
           v-model="zoom"
           :options="zoomOptions"
           :aria-label="trans('designer.elementWorkspace.preview')"

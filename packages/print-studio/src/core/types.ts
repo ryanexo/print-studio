@@ -400,6 +400,8 @@ export interface InspectorFieldTypeRegistry {
   boolean: true
   /** 颜色选择控件。 */
   color: true
+  /** 图标单选控件。 */
+  iconChoice: true
   /** 图片上传与预览控件。 */
   image: true
   /** 数值输入控件。 */
@@ -465,8 +467,10 @@ export interface InspectorBinding {
   ) => Partial<ElementNode>
 }
 
-/** `select` 字段的选项。 */
+/** 属性面板单选控件的选项。 */
 export interface InspectorFieldOption {
+  /** 图标单选控件使用的设计器图标名；省略时显示选项文案。 */
+  icon?: string
   /** 选项显示文案。 */
   label: string
   /** 选项对应的实际值。 */

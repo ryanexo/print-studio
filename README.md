@@ -67,6 +67,8 @@ pnpm dev
 
 访问终端显示的地址即可使用独立设计器。开发服务使用 Print Studio 的构建产物；修改库源码后，运行 `pnpm print-studio:build` 更新产物。桌面客户端的启动方式见[客户端说明](apps/desktop/README.md)。
 
+排查独立设计器的 `ResizeObserver` 循环诊断时，在开发服务地址后加 `?debugResizeObserver=1`，然后在浏览器控制台查看 `[ResizeObserver trace]`，其中包含最近的尺寸通知、目标元素和观察器创建栈。
+
 Print Studio 在构建产物或启动端到端测试服务器前检查测试文件的 TypeScript 类型。只检查测试类型可运行 `pnpm --filter @printstack/print-studio typecheck:tests`。
 
 ## 文档与资源

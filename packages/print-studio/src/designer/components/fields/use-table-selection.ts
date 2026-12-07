@@ -5,7 +5,7 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import type { TableCellMerge } from '../../../elements/table/table-style'
 
 import { startPointerDrag } from '../../../core/pointer-drag'
-import { tableHeaderSelection } from '../../../elements/table/table-structure'
+import { tableCellSelection } from '../../../elements/table/table-structure'
 
 export function useTableSelection(options: {
   cellSelector: string
@@ -14,7 +14,7 @@ export function useTableSelection(options: {
   merges: Ref<TableCellMerge[]>
   onColumnSelect?: (index: number) => void
   rootSelector: string
-  rows: Ref<string[][]>
+  rowCount: Ref<number>
   tag: string
 }) {
   const start = ref<null | { col: number; row: number }>(null)
@@ -24,12 +24,12 @@ export function useTableSelection(options: {
     if (
       !start.value ||
       !end.value ||
-      end.value.row >= options.rows.value.length ||
+      end.value.row >= options.rowCount.value ||
       end.value.col >= options.columnCount.value
     ) {
       return null
     }
-    return tableHeaderSelection(start.value, end.value, options.merges.value)
+    return tableCellSelection(start.value, end.value, options.merges.value)
   })
 
   function clear(): void {
@@ -92,7 +92,7 @@ export function useTableSelection(options: {
   }
 
   watch(options.columnCount, clear)
-  watch(() => options.rows.value.length, clear)
+  watch(options.rowCount, clear)
   onBeforeUnmount(clear)
 
   return { begin, clear, contains, end, focus, select, selection }

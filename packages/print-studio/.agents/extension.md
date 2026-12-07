@@ -34,6 +34,7 @@
 
 ## 设计器对话框
 
+- Schema 表单使用内置 `select` 控件；手写表单下拉框复用 `PopupLayerSelect`，使弹层挂载在当前设计器的样式作用域内并参与层级管理。需要自定义弹层行为的控件可通过 `usePopupLayer` 接入。
 - 参与弹窗栈的组件通过 `DialogSessionHost` 按会话 ID 挂载，使用 `useDialogSession` 读取参数、判断可见性及确认或取消。筛选和未提交表单留在原会话组件中，不在返回时重新初始化。
 - `store.ui.dialogs.open(name, props)` 在当前编辑上下文替换旧对话框链；`push(name, props)` 挂起父会话并返回结果 Promise。用 `confirm(sessionId, value)` 或 `cancel(sessionId)` 结束当前会话；异步操作须在等待前捕获会话 ID。Promise 在恢复有效父会话后完成，结果为 `confirmed`、`cancelled` 或带原因的 `aborted`，取消和中止均不抛异常。
 - 命令若只负责打开对话框，不返回结果 Promise，以保持打开后的 `command:after` 时序。需要结果的流程可以直接 `await store.ui.dialogs.push(...)`。
