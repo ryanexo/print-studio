@@ -1,6 +1,9 @@
 import { ref } from 'vue'
 
-import type { TableColumn, TableProps } from '../../../elements/table/table-style'
+import type {
+  TableColumn,
+  TableProps,
+} from '../../../elements/table/table-style'
 
 import { reindexTableColumns } from '../../../elements/table/table-structure'
 
@@ -64,13 +67,47 @@ export function useTableColumns(options: TableColumnEditingOptions) {
   }
 
   function onColumnDragOver(event: DragEvent, index: number): void {
+    if (dragColumnIndex.value === null) {
+      return
+    }
     event.preventDefault()
     dragOverColumnIndex.value = index
   }
 
-  function onColumnDrop(index: number): void {
-    if (dragColumnIndex.value !== null) {
-      moveColumn(dragColumnIndex.value, index)
+  function onColumnDragLeave(event: DragEvent, index: number): void {
+    if (dragOverColumnIndex.value !== index) {
+      return
+    }
+    const target = event.currentTarget
+    if (
+      target instanceof HTMLElement &&
+      event.relatedTarget instanceof Node &&
+      target.contains(event.relatedTarget)
+    ) {
+      return
+    }
+    dragOverColumnIndex.value = null
+  }
+
+  function columnDropPosition(index: number): 'after' | 'before' | undefined {
+    const from = dragColumnIndex.value
+    if (
+      dragOverColumnIndex.value !== index ||
+      from === null ||
+      from === index
+    ) {
+      return undefined
+    }
+    return from < index ? 'after' : 'before'
+  }
+
+  function onColumnDrop(
+    index: number,
+    move: (from: number, to: number) => void = moveColumn,
+  ): void {
+    const from = dragColumnIndex.value
+    if (from !== null && from !== index) {
+      move(from, index)
     }
     onColumnDragEnd()
   }
@@ -82,10 +119,12 @@ export function useTableColumns(options: TableColumnEditingOptions) {
 
   return {
     addColumn,
+    columnDropPosition,
     dragColumnIndex,
     dragOverColumnIndex,
     moveColumn,
     onColumnDragEnd,
+    onColumnDragLeave,
     onColumnDragOver,
     onColumnDragStart,
     onColumnDrop,

@@ -128,28 +128,38 @@ test('lays out table structure synchronously without browser layout errors', asy
     if (!table) {
       throw new Error('Missing table structure preview')
     }
-    const previousWidth = element.style.width
+    const previousFlex = element.style.flex
     try {
       return [280, 520].map((width) => {
-        element.style.width = `${width}px`
+        element.style.flex = `0 0 ${width}px`
         return {
-          columns: [...table.querySelectorAll('col')].map((column) => {
-            return column.getBoundingClientRect().width
-          }),
+          columns: [...table.querySelectorAll('col:not([data-component])')].map(
+            (column) => {
+              return column.getBoundingClientRect().width
+            },
+          ),
+          gutter:
+            table
+              .querySelector('[data-component="table-structure__gutter-col"]')
+              ?.getBoundingClientRect().width ?? 0,
           viewportWidth: element.clientWidth,
           width: table.getBoundingClientRect().width,
         }
       })
     } finally {
-      element.style.width = previousWidth
+      element.style.flex = previousFlex
     }
   })
   expect(layouts[1].viewportWidth).toBeGreaterThan(360)
-  for (const { columns, viewportWidth, width } of layouts) {
-    expect(width).toBeCloseTo(Math.max(viewportWidth, columns.length * 120), 0)
+  for (const { columns, gutter, viewportWidth, width } of layouts) {
+    expect(gutter).toBeGreaterThan(0)
+    expect(width).toBeCloseTo(
+      Math.max(viewportWidth, columns.length * 120 + gutter),
+      0,
+    )
     expect(columns.every((width) => width >= 80)).toBe(true)
     expect(columns.reduce((sum, width) => sum + width, 0)).toBeCloseTo(
-      width - 1,
+      width - gutter - 1,
       0,
     )
   }
@@ -159,12 +169,18 @@ test('lays out table structure synchronously without browser layout errors', asy
       .poll(async () => {
         return table.evaluate((element) => {
           const viewportWidth = element.parentElement?.clientWidth ?? 0
+          const gutter =
+            element
+              .querySelector('[data-component="table-structure__gutter-col"]')
+              ?.getBoundingClientRect().width ?? 0
           return Math.abs(
             element.getBoundingClientRect().width -
               Math.max(
-                280,
+                280 + gutter,
                 viewportWidth,
-                element.querySelectorAll('col').length * 120,
+                element.querySelectorAll('col:not([data-component])').length *
+                  120 +
+                  gutter,
               ),
           )
         })
@@ -241,12 +257,36 @@ test('distinguishes light theme settings navigation states', async ({
       expect(state.indicator).toBe('none')
     }
     if (panel === secondary) {
-      expect(
-        contrastRatio(state.background, state.panelBackground),
-      ).toBeGreaterThan(3)
+      expect(state.indicator).not.toBe('none')
       expect(contrastRatio(state.background, state.color)).toBeGreaterThan(4.5)
     }
   }
+
+  const surfaces = await workspace.evaluate((element) => {
+    const selectors = [
+      '[data-component="settings-workspace__navigation"]',
+      '[data-component="settings-workspace__secondary"]',
+      '[data-test-part="settings-workspace__scroll"]',
+      '[data-part="settings-workspace__section"]',
+      '[data-component="settings-workspace__canvas"]',
+      '[data-test-part="settings-workspace__paper"]',
+    ]
+    return selectors.map((selector) => {
+      const surface = element.querySelector(selector)
+      if (!surface) {
+        throw new Error(`Missing workspace surface: ${selector}`)
+      }
+      return getComputedStyle(surface).backgroundColor
+    })
+  })
+  expect(surfaces[0]).not.toBe(surfaces[1])
+  expect(surfaces[2]).toBe('rgb(255, 255, 255)')
+  expect(surfaces[3]).toBe(surfaces[2])
+  await expect(
+    workspace.locator('[data-part="settings-workspace__section"]').first(),
+  ).toHaveCSS('border-style', 'solid')
+  expect(surfaces[4]).not.toBe(surfaces[5])
+  expect(surfaces[2]).not.toBe(surfaces[4])
 
   const selectedBackground = await selected.evaluate((element) => {
     return getComputedStyle(element).backgroundColor
@@ -414,7 +454,7 @@ test('switches row data sources atomically and edits independent column header a
     workspace.getByRole('button', { name: '添加数据行' }),
   ).toHaveCount(0)
   await expect(
-    workspace.getByRole('button', { name: '删除数据行' }),
+    workspace.getByRole('button', { name: /删除第 .* 数据行/ }),
   ).toHaveCount(0)
   await expect(
     workspace.locator('[data-header-row="0"] [contenteditable]').first(),
@@ -465,8 +505,8 @@ test('switches row data sources atomically and edits independent column header a
     configuration.getByText('第 1 列', { exact: true }),
   ).toBeVisible()
   await expect(
-    configuration.getByRole('button', { name: '向右移动列' }),
-  ).toBeEnabled()
+    workspace.getByRole('button', { name: '第 1 列操作' }),
+  ).toBeVisible()
   await expect(
     configuration.getByRole('button', { name: '更多列设置' }),
   ).toHaveCount(0)
@@ -709,12 +749,16 @@ for (const fixed of [false, true]) {
     const viewport = workspace.locator(
       '[data-test-part="table-structure__viewport"]',
     )
-    const columnCount = await table.locator('col').count()
+    const columns = table.locator('col:not([data-component])')
+    const gutter = await table
+      .locator('[data-component="table-structure__gutter-col"]')
+      .evaluate((element) => element.getBoundingClientRect().width)
+    const columnCount = await columns.count()
     for (let added = 1; added <= 3; added++) {
       await workspace
         .getByRole('button', { exact: true, name: '添加列' })
         .click()
-      await expect(table.locator('col')).toHaveCount(columnCount + added)
+      await expect(columns).toHaveCount(columnCount + added)
       await expect
         .poll(async () => {
           const viewportWidth = await viewport.evaluate(
@@ -725,7 +769,11 @@ for (const fixed of [false, true]) {
           )
           return (
             tableWidth -
-            Math.max(viewportWidth, 120 * (columnCount + added), 280)
+            Math.max(
+              viewportWidth,
+              120 * (columnCount + added) + gutter,
+              280 + gutter,
+            )
           )
         })
         .toBeLessThanOrEqual(2)
@@ -767,7 +815,7 @@ for (const fixed of [false, true]) {
       const widths = await table
         .locator('thead tr')
         .first()
-        .locator('th')
+        .locator('[data-component="table-structure__column"]')
         .evaluateAll((cells) =>
           cells.map((cell) => cell.getBoundingClientRect().width),
         )
@@ -1221,7 +1269,7 @@ test('keeps neutral switch and radio controls visible in dark theme', async ({
   await expect(customBorderLabel).toHaveCSS('outline-style', 'none')
   await workspace.getByRole('button', { exact: true, name: '基本设置' }).click()
   await workspace.getByRole('button', { exact: true, name: '结构与列' }).click()
-  await expect(radioGroup).toHaveCSS('background-color', 'rgb(242, 242, 242)')
+  await expect(radioGroup).toHaveCSS('background-color', 'rgb(243, 245, 247)')
   await expect(radioGroup).toHaveCSS('box-shadow', 'none')
   await expect(dataSource.locator('.t-radio-group__bg-block')).toHaveCSS(
     'background-color',

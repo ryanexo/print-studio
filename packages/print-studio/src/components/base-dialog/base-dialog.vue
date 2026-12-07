@@ -359,10 +359,6 @@ onBeforeUnmount(restoreFocus)
   --td-mask-active: var(--color-mask);
 }
 
-[data-component='base-dialog-host'] .t-dialog__mask {
-  min-height: var(--popup-mask-min-height, 0px);
-}
-
 [data-component='base-dialog-host'] .t-dialog__position {
   height: 100%;
   min-height: 0;

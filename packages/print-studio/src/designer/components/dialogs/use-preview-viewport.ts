@@ -6,6 +6,7 @@ import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { useKeyboardShortcuts } from '../../../composables/use-keyboard-shortcuts'
 import { clamp, mmToPx } from '../../../core/units'
 import scrollbarStyles from '../../../styles/scrollbar.css?raw'
+import { previewWheelScale, previewZoomOffset } from './preview-zoom'
 
 const PREVIEW_THEME_PROPERTIES = [
   '--color-preview-canvas',
@@ -118,26 +119,25 @@ export function usePreviewViewport(
     if (anchor && element && previousRect) {
       updateScreen()
       const rect = element.getBoundingClientRect()
-      const ratio = zoom.value / previousZoom
-      frame.value?.contentWindow?.scrollBy(
-        rect.left + (anchor.x - previousRect.left) * ratio - anchor.x,
-        rect.top + (anchor.y - previousRect.top) * ratio - anchor.y,
+      const offset = previewZoomOffset(
+        anchor,
+        previousRect,
+        rect,
+        zoom.value / previousZoom,
       )
+      frame.value?.contentWindow?.scrollBy(offset.x, offset.y)
     } else {
       selectPage(currentPage.value)
     }
   }
 
   function onWheel(event: WheelEvent): void {
-    if (
-      !(event.ctrlKey || event.metaKey) ||
-      !ready.value ||
-      pages.value.length === 0
-    ) {
+    const scale = previewWheelScale(event, zoom.value)
+    if (scale === undefined || !ready.value || pages.value.length === 0) {
       return
     }
     event.preventDefault()
-    setZoom(zoom.value * Math.exp(-event.deltaY * 0.0018), {
+    setZoom(scale, {
       x: event.clientX,
       y: event.clientY,
     })

@@ -32,10 +32,6 @@ export function useTableGridEditor(options: {
       draftText.value = value
     },
   })
-  const address = computed(() => {
-    const cell = bodyCell.value
-    return cell ? dataCellAddress(cell.row, cell.col) : '—'
-  })
   const shortcuts = [
     ...[
       { col: -1, key: 'ArrowLeft', row: 0 },
@@ -195,17 +191,20 @@ export function useTableGridEditor(options: {
     target: () => editor.value?.$el,
   })
 
-  watch(bodyCell, (cell, previous) => {
-    if (cell?.row !== previous?.row || cell?.col !== previous?.col) {
-      draftText.value = undefined
-      inlineEditing.value = false
-    }
-  })
+  watch(
+    bodyCell,
+    (cell, previous) => {
+      if (cell?.row !== previous?.row || cell?.col !== previous?.col) {
+        draftText.value = undefined
+        inlineEditing.value = false
+      }
+    },
+    { flush: 'sync' },
+  )
   onBeforeUnmount(commitText)
 
   return {
     activeText,
-    address,
     beginSelection,
     bodyCell,
     commitText,

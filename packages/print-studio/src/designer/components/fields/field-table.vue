@@ -161,10 +161,10 @@ const sampleRowsContext = computed(() => {
   })
 })
 
-/** 嵌入模式的更多设置跟随当前列；卡片模式一次展开一列。 */
+/** 嵌入模式展示当前列的设置；卡片模式一次展开一列。 */
 const expandedColumnIndex = ref<null | number>(null)
 const activeAdvancedColumn = computed(() => {
-  if (props.embedded && props.columnIndex !== undefined) {
+  if (props.embedded) {
     return props.columnIndex
   }
   return expandedColumnIndex.value ?? undefined

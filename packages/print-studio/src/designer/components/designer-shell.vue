@@ -140,6 +140,7 @@ onMounted(() => {
     class="flex h-full flex-col overflow-hidden bg-app text-ink"
     :style="{
       minHeight: 'var(--designer-min-height)',
+      minWidth: 'var(--designer-min-width)',
     }"
   >
     <menu-bar v-if="props.menuBar" data-tutorial="menu" :menus="menus" />

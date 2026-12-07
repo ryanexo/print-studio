@@ -1,7 +1,7 @@
 import type { PopupProps, PopupVisibleChangeContext } from 'tdesign-vue-next'
 import type { Component, PropType } from 'vue'
 
-import { defineComponent, h } from 'vue'
+import { defineComponent, getCurrentInstance, h } from 'vue'
 
 import { usePopupLayer } from './use-popup-layer'
 
@@ -19,6 +19,7 @@ export function withPopupLayer(
       popupVisible: { default: undefined, type: Boolean },
     },
     setup(props, { attrs, emit, slots }) {
+      const instance = getCurrentInstance()
       const layer = usePopupLayer(
         () => {
           return {
@@ -50,9 +51,13 @@ export function withPopupLayer(
       }
 
       return () => {
+        const bindings = instance?.vnode.props ?? {}
         const componentProps = {
           ...attrs,
-          modelValue: props.modelValue,
+          ...(Object.hasOwn(bindings, 'modelValue') ||
+          Object.hasOwn(bindings, 'model-value')
+            ? { modelValue: props.modelValue }
+            : {}),
           'onUpdate:modelValue': (value: unknown) => {
             emit('update:modelValue', value)
           },

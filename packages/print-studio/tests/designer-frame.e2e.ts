@@ -292,64 +292,146 @@ test('styles custom prefixes in standalone development views', async ({
   await expect(dialog).toBeHidden()
 })
 
-test('shows loading immediately and does not build the iframe for standalone startup', async ({
-  page,
-}) => {
-  let releaseModule: () => void = () => {}
-  let moduleRequested: () => void = () => {}
-  const blocked = new Promise<void>((resolve) => {
-    releaseModule = resolve
-  })
-  const requested = new Promise<void>((resolve) => {
-    moduleRequested = resolve
-  })
-  const frameRequests: string[] = []
-  page.on('request', (request) => {
-    if (request.url().includes('virtual:print-studio-frame')) {
-      frameRequests.push(request.url())
+const mobileTest = test.extend({ deviceScaleFactor: 2, isMobile: true })
+
+mobileTest(
+  'contains the workspace and centers an open dialog when resized',
+  async ({ page }) => {
+    await page.goto('/tests/standalone.html')
+    const workspace = page.locator('[data-designer-shell]')
+    await expect(workspace).toBeVisible()
+    await expect(page.locator('[data-startup-loading]')).toHaveCount(0)
+
+    await page.evaluate(async () => {
+      const { loadBuiltinDocument } = await import('/@sdk/index.ts')
+      const store = window.__designer.store()
+      store.document.load(await loadBuiltinDocument('costSheet'))
+      const table = store.page.active.elements.find(
+        ({ type }) => type === 'table',
+      )
+      if (!table) {
+        throw new Error('Missing cost sheet table')
+      }
+      store.selection.set([table.id])
+      store.ui.openDialog('element')
+    })
+
+    const panel = page.locator('[data-dialog-panel]').filter({
+      has: page.locator('[data-component="settings-workspace"]'),
+    })
+    await expect(panel).toBeVisible()
+    await page.setViewportSize({ height: 361, width: 523 })
+    const mask = page.locator('[data-dialog-active="true"] .t-dialog__mask')
+    await expect(mask).toHaveCount(1)
+    await expect
+      .poll(() => mask.boundingBox())
+      .toEqual({
+        height: 361,
+        width: 523,
+        x: 0,
+        y: 0,
+      })
+    const dialogBounds = await panel.boundingBox()
+    expect(dialogBounds).not.toBeNull()
+    if (!dialogBounds) {
+      throw new Error('Missing dialog bounds')
     }
-  })
-  await page.route(
-    /[/\\]designer[/\\]frame[/\\]standalone\.ts(?:\?.*)?$/,
-    async (route) => {
-      moduleRequested()
-      await blocked
-      await route.continue()
-    },
-  )
-  try {
-    const navigation = page.goto('/tests/standalone.html', {
-      waitUntil: 'commit',
+    expect(dialogBounds.x + dialogBounds.width / 2).toBeCloseTo(523 / 2, 0)
+    expect(dialogBounds.y + dialogBounds.height / 2).toBeCloseTo(361 / 2, 0)
+    await panel.locator('[data-dialog-close]').click()
+    await expect(panel).toBeHidden()
+
+    const scroll = page.locator('[data-designer-scroll]')
+    expect(await scroll.boundingBox()).toEqual({
+      height: 361,
+      width: 523,
+      x: 0,
+      y: 0,
     })
-    await requested
-    const loading = page.locator('#app > [data-startup-loading]')
-    await expect(loading).toBeVisible()
-    await expect(loading.getByRole('status')).toHaveText(
-      '正在加载界面与渲染模块',
-    )
-    await expect(loading.getByRole('progressbar')).toHaveAttribute(
-      'aria-valuenow',
-      '10',
-    )
-    await expect(loading.getByRole('status')).toHaveCSS('user-select', 'none')
-    await expect(loading.getByText('10%')).toHaveCSS('user-select', 'none')
-    const overlay = await loading.elementHandle()
-    releaseModule()
-    await navigation
-    await expect(loading.getByRole('progressbar')).toHaveAttribute(
-      'aria-valuenow',
-      '100',
-    )
-    expect(await overlay?.evaluate((element) => element.isConnected)).toBe(true)
-    await expect(page.locator('[data-designer-shell]')).toBeVisible({
-      timeout: 45000,
+    const overflow = await scroll.evaluate((element) => {
+      element.scrollTo(element.scrollWidth, element.scrollHeight)
+      return {
+        left: element.scrollLeft,
+        pageScale: window.visualViewport?.scale,
+        pageWidth: document.documentElement.scrollWidth,
+        top: element.scrollTop,
+      }
     })
-    await expect(loading).toHaveCount(0)
-    expect(frameRequests).toEqual([])
-  } finally {
-    releaseModule()
-  }
-})
+    expect(overflow).toEqual({
+      left: 1024 - 523,
+      pageScale: 1,
+      pageWidth: 523,
+      top: 640 - 361,
+    })
+  },
+)
+mobileTest(
+  'shows loading immediately and does not build the iframe for standalone startup',
+  async ({ page }) => {
+    let releaseModule: () => void = () => {}
+    let moduleRequested: () => void = () => {}
+    const blocked = new Promise<void>((resolve) => {
+      releaseModule = resolve
+    })
+    const requested = new Promise<void>((resolve) => {
+      moduleRequested = resolve
+    })
+    const frameRequests: string[] = []
+    page.on('request', (request) => {
+      if (request.url().includes('virtual:print-studio-frame')) {
+        frameRequests.push(request.url())
+      }
+    })
+    await page.route(
+      /[/\\]designer[/\\]frame[/\\]standalone\.ts(?:\?.*)?$/,
+      async (route) => {
+        moduleRequested()
+        await blocked
+        await route.continue()
+      },
+    )
+    try {
+      await page.setViewportSize({ height: 361, width: 523 })
+      const navigation = page.goto('/tests/standalone.html', {
+        waitUntil: 'commit',
+      })
+      await requested
+      const loading = page.locator('#app > [data-startup-loading]')
+      await expect(loading).toBeVisible()
+      await expect(loading.getByRole('status')).toHaveText(
+        '正在加载界面与渲染模块',
+      )
+      await expect(loading.getByRole('progressbar')).toHaveAttribute(
+        'aria-valuenow',
+        '10',
+      )
+      await expect(loading.getByRole('status')).toHaveCSS('user-select', 'none')
+      await expect(loading.getByText('10%')).toHaveCSS('user-select', 'none')
+      const content = loading.locator(
+        '[data-component="startup-loading__content"]',
+      )
+      const initialBounds = await content.boundingBox()
+      const overlay = await loading.elementHandle()
+      releaseModule()
+      await navigation
+      await expect(loading.getByRole('progressbar')).toHaveAttribute(
+        'aria-valuenow',
+        '100',
+      )
+      expect(await content.boundingBox()).toEqual(initialBounds)
+      expect(await overlay?.evaluate((element) => element.isConnected)).toBe(
+        true,
+      )
+      await expect(page.locator('[data-designer-shell]')).toBeVisible({
+        timeout: 45000,
+      })
+      await expect(loading).toHaveCount(0)
+      expect(frameRequests).toEqual([])
+    } finally {
+      releaseModule()
+    }
+  },
+)
 
 test('shows a reload action when the standalone view module fails to load', async ({
   page,
@@ -419,11 +501,11 @@ test('themes the iframe print preview and follows host theme changes', async ({
     return { dark, light, lightPaper, paper }
   })
   expect(colors.dark).toBe('rgb(16, 17, 20)')
-  expect(colors.light).toBe('rgb(232, 232, 232)')
+  expect(colors.light).toBe('rgb(245, 246, 248)')
   expect(colors.paper).toBe(colors.lightPaper)
 })
 
-test('covers the entire minimum workspace when scrolling a small viewport', async ({
+test('covers the visible workspace while scrolling a small viewport', async ({
   page,
 }) => {
   await page.setViewportSize({ height: 400, width: 430 })
@@ -440,21 +522,20 @@ test('covers the entire minimum workspace when scrolling a small viewport', asyn
     '[data-dialog-host][data-dialog-active="true"] .t-dialog__mask',
   )
   await expect(mask).toBeVisible()
-  const workspaceBounds = await workspace.boundingBox()
+  const scroll = page.locator('[data-designer-scroll]')
+  const workspaceBounds = await scroll.boundingBox()
   const maskBounds = await mask.boundingBox()
   if (!workspaceBounds || !maskBounds) {
     throw new Error('Missing workspace or mask bounds')
   }
-  expect(maskBounds.width).toBeGreaterThanOrEqual(workspaceBounds.width)
-  expect(maskBounds.height).toBeGreaterThanOrEqual(workspaceBounds.height)
+  expect(maskBounds).toEqual(workspaceBounds)
 
-  const app = page.locator('#app')
-  await app.evaluate((element) => element.scrollTo(10000, 10000))
+  await scroll.evaluate((element) => element.scrollTo(10000, 10000))
   await expect
-    .poll(() => app.evaluate((element) => element.scrollLeft))
+    .poll(() => scroll.evaluate((element) => element.scrollLeft))
     .toBeGreaterThan(0)
   await expect
-    .poll(() => app.evaluate((element) => element.scrollTop))
+    .poll(() => scroll.evaluate((element) => element.scrollTop))
     .toBeGreaterThan(0)
   const hitMask = await page.evaluate(() => {
     const target = document.elementFromPoint(
@@ -501,7 +582,7 @@ for (const dialogType of ['table', 'template', 'preview'] as const) {
       }
     }, dialogType)
 
-    const shell = page.locator('[data-designer-shell]')
+    const viewport = page.locator('[data-designer-scroll]')
     const dialog = page.locator(
       '[data-dialog-host][data-dialog-active="true"] [data-dialog-panel]',
     )
@@ -511,7 +592,7 @@ for (const dialogType of ['table', 'template', 'preview'] as const) {
       await page.setViewportSize({ height: 900, width })
       await expect
         .poll(async () => {
-          const shellBounds = await shell.boundingBox()
+          const shellBounds = await viewport.boundingBox()
           const dialogBounds = await dialog.boundingBox()
           if (!shellBounds || !dialogBounds) {
             throw new Error('Missing designer or dialog bounds')
@@ -626,7 +707,7 @@ for (const isMobile of [false, true]) {
     }) => {
       await page.setViewportSize({ height: 1200, width: 390 })
       await page.goto('/tests/standalone.html')
-      const app = page.locator('#app')
+      const app = page.locator('[data-designer-scroll]')
       const workspace = page.locator('[data-designer-shell]')
       await expect(workspace).toBeVisible()
       await expect(
@@ -678,12 +759,13 @@ for (const isMobile of [false, true]) {
   })
 }
 
-test('covers the minimum workspace in a small embedded designer', async ({
+test('covers the visible workspace in a small embedded designer', async ({
   page,
 }) => {
   await page.setViewportSize({ height: 900, width: 430 })
   await page.goto('/tests/designer-frame.html')
   const frame = page.frameLocator('iframe[title="Print Studio"]')
+  const scroll = frame.locator('[data-designer-scroll]')
   const workspace = frame.locator('[data-designer-shell]')
   await expect(workspace).toBeVisible()
   await page.evaluate(async () => {
@@ -697,13 +779,12 @@ test('covers the minimum workspace in a small embedded designer', async ({
     '[data-dialog-host][data-dialog-active="true"] .t-dialog__mask',
   )
   await expect(mask).toBeVisible()
-  const workspaceBounds = await workspace.boundingBox()
+  const workspaceBounds = await scroll.boundingBox()
   const maskBounds = await mask.boundingBox()
   if (!workspaceBounds || !maskBounds) {
     throw new Error('Missing workspace or mask bounds')
   }
-  expect(maskBounds.width).toBeGreaterThanOrEqual(workspaceBounds.width)
-  expect(maskBounds.height).toBeGreaterThanOrEqual(workspaceBounds.height)
+  expect(maskBounds).toEqual(workspaceBounds)
   const dialog = frame.locator(
     '[data-dialog-host][data-dialog-active="true"] [data-dialog-panel]',
   )
@@ -713,21 +794,25 @@ test('covers the minimum workspace in a small embedded designer', async ({
       if (!bounds) {
         throw new Error('Missing embedded dialog bounds')
       }
-      return bounds.width / workspaceBounds.width
+      return bounds.width
     })
-    .toBeCloseTo(0.94, 2)
-  const hitMask = await workspace.evaluate((element) => {
+    .toBeCloseTo(
+      Math.min(workspaceBounds.width * 0.94, workspaceBounds.width - 32),
+      0,
+    )
+  const hitMask = await scroll.evaluate((element) => {
     const view = element.ownerDocument.defaultView
     if (!view) {
       return false
     }
-    view.scrollTo(10000, 0)
+    element.scrollTo(element.scrollWidth, 0)
     const target = view.document.elementFromPoint(
       view.innerWidth - 10,
       view.innerHeight - 10,
     )
     return (
-      view.scrollX > 0 &&
+      element.scrollLeft > 0 &&
+      view.scrollX === 0 &&
       Boolean(
         target?.closest('[data-dialog-host][data-dialog-active="true"]'),
       ) &&

@@ -447,7 +447,7 @@ test('keeps canvas background settings separate from page editing', async ({
     const ctx = window.__designer
     await ctx.commands.execute('view.theme.light')
   })
-  await expect(background).toHaveCSS('background-color', 'rgb(232, 232, 232)')
+  await expect(background).toHaveCSS('background-color', 'rgb(245, 246, 248)')
   await expect(surface).toHaveCSS('background-color', paperColor)
 })
 
@@ -541,9 +541,9 @@ test('uses themed surfaces and selection colors across the designer', async ({
   })
   await expect(selectedSetting).toHaveCSS(
     'background-color',
-    'rgb(220, 220, 220)',
+    'rgb(240, 245, 255)',
   )
-  await expect(selectedSetting).toHaveCSS('color', 'rgb(31, 31, 31)')
+  await expect(selectedSetting).toHaveCSS('color', 'rgb(0, 82, 217)')
   await expect(selectedTab).toHaveCSS('box-shadow', 'none')
 })
 
@@ -1130,7 +1130,7 @@ test('updates the print preview workspace when switching themes', async ({
     const ctx = window.__designer
     await ctx.commands.execute('view.theme.light')
   })
-  await expect.poll(previewBackground).toBe('rgb(232, 232, 232)')
+  await expect.poll(previewBackground).toBe('rgb(245, 246, 248)')
   const light = await previewColors()
   await expect(page.locator('html')).toHaveAttribute(
     'data-theme',

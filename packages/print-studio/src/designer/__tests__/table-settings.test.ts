@@ -2,6 +2,7 @@ import type { VueWrapper } from '@vue/test-utils'
 
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, disposePinia, setActivePinia } from 'pinia'
+import { Dropdown } from 'tdesign-vue-next'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { nextTick, toRaw } from 'vue'
 
@@ -98,6 +99,24 @@ async function setHeaderValue(
   editor.element.textContent = value
   await editor.trigger('input')
   await editor.trigger('blur')
+}
+
+async function chooseGridAction(
+  editor: Pick<VueWrapper, 'findAllComponents'>,
+  menu: string,
+  value: string,
+): Promise<void> {
+  const dropdown = editor.findAllComponents(Dropdown).find((entry) => {
+    return entry.find(`button[aria-label="${menu}"]`).exists()
+  })
+  const action = dropdown
+    ?.props('options')
+    ?.find((entry) => entry.value === value)
+  if (!dropdown || !action || action.disabled) {
+    throw new Error(`Missing enabled grid action: ${menu} / ${value}`)
+  }
+  dropdown.props('onClick')?.(action, { e: new MouseEvent('click') })
+  await nextTick()
 }
 
 beforeEach(() => {
@@ -855,10 +874,10 @@ describe('table settings', () => {
     })
     await nextTick()
     expect(editor.find('.table-structure__object-tabs').exists()).toBe(false)
+    expect(editor.text()).not.toContain('更多列设置')
     expect(
       editor.find('[data-component="field-table__advanced"]').exists(),
     ).toBe(true)
-    expect(editor.text()).not.toContain('更多列设置')
     await editor
       .findAll('[data-component="table-structure__column-button"]')[1]
       .trigger('click')
@@ -1178,7 +1197,7 @@ describe('table settings', () => {
     ).toHaveLength(0)
     await setHeaderValue(editor.get('[data-header-col="0"]'), '自定义标题')
     await editor.get('[data-header-col="0"] [role="textbox"]').trigger('focus')
-    await getButton(editor, '添加表头行').trigger('click')
+    await chooseGridAction(editor, '表头第 1 行操作', 'add')
     expect(node.props.headerRows).toEqual([
       ['自定义标题', '数量', '备注'],
       ['', '', ''],
@@ -1233,10 +1252,10 @@ describe('table settings', () => {
     await editor
       .get('[data-component="table-structure__column-button"]')
       .trigger('click')
-    await editor.get('button[title="向右移动列"]').trigger('click')
+    await chooseGridAction(editor, '第 1 列操作', 'right')
     expect(node.props.headerRows).toEqual([['Group', '', 'Notes']])
     expect(ctx.store().ui.toasts.at(-1)?.text).toContain('请先拆分')
-    await editor.get('button[title="删除列"]').trigger('click')
+    await chooseGridAction(editor, '第 1 列操作', 'remove')
     expect(node.props.columns).toHaveLength(3)
     editor
       .getComponent({ name: 'TSwitch' })
@@ -1259,12 +1278,9 @@ describe('table settings', () => {
     await nextTick()
     const originalRows = structuredClone(toRaw(node.props.rows))
     await editor.get('[data-header-col="0"] [role="textbox"]').trigger('focus')
-    await getButton(editor, '添加表头行').trigger('click')
+    await chooseGridAction(editor, '表头第 1 行操作', 'add')
     expect(node.props.headerRows).toHaveLength(2)
-    await editor
-      .get('[role="textbox"][aria-label="表头第 2 行，第 1 列"]')
-      .trigger('focus')
-    await getButton(editor, '删除表头行').trigger('click')
+    await chooseGridAction(editor, '表头第 2 行操作', 'remove')
     expect(node.props.headerRows).toEqual([['A', 'B', 'C']])
     expect(node.props.rows).toEqual(originalRows)
   })
@@ -1287,9 +1303,9 @@ describe('table settings', () => {
       ['d', 'e', 'f', ''],
     ])
     await editor
-      .get('[data-test-part="table-grid-body"] [aria-label="A1"]')
+      .get('[data-test-part="table-grid-body"] [aria-label="A2"]')
       .trigger('click')
-    await getButton(editor, '删除数据行').trigger('click')
+    await editor.get('button[aria-label="删除第 1 数据行"]').trigger('click')
     expect(node.props.headerRows).toEqual([['A', 'B', 'C', '']])
     expect(node.props.rows).toEqual([['d', 'e', 'f', '']])
     expect(node.props.cellOverrides).toEqual({ '0:1': { color: '#123456' } })
