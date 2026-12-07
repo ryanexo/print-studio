@@ -27,6 +27,7 @@ import VariableTextField from '../variable-text/variable-text-field.vue'
 import VariableTextPreview from '../variable-text/variable-text-preview.vue'
 import FieldBoolean from './field-boolean.vue'
 import FieldTable from './field-table.vue'
+import FieldTableCellStyle from './field-table/field-table-cell-style.vue'
 import {
   buildTablePreviewRows,
   MINIMUM_PREVIEW_COLUMN_WIDTH,
@@ -109,6 +110,7 @@ const {
   bodyRows,
   canMerge,
   canSplit,
+  cellStyle,
   headerCount,
   headerMap,
   headerRows,
@@ -116,6 +118,7 @@ const {
   region,
   removeBodyRow,
   rowCount,
+  styleCell,
 } = grid
 const {
   activeText,
@@ -434,7 +437,6 @@ onBeforeUnmount(commitHeaderText)
     class="flex w-full min-w-0 flex-col gap-2"
     :class="bem('table-structure')"
     data-table-structure
-    data-workspace-content="wide"
   >
     <div data-component="table-structure__workspace">
       <form-block
@@ -940,6 +942,16 @@ onBeforeUnmount(commitHeaderText)
           </div>
         </div>
       </form-block>
+      <field-table-cell-style
+        v-if="styleCell && tableProps.columns[styleCell.col]"
+        :key="dataCellAddress(styleCell.row, styleCell.col)"
+        :address="dataCellAddress(styleCell.row, styleCell.col)"
+        :cell="styleCell"
+        :column="tableProps.columns[styleCell.col]"
+        :override="cellStyle"
+        :table-props="tableProps"
+        @update:override="grid.setCellStyle"
+      />
       <form-block
         v-if="tableProps.columns.length"
         :title="trans('designer.tableStructure.columnSection')"
@@ -965,10 +977,6 @@ onBeforeUnmount(commitHeaderText)
 </template>
 
 <style scoped>
-[data-component='table-structure'] {
-  container-type: inline-size;
-}
-
 [data-component='table-structure__workspace'] {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -979,12 +987,6 @@ onBeforeUnmount(commitHeaderText)
 [data-part='table-structure__viewport'] {
   max-height: 420px;
   overflow: auto;
-}
-
-@container (min-width: 650px) {
-  [data-component='table-structure__workspace'] {
-    grid-template-columns: minmax(0, 1fr) minmax(300px, 34%);
-  }
 }
 
 [data-component='table-structure__table'] {

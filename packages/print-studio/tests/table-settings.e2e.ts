@@ -581,19 +581,19 @@ test('switches row data sources atomically and edits independent column header a
   })
   const inherit = style.getByText('跟随表头样式', { exact: true })
   await expect(
-    style.locator('[data-test-part="table-column-style__grid"]'),
+    style.locator('[data-test-part="table-style-editor__grid"]'),
   ).toHaveCount(0)
   await style.getByText('独立设置', { exact: true }).click()
   await expect(
     style.locator(
-      '[data-test-part="table-column-style__grid"] > [data-component="designer-field"]',
+      '[data-test-part="table-style-editor__grid"] > [data-component="designer-field"]',
     ),
   ).toHaveCount(9)
   await expect(
     bodyStyle.getByRole('radio', { name: '跟随表体样式' }),
   ).toBeChecked()
   await expect(
-    bodyStyle.locator('[data-test-part="table-column-style__grid"]'),
+    bodyStyle.locator('[data-test-part="table-style-editor__grid"]'),
   ).toHaveCount(0)
   const size = style
     .locator('[data-component="designer-field"]')

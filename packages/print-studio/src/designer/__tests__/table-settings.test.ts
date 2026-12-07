@@ -435,7 +435,7 @@ describe('table settings', () => {
     const styleEditor = editor.getComponent(FieldTableColumnStyle)
     const toggle = styleEditor.getComponent({ name: 'TRadioGroup' })
     expect(
-      styleEditor.find('[data-test-part="table-column-style__grid"]').exists(),
+      styleEditor.find('[data-test-part="table-style-editor__grid"]').exists(),
     ).toBe(false)
     toggle.vm.$emit('update:modelValue', 'custom')
     await nextTick()
@@ -449,7 +449,7 @@ describe('table settings', () => {
     expect(columns[1].headerStyle).toBeUndefined()
     expect(
       styleEditor.findAll(
-        '[data-test-part="table-column-style__grid"] > [data-component="designer-field"]',
+        '[data-test-part="table-style-editor__grid"] > [data-component="designer-field"]',
       ),
     ).toHaveLength(9)
     const size = styleEditor.findAll('.t-input-number input')[0]
@@ -465,7 +465,7 @@ describe('table settings', () => {
       (node.props.columns as { headerStyle?: unknown }[])[0].headerStyle,
     ).toBeUndefined()
     expect(
-      styleEditor.find('[data-test-part="table-column-style__grid"]').exists(),
+      styleEditor.find('[data-test-part="table-style-editor__grid"]').exists(),
     ).toBe(false)
   })
   it('defaults all columns to inherited body styles and can reset a customization', async () => {
@@ -481,7 +481,7 @@ describe('table settings', () => {
         body.getComponent({ name: 'TRadioGroup' }).props('modelValue'),
       ).toBe('inherit')
       expect(
-        body.find('[data-test-part="table-column-style__grid"]').exists(),
+        body.find('[data-test-part="table-style-editor__grid"]').exists(),
       ).toBe(false)
     }
     const [, body] = styles
@@ -490,7 +490,7 @@ describe('table settings', () => {
     await nextTick()
     expect(mode.props('modelValue')).toBe('custom')
     expect(
-      body.find('[data-test-part="table-column-style__grid"]').exists(),
+      body.find('[data-test-part="table-style-editor__grid"]').exists(),
     ).toBe(true)
 
     mode.vm.$emit('update:modelValue', 'inherit')
@@ -498,7 +498,7 @@ describe('table settings', () => {
     expect(mode.props('modelValue')).toBe('inherit')
     expect(node.props.columns).toMatchObject([{}, {}, {}])
     expect(
-      body.find('[data-test-part="table-column-style__grid"]').exists(),
+      body.find('[data-test-part="table-style-editor__grid"]').exists(),
     ).toBe(false)
   })
 
@@ -521,7 +521,7 @@ describe('table settings', () => {
     const mode = body.getComponent({ name: 'TRadioGroup' })
     expect(mode.props('modelValue')).toBe('inherit')
     expect(
-      body.find('[data-test-part="table-column-style__grid"]').exists(),
+      body.find('[data-test-part="table-style-editor__grid"]').exists(),
     ).toBe(false)
 
     mode.vm.$emit('update:modelValue', 'custom')
