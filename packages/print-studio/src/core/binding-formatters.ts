@@ -1,6 +1,8 @@
 import type { SchemaFieldType } from './types'
 
 import { trans } from '../locales/runtime'
+import { fractionOptions } from './binding-number-formats'
+import { MAX_DECIMAL_DIGITS } from './decimal-value'
 
 /** 格式化器参数的下拉选项。 */
 export interface FormatterParamOption {
@@ -19,7 +21,7 @@ interface FormatterParamBase {
   label: () => string
 }
 
-/** 格式化器参数描述：`number` 为带 min / max 的数字输入，`select` 为带 options 的下拉选择。 */
+/** 格式化器参数描述：数字输入、预设选择或自定义格式码输入。 */
 export type FormatterParam =
   | ({
       /** 参数仅接受整数。 */
@@ -37,6 +39,7 @@ export type FormatterParam =
       /** 可选的选项列表。 */
       options: FormatterParamOption[]
     } & FormatterParamBase)
+  | (FormatterParamBase & { kind: 'excelPattern' })
 
 /**
  * 格式化修饰符的元数据：声明适用的字段类型与参数配置。
@@ -142,7 +145,7 @@ function createDigitsParam(defaultValue: string): FormatterParam {
     key: 'digits',
     kind: 'number',
     label: () => trans('designer.formatters.digitsParam'),
-    max: 20,
+    max: MAX_DECIMAL_DIGITS,
     min: 0,
   }
 }
@@ -160,7 +163,19 @@ function createPatternOption(
   }
 }
 
-/** 内置格式化器定义：number / thousand / currency / date / upper / lower。 */
+function createCurrencySymbolParam(): FormatterParam {
+  return {
+    defaultValue: '¥',
+    key: 'symbol',
+    kind: 'select',
+    label: () => trans('designer.formatters.symbolParam'),
+    options: ['¥', '$', '€', '£', 'HK$', 'NT$', '₩', '₹', '₽'].map((value) => {
+      return { label: () => value, value }
+    }),
+  }
+}
+
+/** 变量格式面板支持的内置格式化器。 */
 export const builtinBindingFormatters: readonly BindingFormatterDefinition[] = [
   {
     label: () => trans('designer.formatters.number'),
@@ -177,20 +192,92 @@ export const builtinBindingFormatters: readonly BindingFormatterDefinition[] = [
   {
     label: () => trans('designer.formatters.currency'),
     name: 'currency',
+    params: [createCurrencySymbolParam(), createDigitsParam('2')],
+    types: ['number'],
+  },
+  {
+    label: () => trans('designer.formatters.accounting'),
+    name: 'accounting',
+    params: [createCurrencySymbolParam(), createDigitsParam('2')],
+    types: ['number'],
+  },
+  {
+    label: () => trans('designer.formatters.percentage'),
+    name: 'percentage',
+    params: [createDigitsParam('2')],
+    types: ['number'],
+  },
+  {
+    label: () => trans('designer.formatters.fraction'),
+    name: 'fraction',
     params: [
       {
-        defaultValue: '¥',
-        key: 'symbol',
+        defaultValue: '1',
+        key: 'denominator',
         kind: 'select',
-        label: () => trans('designer.formatters.symbolParam'),
+        label: () => trans('designer.formatters.denominatorParam'),
+        options: fractionOptions.map((value) => {
+          return {
+            label: () =>
+              value.startsWith('/')
+                ? trans('designer.formatters.fixedDenominator', {
+                    denominator: value.slice(1),
+                  })
+                : trans('designer.formatters.denominatorDigits', {
+                    digits: value,
+                  }),
+            value,
+          }
+        }),
+      },
+    ],
+    types: ['number'],
+  },
+  {
+    label: () => trans('designer.formatters.scientific'),
+    name: 'scientific',
+    params: [createDigitsParam('2')],
+    types: ['number'],
+  },
+  {
+    label: () => trans('designer.formatters.chineseNumber'),
+    name: 'chineseNumber',
+    params: [
+      {
+        defaultValue: 'lower',
+        key: 'style',
+        kind: 'select',
+        label: () => trans('designer.formatters.chineseStyleParam'),
         options: [
-          { label: () => '¥', value: '¥' },
-          { label: () => '$', value: '$' },
-          { label: () => '€', value: '€' },
-          { label: () => '£', value: '£' },
+          {
+            label: () => trans('designer.formatters.chineseLower'),
+            value: 'lower',
+          },
+          {
+            label: () => trans('designer.formatters.chineseUpper'),
+            value: 'upper',
+          },
         ],
       },
-      createDigitsParam('2'),
+    ],
+    types: ['number'],
+  },
+  {
+    label: () => trans('designer.formatters.rmbUppercase'),
+    name: 'rmbUppercase',
+    params: [],
+    types: ['number'],
+  },
+  {
+    label: () => trans('designer.formatters.excel'),
+    name: 'excel',
+    params: [
+      {
+        defaultValue: 'General',
+        key: 'pattern',
+        kind: 'excelPattern',
+        label: () => trans('designer.formatters.excelPatternParam'),
+      },
     ],
     types: ['number'],
   },

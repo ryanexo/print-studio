@@ -73,7 +73,7 @@ function mountStructureWorkspace() {
     attachTo: document.body,
     global: { stubs: { BaseDialog: true } },
     props: {
-      modelValue: '结构与列',
+      modelValue: '表格结构',
       node,
       sections: tableElement.inspectorSections,
     },
@@ -886,7 +886,7 @@ describe('table settings', () => {
       sections.map((section) =>
         section.get('[data-test-part="form-block__title"]').text(),
       ),
-    ).toEqual(['列与表头'])
+    ).toEqual(['行与列'])
     expect(
       sections[0].find('[data-test-part="table-structure__viewport"]').exists(),
     ).toBe(true)
@@ -1135,7 +1135,7 @@ describe('table settings', () => {
     expect(
       sections
         .filter(
-          (section) => section.tab !== '表头样式' && section.tab !== '结构与列',
+          (section) => section.tab !== '表头样式' && section.tab !== '表格结构',
         )
         .flatMap((section) => section.fields)
         .some((field) => {

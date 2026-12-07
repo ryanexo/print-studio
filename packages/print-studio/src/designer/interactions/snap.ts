@@ -123,19 +123,26 @@ export function computeSnap(
   page: PageNode,
   excludeIds: Set<string>,
   options: SnapOptions,
+  axis?: 'x' | 'y',
 ): SnapResult {
   const { h: hTargets, v: vTargets } = collectTargets(page, excludeIds, options)
 
-  const bestV = pickBest(
-    [bounds.x, bounds.x + bounds.width / 2, bounds.x + bounds.width],
-    vTargets,
-    options.threshold,
-  )
-  const bestH = pickBest(
-    [bounds.y, bounds.y + bounds.height / 2, bounds.y + bounds.height],
-    hTargets,
-    options.threshold,
-  )
+  const bestV =
+    axis === 'y'
+      ? null
+      : pickBest(
+          [bounds.x, bounds.x + bounds.width / 2, bounds.x + bounds.width],
+          vTargets,
+          options.threshold,
+        )
+  const bestH =
+    axis === 'x'
+      ? null
+      : pickBest(
+          [bounds.y, bounds.y + bounds.height / 2, bounds.y + bounds.height],
+          hTargets,
+          options.threshold,
+        )
 
   let dx = bestV?.delta ?? 0
   let dy = bestH?.delta ?? 0
@@ -143,10 +150,10 @@ export function computeSnap(
   const hLines = bestH ? [bestH.line] : []
 
   // 元素/参考线未命中时回退到网格吸附
-  if (!bestV) {
+  if (!bestV && axis !== 'y') {
     dx = gridDelta(bounds.x, options)
   }
-  if (!bestH) {
+  if (!bestH && axis !== 'x') {
     dy = gridDelta(bounds.y, options)
   }
 

@@ -2,7 +2,10 @@
 import { Decimal } from 'decimal.js'
 import { computed, h } from 'vue'
 
-import type { TableColumn, TableSummary } from '../../../../elements/table/table-style'
+import type {
+  TableColumn,
+  TableSummary,
+} from '../../../../elements/table/table-style'
 
 import PopupLayerTooltip from '../../../../components/popup-layer/popup-layer-tooltip.vue'
 import { usePopupLayer } from '../../../../components/popup-layer/use-popup-layer'
@@ -264,6 +267,7 @@ function commit(): void {
           :label="trans('designer.fieldTable.summaryTypeTitle')"
         >
           <t-select
+            data-control-width="long"
             :model-value="summary.columns[String(index)]?.type ?? 'none'"
             :popup-props="popupProps"
             :options="summaryTypeOptions"
@@ -285,6 +289,7 @@ function commit(): void {
               :disabled="Boolean(summary.columns[String(index)]?.precision)"
             >
               <t-select
+                data-control-width="medium"
                 :model-value="
                   summary.columns[String(index)]?.precision?.digits ?? 'auto'
                 "
@@ -303,6 +308,7 @@ function commit(): void {
             :label="trans('designer.fieldTable.summaryRoundingTitle')"
           >
             <t-select
+              data-control-width="long"
               :model-value="
                 summary.columns[String(index)]?.precision?.rounding ??
                 DEFAULT_DECIMAL_ROUNDING

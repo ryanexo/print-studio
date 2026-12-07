@@ -63,6 +63,7 @@ function update(value: number | string | undefined): void {
     </span>
     <t-select
       v-else-if="kind === 'font'"
+      data-control-width="long"
       :model-value="effectiveValue"
       :options="FONT_FAMILIES"
       :popup-props="popupProps"
@@ -72,6 +73,7 @@ function update(value: number | string | undefined): void {
     />
     <validated-number-field
       v-else
+      data-control-width="short"
       :model-value="effectiveNumber"
       :min="min"
       :max="max"

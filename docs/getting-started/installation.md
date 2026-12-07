@@ -33,6 +33,8 @@ yarn add @printstack/print-studio
 
 :::
 
+PDF 导出的依赖 `pdf-lib` 随 npm 包自动安装，由宿主解析，仅在导出 PDF 时加载。独立浏览器产物已内置该依赖。
+
 若需连接本地桌面端执行静默打印，可按需安装桥接包（详见 [桌面打印桥接](/output/desktop-bridge)）：
 
 ```bash

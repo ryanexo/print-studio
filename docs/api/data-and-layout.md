@@ -49,7 +49,8 @@ await studio.mount({ el: '#designer' })
 
 - **字符串表达式**：内嵌 <span v-pre>`{{ 路径 | 格式化:参数 }}`</span>，支持嵌套对象（`order.customer.name`）和数组索引（`items[0].name`）。
 - **结构化绑定**：表格 `bindings: { rows: 'items' }` 与循环区块 `collection: 'items'` 均填写不带花括号的裸路径；循环成员内可直接使用行字段、`$index`（0 起）与 `$rowNumber`（1 起）。
-- **内置格式化器**（注册于 `bindingFormatterRegistry`）：`number:<digits>`、`thousand:<digits>`、`currency:<symbol>:<digits>`、`date:<pattern>`、`upper`、`lower`。
+- **数值格式化器**：`number:<digits>`、`thousand:<digits>`、`currency:<symbol>:<digits>`、`accounting:<symbol>:<digits>`、`percentage:<digits>`、`scientific:<digits>`、`fraction:<denominator>`、`chineseNumber:<style>`、`rmbUppercase`、`excel:<pattern>`。示例和自定义格式码限制见[内置格式化器](/guide/advanced/data-binding#内置格式化器与文档变量)。
+- **日期和文本格式化器**：`date:<pattern>`、`upper`、`lower`。`date` 与 `excel` 将格式名后的内容整体作为一个格式参数，因此其中可以包含 `:`。
 - 格式化器的数字参数可声明 `integer: true`，使变量格式设置仅接受整数。
 - **内置文档变量**：`$document.pageNumber`、`$document.pageCount`、`$document.documentName`、`$document.pageName`、`$document.now`。
 

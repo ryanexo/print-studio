@@ -67,6 +67,7 @@ function update(patch: TableCellOverride): void {
       </designer-field>
       <designer-field :label="trans('elements.tableElement.fontFamilyLabel')">
         <t-select
+          data-control-width="long"
           :model-value="appearance.fontFamily"
           :options="FONT_FAMILIES"
           :popup-props="popupProps"
@@ -76,6 +77,7 @@ function update(patch: TableCellOverride): void {
       </designer-field>
       <designer-field :label="trans('elements.tableElement.fontSizeLabel')">
         <validated-number-field
+          data-control-width="short"
           :model-value="appearance.fontSize"
           :min="4"
           :max="60"
@@ -106,6 +108,7 @@ function update(patch: TableCellOverride): void {
       </designer-field>
       <designer-field :label="trans('elements.tableElement.cellPaddingLabel')">
         <validated-number-field
+          data-control-width="short"
           :model-value="appearance.paddingMm"
           :min="0"
           :max="10"

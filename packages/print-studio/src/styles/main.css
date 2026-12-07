@@ -54,6 +54,8 @@
   --z-index-panel-float: 40;
   --z-index-canvas-tools: 20;
   --z-index-canvas-content: 1;
+  --z-index-canvas-content-node: 0;
+  --z-index-canvas-content-editing: 1;
   --z-index-canvas-repeat: 2;
   --z-index-canvas-repeat-label: 3;
   --z-index-canvas-guide: 4;

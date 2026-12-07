@@ -8,6 +8,7 @@ import {
 import { defineConfig, mergeConfig } from 'vite'
 
 const externalPackages = [
+  'pdf-lib',
   'pinia',
   'tdesign-icons-vue-next',
   'vue',

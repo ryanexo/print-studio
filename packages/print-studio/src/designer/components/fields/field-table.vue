@@ -499,6 +499,7 @@ function applyColumnBinding(path: string): void {
             </designer-field>
             <designer-field
               v-if="rowsBinding && !column.rowNumber"
+              control-width="text"
               :stacked="!embedded"
               :label="trans('designer.fieldTable.bindingPlaceholder')"
             >
@@ -532,7 +533,7 @@ function applyColumnBinding(path: string): void {
               <div
                 data-component="field-table__width"
                 data-test-part="field-table__width"
-                class="grid grid-cols-2 items-center gap-2 min-w-0"
+                class="grid items-center gap-2 min-w-0"
                 :class="bem('field-table__width')"
               >
                 <t-select
@@ -585,6 +586,7 @@ function applyColumnBinding(path: string): void {
                   :class="bem('field-table__stack')"
                 >
                   <t-select
+                    data-control-width="long"
                     :model-value="activeFormat.selected"
                     :placeholder="
                       trans('designer.variableText.reselectFormatter')
@@ -603,6 +605,7 @@ function applyColumnBinding(path: string): void {
                       activeFormat.selected === 'thousand' ||
                       activeFormat.selected === 'currency'
                     "
+                    data-control-width="short"
                     :model-value="column.format?.digits ?? 2"
                     theme="normal"
                     :min="0"
@@ -620,6 +623,7 @@ function applyColumnBinding(path: string): void {
                   />
                   <t-input
                     v-else-if="activeFormat.selected === 'date'"
+                    data-control-width="long"
                     :model-value="column.format?.pattern ?? 'yyyy-MM-dd'"
                     :spellcheck="false"
                     :placeholder="
@@ -639,6 +643,7 @@ function applyColumnBinding(path: string): void {
                 :label="trans('designer.fieldTable.nullTextTitle')"
               >
                 <t-input
+                  data-control-width="text"
                   :model-value="column.nullText ?? ''"
                   :placeholder="
                     trans('elements.tableElement.nullTextPlaceholder')
@@ -678,6 +683,7 @@ function applyColumnBinding(path: string): void {
                 :label="trans('designer.fieldTable.minWidthTitle')"
               >
                 <validated-number-field
+                  data-control-width="short"
                   :model-value="column.minWidthMm ?? 0"
                   theme="normal"
                   :min="0"
@@ -697,6 +703,7 @@ function applyColumnBinding(path: string): void {
                 :label="trans('designer.fieldTable.maxWidthTitle')"
               >
                 <validated-number-field
+                  data-control-width="short"
                   :model-value="column.maxWidthMm ?? 0"
                   theme="normal"
                   :min="0"
@@ -803,6 +810,21 @@ function applyColumnBinding(path: string): void {
 
 [data-part='field-table__width-field'] {
   grid-column: 1 / -1;
+}
+
+[data-component='field-table__width'] {
+  grid-template-columns: minmax(0, var(--designer-control-width-medium)) minmax(
+      0,
+      var(--designer-control-width-short)
+    );
+}
+
+[data-component='field-table__width'] > .t-form__item {
+  margin-right: 0;
+}
+
+[data-component='field-table__width-mode'] > :deep(.t-select-input) {
+  display: block;
 }
 
 [data-component='field-table__entry-body'] > [data-component='designer-field'],

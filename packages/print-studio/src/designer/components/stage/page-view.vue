@@ -372,11 +372,10 @@ async function onFileDrop(event: DragEvent): Promise<void> {
           class="pointer-events-none absolute inset-0 isolate"
         >
           <element-renderer
-            v-for="(node, index) in templateUnderlay"
+            v-for="node in templateUnderlay"
             :key="`template-${node.id}`"
             read-only
             :node="node"
-            :index="index"
             :page="page"
             :px-per-mm="pxPerMm"
           />
@@ -384,10 +383,9 @@ async function onFileDrop(event: DragEvent): Promise<void> {
 
         <div class="absolute inset-0 isolate z-canvas-content">
           <element-renderer
-            v-for="(node, index) in displayElements"
+            v-for="node in displayElements"
             :key="node.id"
             :node="node"
-            :index="index"
             :page="page"
             :px-per-mm="pxPerMm"
           />
@@ -396,7 +394,6 @@ async function onFileDrop(event: DragEvent): Promise<void> {
         <element-renderer
           v-if="draftHere"
           :node="draftHere"
-          :index="-1"
           :page="page"
           :px-per-mm="pxPerMm"
           is-draft

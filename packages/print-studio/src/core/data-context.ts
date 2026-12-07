@@ -4,7 +4,7 @@
  * - 路径解析：`data.orderNo`、`items[0].name`、相对字段 `quantity`、`$index`、`$rowNumber`
  *   （解析顺序：特殊行变量 → 循环栈由内向外 → 根数据）
  * - 内嵌表达式：字符串中的 `{{ 路径 | 格式:参数 }}`
- * - 格式化器：number / thousand / currency / date / upper / lower
+ * - 格式化器：数值、日期和文本显示格式
  * - 节点解析：结构化绑定（表格 rows ← 数组）+ 字符串属性模板替换
  *
  * 纯函数，不依赖 Vue / DOM；展开与渲染管线（document-expand、解析器）共用。
@@ -16,7 +16,19 @@ import type { ElementRegistry } from './element-registry'
 import type { ElementNode } from './types'
 
 import { trans } from '../locales/runtime'
-import { DEFAULT_DECIMAL_ROUNDING, MAX_DECIMAL_DIGITS } from './decimal-value'
+import {
+  formatAccounting,
+  formatChineseNumber,
+  formatExcelNumber,
+  formatFraction,
+  formatPercentage,
+  formatRmbUppercase,
+  formatScientific,
+  groupThousands,
+  isExcelPattern,
+  resolveDigits,
+} from './binding-number-formats'
+import { DEFAULT_DECIMAL_ROUNDING } from './decimal-value'
 import { resolveElementRegistry } from './element-registry'
 import { elementFailureWarning } from './render/element-warning'
 /**
@@ -156,13 +168,11 @@ type Formatter = (
   rounding?: Decimal.Rounding,
 ) => string
 
-const FORMATTER_ARGUMENT_PARSERS: Partial<
-  Record<string, (raw: string) => string[]>
-> = {
-  date: (raw) => [raw.trim()],
-}
+const SINGLE_PATTERN_FORMATTERS = new Set(['date', 'excel'])
 
 const FORMATTERS: Record<string, Formatter> = {
+  accounting: formatAccounting,
+  chineseNumber: formatChineseNumber,
   currency: (value, args, rounding) => {
     const num = resolveFormatNumber(value)
     if (num === undefined) {
@@ -184,6 +194,8 @@ const FORMATTERS: Record<string, Formatter> = {
     return symbol + FORMATTERS.thousand(num.toFixed(digits), [])
   },
   date: (value, args) => formatDate(value, args[0] ?? 'yyyy-MM-dd'),
+  excel: formatExcelNumber,
+  fraction: formatFraction,
   lower: (value) => String(value ?? '').toLowerCase(),
   number: (value, args, rounding) => {
     const num = resolveFormatNumber(value)
@@ -192,6 +204,9 @@ const FORMATTERS: Record<string, Formatter> = {
     }
     return formatFixedNumber(num, resolveDigits(args[0], 2), rounding)
   },
+  percentage: formatPercentage,
+  rmbUppercase: formatRmbUppercase,
+  scientific: formatScientific,
   thousand: (value, args, rounding) => {
     const num = resolveFormatNumber(value)
     if (num === undefined) {
@@ -229,28 +244,8 @@ function formatFixedDecimal(value: Decimal, digits: number): string {
   return value.e > 308 ? value.toString() : value.toFixed(digits)
 }
 
-function groupThousands(text: string): string {
-  if (text.includes('e')) {
-    return text
-  }
-  const [int, frac] = text.split('.')
-  const grouped = int.replace(/\B(?=(\d{3})+(?!\d))/g, ',')
-  return frac ? `${grouped}.${frac}` : grouped
-}
-
-function resolveDigits(raw: string | undefined, fallback: number): number {
-  if (raw === undefined || raw === '') {
-    return fallback
-  }
-  const digits = Number(raw)
-  if (!Number.isFinite(digits)) {
-    return fallback
-  }
-  return Math.max(0, Math.min(MAX_DECIMAL_DIGITS, Math.trunc(digits)))
-}
-
 /**
- * 按名称应用格式化器（number / thousand / currency / date / upper / lower）。
+ * 按名称应用绑定格式化器。
  * @param value - 待格式化的值。
  * @param formatter - 格式化器名称，未知名称按原值转为字符串。
  * @param args - 格式化器的位置参数。
@@ -263,11 +258,17 @@ export function formatValue(
   args: string[] = [],
   rounding?: Decimal.Rounding,
 ): string {
-  const fn = FORMATTERS[formatter]
-  if (!fn) {
+  if (
+    !Object.hasOwn(FORMATTERS, formatter) ||
+    !isFormatterArgsValid(formatter, args)
+  ) {
     return String(value ?? '')
   }
-  return fn(value, args, rounding)
+  return FORMATTERS[formatter](value, args, rounding)
+}
+
+function isFormatterArgsValid(formatter: string, args: string[]): boolean {
+  return formatter !== 'excel' || isExcelPattern(args[0])
 }
 
 /**
@@ -352,10 +353,9 @@ export function parseExpression(raw: string): ParsedExpression {
   if (pipeParts.length > 0) {
     const [name, ...args] = pipeParts.join('|').split(':')
     parsed.formatter = name?.trim() || undefined
-    const parseArgs = FORMATTER_ARGUMENT_PARSERS[parsed.formatter ?? '']
     parsed.args =
-      parseArgs && args.length > 0
-        ? parseArgs(args.join(':'))
+      args.length > 0 && SINGLE_PATTERN_FORMATTERS.has(parsed.formatter ?? '')
+        ? [args.join(':').trim()]
         : args.map((arg) => arg.trim())
   }
   return parsed
@@ -369,8 +369,7 @@ function applyFormatter(
   if (!expression.formatter) {
     return value
   }
-  const formatter = FORMATTERS[expression.formatter]
-  if (!formatter) {
+  if (!Object.hasOwn(FORMATTERS, expression.formatter)) {
     warnings.add(
       trans('core.dataContext.unknownFormatter', {
         bindingPath: expression.path,
@@ -379,7 +378,15 @@ function applyFormatter(
     )
     return value
   }
-  return formatter(value, expression.args)
+  if (!isFormatterArgsValid(expression.formatter, expression.args)) {
+    warnings.add(
+      trans('core.dataContext.invalidExcelPattern', {
+        bindingPath: expression.path,
+      }),
+    )
+    return value
+  }
+  return FORMATTERS[expression.formatter](value, expression.args)
 }
 
 /**

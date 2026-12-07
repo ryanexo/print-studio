@@ -75,6 +75,7 @@ export function beginMoveDrag(
     return
   }
   const excludeIds = new Set(startNodes.map((node) => node.id))
+  let moveAxis: 'x' | 'y' | undefined
   let updateGeometry = createGeometryUpdater(store, page)
 
   function finishMove(session: DragSession, moved: boolean): void {
@@ -109,7 +110,7 @@ export function beginMoveDrag(
         options.onClick?.()
       }
     },
-    onMove(session: DragSession) {
+    onMove(session, shiftPressed) {
       if (session.event.altKey && duplicateIds.length === 0) {
         updateGeometry(
           originalNodes.map(({ geometry, id }) => {
@@ -135,8 +136,17 @@ export function beginMoveDrag(
         session.event.clientY,
         store.view.zoom,
       )
-      const rawDx = current.x - session.startPoint.x
-      const rawDy = current.y - session.startPoint.y
+      if (!shiftPressed) {
+        moveAxis = undefined
+      } else if (!moveAxis) {
+        const clientDx = session.event.clientX - event.clientX
+        const clientDy = session.event.clientY - event.clientY
+        if (clientDx || clientDy) {
+          moveAxis = Math.abs(clientDx) >= Math.abs(clientDy) ? 'x' : 'y'
+        }
+      }
+      const rawDx = moveAxis === 'y' ? 0 : current.x - session.startPoint.x
+      const rawDy = moveAxis === 'x' ? 0 : current.y - session.startPoint.y
       const bounds: Rect = {
         height: startBounds.height,
         width: startBounds.width,
@@ -156,6 +166,7 @@ export function beginMoveDrag(
           snapMargins: store.view.settings.snapToMargins,
           threshold: snapThresholdMm(store.view.zoom),
         },
+        moveAxis,
       )
       const dx = rawDx + snap.dx
       const dy = rawDy + snap.dy
@@ -196,5 +207,6 @@ export function beginMoveDrag(
     tag: 'move',
     target,
     threshold: 2,
+    trackShift: true,
   })
 }

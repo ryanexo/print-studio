@@ -286,6 +286,7 @@ watch(() => props.propsObject, syncFromProps, { immediate: true })
             >
               <t-input
                 v-model="mergeColumnInputs[ruleIndex]"
+                data-control-width="text"
                 :placeholder="
                   trans('elements.tableElement.mergeColumnsPlaceholder')
                 "
@@ -294,6 +295,7 @@ watch(() => props.propsObject, syncFromProps, { immediate: true })
             </designer-field>
             <designer-field
               stacked
+              control-width="text"
               :label="trans('elements.tableElement.mergeFieldsLabel')"
               :help="trans('elements.tableElement.mergeFieldsHelp')"
             >

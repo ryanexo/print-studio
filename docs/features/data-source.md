@@ -63,13 +63,15 @@
 收件  {{ recipient.name }}  {{ recipient.phone }}
 ```
 
-运单号文本、条形码或二维码的值可使用 <span v-pre>`{{ shipment.tracking }}`</span>。表达式里的 `shipment` 是数据源键名，不是界面显示的「运单」。表达式还支持格式化器，如金额两位小数 <span v-pre>`{{ price | number:2 }}`</span>、千分位 `thousand`、币种 `currency`、日期 `date` 与大小写 `upper` / `lower`。
+也可以在画布上双击文本，点击右上角的「插入变量」。编辑时文本临时显示在同页其他元素上方，退出编辑后恢复原有图层顺序。
+
+运单号文本、条形码或二维码的值可使用 <span v-pre>`{{ shipment.tracking }}`</span>。表达式里的 `shipment` 是数据源键名，不是界面显示的「运单」。表达式还支持[格式化器](/guide/advanced/data-binding#内置格式化器与文档变量)，例如两位小数 <span v-pre>`{{ price | number:2 }}`</span>、人民币大写 <span v-pre>`{{ price | rmbUppercase }}`</span>、Excel 自定义格式、日期及大小写。
 
 ### 3. 绑定表格的行与列
 
 1. 右键「业务明细」表格，选择「元素设置」，进入「基本设置 → 数据源」。
 2. 在「数据来源」选择「动态数据」，选中 `rows` 并点「应用」；已绑定时可点「更换」。行绑定是数组路径 `rows`，**不带双花括号**。
-3. 打开「结构与列」，选中要配置的列，在「列设置」选择「绑定字段」：包裹选 `parcel`、内件选 `item`、重量（kg）选 `weight`。列字段相对于**当前行**，因此用 `item`，不是 `rows.item`。完成后点「确认」保存设置。
+3. 打开「表格结构」，选中要配置的列，在「列设置」选择「绑定字段」：包裹选 `parcel`、内件选 `item`、重量（kg）选 `weight`。列字段相对于**当前行**，因此用 `item`，不是 `rows.item`。完成后点「确认」保存设置。
 
 ![业务明细表选用动态数据，绑定 rows，右侧实时效果显示两条示例明细](/images/designer-guide/table-data-source.png)
 

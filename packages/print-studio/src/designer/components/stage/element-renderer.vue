@@ -25,7 +25,6 @@ import { nodeBoxStyle } from './node-style'
 const bem = useClassPrefix()
 
 const props = defineProps<{
-  index: number
   isDraft?: boolean
   node: ElementNode
   page: PageNode
@@ -91,9 +90,6 @@ const hoverBoxStyle = useElementRegistryQuery((elements) => {
 const wrapperStyle = computed(() => {
   const style: Record<string, string> = {
     ...nodeBoxStyle(props.node, props.pxPerMm),
-    zIndex: props.isDraft
-      ? 'var(--z-index-canvas-draft)'
-      : String(props.index + 1),
   }
   if (props.node.opacity < 1) {
     style.opacity = String(props.node.opacity)
@@ -103,6 +99,13 @@ const wrapperStyle = computed(() => {
 
 const wrapperClass = computed(() => {
   const classes: string[] = []
+  if (props.isDraft) {
+    classes.push('z-canvas-draft')
+  } else if (!props.readOnly && editing.value) {
+    classes.push('z-canvas-content-editing')
+  } else {
+    classes.push('z-canvas-content-node')
+  }
   if (props.isDraft && !pointElement.value) {
     // 拖拽创建预览：点驱动元素本体即轮廓（线自身可见），其余元素画虚线定界框，
     // 空内容元素（新建文本）否则在拖动过程中完全不可见
