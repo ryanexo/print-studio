@@ -32,14 +32,29 @@ test('edits a lightweight grid and preserves merged content through undo', async
   await page.getByRole('button', { exact: true, name: '结构与列' }).click()
   const grid = page.getByRole('grid', { name: '表格网格' })
   const body = grid.locator('[data-test-part="table-grid-body"]')
+  const layout = page.locator('[data-component="table-structure__workspace"]')
+  const sections = layout.locator(':scope > [data-component="form-block"]')
   const cell = (name: string) =>
     grid.getByRole('gridcell', { exact: true, name })
+  const wideGrid = await sections.nth(0).boundingBox()
+  const wideSettings = await sections.nth(1).boundingBox()
+  if (!wideGrid || !wideSettings) {
+    throw new Error('Missing wide table layout')
+  }
+  expect(wideSettings.x - (wideGrid.x + wideGrid.width)).toBeGreaterThan(0)
+  await page.setViewportSize({ height: 1000, width: 1050 })
+  const narrowGrid = await sections.nth(0).boundingBox()
+  const narrowSettings = await sections.nth(1).boundingBox()
+  if (!narrowGrid || !narrowSettings) {
+    throw new Error('Missing narrow table layout')
+  }
+  expect(narrowSettings.y - (narrowGrid.y + narrowGrid.height)).toBeGreaterThan(
+    0,
+  )
+  await page.setViewportSize({ height: 1000, width: 1440 })
   await expect(body.getByRole('gridcell')).toHaveCount(300)
-  await expect(
-    page.locator(
-      '[data-test-part="table-rows__formula"] [data-component="variable-text"]',
-    ),
-  ).toHaveCount(1)
+  await expect(body.getByRole('textbox')).toHaveCount(0)
+  await expect(layout.getByText('6 列 × 50 数据行')).toBeVisible()
   await cell('A1').click()
   await cell('B2').click({ modifiers: ['Shift'] })
   await expect(grid.locator('[aria-selected="true"]')).toHaveCount(4)
@@ -80,8 +95,8 @@ test('edits a lightweight grid and preserves merged content through undo', async
   await cell('A1').click()
   await page.keyboard.press('ArrowRight')
   await expect(
-    page.locator('[data-test-part="table-rows__address"]'),
-  ).toHaveText('B1')
+    page.locator('[data-test-part="table-structure__selection"]'),
+  ).toHaveText('数据行 · B1')
   await page.keyboard.type('new')
   await expect(inline).toHaveText('new')
   await page.keyboard.press('Escape')
@@ -97,15 +112,22 @@ test('edits a lightweight grid and preserves merged content through undo', async
   await page.mouse.move(last.x + 10, last.y + 10, { steps: 8 })
   await page.mouse.up()
   await expect(grid.locator('[aria-selected="true"]')).toHaveCount(4)
+  await expect(
+    page.locator('[data-test-part="table-structure__selection"]'),
+  ).toContainText('数据行 · A4–B5')
+  await page.getByRole('button', { exact: true, name: '合并选区' }).click()
+  await expect(cell('A4')).toHaveAttribute('rowspan', '2')
+  await page.getByRole('button', { exact: true, name: '拆分单元格' }).click()
+  await expect(cell('B5')).toBeVisible()
   expect(events.some((event) => event.startsWith('drag:start'))).toBe(true)
   expect(
     events.some((event) => event.startsWith('action:element.updateProps')),
   ).toBe(true)
-  await cell('D1').click()
-  const formula = page
-    .locator('[data-test-part="table-rows__formula"]')
-    .getByRole('textbox')
-  await formula.fill('{{ missing.path }}')
+  await cell('D1').dblclick()
+  await expect(
+    cell('D1').getByRole('button', { name: '插入变量' }),
+  ).toBeVisible()
+  await inline.fill('{{ missing.path }}')
   await cell('E1').click()
   await expect(
     cell('D1').locator('[data-component="variable-text__chip"]'),
@@ -113,12 +135,18 @@ test('edits a lightweight grid and preserves merged content through undo', async
   await page.getByRole('button', { exact: true, name: '添加数据行' }).click()
   await expect(body.locator('tr')).toHaveCount(51)
   await expect(
-    page.locator('[data-test-part="table-rows__address"]'),
-  ).toHaveText('A51')
-  await page.getByRole('button', { exact: true, name: '删除数据行' }).click()
+    page.locator('[data-test-part="table-structure__selection"]'),
+  ).toHaveText('数据行 · A51')
+  await cell('A51').hover()
+  await page
+    .getByRole('button', { exact: true, name: '删除第 51 数据行' })
+    .click()
   await expect(body.locator('tr')).toHaveCount(50)
   await cell('A1').click()
   await page.keyboard.press('Shift+ArrowUp')
+  await expect(
+    page.locator('[data-test-part="table-structure__selection"]'),
+  ).toContainText('选区跨越表头和数据行')
   await expect(
     grid.locator('[data-header-row][aria-selected="true"]'),
   ).toHaveCount(1)
@@ -141,4 +169,149 @@ test('edits a lightweight grid and preserves merged content through undo', async
   await expect(grid.locator('[data-header-row]')).toHaveCount(0)
   await expect(cell('A1')).toHaveText('隐藏表头时保留正文编辑')
   expect(errors).toEqual([])
+})
+
+test('zooms the preview and shows column insertion positions while dragging', async ({
+  page,
+}) => {
+  await page.goto('/tests/standalone.html')
+  await page.waitForFunction(() => Boolean(window.__designer))
+  await page.evaluate(() => {
+    const ctx = window.__designer
+    ctx.events.on('*', console.log)
+    const store = ctx.store()
+    const node = store.element.add('table')
+    if (!node) {
+      throw new Error('Missing table')
+    }
+    store.element.updateProps(node.id, {
+      columns: ['First', 'Second', 'Third'].map((title) => {
+        return { title, width: 1 }
+      }),
+    })
+    store.selection.set([node.id])
+    store.ui.openDialog('element')
+  })
+  await page.getByRole('button', { exact: true, name: '结构与列' }).click()
+  const preview = page.locator('[data-component="settings-workspace__preview"]')
+  const canvas = preview.locator(
+    '[data-component="settings-workspace__canvas"]',
+  )
+  const paper = preview.locator('[data-test-part="settings-workspace__paper"]')
+  await canvas.hover()
+  await page.keyboard.down('Control')
+  await page.mouse.wheel(0, -120)
+  await page.keyboard.up('Control')
+  await expect
+    .poll(() => paper.evaluate((element) => Number(element.style.zoom)))
+    .toBeGreaterThan(1)
+  const zoom = await paper.evaluate((element) => Number(element.style.zoom))
+  await expect(preview.locator('.t-select input')).toHaveValue(
+    `${Math.round(zoom * 100)}%`,
+  )
+  await page.mouse.wheel(0, 120)
+  await expect(paper).toHaveCSS('zoom', String(zoom))
+
+  const columns = page.locator('[data-component="table-structure__column"]')
+  const readColumnTitles = () =>
+    page.evaluate(() => {
+      const node = window.__designer.store().selection.nodes[0]
+      const columns = node?.props.columns as undefined | { title: string }[]
+      return columns?.map((column) => column.title)
+    })
+  const source = columns.nth(0).locator('button[data-table-column-button]')
+  const target = columns.nth(1).locator('button[data-table-column-button]')
+  const sourceBox = await source.boundingBox()
+  const targetBox = await target.boundingBox()
+  if (!sourceBox || !targetBox) {
+    throw new Error('Missing column drag bounds')
+  }
+  await page.mouse.move(
+    sourceBox.x + sourceBox.width / 2,
+    sourceBox.y + sourceBox.height / 2,
+  )
+  await page.mouse.down()
+  await page.mouse.move(
+    targetBox.x + targetBox.width / 2,
+    targetBox.y + targetBox.height / 2,
+    { steps: 10 },
+  )
+  await expect(columns.nth(0)).toHaveAttribute('data-dragging', 'true')
+  await expect(columns.nth(1)).toHaveAttribute('data-drop', 'after')
+  await page.mouse.up()
+  await expect(
+    page.locator('[data-component="table-structure__column"][data-drop]'),
+  ).toHaveCount(0)
+  await expect.poll(readColumnTitles).toEqual(['Second', 'First', 'Third'])
+  const movedSource = await columns
+    .nth(1)
+    .locator('button[data-table-column-button]')
+    .boundingBox()
+  const movedTarget = await columns
+    .nth(0)
+    .locator('button[data-table-column-button]')
+    .boundingBox()
+  if (!movedSource || !movedTarget) {
+    throw new Error('Missing reordered column bounds')
+  }
+  await page.mouse.move(
+    movedSource.x + movedSource.width / 2,
+    movedSource.y + movedSource.height / 2,
+  )
+  await page.mouse.down()
+  await page.mouse.move(
+    movedTarget.x + movedTarget.width / 2,
+    movedTarget.y + movedTarget.height / 2,
+    { steps: 10 },
+  )
+  await expect(columns.nth(0)).toHaveAttribute('data-drop', 'before')
+  await page.keyboard.press('Escape')
+  await page.mouse.up()
+  await expect(
+    page.locator('[data-component="table-structure__column"][data-drop]'),
+  ).toHaveCount(0)
+  await expect.poll(readColumnTitles).toEqual(['Second', 'First', 'Third'])
+})
+
+test('applies commands from their row and column menus', async ({ page }) => {
+  await page.goto('/tests/standalone.html')
+  await page.waitForFunction(() => Boolean(window.__designer))
+  await page.evaluate(() => {
+    const store = window.__designer.store()
+    const node = store.element.add('table')
+    if (!node) {
+      throw new Error('Missing table')
+    }
+    store.element.updateProps(node.id, {
+      headerRows: [['名称', '规格', '数量']],
+      rows: [['笔记本', 'A5', '2']],
+    })
+    store.selection.set([node.id])
+    store.ui.openDialog('element')
+  })
+  await page.getByRole('button', { exact: true, name: '结构与列' }).click()
+  const grid = page.getByRole('grid', { name: '表格网格' })
+  const addHeader = page.getByText('添加表头行', { exact: true })
+  await grid.getByRole('button', { name: '表头第 1 行操作' }).click()
+  await addHeader.click()
+  await expect(addHeader).toBeHidden()
+  await expect(
+    grid.getByRole('button', { name: '表头第 2 行操作' }),
+  ).toBeVisible()
+  await grid.getByRole('button', { name: '表头第 1 行操作' }).click()
+  await page.getByText('删除表头行', { exact: true }).click()
+  await expect(
+    grid.getByRole('button', { name: '表头第 2 行操作' }),
+  ).toHaveCount(0)
+  await expect(
+    grid.getByRole('textbox', { name: '表头第 1 行，第 1 列' }),
+  ).toHaveText('')
+  await grid.getByRole('button', { name: '第 2 列操作' }).click()
+  await page.getByText('向左移动列', { exact: true }).click()
+  await expect(
+    grid.getByRole('gridcell', { exact: true, name: 'A1' }),
+  ).toHaveText('A5')
+  await expect(
+    grid.getByRole('gridcell', { exact: true, name: 'B1' }),
+  ).toHaveText('笔记本')
 })

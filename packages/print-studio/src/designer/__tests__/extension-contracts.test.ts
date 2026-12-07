@@ -263,7 +263,9 @@ describe('inspector extension contracts', () => {
     )
     ctx.store().history.reset()
     const wrapper = mountField(node, field)
-    await wrapper.get('button[title="添加列"]').trigger('click')
+    await wrapper
+      .get('[data-component="table-structure__add-column"]')
+      .trigger('click')
     expect(node.props.columns).toHaveLength(originalColumns + 1)
     expect((node.props.rows as string[][])[0]).toHaveLength(originalColumns + 1)
     ctx.store().history.undo()

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /** 元素设置工作区：提供分组导航、字段搜索与实时预览。 */
-import { computed, ref } from 'vue'
+import { computed, nextTick, ref } from 'vue'
 
 import type { ElementNode, InspectorSection } from '../../../core/types'
 
@@ -25,6 +25,7 @@ import {
   groupInspectorSections,
   inspectorSectionGroupName,
 } from './element-settings'
+import { previewWheelScale, previewZoomOffset } from './preview-zoom'
 
 const bem = useClassPrefix()
 const OVERVIEW_SECTION = '__overview__'
@@ -43,8 +44,16 @@ const definition = useElementDefinition(() => props.node.type)
 const search = ref('')
 const activeSection = ref('')
 const zoom = ref(100)
-const zoomOptions = [50, 80, 100, 125].map((value) => {
-  return { label: `${value}%`, value }
+const previewPaper = ref<HTMLElement>()
+const zoomOptions = computed(() => {
+  const values = [50, 80, 100, 125]
+  if (!values.includes(zoom.value)) {
+    values.push(zoom.value)
+    values.sort((first, second) => first - second)
+  }
+  return values.map((value) => {
+    return { label: `${Math.round(value)}%`, value }
+  })
 })
 const groups = computed(() => groupInspectorSections(props.sections))
 const basicLabel = computed(() => {
@@ -138,6 +147,39 @@ function selectGroup(name: string): void {
 function selectSection(name: string): void {
   search.value = ''
   activeSection.value = name
+}
+
+async function zoomPreview(event: WheelEvent): Promise<void> {
+  const scale = previewWheelScale(event, zoom.value / 100)
+  const viewport = event.currentTarget
+  const paper = previewPaper.value
+  if (scale === undefined || !(viewport instanceof HTMLElement) || !paper) {
+    return
+  }
+  event.preventDefault()
+  const nextZoom = Math.round(scale * 10000) / 100
+  if (nextZoom === zoom.value) {
+    return
+  }
+  const previousScale = Number(paper.style.zoom)
+  const pointer = { x: event.clientX, y: event.clientY }
+  const previousRect = paper.getBoundingClientRect()
+  zoom.value = nextZoom
+  await nextTick()
+  if (
+    paper !== previewPaper.value ||
+    zoom.value !== nextZoom ||
+    !previousScale
+  ) {
+    return
+  }
+  const offset = previewZoomOffset(
+    pointer,
+    previousRect,
+    paper.getBoundingClientRect(),
+    zoom.value / 100 / previousScale,
+  )
+  viewport.scrollBy(offset.x, offset.y)
 }
 
 useRestoredUiState('section', (section) => {
@@ -274,8 +316,9 @@ useRestoredUiState('section', (section) => {
         />
       </div>
       <div
+        data-part="settings-workspace__scroll"
         data-test-part="settings-workspace__scroll"
-        class="flex-1 min-h-0 overflow-auto [padding:6px_12px_24px]"
+        class="flex-1 min-h-0 overflow-auto [padding:6px_12px_24px] [scrollbar-gutter:stable]"
         :class="bem('settings-workspace__scroll')"
       >
         <slot
@@ -365,12 +408,15 @@ useRestoredUiState('section', (section) => {
         {{ trans('designer.elementWorkspace.previewHint') }}
       </p>
       <div
+        data-component="settings-workspace__canvas"
         class="flex-1 min-h-0 overflow-auto p-6 bg-(--td-bg-color-secondarycontainer)"
         :class="bem('settings-workspace__canvas')"
+        @wheel="zoomPreview"
       >
         <!-- HTML 由注册的元素渲染器生成，与打印输出共用。 -->
         <!-- eslint-disable vue/no-v-html -->
         <div
+          ref="previewPaper"
           data-test-part="settings-workspace__paper"
           class="bg-paper text-paper-ink [box-shadow:0_2px_12px_var(--color-shadow-soft)]"
           :class="bem('settings-workspace__paper')"
@@ -407,10 +453,58 @@ useRestoredUiState('section', (section) => {
 :global(
   :root[theme-mode='light'] [data-component='settings-workspace__secondary']
 ) {
-  --color-selected: var(--color-accent-solid);
-  --color-selected-hover: var(--color-accent-solid-hover);
-  --color-selected-active: var(--color-accent-solid-active);
-  --color-on-selected: var(--color-on-accent);
+  --color-selected: var(--light-bg-hover);
+  --color-selected-hover: var(--light-bg-active);
+  --color-selected-active: var(--light-bg-control-active);
+  --color-on-selected: var(--color-ink);
+  background: var(--color-panel);
+}
+
+:global(
+  :root[theme-mode='light'] [data-component='settings-workspace__navigation']
+) {
+  background: var(--color-navigation-surface);
+}
+
+:global(:root[theme-mode='light'] [data-part='settings-workspace__scroll']) {
+  background: var(--color-panel);
+}
+
+:global(
+  :root[theme-mode='light']
+    [data-part='settings-workspace__scroll']
+    [data-component='form-block']
+) {
+  background: var(--color-panel);
+}
+
+:global(:root[theme-mode='light'] [data-part='settings-workspace__section']) {
+  border: 1px solid var(--color-edge);
+  border-radius: var(--studio-control-radius-lg);
+  box-shadow: var(--td-shadow-1);
+}
+
+:global(
+  :root[theme-mode='light']
+    [data-part='settings-workspace__section']
+    > [data-component='form-block__header']
+) {
+  border-top: 0;
+  background: var(--color-panel);
+}
+
+:global(
+  :root[theme-mode='light'] [data-component='settings-workspace__canvas']
+) {
+  background: var(--color-preview-canvas);
+}
+
+:global(
+  :root[theme-mode='light']
+    [data-component='settings-workspace__secondary']
+    [data-active='true']
+) {
+  box-shadow: inset 3px 0 var(--color-accent);
 }
 
 [data-component='settings-workspace__navigation-button']:hover,
@@ -463,6 +557,12 @@ useRestoredUiState('section', (section) => {
 
 [data-component='settings-workspace__feedback'] span {
   margin-right: auto;
+}
+
+@media (min-width: 1101px) {
+  [data-component='settings-workspace']:has([data-workspace-content='wide']) {
+    grid-template-columns: 140px 150px minmax(320px, 1fr) minmax(200px, 0.35fr);
+  }
 }
 
 @media (max-width: 1100px) {

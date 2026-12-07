@@ -83,9 +83,6 @@ export function useTableGrid(options: {
     }
     return range.row + range.rowspan <= headerCount.value ? 'header' : undefined
   })
-  const headerSelection = computed(() =>
-    region.value === 'header' ? selection.value : null,
-  )
   const localRange = computed(() => {
     const range = selection.value
     if (!range || !region.value) {
@@ -230,7 +227,6 @@ export function useTableGrid(options: {
     headerCount,
     headerMap,
     headerRows,
-    headerSelection,
     localRange,
     mergeSelection,
     region,

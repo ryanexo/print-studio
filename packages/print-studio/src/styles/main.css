@@ -76,11 +76,6 @@ html {
   background: var(--color-canvas);
 }
 
-#app {
-  /* 收容最小工作区的溢出，避免移动浏览器扩展整页视口并产生底部空白 */
-  overflow: auto;
-}
-
 body {
   margin: 0;
   overflow: auto;

@@ -10,6 +10,20 @@ import { PopupLayerSelect } from '../popup-layer-select'
 import { withPopupLayer } from '../with-popup-layer'
 
 describe('withPopupLayer', () => {
+  it('preserves Select default values when the model is uncontrolled', () => {
+    const wrapper = mount(PopupLayerSelect, {
+      attrs: {
+        defaultValue: 'default',
+        options: [{ label: '默认选项', value: 'default' }],
+      },
+    })
+    try {
+      expect(wrapper.get('input').element.value).toBe('默认选项')
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
   it('allocates select popups above their dialog, preserves events and releases on unmount', async () => {
     const state = reactive(createZIndexState())
     const manager = new ZIndexManager(state)

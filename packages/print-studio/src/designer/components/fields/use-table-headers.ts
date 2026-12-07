@@ -2,10 +2,7 @@ import type { Ref } from 'vue'
 
 import { computed, ref } from 'vue'
 
-import type {
-  TableCellMerge,
-  TableProps,
-} from '../../../elements/table/table-style'
+import type { TableProps } from '../../../elements/table/table-style'
 
 import {
   createDataContext,
@@ -20,11 +17,10 @@ export function useTableHeaders(options: {
   getInput: () => Record<string, unknown>
   getRowsBinding: () => string | undefined
   onBlocked: () => void
-  selection: Ref<null | TableCellMerge>
   table: Ref<TableProps>
   write: (patch: Record<string, unknown>) => void
 }) {
-  const { selection, table } = options
+  const { table } = options
   const edited = ref(false)
   const rows = computed(() => tableHeaderRows(table.value))
   const isCustom = computed(() => Boolean(table.value.headerRows?.length))
@@ -74,9 +70,8 @@ export function useTableHeaders(options: {
     options.commit()
   }
 
-  function removeRow(): void {
-    const rowIndex = selection.value?.row
-    if (rowIndex === undefined || rows.value.length <= 1) {
+  function removeRow(rowIndex: number): void {
+    if (!rows.value[rowIndex] || rows.value.length <= 1) {
       return
     }
     const merges = table.value.headerMerges ?? []

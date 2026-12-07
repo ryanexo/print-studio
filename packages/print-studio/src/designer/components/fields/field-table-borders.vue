@@ -424,7 +424,10 @@ function updateSide(
 }
 [data-component='field-borders'][data-layout='wide'] {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(min(100%, max(254px, 40%)), 1fr)
+  );
   align-items: start;
   gap: 12px;
 }

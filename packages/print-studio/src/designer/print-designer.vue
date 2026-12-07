@@ -195,18 +195,20 @@ onBeforeUnmount(() => {
 <template>
   <div
     ref="root"
-    class="relative h-full"
+    class="relative h-full min-h-0 min-w-0"
     :class="bem('print-studio')"
     data-print-studio
     :lang="i18n.global.locale.value"
-    :style="{
-      minWidth: 'var(--designer-min-width, 0px)',
-      '--popup-mask-min-height': 'var(--designer-min-height, 0px)',
-    }"
     tabindex="-1"
   >
     <error-boundary :runtime="ctx.errors">
-      <component :is="shell" v-if="isInitialized" v-bind="props.ui" />
+      <div
+        v-if="isInitialized"
+        class="h-full overflow-auto"
+        data-designer-scroll
+      >
+        <component :is="shell" v-bind="props.ui" />
+      </div>
       <template #fallback="{ error, reset }">
         <div
           class="flex h-full flex-col items-center justify-center gap-4 bg-app text-ink"
