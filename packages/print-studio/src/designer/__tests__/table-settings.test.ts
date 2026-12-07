@@ -22,6 +22,7 @@ import FieldTableStructure from '../components/fields/field-table-structure.vue'
 import FieldTable from '../components/fields/field-table.vue'
 import FieldTableColumnStyle from '../components/fields/field-table/field-table-column-style.vue'
 import FieldTableMergeRules from '../components/fields/field-table/field-table-merge-rules.vue'
+import { createInspectorSchema } from '../components/forms/inspector-schema'
 import TableInspectorControl from '../components/forms/table-inspector-control.vue'
 import InspectorField from '../components/panels/inspector-field.vue'
 import FormBlock from '../components/ui/form-block.vue'
@@ -137,6 +138,46 @@ afterEach(() => {
 })
 
 describe('table settings', () => {
+  it('highlights shared inheritance and clears mixed alignment overrides', async () => {
+    const store = ctx.store()
+    const first = store.element.add('table')
+    const second = store.element.add('table')
+    const field = tableElement.inspectorSections
+      .flatMap((section) => section.fields)
+      .find((entry) => entry.key === 'summary.style.align')
+    if (!first || !second || !field) {
+      throw new Error('Missing table alignment fixtures')
+    }
+    const readInheritance = () => {
+      return createInspectorSchema(field, () => {}, first, ctx.elements, {
+        nodes: [first, second],
+      })[0].props
+    }
+
+    expect(readInheritance()).toMatchObject({
+      inheritance: { effectiveValue: 'left', value: undefined },
+    })
+    store.element.updateProps(second.id, { bodyAlign: 'right' })
+    expect(readInheritance()).toMatchObject({
+      inheritance: { effectiveValue: undefined, value: undefined },
+    })
+
+    store.element.updateProps(first.id, {
+      summary: { columns: {}, enabled: true, style: { align: 'left' } },
+    })
+    store.element.updateProps(second.id, {
+      summary: { columns: {}, enabled: true, style: { align: 'right' } },
+    })
+    const wrapper = mount(InspectorField, {
+      attachTo: document.body,
+      props: { field, node: first, nodes: [first, second] },
+    })
+    wrappers.push(wrapper)
+    await getButton(wrapper, '跟随表体').trigger('click')
+    expect(readInspectorValue(first, field)).toBeUndefined()
+    expect(readInspectorValue(second, field)).toBeUndefined()
+  })
+
   it('shows inherited table values and restores inheritance without writing defaults', async () => {
     const node = ctx.store().element.add('table')
     if (!node) {

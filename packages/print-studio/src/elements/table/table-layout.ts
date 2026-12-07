@@ -340,8 +340,8 @@ function edgeStyle(
   return style ?? null
 }
 
-/** 构建完整表格网格布局：行序 = [表头][汇总(顶部)][数据…][汇总(底部)] */
-export function buildTableLayout(
+/** 构建含基础行高的表格网格，适用于由浏览器排版自然行高的画布。 */
+export function buildTableGrid(
   props: TableProps,
   options: TableLayoutOptions,
 ): TableLayout {
@@ -531,6 +531,15 @@ export function buildTableLayout(
     widthMm: round(widthMm, 3),
   }
   resetBlankRowHeights(props, layout)
+  return layout
+}
+
+/** 测量完整表格布局，应用分页单元格高度上限和指定的补高。 */
+export function buildTableLayout(
+  props: TableProps,
+  options: TableLayoutOptions,
+): TableLayout {
+  const layout = buildTableGrid(props, options)
   measureTableLayout(props, options, layout)
 
   if (options.maxCellHeightMm !== undefined) {

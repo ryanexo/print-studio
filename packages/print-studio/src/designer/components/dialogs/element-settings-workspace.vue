@@ -478,21 +478,6 @@ useRestoredUiState('section', (section) => {
   background: var(--color-panel);
 }
 
-:global(:root[theme-mode='light'] [data-part='settings-workspace__section']) {
-  border: 1px solid var(--color-edge);
-  border-radius: var(--studio-control-radius-lg);
-  box-shadow: var(--td-shadow-1);
-}
-
-:global(
-  :root[theme-mode='light']
-    [data-part='settings-workspace__section']
-    > [data-component='form-block__header']
-) {
-  border-top: 0;
-  background: var(--color-panel);
-}
-
 :global(
   :root[theme-mode='light'] [data-component='settings-workspace__canvas']
 ) {

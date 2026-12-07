@@ -20,6 +20,7 @@ import { readInspectorValue, usesVariableText } from '../../../core/inspector'
  * @param commit 值变更完成时的提交回调
  * @param node 当前编辑的元素节点
  * @param elements 元素注册表（可选，默认使用全局 `elementRegistry`）
+ * @param nodes 批量编辑的目标元素（可选）
  * @returns 对应的表单项 Schema
  */
 export type InspectorControlFactory = (
@@ -27,6 +28,7 @@ export type InspectorControlFactory = (
   commit: () => void,
   node: ElementNode,
   elements?: ElementRegistry,
+  nodes?: readonly ElementNode[],
 ) => SFormSchemaItem
 
 const controls = shallowReactive(
@@ -69,12 +71,24 @@ const builtinControls = {
       type: 'colorField',
     }
   },
-  iconChoice(field, commit) {
+  iconChoice(field, commit, node, _elements, nodes = []) {
+    const inheritance = field.iconChoiceInheritance
+    const effectiveValue = inheritance?.getEffectiveValue(node)
     return {
       field: 'value',
       props: {
+        inheritance: inheritance && {
+          effectiveValue: nodes.every((target) => {
+            return inheritance.getEffectiveValue(target) === effectiveValue
+          })
+            ? effectiveValue
+            : undefined,
+          label: inheritance.label,
+          value: inheritance.value,
+        },
         label: field.label,
         onChange: commit,
+        onInherit: inheritance && commit,
         options: field.options ?? [],
       },
       type: 'iconChoiceField',
@@ -174,8 +188,8 @@ export function createInspectorSchema(
     throw new Error(`Unregistered inspector control: ${field.type}`)
   }
 
-  const schema = factory(field, commit, node, elements)
   const batchNodes = options.nodes ?? []
+  const schema = factory(field, commit, node, elements, batchNodes)
   const hasDisabledBatchNode =
     batchNodes.length > 1 &&
     batchNodes.some((target) => {

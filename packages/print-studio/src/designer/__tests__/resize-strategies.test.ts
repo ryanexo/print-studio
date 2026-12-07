@@ -165,72 +165,77 @@ describe('resize strategies', () => {
     expect(resized.y).toBeCloseTo(bounds.y + (path.y - bounds.y) * 2, 1)
   })
 
-  it.each(['rows', 'guide', 'grid', 'margin', 'fixed height'] as const)(
-    'handles table bottom resizing with %s',
-    (mode) => {
-      const node = createElement('table', {
-        height: 40,
-        width: 120,
-        x: 10,
-        y: 10,
-      })
-      const props = normalizeTableProps(node.props) as unknown as TableProps
-      props.pagination = {
-        ...props.pagination,
-        crossPage: true,
-        fillEmptyRows: true,
-        fixedRows: true,
-        rowsPerPage: 5,
-      }
-      if (mode === 'fixed height') {
-        props.heightMode = 'fixed'
-      }
-      node.props = { ...props }
-      const { baseHeightMm, rowHeightMm } = measureTablePreview(
-        createTablePreviewProps(props),
-        node.width,
-      )
-      const target = Math.ceil((baseHeightMm + rowHeightMm * 2) * 100) / 100
-      const proposed = target + 0.2
-      const page = createPage(200, 200)
-      if (mode === 'guide') {
-        page.guides = [
-          {
-            id: 'guide',
-            orientation: 'horizontal',
-            position: node.y + proposed + 0.1,
-          },
-        ]
-      }
-      if (mode === 'margin') {
-        page.margins = {
-          bottom: page.height - node.y - target + 0.1,
-          left: 0,
-          right: 0,
-          top: 0,
-        }
-      }
-      const resize = createStrategy([node], {
-        handle: 's',
-        page,
-        snap: {
-          gridSize: node.y + proposed,
-          snapElements: false,
-          snapGrid: mode === 'grid',
-          snapGuides: mode === 'guide',
-          threshold: 0.5,
+  it.each([
+    'rows',
+    'guide',
+    'grid',
+    'margin',
+    'fixed height',
+    'static rows',
+  ] as const)('handles table bottom resizing with %s', (mode) => {
+    const node = createElement('table', {
+      bindings: mode === 'static rows' ? undefined : { rows: 'items' },
+      height: 40,
+      width: 120,
+      x: 10,
+      y: 10,
+    })
+    const props = normalizeTableProps(node.props) as unknown as TableProps
+    props.pagination = {
+      ...props.pagination,
+      crossPage: true,
+      fillEmptyRows: true,
+      fixedRows: true,
+      rowsPerPage: 5,
+    }
+    if (mode === 'fixed height') {
+      props.heightMode = 'fixed'
+    }
+    node.props = { ...props }
+    const { baseHeightMm, rowHeightMm } = measureTablePreview(
+      createTablePreviewProps(props),
+      node.width,
+    )
+    const target = Math.ceil((baseHeightMm + rowHeightMm * 2) * 100) / 100
+    const proposed = target + 0.2
+    const page = createPage(200, 200)
+    if (mode === 'guide') {
+      page.guides = [
+        {
+          id: 'guide',
+          orientation: 'horizontal',
+          position: node.y + proposed + 0.1,
         },
-      })
-      const result = resize({ x: 10, y: node.y + proposed }, { x: 10, y: 50 })
-      let expected = proposed
-      if (mode === 'rows') {
-        expected = target
-      } else if (mode === 'guide') {
-        expected += 0.1
+      ]
+    }
+    if (mode === 'margin') {
+      page.margins = {
+        bottom: page.height - node.y - target + 0.1,
+        left: 0,
+        right: 0,
+        top: 0,
       }
-      expect(result.patches[0].patch.height).toBeCloseTo(expected, 5)
-    },
-  )
+    }
+    const resize = createStrategy([node], {
+      handle: 's',
+      page,
+      snap: {
+        gridSize: node.y + proposed,
+        snapElements: false,
+        snapGrid: mode === 'grid',
+        snapGuides: mode === 'guide',
+        threshold: 0.5,
+      },
+    })
+    const result = resize({ x: 10, y: node.y + proposed }, { x: 10, y: 50 })
+    let expected = proposed
+    if (mode === 'rows') {
+      expected = target
+    } else if (mode === 'guide') {
+      expected += 0.1
+    }
+    expect(result.patches[0].patch.height).toBeCloseTo(expected, 5)
+  })
 
   it.each(['e', 's', 'se', 'nw'] as const)(
     'keeps a QR code square when resizing from %s',

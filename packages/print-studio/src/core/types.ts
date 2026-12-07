@@ -510,6 +510,13 @@ export interface InspectorField {
   }
   /** 字段下方的灰色说明文字。 */
   help?: string
+  /** 图标单选字段的独立继承操作；缺少统一的生效值时不高亮方向。 */
+  iconChoiceInheritance?: {
+    getEffectiveValue: (node: ElementNode) => number | string | undefined
+    label: string
+    /** 选择继承时写入的值，缺省写入 `undefined`。 */
+    value?: number | string
+  }
   /** 对应元素 `props` 上的键名。 */
   key: string
   /** 字段显示标签。 */

@@ -7,6 +7,7 @@ import type { TableCellOverride, TableProps } from './table-style'
 import { DesignerException } from '../../core/errors'
 import { getPageContentRect } from '../../core/page-layout'
 import { trans } from '../../locales/runtime'
+import { resolveTableBodyStyle } from './table-cell-style'
 import { buildTableLayout, resolveSummaryValues } from './table-layout'
 import { resolveTableMerges, sliceTableMerges } from './table-merges'
 import {
@@ -15,14 +16,35 @@ import {
   withSummaryValues,
 } from './table-style'
 
+function overflowMessageKey(props: TableProps): string {
+  const row =
+    props.overflow.scope === 'remaining' ? props.overflow.threshold : 0
+  return `${row + (props.rowOffset ?? 0)}:0`
+}
+
+/** 解析溢出提示行继承的对齐，包括首列样式以及保留明细时目标格的覆盖。 */
+export function resolveOverflowMessageAlignment(props: TableProps): {
+  align: NonNullable<TableCellOverride['align']>
+  vAlign: NonNullable<TableCellOverride['vAlign']>
+} {
+  const base = resolveTableBodyStyle(props, props.columns[0])
+  const override =
+    props.overflow.scope === 'remaining'
+      ? props.cellOverrides?.[overflowMessageKey(props)]
+      : undefined
+  return {
+    align: override?.align ?? base.align,
+    vAlign: override?.vAlign ?? base.vAlign,
+  }
+}
+
 function resolveOverflowCellOverrides(
   props: TableProps,
-  messageRowIndex: number,
 ): Record<string, TableCellOverride> {
   const settings = props.overflow
   const cellOverrides: Record<string, TableCellOverride> =
     settings.scope === 'remaining' ? { ...props.cellOverrides } : {}
-  const messageKey = `${messageRowIndex + (props.rowOffset ?? 0)}:0`
+  const messageKey = overflowMessageKey(props)
   if (settings.messageAlign || settings.messageVAlign) {
     cellOverrides[messageKey] = {
       ...cellOverrides[messageKey],
@@ -73,7 +95,7 @@ export function resolveTableOverflow({
       ? props.rows.slice(0, settings.threshold)
       : []
   const boxHeightMm = props.boxHeightMm ?? node.height
-  const cellOverrides = resolveOverflowCellOverrides(props, homeRows.length)
+  const cellOverrides = resolveOverflowCellOverrides(props)
   const replacement = {
     ...props,
     cellOverrides,

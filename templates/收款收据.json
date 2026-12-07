@@ -1,0 +1,370 @@
+{
+  "version": "1.0",
+  "name": "收款收据",
+  "dataSources": [
+    {
+      "key": "data",
+      "label": "收款单",
+      "description": "收款单表头信息",
+      "type": "object",
+      "sampleData": {
+        "id": "1024001",
+        "docNum": "SK-20261206-0001",
+        "docDate": "2026-12-05",
+        "status": 5,
+        "accountsReceivableTypeId": 1,
+        "accountsReceivableTypeName": "货款收款",
+        "customId": 3001,
+        "customName": "华信机械制造有限公司",
+        "amount": 158000,
+        "reduceAmount": 2000,
+        "addUpAmount": 45600,
+        "endAmount": 234000,
+        "currencyId": 1,
+        "currencyName": "人民币",
+        "paymentMethodId": 2,
+        "paymentMethodName": "银行转账",
+        "actualPayee": "华信机械制造有限公司",
+        "bankStatementId": 889001,
+        "bankStatementDocNum": "LS-20261205-0032",
+        "saleOrderDocNum": "SO-20261120-0015",
+        "valueTime": "2026-12-05 14:30:00",
+        "deptId": 10,
+        "deptName": "财务部",
+        "factoryId": 1,
+        "factoryName": "一分厂",
+        "description": "11月货款结算，减免2000元零头",
+        "imgUrl": "/upload/receivable/2026/12/sk-20261206-0001.jpg",
+        "imgList": [
+          {
+            "name": "银行回单.jpg",
+            "value": {
+              "url": "/upload/receivable/2026/12/receipt-889001.jpg",
+              "size": 245760
+            }
+          }
+        ],
+        "createByName": "张敏",
+        "createTime": "2026-12-05 09:12:36",
+        "submitName": "张敏",
+        "submitTime": "2026-12-05 10:05:12",
+        "auditorName": "李建国",
+        "auditTime": "2026-12-05 15:42:08",
+        "updateByName": "李建国",
+        "updateTime": "2026-12-05 15:42:08"
+      },
+      "schema": [
+        { "name": "id", "type": "string", "label": "收款单ID" },
+        { "name": "docNum", "type": "string", "label": "单据号" },
+        { "name": "docDate", "type": "date", "label": "单据日期" },
+        {
+          "name": "accountsReceivableTypeName",
+          "type": "string",
+          "label": "应收款类型"
+        },
+        { "name": "customName", "type": "string", "label": "客户名称" },
+        { "name": "amount", "type": "number", "label": "收款金额" },
+        { "name": "reduceAmount", "type": "number", "label": "减免金额" },
+        { "name": "addUpAmount", "type": "number", "label": "累计欠款" },
+        { "name": "endAmount", "type": "number", "label": "上欠金额" },
+        { "name": "currencyName", "type": "string", "label": "货币名称" },
+        { "name": "paymentMethodName", "type": "string", "label": "支付方式" },
+        { "name": "actualPayee", "type": "string", "label": "实际付款方" },
+        { "name": "bankStatementId", "type": "number", "label": "银行流水ID" },
+        {
+          "name": "bankStatementDocNum",
+          "type": "string",
+          "label": "银行流水单据号"
+        },
+        { "name": "saleOrderDocNum", "type": "string", "label": "销售订单号" },
+        { "name": "valueTime", "type": "date", "label": "取值时间" },
+        { "name": "deptName", "type": "string", "label": "部门名称" },
+        { "name": "factoryName", "type": "string", "label": "分厂名称" },
+        { "name": "description", "type": "string", "label": "备注" },
+        { "name": "imgUrl", "type": "string", "label": "图片路径" },
+        { "name": "createByName", "type": "string", "label": "制单人" },
+        { "name": "createTime", "type": "date", "label": "制单时间" },
+        { "name": "submitName", "type": "string", "label": "提交人" },
+        { "name": "submitTime", "type": "date", "label": "提交时间" },
+        { "name": "auditorName", "type": "string", "label": "审核人" },
+        { "name": "auditTime", "type": "date", "label": "审核时间" },
+        { "name": "updateByName", "type": "string", "label": "更新人" },
+        { "name": "updateTime", "type": "date", "label": "更新时间" }
+      ]
+    },
+    {
+      "key": "details",
+      "label": "收款明细",
+      "description": "收款核销明细行",
+      "type": "array",
+      "sampleData": [
+        {
+          "id": 5001,
+          "financeAccountsReceivableId": 1024001,
+          "seqNumber": 1,
+          "shouldAccountsReceivableId": 90001,
+          "shouldAccountsReceivableDocNum": "YS-20261125-0008",
+          "boundDocNum": "CK-20261122-0031",
+          "boundDate": "2026-11-22",
+          "sourceDocAttribute": 0,
+          "saleAmount": 96000,
+          "receiveAmount": 94000,
+          "remark": "核销11月出库货款"
+        },
+        {
+          "id": 5002,
+          "financeAccountsReceivableId": 1024001,
+          "seqNumber": 2,
+          "shouldAccountsReceivableId": 90002,
+          "shouldAccountsReceivableDocNum": "YS-20261128-0011",
+          "boundDocNum": "TK-20261126-0004",
+          "boundDate": "2026-11-26",
+          "sourceDocAttribute": 1,
+          "saleAmount": 66000,
+          "receiveAmount": 62000,
+          "remark": "退库冲减后收款"
+        }
+      ],
+      "schema": [
+        { "name": "id", "type": "number", "label": "明细ID" },
+        {
+          "name": "shouldAccountsReceivableDocNum",
+          "type": "string",
+          "label": "应收账款单号"
+        },
+        {
+          "name": "boundDocNum",
+          "type": "string",
+          "label": "销售出库/退库单号"
+        },
+        { "name": "boundDate", "type": "date", "label": "出库/退库日期" },
+        { "name": "saleAmount", "type": "number", "label": "销售金额" },
+        { "name": "receiveAmount", "type": "number", "label": "收款金额" },
+        { "name": "remark", "type": "string", "label": "备注" }
+      ]
+    }
+  ],
+  "pages": [
+    {
+      "id": "main",
+      "name": "收款收据",
+      "width": 210,
+      "height": 140,
+      "background": "#ffffff",
+      "guides": [],
+      "templateId": "template-none",
+      "elements": [
+        {
+          "type": "text",
+          "id": "单据号",
+          "name": "单据号",
+          "x": 10,
+          "y": 7,
+          "width": 110,
+          "height": 5.5,
+          "locked": false,
+          "visible": true,
+          "rotation": 0,
+          "opacity": 1,
+          "props": {
+            "text": "NO.{{ data.docNum }}",
+            "fontSize": 9,
+            "fontWeight": "600"
+          }
+        },
+        {
+          "type": "text",
+          "id": "标题",
+          "name": "标题",
+          "x": 82,
+          "y": 11.5,
+          "width": 46,
+          "height": 10.5,
+          "locked": false,
+          "visible": true,
+          "rotation": 0,
+          "opacity": 1,
+          "props": {
+            "text": "收款收据",
+            "fontSize": 21,
+            "fontWeight": "700",
+            "textAlign": "center",
+            "verticalAlign": "middle",
+            "letterSpacing": 5,
+            "textDecoration": "underline"
+          }
+        },
+        {
+          "type": "text",
+          "id": "收款日期",
+          "name": "收款日期",
+          "x": 10,
+          "y": 25,
+          "width": 115,
+          "height": 6,
+          "locked": false,
+          "visible": true,
+          "rotation": 0,
+          "opacity": 1,
+          "props": {
+            "text": "收款日期：{{ data.docDate | date:yyyy年MM月dd日 }}",
+            "fontSize": 10,
+            "verticalAlign": "middle"
+          }
+        },
+        {
+          "type": "text",
+          "id": "备注",
+          "name": "备注",
+          "x": 125,
+          "y": 25,
+          "width": 75,
+          "height": 6,
+          "locked": false,
+          "visible": true,
+          "rotation": 0,
+          "opacity": 1,
+          "props": {
+            "text": "备注：{{ data.description }}",
+            "fontSize": 10,
+            "textAlign": "right",
+            "verticalAlign": "middle"
+          }
+        },
+        {
+          "type": "table",
+          "id": "收据主体",
+          "name": "收据主体",
+          "x": 10,
+          "y": 32,
+          "width": 190,
+          "height": 45,
+          "locked": false,
+          "visible": true,
+          "rotation": 0,
+          "opacity": 1,
+          "props": {
+            "columns": [
+              {
+                "title": "项目",
+                "width": 34,
+                "widthMode": "fixed",
+                "bodyStyle": { "align": "center" }
+              },
+              {
+                "title": "内容",
+                "width": 61,
+                "widthMode": "fixed",
+                "bodyStyle": { "align": "left" }
+              },
+              {
+                "title": "金额标题",
+                "width": 30,
+                "widthMode": "fixed",
+                "bodyStyle": { "align": "center" }
+              },
+              {
+                "title": "金额",
+                "width": 65,
+                "widthMode": "fixed",
+                "bodyStyle": { "align": "right" }
+              }
+            ],
+            "rows": [
+              ["交款单位（个人）", "{{ data.customName }}", "", ""],
+              ["款项说明", "{{ data.accountsReceivableTypeName }}", "", ""],
+              ["收款方式", "{{ data.paymentMethodName }}", "", ""],
+              [
+                "收款人",
+                "{{ data.createByName }}",
+                "金额（单位：元）",
+                "{{ data.amount | thousand:2 }}"
+              ],
+              [
+                "人民币（大写）：",
+                "千　百　十　万　千　百　十　元　角　分　整",
+                "",
+                ""
+              ]
+            ],
+            "merges": [
+              { "row": 0, "col": 1, "rowspan": 1, "colspan": 3 },
+              { "row": 1, "col": 1, "rowspan": 1, "colspan": 3 },
+              { "row": 2, "col": 1, "rowspan": 1, "colspan": 3 },
+              { "row": 4, "col": 1, "rowspan": 1, "colspan": 3 }
+            ],
+            "heightMode": "auto",
+            "minRowHeightMm": 9,
+            "fontSize": 9.5,
+            "padding": 1.5,
+            "background": "#ffffff",
+            "headerVisible": false,
+            "borders": {
+              "mode": "all",
+              "outer": { "color": "#333333", "style": "solid", "width": 0.5 },
+              "inner": { "color": "#333333", "style": "solid", "width": 0.25 }
+            },
+            "cellOverrides": {
+              "3:2": { "fontSize": 8.5 },
+              "4:0": { "fontSize": 8.5 }
+            }
+          }
+        },
+        {
+          "type": "text",
+          "id": "页脚-收款单位",
+          "name": "页脚-收款单位",
+          "x": 10,
+          "y": 81,
+          "width": 78,
+          "height": 6.5,
+          "locked": false,
+          "visible": true,
+          "rotation": 0,
+          "opacity": 1,
+          "props": {
+            "text": "收款单位（章）：{{ data.factoryName }}",
+            "fontSize": 10,
+            "verticalAlign": "middle"
+          }
+        },
+        {
+          "type": "text",
+          "id": "页脚-财务",
+          "name": "页脚-财务",
+          "x": 98,
+          "y": 81,
+          "width": 48,
+          "height": 6.5,
+          "locked": false,
+          "visible": true,
+          "rotation": 0,
+          "opacity": 1,
+          "props": {
+            "text": "财务：{{ data.submitName }}",
+            "fontSize": 10,
+            "verticalAlign": "middle"
+          }
+        },
+        {
+          "type": "text",
+          "id": "页脚-审核",
+          "name": "页脚-审核",
+          "x": 152,
+          "y": 81,
+          "width": 48,
+          "height": 6.5,
+          "locked": false,
+          "visible": true,
+          "rotation": 0,
+          "opacity": 1,
+          "props": {
+            "text": "审核：{{ data.auditorName }}",
+            "fontSize": 10,
+            "verticalAlign": "middle"
+          }
+        }
+      ]
+    }
+  ]
+}

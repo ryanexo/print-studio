@@ -283,7 +283,7 @@ html:root[theme-mode='light'] {
   --td-text-color-disabled: var(--light-text-disabled);
   --td-bg-color-container-hover: var(--light-bg-hover);
   --td-bg-color-container-active: var(--light-bg-active);
-  --td-bg-color-container-select: var(--light-bg-surface);
+  --td-bg-color-container-select: var(--light-primary-light);
   --td-bg-color-secondarycontainer: var(--light-bg-subtle);
   --td-bg-color-secondarycontainer-hover: var(--light-bg-hover);
   --td-bg-color-secondarycontainer-active: var(--light-bg-active);

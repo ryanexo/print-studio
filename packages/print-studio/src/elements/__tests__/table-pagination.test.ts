@@ -203,12 +203,14 @@ describe('table pagination and headers', () => {
         return [String(index), '', '']
       })
       props.columns[0].bind = 'value'
-      const node = createElement('table', {
-        bindings: bound ? { rows: 'items' } : undefined,
+      const node = {
+        ...createElement('table', {
+          bindings: bound ? { rows: 'items' } : undefined,
+          props: { ...props },
+          y: 20,
+        }),
         height: 35,
-        props: { ...props },
-        y: 20,
-      })
+      }
       const page = createPage(100, 100)
       page.elements = [node]
       const result = expandDocument(
@@ -244,10 +246,11 @@ describe('table pagination and headers', () => {
       props.rows = Array.from({ length: 8 }, (_, index) => [String(index)])
       const page = createPage(100, 100)
       page.elements = [
-        createElement('table', {
+        {
+          ...createElement('table', { props: { ...props } }),
           height: 35,
           props: { ...props, boxHeightMm },
-        }),
+        },
       ]
       const result = expandDocument(
         { name: 'Test', pages: [page], version: '1.0' },
@@ -627,12 +630,10 @@ describe('table pagination and headers', () => {
       props.pagination.positionMode = mode
       props.merges = [{ col: 0, colspan: 2, row: 0, rowspan: 7 }]
       props.cellOverrides = { '3:2': { bold: true } }
-      const node = createElement('table', {
+      const node = {
+        ...createElement('table', { props: { ...props }, x: 4, y: 20 }),
         height: 35,
-        props: { ...props },
-        x: 4,
-        y: 20,
-      })
+      }
       const page = createPage(100, 55, 'Page')
       page.elements = [node]
       const original = JSON.stringify(page)

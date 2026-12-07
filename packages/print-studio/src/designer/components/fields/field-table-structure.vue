@@ -689,13 +689,17 @@ onBeforeUnmount(commitHeaderText)
                                 })
                               "
                             >
-                              {{
-                                trans(
-                                  'designer.tableStructure.headerRowMarker',
-                                  { row: rowIndex + 1 },
-                                )
-                              }}
-                              <icon name="dots" class="ml-0.5 h-3 w-3" />
+                              <span
+                                class="inline-flex items-center justify-center gap-0.5"
+                              >
+                                {{
+                                  trans(
+                                    'designer.tableStructure.headerRowMarker',
+                                    { row: rowIndex + 1 },
+                                  )
+                                }}
+                                <icon name="dots" class="h-3 w-3 shrink-0" />
+                              </span>
                             </t-button>
                           </popup-layer-dropdown>
                         </th>
@@ -991,6 +995,7 @@ onBeforeUnmount(commitHeaderText)
   );
   --table-preview-width: max(100cqi, var(--table-preview-minimum-width));
   width: var(--table-preview-width);
+  border-style: hidden;
 }
 
 [data-component='table-structure__table']
@@ -1005,6 +1010,7 @@ onBeforeUnmount(commitHeaderText)
 }
 
 [data-component='table-structure__frame'] {
+  overflow: hidden;
   border: 1px solid var(--color-edge);
   border-radius: var(--td-radius-default);
 }

@@ -501,7 +501,7 @@ test('themes the iframe print preview and follows host theme changes', async ({
     return { dark, light, lightPaper, paper }
   })
   expect(colors.dark).toBe('rgb(16, 17, 20)')
-  expect(colors.light).toBe('rgb(245, 246, 248)')
+  expect(colors.light).toBe('rgb(221, 227, 236)')
   expect(colors.paper).toBe(colors.lightPaper)
 })
 

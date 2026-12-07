@@ -501,7 +501,7 @@ test('keeps canvas height and row count stable when data preview is enabled', as
   expect(result.rows).toBe(1)
 })
 
-test('shows only whole capacity rows inside the table box and page margins', async ({
+test('shows only whole capacity rows inside the dynamic table box and page margins', async ({
   page,
 }) => {
   await page.goto('/tests/standalone.html')
@@ -534,6 +534,7 @@ test('shows only whole capacity rows inside the table box and page margins', asy
       summary: { enabled: true },
     }
     const automatic = store.element.add('table', {
+      bindings: { rows: 'items' },
       height: 80,
       props,
       width: 60,
@@ -541,6 +542,7 @@ test('shows only whole capacity rows inside the table box and page margins', asy
       y: 60,
     })
     const fixed = store.element.add('table', {
+      bindings: { rows: 'items' },
       height: 80,
       props: { ...props, heightMode: 'fixed' },
       width: 60,
@@ -564,7 +566,120 @@ test('shows only whole capacity rows inside the table box and page margins', asy
   await expect(fixed).toHaveCount(1)
 })
 
-test('keeps canvas expressions and data out of layout while printing actual values', async ({
+test('fits all static canvas cells and summary at the minimum height', async ({
+  page,
+}) => {
+  await page.goto('/tests/standalone.html')
+  await page.waitForFunction(() => Boolean(window.__designer))
+  const id = await page.evaluate(() => {
+    const store = window.__designer.store()
+    store.document.create()
+    store.view.setZoom(1)
+    const node = store.element.add('table', {
+      height: 20,
+      props: {
+        columns: [{ title: '品名', width: 1 }],
+        heightMode: 'fixed',
+        minRowHeightMm: 9,
+        rows: [['第一行']],
+      },
+      width: 80,
+    })
+    if (!node) {
+      throw new Error('Missing table')
+    }
+    return node.id
+  })
+  const element = page.locator(`[data-element-id="${id}"]`)
+  const table = element.locator('table')
+  const preview = element.locator('.absolute.inset-0.overflow-hidden')
+  await expect(table.locator('tbody td')).toHaveText('第一行')
+  const before = await preview.boundingBox()
+  if (!before) {
+    throw new Error('Missing table preview bounds')
+  }
+
+  await page.evaluate((id) => {
+    window.__designer.store().element.updateProps(id, {
+      cellOverrides: { '1:0': { color: '#123456', fontSize: 24 } },
+      merges: [{ col: 0, colspan: 1, row: 1, rowspan: 2 }],
+      rows: [['已编辑'], ['合并单元格'], [''], ['最后一行']],
+      summary: { enabled: true },
+    })
+  }, id)
+  await expect(table.locator('tbody tr')).toHaveCount(4)
+  await expect(table.locator('tbody td')).toHaveText([
+    '已编辑',
+    '合并单元格',
+    '最后一行',
+  ])
+  const merged = table.getByText('合并单元格')
+  await expect(merged).toHaveAttribute('rowspan', '2')
+  await expect(merged).toHaveCSS('color', 'rgb(18, 52, 86)')
+  await expect(preview).toHaveCSS('overflow', 'hidden')
+  const expanded = await preview.boundingBox()
+  expect(expanded?.height).toBeGreaterThan(before.height)
+
+  const minimum = await page.evaluate(async (id) => {
+    const { createResizeStrategy } =
+      await import('/@sdk/designer/interactions/resize-strategies.ts')
+    const ctx = window.__designer
+    const store = ctx.store()
+    const node = store.element.get(id)
+    if (!node) {
+      throw new Error('Missing table')
+    }
+    const definition = ctx.elements.get(node.type)
+    const sizing = definition?.getMinSize?.({ node, props: node.props })
+    const resize = createResizeStrategy(
+      [{ ...node, height: node.height + 10 }],
+      {
+        elements: ctx.elements,
+        excludeIds: new Set([id]),
+        handle: 's',
+        keepRatio: false,
+        page: store.page.active,
+        snap: {
+          gridSize: 1,
+          snapElements: false,
+          snapGrid: false,
+          snapGuides: false,
+          threshold: 0,
+        },
+      },
+    )
+    const start = { x: node.x + node.width / 2, y: node.y + node.height + 10 }
+    const resized = resize?.({ ...start, y: node.y }, start).patches[0]?.patch
+    store.element.update(id, { height: node.height + 10 })
+    store.element.update(id, { height: 1 })
+    const displayed = store.canvas
+      .getPage(store.page.activeId)
+      ?.elements.find((item) => item.id === id)
+    return {
+      displayed: displayed?.height,
+      height: node.height,
+      minimum: sizing?.height,
+      resized: resized?.height,
+    }
+  }, id)
+  expect(minimum.height).toBe(minimum.minimum)
+  expect(minimum.displayed).toBe(minimum.height)
+  expect(Math.abs((minimum.resized ?? 0) - minimum.height)).toBeLessThan(0.01)
+  for (const zoom of [1, 0.5, 1.5]) {
+    await page.evaluate(
+      (zoom) => window.__designer.store().view.setZoom(zoom),
+      zoom,
+    )
+    const reduced = await preview.boundingBox()
+    const fullTable = await table.boundingBox()
+    if (!fullTable || !reduced) {
+      throw new Error('Missing table or preview bounds')
+    }
+    expect(Math.abs(reduced.height - fullTable.height)).toBeLessThan(0.1)
+  }
+})
+
+test('shows static canvas text without resolving expressions while printing actual values', async ({
   page,
 }) => {
   await page.goto('/tests/standalone.html')
@@ -652,7 +767,7 @@ test('keeps canvas expressions and data out of layout while printing actual valu
   expect(result.batch).toBeCloseTo(result.minimum ?? 0, 2)
   expect(result.text).toBe(result.initial)
   expect(result.text).not.toContain('{{')
-  expect(result.body).toBe('')
+  expect(result.body).toContain('DEFAULT DATA')
   expect(result.summary).toContain('表尾汇总内容')
   expect(result.displayed).toBe(result.source)
   expect(result.output).toContain('ACTUAL VALUE')

@@ -178,4 +178,6 @@ interface PreferenceStorage {
 
 `type: 'iconChoice'` 将 `options` 渲染为单选按钮组。选项的 `icon` 使用设计器图标名，`label` 用于悬停提示和无障碍名称；不提供 `icon` 时显示文案按钮。
 
+`iconChoiceInheritance` 在选项组外显示独立的继承按钮。点击按钮写入指定的 `value`（字符串或数字），缺省时以 `undefined` 清除覆盖。当前值为空缺或等于该值时，用 `getEffectiveValue(node)` 标出继承结果；返回 `undefined` 或批量编辑目标的生效值不一致时，不高亮任何方向。
+
 `number` 字段只接受有限数值，并校验可选的 `min` / `max`。`feedback(candidate, previous)` 返回 `error` 时，属性面板和工具选项栏拒绝该输入；批量编辑中任一目标校验失败，整批保持原值。`help` 和 `info` 用于展示提示，不阻止编辑。
