@@ -1,0 +1,132 @@
+<script setup lang="ts">
+import type { TableCellOverride } from '../../../../elements/table/table-style'
+
+import { usePopupLayer } from '../../../../components/popup-layer/use-popup-layer'
+import { useClassPrefix } from '../../../../composables/use-class-prefix'
+import { FONT_FAMILIES } from '../../../../core/render/text-layout'
+import {
+  horizontalAlignOptions,
+  verticalAlignOptions,
+} from '../../../../elements/shared/alignment-options'
+import { trans } from '../../../../locales/runtime'
+import DesignerFieldGroup from '../../forms/designer-field-group.vue'
+import DesignerField from '../../forms/designer-field.vue'
+import IconChoiceField from '../../forms/icon-choice-field.vue'
+import ValidatedNumberField from '../../forms/validated-number-field.vue'
+import FieldBoolean from '../field-boolean.vue'
+import FieldColor from '../field-color.vue'
+import FieldInheritanceMode from '../field-inheritance-mode.vue'
+
+const bem = useClassPrefix()
+defineProps<{
+  appearance: Required<TableCellOverride>
+  inherited: boolean
+  inheritLabel: string
+  label: string
+}>()
+const emit = defineEmits<{
+  patch: [value: TableCellOverride]
+  'update:inherited': [value: boolean]
+}>()
+const { onVisibleChange, popupProps } = usePopupLayer({}, 'popup')
+
+function update(patch: TableCellOverride): void {
+  emit('patch', patch)
+}
+</script>
+
+<template>
+  <designer-field-group
+    :class="bem('table-style-editor')"
+    :label="label"
+    variant="inset"
+  >
+    <field-inheritance-mode
+      :model-value="inherited"
+      :inherit-label="inheritLabel"
+      @update:model-value="emit('update:inherited', $event)"
+    />
+    <div
+      v-if="!inherited"
+      data-test-part="table-style-editor__grid"
+      class="mt-3 flex flex-col gap-2"
+      :class="bem('table-style-editor__grid')"
+    >
+      <designer-field :label="trans('designer.fieldTable.backgroundTitle')">
+        <field-color
+          :model-value="appearance.background"
+          allow-none
+          @update:model-value="update({ background: String($event) })"
+        />
+      </designer-field>
+      <designer-field :label="trans('elements.tableElement.textColorLabel')">
+        <field-color
+          :model-value="appearance.color"
+          @update:model-value="update({ color: String($event) })"
+        />
+      </designer-field>
+      <designer-field :label="trans('elements.tableElement.fontFamilyLabel')">
+        <t-select
+          :model-value="appearance.fontFamily"
+          :options="FONT_FAMILIES"
+          :popup-props="popupProps"
+          @popup-visible-change="onVisibleChange"
+          @update:model-value="update({ fontFamily: String($event) })"
+        />
+      </designer-field>
+      <designer-field :label="trans('elements.tableElement.fontSizeLabel')">
+        <validated-number-field
+          :model-value="appearance.fontSize"
+          :min="4"
+          :max="60"
+          :step="0.5"
+          :suffix="trans('elements.tableElement.fontSizeUnit')"
+          @update:model-value="update({ fontSize: Number($event) })"
+        />
+      </designer-field>
+      <designer-field :label="trans('designer.fieldTable.alignTitle')">
+        <icon-choice-field
+          :label="trans('designer.fieldTable.alignTitle')"
+          :model-value="appearance.align"
+          :options="horizontalAlignOptions()"
+          @update:model-value="
+            update({ align: String($event) as TableCellOverride['align'] })
+          "
+        />
+      </designer-field>
+      <designer-field :label="trans('designer.fieldTable.vAlignTitle')">
+        <icon-choice-field
+          :label="trans('designer.fieldTable.vAlignTitle')"
+          :model-value="appearance.vAlign"
+          :options="verticalAlignOptions()"
+          @update:model-value="
+            update({ vAlign: String($event) as TableCellOverride['vAlign'] })
+          "
+        />
+      </designer-field>
+      <designer-field :label="trans('elements.tableElement.cellPaddingLabel')">
+        <validated-number-field
+          :model-value="appearance.paddingMm"
+          :min="0"
+          :max="10"
+          :step="0.5"
+          :suffix="trans('elements.tableElement.distanceUnit')"
+          @update:model-value="update({ paddingMm: Number($event) })"
+        />
+      </designer-field>
+      <designer-field :label="trans('elements.tableElement.headerBoldLabel')">
+        <field-boolean
+          :model-value="appearance.bold"
+          @update:model-value="update({ bold: Boolean($event) })"
+        />
+      </designer-field>
+      <designer-field :label="trans('elements.tableElement.headerWrapLabel')">
+        <field-boolean
+          :model-value="appearance.wrap"
+          @update:model-value="update({ wrap: Boolean($event) })"
+        />
+      </designer-field>
+    </div>
+    <slot v-if="!inherited" />
+  </designer-field-group>
+</template>

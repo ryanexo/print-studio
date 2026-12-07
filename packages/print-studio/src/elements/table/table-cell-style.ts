@@ -85,14 +85,14 @@ export function resolveTableBodyStyle(
   }
 }
 
-/**
- * 按布局单元格解析最终样式：行类型决定表头 / 表体基准，
- * 叠加斑马纹背景与单元格级覆盖（override），留空单元格使用占位字号与内边距。
- */
-export function resolveTableCellStyle(
+/** 根据行类型、源数据行号及覆盖配置，解析单元格的有效样式。 */
+export function resolveTableCellAppearance(
   props: TableProps,
-  cell: TableLayoutCell,
-): ResolvedTableCellStyle {
+  cell: Pick<
+    TableLayoutCell,
+    'column' | 'kind' | 'override' | 'sourceRowIndex'
+  >,
+): Required<TableCellOverride> {
   const { column, override } = cell
   const stripe =
     cell.kind === 'body' && props.stripe && cell.sourceRowIndex % 2 === 1
@@ -109,13 +109,25 @@ export function resolveTableCellStyle(
     bold: override?.bold ?? base.bold,
     color: override?.color ?? base.color,
     fontFamily: override?.fontFamily ?? base.fontFamily,
-    fontSizePt: cell.blank
-      ? TABLE_BLANK_CELL_FONT_SIZE_PT
-      : (override?.fontSize ?? base.fontSize),
-    paddingMm: cell.blank
-      ? TABLE_BLANK_CELL_PADDING_MM
-      : (override?.paddingMm ?? base.paddingMm),
+    fontSize: override?.fontSize ?? base.fontSize,
+    paddingMm: override?.paddingMm ?? base.paddingMm,
     vAlign: override?.vAlign ?? base.vAlign,
     wrap: override?.wrap ?? base.wrap,
+  }
+}
+
+/** 解析用于渲染的样式；占位单元格使用专用字号与内边距。 */
+export function resolveTableCellStyle(
+  props: TableProps,
+  cell: TableLayoutCell,
+): ResolvedTableCellStyle {
+  const { fontSize, paddingMm, ...style } = resolveTableCellAppearance(
+    props,
+    cell,
+  )
+  return {
+    ...style,
+    fontSizePt: cell.blank ? TABLE_BLANK_CELL_FONT_SIZE_PT : fontSize,
+    paddingMm: cell.blank ? TABLE_BLANK_CELL_PADDING_MM : paddingMm,
   }
 }

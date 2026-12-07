@@ -190,7 +190,7 @@ useRestoredUiState('section', (section) => {
 <template>
   <div
     data-component="settings-workspace"
-    class="grid flex-1 min-h-0 [grid-template-columns:140px_150px_minmax(320px,_1fr)_minmax(200px,_0.57fr)]"
+    class="grid flex-1 min-h-0 [grid-template-columns:140px_150px_minmax(320px,_1fr)_minmax(200px,_0.35fr)]"
     :class="bem('settings-workspace')"
   >
     <aside
@@ -542,12 +542,6 @@ useRestoredUiState('section', (section) => {
 
 [data-component='settings-workspace__feedback'] span {
   margin-right: auto;
-}
-
-@media (min-width: 1101px) {
-  [data-component='settings-workspace']:has([data-workspace-content='wide']) {
-    grid-template-columns: 140px 150px minmax(320px, 1fr) minmax(200px, 0.35fr);
-  }
 }
 
 @media (max-width: 1100px) {

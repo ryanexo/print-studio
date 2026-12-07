@@ -46,22 +46,20 @@ test('mounts only the selected column settings without browser layout errors', a
   const scroller = workspace.locator(
     '[data-test-part="settings-workspace__scroll"]',
   )
-  const hasVerticalOverflow = () => {
-    return scroller.evaluate(
-      (element) => element.scrollHeight > element.clientHeight,
-    )
+  const measureScrollHeight = () => {
+    return scroller.evaluate((element) => element.scrollHeight)
   }
-  await expect.poll(hasVerticalOverflow).toBe(false)
+  const inheritedHeight = await measureScrollHeight()
   const inheritedBounds = await measureHorizontalBounds()
   const bodyStyle = entries
     .locator('[data-test-part="table-column-style"]')
     .last()
   const independentFields = bodyStyle.locator(
-    '[data-test-part="table-column-style__grid"]',
+    '[data-test-part="table-style-editor__grid"]',
   )
   await bodyStyle.getByText('独立设置', { exact: true }).click()
   await expect(independentFields).toBeVisible()
-  await expect.poll(hasVerticalOverflow).toBe(true)
+  await expect.poll(measureScrollHeight).toBeGreaterThan(inheritedHeight)
   await expect
     .poll(() => {
       return scroller.evaluate((element) => {
@@ -76,11 +74,11 @@ test('mounts only the selected column settings without browser layout errors', a
   await workspace.locator('[data-table-column-button="1"]').click()
   await expect(entries.getByText('第 2 列', { exact: true })).toBeVisible()
   await expect(independentFields).toHaveCount(0)
-  await expect.poll(hasVerticalOverflow).toBe(false)
+  await expect.poll(measureScrollHeight).toBe(inheritedHeight)
   await expect.poll(measureHorizontalBounds).toEqual(inheritedBounds)
   await workspace.locator('[data-table-column-button="0"]').click()
   await expect(independentFields).toBeVisible()
-  await expect.poll(hasVerticalOverflow).toBe(true)
+  await expect.poll(measureScrollHeight).toBeGreaterThan(inheritedHeight)
   await expect.poll(measureHorizontalBounds).toEqual(inheritedBounds)
 
   const errorToasts = await page.evaluate(async () => {

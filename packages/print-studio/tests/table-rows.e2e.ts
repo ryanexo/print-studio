@@ -41,7 +41,8 @@ test('edits a lightweight grid and preserves merged content through undo', async
   if (!wideGrid || !wideSettings) {
     throw new Error('Missing wide table layout')
   }
-  expect(wideSettings.x - (wideGrid.x + wideGrid.width)).toBeGreaterThan(0)
+  expect(wideSettings.y).toBeGreaterThan(wideGrid.y + wideGrid.height)
+  expect(wideSettings.width).toBeCloseTo(wideGrid.width, 0)
   await page.setViewportSize({ height: 1000, width: 1050 })
   const narrowGrid = await sections.nth(0).boundingBox()
   const narrowSettings = await sections.nth(1).boundingBox()
@@ -58,7 +59,11 @@ test('edits a lightweight grid and preserves merged content through undo', async
   await cell('A1').click()
   await cell('B2').click({ modifiers: ['Shift'] })
   await expect(grid.locator('[aria-selected="true"]')).toHaveCount(4)
+  await expect(layout.getByRole('group', { name: /单元格样式/ })).toHaveCount(0)
   await page.getByRole('button', { exact: true, name: '合并选区' }).click()
+  await expect(
+    layout.getByRole('group', { name: '单元格样式 · A1' }),
+  ).toBeVisible()
   await expect(body.getByRole('gridcell')).toHaveCount(297)
   await expect(cell('A1')).toHaveAttribute('rowspan', '2')
   await cell('C2').click()
@@ -169,6 +174,127 @@ test('edits a lightweight grid and preserves merged content through undo', async
   await expect(grid.locator('[data-header-row]')).toHaveCount(0)
   await expect(cell('A1')).toHaveText('隐藏表头时保留正文编辑')
   expect(errors).toEqual([])
+})
+
+test('applies and clears an independent static cell style in the live preview', async ({
+  page,
+}) => {
+  await page.goto('/tests/standalone.html')
+  await page.waitForFunction(() => Boolean(window.__designer))
+  const id = await page.evaluate(() => {
+    const store = window.__designer.store()
+    const node = store.element.add('table')
+    if (!node) {
+      throw new Error('Missing table')
+    }
+    store.element.updateProps(node.id, {
+      columns: [
+        { bodyStyle: { bold: true }, title: 'Name', width: 1 },
+        { title: 'Value', width: 1 },
+      ],
+      fontSize: 12,
+      rows: [
+        ['First', 'Second'],
+        ['Third', 'Fourth'],
+      ],
+    })
+    store.selection.set([node.id])
+    store.ui.openDialog('element')
+    return node.id
+  })
+  const readOverrides = () => {
+    return page.evaluate((id) => {
+      return window.__designer.store().element.get(id)?.props.cellOverrides
+    }, id)
+  }
+  await page.getByRole('button', { exact: true, name: '结构与列' }).click()
+  const grid = page.getByRole('grid', { name: '表格网格' })
+  const cell = grid.getByRole('gridcell', { exact: true, name: 'A2' })
+  const style = page.getByRole('group', { name: '单元格样式 · A2' })
+  const preview = page.locator('[data-test-part="settings-workspace__paper"]')
+  const styledCell = preview.locator('tbody td').filter({ hasText: 'Third' })
+  const otherCell = preview.locator('tbody td').filter({ hasText: 'First' })
+  const inheritedOverrides = await readOverrides()
+  await cell.click()
+  await style.getByText('独立设置', { exact: true }).click()
+  const fontSize = style
+    .locator('[data-component="designer-field"]')
+    .filter({ hasText: '字号' })
+    .locator('input')
+  await expect(fontSize).toHaveValue('12')
+  expect(await readOverrides()).toEqual(inheritedOverrides)
+  await fontSize.fill('18')
+  await fontSize.blur()
+  await expect.poll(readOverrides).toEqual({ '1:0': { fontSize: 18 } })
+  await expect(styledCell).toHaveCSS('font-size', '24px')
+  await expect(styledCell).toHaveCSS('font-weight', '700')
+  await expect(otherCell).toHaveCSS('font-size', '16px')
+  await page.getByRole('button', { exact: true, name: '撤销' }).click()
+  await expect.poll(readOverrides).toEqual(inheritedOverrides)
+  await expect(styledCell).toHaveCSS('font-size', '16px')
+  await page.getByRole('button', { exact: true, name: '重做' }).click()
+  await expect(styledCell).toHaveCSS('font-size', '24px')
+  await cell.click()
+  await style.getByText('跟随列样式', { exact: true }).click()
+  await expect.poll(readOverrides).toEqual({})
+  await expect(styledCell).toHaveCSS('font-size', '16px')
+})
+
+test('keeps width controls within their field and the preview stable across tabs', async ({
+  page,
+}) => {
+  await page.goto('/tests/standalone.html')
+  await page.waitForFunction(() => Boolean(window.__designer))
+  await page.evaluate(() => {
+    const store = window.__designer.store()
+    const node = store.element.add('table')
+    if (!node) {
+      throw new Error('Missing table')
+    }
+    store.selection.set([node.id])
+    store.ui.openDialog('element')
+  })
+  const width = page.locator('[data-test-part="field-table__width"]')
+  const mode = width.locator('[data-component="field-table__width-mode"]')
+  const preview = page.locator('[data-component="settings-workspace__preview"]')
+  const previewBounds = () => {
+    return preview.evaluate((element) => {
+      const { width, x } = element.getBoundingClientRect()
+      return { width, x }
+    })
+  }
+  for (const viewportWidth of [1440, 920]) {
+    await page.setViewportSize({ height: 1000, width: viewportWidth })
+    await page.getByRole('button', { exact: true, name: '基本设置' }).click()
+    const initial = await previewBounds()
+    await page.getByRole('button', { exact: true, name: '结构与列' }).click()
+    await expect.poll(previewBounds).toEqual(initial)
+    await expect(width).toHaveCSS('align-items', 'center')
+    for (const option of ['权重', '百分比', '固定宽度']) {
+      await mode.click()
+      await page
+        .locator('.t-select-option:visible')
+        .getByText(option, { exact: true })
+        .click()
+      await expect(mode.locator('input')).toHaveValue(option)
+      await expect
+        .poll(() => {
+          return width.evaluate((element) => {
+            const field = element.getBoundingClientRect()
+            return (
+              Array.from(element.children).every((control) => {
+                const bounds = control.getBoundingClientRect()
+                return (
+                  bounds.left >= field.left && bounds.right <= field.right + 0.5
+                )
+              }) && element.scrollWidth <= element.clientWidth + 1
+            )
+          })
+        })
+        .toBe(true)
+      await expect.poll(previewBounds).toEqual(initial)
+    }
+  }
 })
 
 test('zooms the preview and shows column insertion positions while dragging', async ({

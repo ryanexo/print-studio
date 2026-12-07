@@ -3,34 +3,19 @@ import { computed } from 'vue'
 
 import type {
   TableBorders,
-  TableCellOverride,
   TableColumn,
   TableColumnStyle,
   TableProps,
 } from '../../../../elements/table/table-style'
 
-import { usePopupLayer } from '../../../../components/popup-layer/use-popup-layer'
-import { useClassPrefix } from '../../../../composables/use-class-prefix'
-import { FONT_FAMILIES } from '../../../../core/render/text-layout'
-import {
-  horizontalAlignOptions,
-  verticalAlignOptions,
-} from '../../../../elements/shared/alignment-options'
 import {
   resolveTableBodyStyle,
   resolveTableHeaderStyle,
 } from '../../../../elements/table/table-cell-style'
 import { trans } from '../../../../locales/runtime'
-import DesignerFieldGroup from '../../forms/designer-field-group.vue'
-import DesignerField from '../../forms/designer-field.vue'
-import IconChoiceField from '../../forms/icon-choice-field.vue'
-import ValidatedNumberField from '../../forms/validated-number-field.vue'
-import FieldBoolean from '../field-boolean.vue'
-import FieldColor from '../field-color.vue'
-import FieldInheritanceMode from '../field-inheritance-mode.vue'
 import FieldTableBorders from '../field-table-borders.vue'
+import FieldTableStyleEditor from './field-table-style-editor.vue'
 
-const bem = useClassPrefix()
 const props = defineProps<{
   column: TableColumn
   kind: 'body' | 'header'
@@ -38,16 +23,26 @@ const props = defineProps<{
 }>()
 const model = defineModel<TableColumnStyle>()
 const emit = defineEmits<{ commit: [] }>()
-const { onVisibleChange, popupProps } = usePopupLayer({}, 'popup')
 const isHeader = computed(() => props.kind === 'header')
-const inherited = computed(() => {
-  return !model.value
+const label = computed(() => {
+  return trans(
+    isHeader.value
+      ? 'designer.fieldTable.headerStyleLabel'
+      : 'designer.fieldTable.bodyStyleLabel',
+  )
+})
+const inheritLabel = computed(() => {
+  return trans(
+    isHeader.value
+      ? 'designer.fieldTable.inheritHeaderStyleLabel'
+      : 'designer.fieldTable.inheritBodyStyleLabel',
+  )
 })
 const style = computed(() => {
   if (isHeader.value) {
     return resolveTableHeaderStyle(props.tableProps, {
       ...props.column,
-      headerStyle: model.value ?? undefined,
+      headerStyle: model.value,
     })
   }
   return resolveTableBodyStyle(props.tableProps, {
@@ -67,11 +62,7 @@ const borders = computed(() => {
 })
 
 function setInherited(value: boolean): void {
-  if (value) {
-    model.value = undefined
-  } else {
-    model.value = snapshotStyle()
-  }
+  model.value = value ? undefined : snapshotStyle()
   emit('commit')
 }
 
@@ -91,111 +82,16 @@ function updateBorders(value: unknown): void {
 </script>
 
 <template>
-  <designer-field-group
+  <field-table-style-editor
     data-test-part="table-column-style"
-    :class="bem('table-column-style')"
-    :label="
-      trans(
-        isHeader
-          ? 'designer.fieldTable.headerStyleLabel'
-          : 'designer.fieldTable.bodyStyleLabel',
-      )
-    "
-    variant="inset"
+    :appearance="style"
+    :inherit-label="inheritLabel"
+    :inherited="!model"
+    :label="label"
+    @patch="update"
+    @update:inherited="setInherited"
   >
-    <field-inheritance-mode
-      :model-value="inherited"
-      :inherit-label="
-        trans(
-          isHeader
-            ? 'designer.fieldTable.inheritHeaderStyleLabel'
-            : 'designer.fieldTable.inheritBodyStyleLabel',
-        )
-      "
-      @update:model-value="setInherited"
-    />
-    <div
-      v-if="!inherited"
-      data-test-part="table-column-style__grid"
-      class="mt-3 flex flex-col gap-2"
-      :class="bem('table-column-style__grid')"
-    >
-      <designer-field :label="trans('designer.fieldTable.backgroundTitle')">
-        <field-color
-          :model-value="style.background"
-          allow-none
-          @update:model-value="update({ background: String($event) })"
-        />
-      </designer-field>
-      <designer-field :label="trans('elements.tableElement.textColorLabel')">
-        <field-color
-          :model-value="style.color"
-          @update:model-value="update({ color: String($event) })"
-        />
-      </designer-field>
-      <designer-field :label="trans('elements.tableElement.fontFamilyLabel')">
-        <t-select
-          :model-value="style.fontFamily"
-          :options="FONT_FAMILIES"
-          :popup-props="popupProps"
-          @popup-visible-change="onVisibleChange"
-          @update:model-value="update({ fontFamily: String($event) })"
-        />
-      </designer-field>
-      <designer-field :label="trans('elements.tableElement.fontSizeLabel')">
-        <validated-number-field
-          :model-value="style.fontSize"
-          :min="4"
-          :max="60"
-          :step="0.5"
-          :suffix="trans('elements.tableElement.fontSizeUnit')"
-          @update:model-value="update({ fontSize: Number($event) })"
-        />
-      </designer-field>
-      <designer-field :label="trans('designer.fieldTable.alignTitle')">
-        <icon-choice-field
-          :label="trans('designer.fieldTable.alignTitle')"
-          :model-value="style.align"
-          :options="horizontalAlignOptions()"
-          @update:model-value="
-            update({ align: String($event) as TableCellOverride['align'] })
-          "
-        />
-      </designer-field>
-      <designer-field :label="trans('designer.fieldTable.vAlignTitle')">
-        <icon-choice-field
-          :label="trans('designer.fieldTable.vAlignTitle')"
-          :model-value="style.vAlign"
-          :options="verticalAlignOptions()"
-          @update:model-value="
-            update({ vAlign: String($event) as TableCellOverride['vAlign'] })
-          "
-        />
-      </designer-field>
-      <designer-field :label="trans('elements.tableElement.cellPaddingLabel')">
-        <validated-number-field
-          :model-value="style.paddingMm"
-          :min="0"
-          :max="10"
-          :step="0.5"
-          :suffix="trans('elements.tableElement.distanceUnit')"
-          @update:model-value="update({ paddingMm: Number($event) })"
-        />
-      </designer-field>
-      <designer-field :label="trans('elements.tableElement.headerBoldLabel')">
-        <field-boolean
-          :model-value="style.bold"
-          @update:model-value="update({ bold: Boolean($event) })"
-        />
-      </designer-field>
-      <designer-field :label="trans('elements.tableElement.headerWrapLabel')">
-        <field-boolean
-          :model-value="style.wrap"
-          @update:model-value="update({ wrap: Boolean($event) })"
-        />
-      </designer-field>
-    </div>
-    <details v-if="!inherited" class="mt-2 border-t border-edge pt-2">
+    <details class="mt-2 border-t border-edge pt-2">
       <summary class="cursor-pointer text-ink">
         {{ trans('elements.tableElement.bordersLabel') }}
       </summary>
@@ -204,5 +100,5 @@ function updateBorders(value: unknown): void {
         @update:model-value="updateBorders"
       />
     </details>
-  </designer-field-group>
+  </field-table-style-editor>
 </template>

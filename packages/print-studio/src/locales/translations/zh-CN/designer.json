@@ -674,6 +674,8 @@
     "inheritHeaderStyleLabel": "跟随表头样式",
     "bodyStyleLabel": "表体样式",
     "inheritBodyStyleLabel": "跟随表体样式",
+    "cellStyleLabel": "单元格样式 · {address}",
+    "inheritCellStyleLabel": "跟随列样式",
     "cellContent": "单元格内容",
     "defaultColumnTitle": "列 {columnNumber}",
     "columnTitleLabel": "列标题",

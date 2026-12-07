@@ -530,8 +530,9 @@ function applyColumnBinding(path: string): void {
               :label="trans('designer.fieldTable.widthModeTitle')"
             >
               <div
+                data-component="field-table__width"
                 data-test-part="field-table__width"
-                class="flex items-center gap-2 min-w-0"
+                class="grid grid-cols-2 items-center gap-2 min-w-0"
                 :class="bem('field-table__width')"
               >
                 <t-select
@@ -539,6 +540,7 @@ function applyColumnBinding(path: string): void {
                   :model-value="column.widthMode ?? 'weight'"
                   :popup-props="popupProps"
                   :options="widthModeOptions"
+                  class="min-w-0 w-full"
                   :class="bem('field-table__width-mode')"
                   @popup-visible-change="onVisibleChange"
                   @update:model-value="
@@ -552,6 +554,8 @@ function applyColumnBinding(path: string): void {
                 />
                 <validated-number-field
                   v-model="column.width"
+                  class="min-w-0"
+                  compact
                   theme="normal"
                   :min="0.2"
                   :step="0.1"
@@ -810,8 +814,9 @@ function applyColumnBinding(path: string): void {
   grid-column: 1 / -1;
 }
 
-[data-component='field-table__width-mode'] {
-  flex-shrink: 0;
-  width: 84px;
+@container table-column (max-width: 300px) {
+  [data-component='field-table__width'] {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 </style>

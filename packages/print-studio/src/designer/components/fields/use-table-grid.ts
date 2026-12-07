@@ -4,6 +4,7 @@ import { computed, watch } from 'vue'
 
 import type {
   TableCellMerge,
+  TableCellOverride,
   TableProps,
 } from '../../../elements/table/table-style'
 
@@ -112,6 +113,24 @@ export function useTableGrid(options: {
     )
   })
   const canSplit = computed(() => regionMerges.value.some(isMergeSelected))
+  const styleCell = computed(() => {
+    const range = localRange.value
+    if (!bodyEditable.value || region.value !== 'body' || !range) {
+      return undefined
+    }
+    const merged = span('body', range.row, range.col)
+    if (
+      range.colspan !== (merged?.colspan ?? 1) ||
+      range.rowspan !== (merged?.rowspan ?? 1)
+    ) {
+      return undefined
+    }
+    return { col: range.col, row: range.row }
+  })
+  const cellStyle = computed(() => {
+    const cell = styleCell.value
+    return cell && table.value.cellOverrides?.[mergeKey(cell.row, cell.col)]
+  })
 
   function isMergeSelected(merge: TableCellMerge): boolean {
     const range = localRange.value
@@ -162,6 +181,28 @@ export function useTableGrid(options: {
     rows[row] = [...rows[row]]
     rows[row][col] = text
     write({ rows })
+    commit()
+  }
+
+  function setCellStyle(
+    cell: Pick<TableCellMerge, 'col' | 'row'>,
+    style: TableCellOverride | undefined,
+  ): void {
+    if (
+      !bodyEditable.value ||
+      !bodyRows.value[cell.row] ||
+      !columns.value[cell.col]
+    ) {
+      return
+    }
+    const key = mergeKey(cell.row, cell.col)
+    const cellOverrides = { ...table.value.cellOverrides }
+    if (style) {
+      cellOverrides[key] = style
+    } else {
+      delete cellOverrides[key]
+    }
+    write({ cellOverrides })
     commit()
   }
 
@@ -223,6 +264,7 @@ export function useTableGrid(options: {
     bodyRows,
     canMerge,
     canSplit,
+    cellStyle,
     columnCount,
     headerCount,
     headerMap,
@@ -233,7 +275,9 @@ export function useTableGrid(options: {
     removeBodyRow,
     rowCount,
     setBodyText,
+    setCellStyle,
     span,
     splitSelection,
+    styleCell,
   }
 }
