@@ -135,7 +135,7 @@ async function captureFirstTemplate() {
   await page.waitForTimeout(400)
   await shot(page, 'first-template-text.png')
 
-  // 5. 表格：拖出明细表并打开元素设置的「结构与列」
+  // 5. 表格：拖出明细表并打开元素设置的「表格结构」
   await designer.getByRole('button', { exact: true, name: '表格（G）' }).click()
   await page.mouse.move(box.x + box.width * 0.12, box.y + box.height * 0.3)
   await page.mouse.down()
@@ -157,7 +157,7 @@ async function captureFirstTemplate() {
     await page.waitForTimeout(600)
     const structure = designer
       .getByRole('dialog')
-      .getByText('结构与列', { exact: true })
+      .getByText('表格结构', { exact: true })
       .first()
     if (await structure.count()) await structure.click()
     await page.waitForTimeout(400)

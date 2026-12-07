@@ -88,7 +88,7 @@ test('keeps element settings select menus styled and clickable in the standalone
   }, sdkEntry)
 
   const workspace = page.locator('[data-component="settings-workspace"]')
-  await workspace.getByRole('button', { name: '结构与列' }).click()
+  await workspace.getByRole('button', { name: '表格结构' }).click()
   await workspace
     .locator('[data-component="table-structure__column-button"]')
     .first()

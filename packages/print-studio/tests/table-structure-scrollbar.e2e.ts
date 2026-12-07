@@ -30,7 +30,7 @@ test('mounts only the selected column settings without browser layout errors', a
 
   const workspace = page.locator('[data-component="settings-workspace"]')
   const entries = workspace.locator('[data-component="field-table__entry"]')
-  await workspace.getByRole('button', { name: '结构与列' }).click()
+  await workspace.getByRole('button', { name: '表格结构' }).click()
   await expect(entries.getByText('第 1 列', { exact: true })).toBeVisible()
   const grid = workspace.locator('[data-test-part="table-structure__viewport"]')
   const measureHorizontalBounds = () => {

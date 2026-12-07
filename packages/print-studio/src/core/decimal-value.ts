@@ -10,18 +10,25 @@ const GROUPED_DECIMAL_TEXT =
   /^[+-]?\d{1,3}(?:,\d{3})+(?:\.\d*)?(?:e[+-]?\d+)?$/i
 
 /**
- * 将数值或十进制数值文本转换为有限值，无法转换的输入按 0 处理。
+ * 将数值或十进制数值文本转换为有限值。
  * @param value - 待转换的值，文本可含首尾空白及千分位逗号。
- * @returns 可直接用于十进制运算的数值。
- * @example toDecimalValue('1,234.56').toString() // '1234.56'
+ * @param DecimalType - 可选的十进制精度配置。
+ * @returns 无法转换时返回 undefined。
+ * @example parseDecimalValue('1,234.56')?.toString() // '1234.56'
  */
-function toDecimalValue(value: unknown): Decimal {
+export function parseDecimalValue(
+  value: unknown,
+  DecimalType = DecimalValue,
+): Decimal | undefined {
   if (typeof value === 'string') {
     const text = value.trim()
     const normalized = GROUPED_DECIMAL_TEXT.test(text)
       ? text.replaceAll(',', '')
       : text
-    value = DECIMAL_TEXT.test(normalized) ? normalized : 0
+    if (!DECIMAL_TEXT.test(normalized)) {
+      return undefined
+    }
+    value = normalized
   }
   if (
     typeof value === 'string' ||
@@ -29,13 +36,9 @@ function toDecimalValue(value: unknown): Decimal {
     typeof value === 'bigint' ||
     Decimal.isDecimal(value)
   ) {
-    const decimal = new DecimalValue(value)
-    if (decimal.isFinite()) {
-      return decimal
-    }
+    const decimal = new DecimalType(value)
+    return decimal.isFinite() ? decimal : undefined
   }
-
-  return new DecimalValue(0)
 }
 
 /**
@@ -50,8 +53,8 @@ export function sumDecimalValues(values: Iterable<unknown>): Decimal {
   let lowestExponent = Infinity
 
   for (const value of values) {
-    const decimal = toDecimalValue(value)
-    if (decimal.isZero()) {
+    const decimal = parseDecimalValue(value)
+    if (!decimal || decimal.isZero()) {
       continue
     }
     decimals.push(decimal)

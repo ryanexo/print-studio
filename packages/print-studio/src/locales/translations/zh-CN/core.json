@@ -13,6 +13,7 @@
   },
   "dataContext": {
     "unknownFormatter": "不支持格式「{formatterName}」，字段「{bindingPath}」已按原值输出。",
+    "invalidExcelPattern": "字段「{bindingPath}」的 Excel 格式码无效，已按原值输出。",
     "scopedWarning": "{source}：{message}",
     "namedElementDescription": "元素「{elementName}」({elementType})",
     "unnamedElementDescription": "元素 {elementType}#{elementId}",

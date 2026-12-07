@@ -1,0 +1,10 @@
+{
+  "groupUnits": ["", "万", "亿", "兆"],
+  "lowercaseDigits": "零一二三四五六七八九",
+  "lowercaseUnits": ["", "十", "百", "千"],
+  "minus": "负",
+  "radix": "点",
+  "rmbUnits": { "fen": "分", "jiao": "角", "whole": "整", "yuan": "元" },
+  "uppercaseDigits": "零壹贰叁肆伍陆柒捌玖",
+  "uppercaseUnits": ["", "拾", "佰", "仟"]
+}

@@ -1,7 +1,15 @@
+:root {
+  --designer-control-width-short: 96px;
+  --designer-control-width-medium: 144px;
+  --designer-control-width-long: 192px;
+  --designer-control-width-text: 280px;
+}
+
 [data-component='designer-form'],
 [data-component='designer-field'] {
   --designer-field-gap: 8px;
   --designer-field-height: var(--td-comp-size-m);
+  container: designer-form-layout / inline-size;
   min-width: 0;
   width: 100%;
 }
@@ -58,6 +66,21 @@
   min-width: 0;
 }
 
+[data-component='designer-form']
+  .t-form__controls-content
+  > [data-component='field-boolean'],
+[data-component='designer-field__control'] > [data-component='field-boolean'] {
+  width: fit-content;
+  max-width: 100%;
+  justify-self: start;
+}
+
+:is([data-component='designer-field'], [data-component='designer-form'])
+  [data-control-width] {
+  width: 100%;
+  min-width: 0;
+}
+
 .number-field-tooltip {
   position: absolute;
   z-index: 1;
@@ -78,6 +101,41 @@
 [data-component='designer-field'] .t-select__wrap {
   width: 100%;
   min-width: 0;
+}
+
+@container designer-form-layout (width > 240px) {
+  :is([data-component='designer-field'], [data-component='designer-form'])
+    [data-control-width='short'],
+  [data-component='designer-form']
+    .t-form__controls-content
+    > .t-input-number:not([data-control-width]),
+  [data-component='designer-form']
+    .t-form__controls-content
+    > .t-form__item:not([data-component='designer-field'])
+    .t-input-number:not([data-control-width]) {
+    max-width: var(--designer-control-width-short);
+  }
+
+  :is([data-component='designer-field'], [data-component='designer-form'])
+    [data-control-width='medium'] {
+    max-width: var(--designer-control-width-medium);
+  }
+
+  :is([data-component='designer-field'], [data-component='designer-form'])
+    [data-control-width='long'],
+  [data-component='designer-form']
+    .t-form__controls-content
+    > .t-select__wrap:not([data-control-width]) {
+    max-width: var(--designer-control-width-long);
+  }
+
+  :is([data-component='designer-field'], [data-component='designer-form'])
+    [data-control-width='text'],
+  [data-component='designer-form']
+    .t-form__controls-content
+    > .t-input__wrap:not([data-control-width]) {
+    max-width: var(--designer-control-width-text);
+  }
 }
 
 [data-component='designer-form'] .t-input__help,

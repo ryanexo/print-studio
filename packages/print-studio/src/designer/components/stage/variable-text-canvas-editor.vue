@@ -70,8 +70,8 @@ defineExpose({ focusEnd })
   top: 0;
   right: 0;
   bottom: auto;
-  width: 28px;
-  height: 28px;
+  width: var(--td-comp-size-m);
+  height: var(--td-comp-size-m);
   border: 1px solid var(--color-edge);
   border-radius: var(--td-radius-default);
   background: var(--color-panel);

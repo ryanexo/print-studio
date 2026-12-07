@@ -1268,6 +1268,50 @@ test('lets clicks pass through locked elements and restores them after unlocking
     .toEqual([ids.upper])
 })
 
+test('inserts a variable when a higher layer overlaps the inline text toolbar', async ({
+  page,
+}) => {
+  const ids = await page.evaluate(() => {
+    const store = window.__designer.store()
+    const text = store.element.add('text', {
+      height: 24,
+      width: 85,
+      x: 20,
+      y: 55,
+    })
+    const upper = store.element.add('rect', {
+      height: 25,
+      width: 25,
+      x: 90,
+      y: 40,
+    })
+    if (!text || !upper) {
+      throw new Error('Missing overlapping element fixtures')
+    }
+    store.element.updateProps(text.id, { text: 'Original' })
+    store.view.setZoom(1)
+    return { text: text.id, upper: upper.id }
+  })
+  const text = page.locator(`[data-element-id="${ids.text}"]`)
+  const editor = text.locator('[contenteditable="true"]')
+  await text.dblclick()
+  await text.getByRole('button', { name: '插入变量' }).click({ timeout: 5000 })
+
+  const picker = page.locator('[data-test-part="binding-picker"]')
+  await picker.getByRole('button', { name: '当前页码' }).click()
+  await picker.getByRole('button', { name: '应用' }).click()
+  await editor.press('Control+Enter')
+  await expect
+    .poll(() => readText(page, ids.text))
+    .toContain('{{ $document.pageNumber }}')
+
+  const upper = page.locator(`[data-element-id="${ids.upper}"]`)
+  await upper.click({ position: { x: 8, y: 75 } })
+  await expect
+    .poll(() => page.evaluate(() => window.__designer.store().selection.ids))
+    .toEqual([ids.upper])
+})
+
 test('saves inline text on selection changes and keeps cancel and undo working', async ({
   page,
 }) => {
@@ -1766,6 +1810,52 @@ test('rejects invalid variable formatter drafts and restores the last integer', 
     .toBe('{{ $document.pageNumber | number:4 }}')
 })
 
+test('edits an Excel variable format code without saving invalid drafts', async ({
+  page,
+}) => {
+  const id = await page.evaluate(() => {
+    const store = window.__designer.store()
+    const node = store.element.add('text', {
+      height: 30,
+      width: 80,
+      x: 25,
+      y: 25,
+    })
+    if (!node) {
+      throw new Error('Missing text fixture')
+    }
+    store.element.updateProps(node.id, { text: '{{ $document.pageNumber }}' })
+    return node.id
+  })
+  const text = page.locator(`[data-element-id="${id}"]`)
+  await text.dblclick()
+  await text.locator('[data-expression]').click()
+  const formatter = page
+    .getByRole('dialog')
+    .filter({ hasText: '$document.pageNumber' })
+  await formatter.locator('.t-select').click()
+  await page.getByText('自定义（Excel）', { exact: true }).click()
+
+  const code = formatter.getByRole('textbox', { name: 'Excel 格式码' })
+  await expect(code).toHaveValue('General')
+  await code.fill('[broken]')
+  await code.press('Tab')
+  await expect(formatter.getByRole('alert')).toContainText('格式码无效')
+  await expect(formatter.getByRole('button', { name: '完成' })).toBeDisabled()
+  await expect(text.locator('[data-expression]')).toHaveAttribute(
+    'data-expression',
+    '{{ $document.pageNumber | excel:General }}',
+  )
+
+  const pattern = '00000" a:b|c"'
+  await code.fill(pattern)
+  await formatter.getByRole('button', { name: '完成' }).click()
+  await expect(formatter).toBeHidden()
+  await expect
+    .poll(() => readText(page, id))
+    .toBe(`{{ $document.pageNumber | excel:${pattern} }}`)
+})
+
 test('keeps the panned canvas stationary when entering text editing at 318%', async ({
   page,
 }) => {
@@ -2003,7 +2093,8 @@ test('shows a transparent canvas editor with a compact variable button', async (
   if (!fieldBounds || !actionsBounds) {
     throw new Error('Missing canvas editor geometry')
   }
-  expect(actionsBounds.height).toBeLessThanOrEqual(32)
+  expect(actionsBounds.width).toBeCloseTo(24)
+  expect(actionsBounds.height).toBeCloseTo(24)
   expect(actionsBounds.y + actionsBounds.height).toBeLessThanOrEqual(
     fieldBounds.y + 1,
   )
@@ -2080,7 +2171,11 @@ test('keeps table settings flat and separates alignment from inheritance', async
   await expect(
     vertical.getByRole('button', { name: '垂直居中' }),
   ).toHaveAttribute('aria-pressed', 'true')
-  await horizontal.getByRole('button', { name: '右对齐' }).click()
+  const right = horizontal.getByRole('button', { name: '右对齐' })
+  const top = vertical.getByRole('button', { name: '顶对齐' })
+  await expect(right).toHaveCSS('border-top-style', 'solid')
+  await expect(top).toHaveCSS('border-top-style', 'solid')
+  await right.click()
 
   await search.fill('对齐与间距')
   const header = section.getByRole('group', { exact: true, name: '水平对齐' })
@@ -2146,6 +2241,11 @@ test('applies text alignment directly with icon buttons', async ({ page }) => {
   ).toHaveAttribute('aria-pressed', 'true')
   const justify = horizontal.getByRole('button', { name: '两端对齐' })
   const bottom = vertical.getByRole('button', { name: '底对齐' })
+  for (const button of [justify, bottom]) {
+    await expect(button).toHaveCSS('border-top-width', '1px')
+    await expect(button).toHaveCSS('border-top-style', 'solid')
+    await expect(button).not.toHaveCSS('border-top-color', 'rgba(0, 0, 0, 0)')
+  }
   await justify.focus()
   await justify.press('Space')
   await bottom.click()
@@ -2216,6 +2316,57 @@ test('keeps continuous and composed text input in element settings', async ({
     window.__designer.store().history.undo()
   })
   expect(await readText(page, id)).toBe('Original')
+})
+
+test('holds an element on one axis until Shift is released', async ({
+  page,
+}) => {
+  const id = await page.evaluate(() => {
+    const store = window.__designer.store()
+    store.view.setZoom(1)
+    store.view.updateSettings({
+      gridSize: 10,
+      snapToElements: false,
+      snapToGrid: true,
+      snapToGuides: false,
+      snapToMargins: false,
+    })
+    const node = store.element.add('rect', {
+      height: 20,
+      width: 20,
+      x: 23,
+      y: 27,
+    })
+    if (!node) {
+      throw new Error('Missing rectangle fixture')
+    }
+    store.selection.set([node.id])
+    return node.id
+  })
+  const element = page.locator(`[data-element-id="${id}"]`)
+  await element.scrollIntoViewIfNeeded()
+  const bounds = await element.boundingBox()
+  if (!bounds) {
+    throw new Error('Missing rectangle bounds')
+  }
+  const startX = bounds.x + bounds.width / 2
+  const startY = bounds.y + bounds.height / 2
+  const position = () =>
+    page.evaluate((nodeId) => {
+      const node = window.__designer.store().element.get(nodeId)
+      return { x: node?.x, y: node?.y }
+    }, id)
+
+  await page.mouse.move(startX, startY)
+  await page.mouse.down()
+  await page.keyboard.down('Shift')
+  await page.mouse.move(startX + 75, startY + 15, { steps: 6 })
+  await expect.poll(position).toEqual({ x: 40, y: 27 })
+  await page.mouse.move(startX + 75, startY + 110, { steps: 6 })
+  await expect.poll(position).toEqual({ x: 40, y: 27 })
+  await page.keyboard.up('Shift')
+  await expect.poll(position).not.toMatchObject({ y: 27 })
+  await page.mouse.up()
 })
 
 test('keeps rotated elements aligned with their controls while dragging at different zooms', async ({

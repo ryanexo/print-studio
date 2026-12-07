@@ -551,6 +551,7 @@ function onConfirmClick(context: ButtonGroupClickContext): void {
               stacked
             >
               <popup-layer-select
+                data-control-width="long"
                 :model-value="presetKey"
                 :options="presetOptions"
                 :disabled="!selectedField"

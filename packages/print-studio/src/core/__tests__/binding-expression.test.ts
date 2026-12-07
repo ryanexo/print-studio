@@ -85,7 +85,18 @@ describe('binding formatter registry', () => {
       return bindingFormatterRegistry.listForType(type).map((item) => item.name)
     }
 
-    expect(names('number')).toEqual(['number', 'thousand', 'currency'])
+    expect(names('number')).toEqual([
+      'number',
+      'thousand',
+      'currency',
+      'accounting',
+      'percentage',
+      'fraction',
+      'scientific',
+      'chineseNumber',
+      'rmbUppercase',
+      'excel',
+    ])
     expect(names('string')).toEqual(['upper', 'lower'])
     expect(names('date')).toEqual(['date'])
     expect(names('boolean')).toEqual([])

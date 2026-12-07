@@ -29,7 +29,7 @@ test('edits a lightweight grid and preserves merged content through undo', async
     store.ui.openDialog('element')
     return node.id
   })
-  await page.getByRole('button', { exact: true, name: '结构与列' }).click()
+  await page.getByRole('button', { exact: true, name: '表格结构' }).click()
   const grid = page.getByRole('grid', { name: '表格网格' })
   const body = grid.locator('[data-test-part="table-grid-body"]')
   const layout = page.locator('[data-component="table-structure__workspace"]')
@@ -207,7 +207,7 @@ test('applies and clears an independent static cell style in the live preview', 
       return window.__designer.store().element.get(id)?.props.cellOverrides
     }, id)
   }
-  await page.getByRole('button', { exact: true, name: '结构与列' }).click()
+  await page.getByRole('button', { exact: true, name: '表格结构' }).click()
   const grid = page.getByRole('grid', { name: '表格网格' })
   const cell = grid.getByRole('gridcell', { exact: true, name: 'A2' })
   const style = page.getByRole('group', { name: '单元格样式 · A2' })
@@ -267,9 +267,8 @@ test('keeps width controls within their field and the preview stable across tabs
     await page.setViewportSize({ height: 1000, width: viewportWidth })
     await page.getByRole('button', { exact: true, name: '基本设置' }).click()
     const initial = await previewBounds()
-    await page.getByRole('button', { exact: true, name: '结构与列' }).click()
+    await page.getByRole('button', { exact: true, name: '表格结构' }).click()
     await expect.poll(previewBounds).toEqual(initial)
-    await expect(width).toHaveCSS('align-items', 'center')
     for (const option of ['权重', '百分比', '固定宽度']) {
       await mode.click()
       await page
@@ -277,6 +276,24 @@ test('keeps width controls within their field and the preview stable across tabs
         .getByText(option, { exact: true })
         .click()
       await expect(mode.locator('input')).toHaveValue(option)
+      if (viewportWidth === 1440) {
+        await expect
+          .poll(() => {
+            return width.locator('.t-input').evaluateAll((controls) => {
+              const [select, number] = controls
+              if (controls.length !== 2 || !select || !number) {
+                return null
+              }
+              const selectBounds = select.getBoundingClientRect()
+              const numberBounds = number.getBoundingClientRect()
+              return {
+                bottom: selectBounds.bottom - numberBounds.bottom,
+                top: selectBounds.top - numberBounds.top,
+              }
+            })
+          })
+          .toEqual({ bottom: 0, top: 0 })
+      }
       await expect
         .poll(() => {
           return width.evaluate((element) => {
@@ -318,7 +335,7 @@ test('zooms the preview and shows column insertion positions while dragging', as
     store.selection.set([node.id])
     store.ui.openDialog('element')
   })
-  await page.getByRole('button', { exact: true, name: '结构与列' }).click()
+  await page.getByRole('button', { exact: true, name: '表格结构' }).click()
   const preview = page.locator('[data-component="settings-workspace__preview"]')
   const canvas = preview.locator(
     '[data-component="settings-workspace__canvas"]',
@@ -415,7 +432,7 @@ test('applies commands from their row and column menus', async ({ page }) => {
     store.selection.set([node.id])
     store.ui.openDialog('element')
   })
-  await page.getByRole('button', { exact: true, name: '结构与列' }).click()
+  await page.getByRole('button', { exact: true, name: '表格结构' }).click()
   const grid = page.getByRole('grid', { name: '表格网格' })
   const addHeader = page.getByText('添加表头行', { exact: true })
   await grid.getByRole('button', { name: '表头第 1 行操作' }).click()

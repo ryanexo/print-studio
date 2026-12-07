@@ -88,9 +88,11 @@ for (const load of [(entry) => import(entry)]) {
     const result = await printer.toHTML(document, {})
     assert.match(result.html, /<section data-print-page/)
     assert.deepEqual(result.warnings, [])
+    const pdf = await printer.toPDF(document, {})
+    assert.equal(await pdf.blob.slice(0, 5).text(), '%PDF-')
   } finally {
     printer.dispose()
   }
 }
 
-console.log('ESM, browser bundles, CSS and HTML rendering verified')
+console.log('ESM, browser bundles, CSS, HTML and PDF rendering verified')

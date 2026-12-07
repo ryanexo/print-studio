@@ -10,6 +10,7 @@ defineOptions({ inheritAttrs: false })
 const bem = useClassPrefix()
 
 const props = defineProps<{
+  controlWidth?: 'full' | 'long' | 'medium' | 'short' | 'text'
   help?: string
   label?: string
   labelWidth?: number | string
@@ -46,6 +47,7 @@ const fieldLabelWidth = computed(() => {
     >
       <div
         data-component="designer-field__control"
+        :data-control-width="controlWidth"
         :class="bem('designer-field__control')"
       >
         <slot />

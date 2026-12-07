@@ -38,6 +38,15 @@ const activeValue = computed(() => {
   return inherited.value ? props.inheritance?.effectiveValue : model.value
 })
 
+function optionVariant(
+  option: InspectorFieldOption,
+): 'base' | 'outline' | 'text' {
+  if (activeValue.value === option.value) {
+    return 'base'
+  }
+  return option.icon && !props.showLabels ? 'outline' : 'text'
+}
+
 function select(value: number | string | undefined): void {
   if (
     props.disabled ||
@@ -81,7 +90,7 @@ function selectInherited(): void {
         :shape="option.icon && !showLabels ? 'square' : 'rectangle'"
         :theme="activeValue === option.value ? 'primary' : 'default'"
         :title="option.label"
-        :variant="activeValue === option.value ? 'base' : 'text'"
+        :variant="optionVariant(option)"
         type="button"
         @click="select(option.value)"
       >

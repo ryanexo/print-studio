@@ -563,6 +563,59 @@ describe('guide dragging', () => {
   })
 })
 
+describe('Shift-constrained moves', () => {
+  it('locks a multiple selection horizontally, including with grid snapping', () => {
+    const page = store.page.active
+    const first = requireValue(
+      store.element.add('rect', { height: 2, width: 2, x: 13, y: 17 }),
+    )
+    const second = requireValue(
+      store.element.add('rect', { height: 2, width: 2, x: 23, y: 27 }),
+    )
+    store.selection.set([first.id, second.id])
+    store.view.updateSettings({ gridSize: 10, snapToGrid: true })
+
+    beginMoveDrag(
+      store,
+      pointerEvent('pointerdown', 13, 17, true),
+      first.id,
+      page,
+    )
+    dispatchPointer('pointermove', 36, 25, true)
+    expect(first).toMatchObject({ x: 40, y: 17 })
+    expect(second).toMatchObject({ x: 50, y: 27 })
+
+    dispatchPointer('pointermove', 52, 92, true)
+    expect(first).toMatchObject({ x: 50, y: 17 })
+    expect(second).toMatchObject({ x: 60, y: 27 })
+    dispatchPointer('pointerup', 52, 92, true)
+
+    store.history.undo()
+    expect(store.element.get(first.id)).toMatchObject({ x: 13, y: 17 })
+    expect(store.element.get(second.id)).toMatchObject({ x: 23, y: 27 })
+  })
+
+  it('reprojects immediately when pressing and releasing Shift during a move', () => {
+    const page = store.page.active
+    const node = requireValue(
+      store.element.add('rect', { height: 2, width: 2, x: 13, y: 17 }),
+    )
+    beginMoveDrag(store, pointerEvent('pointerdown', 13, 17), node.id, page)
+    dispatchPointer('pointermove', 25, 42)
+    expect(node).toMatchObject({ x: 25, y: 42 })
+
+    window.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Shift', shiftKey: true }),
+    )
+    expect(node).toMatchObject({ x: 13, y: 42 })
+    expect(store.view.snapLines.v).toEqual([])
+
+    window.dispatchEvent(new KeyboardEvent('keyup', { key: 'Shift' }))
+    expect(node).toMatchObject({ x: 25, y: 42 })
+    dispatchPointer('pointerup', 25, 42)
+  })
+})
+
 describe('dragging across viewport changes', () => {
   it('routes viewport callback errors to the owning editor runtime', async () => {
     const errors = createErrorRuntime({ report: vi.fn() })

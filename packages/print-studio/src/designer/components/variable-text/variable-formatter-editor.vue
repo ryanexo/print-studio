@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 
 import type {
   BindingVariable,
@@ -15,7 +15,9 @@ import {
   isFormatterCompatible,
   normalizeFormatterArgs,
 } from '../../../core/binding-formatters'
+import { isExcelPattern } from '../../../core/binding-number-formats'
 import { trans } from '../../../locales/runtime'
+import { vControlAttributes } from '../forms/control-attributes'
 import DesignerField from '../forms/designer-field.vue'
 import ValidatedNumberField from '../forms/validated-number-field.vue'
 import HintText from '../ui/hint-text.vue'
@@ -73,6 +75,21 @@ const paramValues = computed(() => {
     ? normalizeFormatterArgs(definition, props.variable.args)
     : []
 })
+const patternIndex = computed(() => {
+  return (
+    currentDefinition.value?.params.findIndex(
+      (param) => param.kind === 'excelPattern',
+    ) ?? -1
+  )
+})
+const patternDraft = ref('')
+const isInvalidPattern = computed(() => {
+  return (
+    !isIncompatible.value &&
+    patternIndex.value >= 0 &&
+    !isExcelPattern(patternDraft.value)
+  )
+})
 const sourceName = computed(() => {
   const source = props.field?.source
   if (!source) {
@@ -116,6 +133,13 @@ function updateParam(index: number, value: unknown): void {
   })
 }
 
+function commitPattern(index: number): void {
+  const value = patternDraft.value.trim()
+  if (!isInvalidPattern.value && value !== paramValues.value[index]) {
+    updateParam(index, value)
+  }
+}
+
 function createParamOptions(param: FormatterParam) {
   if (param.kind !== 'select') {
     return []
@@ -125,6 +149,14 @@ function createParamOptions(param: FormatterParam) {
     return { label: option.label(), value: option.value }
   })
 }
+
+watch(
+  () => paramValues.value[patternIndex.value],
+  (pattern) => {
+    patternDraft.value = pattern ?? ''
+  },
+  { immediate: true },
+)
 </script>
 
 <template>
@@ -188,6 +220,7 @@ function createParamOptions(param: FormatterParam) {
       stacked
     >
       <t-select
+        data-control-width="long"
         :model-value="selectedFormatter"
         :options="formatterOptions"
         :popup-props="popupProps"
@@ -210,6 +243,7 @@ function createParamOptions(param: FormatterParam) {
       >
         <validated-number-field
           v-if="param.kind === 'number'"
+          data-control-width="short"
           theme="normal"
           :integer="param.integer"
           :max="param.max"
@@ -219,7 +253,8 @@ function createParamOptions(param: FormatterParam) {
           @update:model-value="updateParam(index, $event)"
         />
         <t-select
-          v-else
+          v-else-if="param.kind === 'select'"
+          data-control-width="long"
           :model-value="paramValues[index]"
           :options="createParamOptions(param)"
           :popup-props="popupProps"
@@ -227,6 +262,22 @@ function createParamOptions(param: FormatterParam) {
           @popup-visible-change="onVisibleChange"
           @change="updateParam(index, $event)"
         />
+        <template v-else>
+          <t-input
+            v-model="patternDraft"
+            v-control-attributes="{
+              'aria-label': param.label(),
+              'aria-invalid': String(isInvalidPattern),
+            }"
+            data-control-width="long"
+            :status="isInvalidPattern ? 'error' : undefined"
+            @blur="commitPattern(index)"
+            @enter="commitPattern(index)"
+          />
+          <hint-text v-if="isInvalidPattern" role="alert" variant="danger">
+            {{ trans('designer.formatters.invalidExcelPattern') }}
+          </hint-text>
+        </template>
       </designer-field>
     </template>
 
@@ -245,7 +296,12 @@ function createParamOptions(param: FormatterParam) {
         </template>
         {{ trans('designer.variableText.removeVariable') }}
       </t-button>
-      <t-button theme="primary" size="small" @click="emit('close')">
+      <t-button
+        theme="primary"
+        size="small"
+        :disabled="isInvalidPattern"
+        @click="emit('close')"
+      >
         {{ trans('designer.variableText.done') }}
       </t-button>
     </div>

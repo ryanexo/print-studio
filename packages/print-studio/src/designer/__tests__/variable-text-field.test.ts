@@ -291,7 +291,22 @@ describe('variable formatter editor', () => {
   }
 
   it.each<[SchemaFieldType, string[]]>([
-    ['number', ['', 'number', 'thousand', 'currency']],
+    [
+      'number',
+      [
+        '',
+        'number',
+        'thousand',
+        'currency',
+        'accounting',
+        'percentage',
+        'fraction',
+        'scientific',
+        'chineseNumber',
+        'rmbUppercase',
+        'excel',
+      ],
+    ],
     ['string', ['', 'upper', 'lower']],
     ['date', ['', 'date']],
     ['boolean', ['']],

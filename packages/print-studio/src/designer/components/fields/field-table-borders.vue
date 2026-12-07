@@ -162,6 +162,7 @@ function updateSide(
       :label="trans('designer.fieldBorders.widthTitle')"
     >
       <validated-number-field
+        data-control-width="short"
         :model-value="single.width"
         theme="normal"
         :min="0.05"
@@ -178,6 +179,7 @@ function updateSide(
       :label="trans('designer.fieldBorders.styleTitle')"
     >
       <popup-layer-select
+        data-control-width="medium"
         :model-value="single.style"
         :options="lineStyleOptions"
         @update:model-value="
@@ -214,6 +216,7 @@ function updateSide(
         :label="trans('designer.fieldBorders.modeTitle')"
       >
         <popup-layer-select
+          data-control-width="medium"
           :model-value="borders.mode"
           :options="modeOptions"
           @update:model-value="
@@ -249,6 +252,7 @@ function updateSide(
           :label="trans('designer.fieldBorders.widthTitle')"
         >
           <validated-number-field
+            data-control-width="short"
             :model-value="borders.outer.width"
             theme="normal"
             :min="0.05"
@@ -269,6 +273,7 @@ function updateSide(
           :label="trans('designer.fieldBorders.styleTitle')"
         >
           <popup-layer-select
+            data-control-width="medium"
             :model-value="borders.outer.style"
             :options="lineStyleOptions"
             @update:model-value="
@@ -311,6 +316,7 @@ function updateSide(
           :label="trans('designer.fieldBorders.widthTitle')"
         >
           <validated-number-field
+            data-control-width="short"
             :model-value="borders.inner.width"
             theme="normal"
             :min="0.05"
@@ -331,6 +337,7 @@ function updateSide(
           :label="trans('designer.fieldBorders.styleTitle')"
         >
           <popup-layer-select
+            data-control-width="medium"
             :model-value="borders.inner.style"
             :options="lineStyleOptions"
             @update:model-value="
@@ -373,6 +380,7 @@ function updateSide(
           :label="trans('designer.fieldBorders.widthTitle')"
         >
           <validated-number-field
+            data-control-width="short"
             :model-value="borders[side.key]?.width ?? borders.outer.width"
             theme="normal"
             :min="0.05"
@@ -391,6 +399,7 @@ function updateSide(
           :label="trans('designer.fieldBorders.styleTitle')"
         >
           <popup-layer-select
+            data-control-width="medium"
             :model-value="borders[side.key]?.style ?? borders.outer.style"
             :options="lineStyleOptions"
             @update:model-value="
