@@ -90,11 +90,16 @@ try {
 | `repeatGroup` / `followBlock` | 布局 | 循环区块与跟随块，见 [数据与布局](./data-and-layout) |
 | `preview` / `print` / `toHTML` / `toPDF` / `export` | 输出 | 预览、打印与 HTML/PDF/JSON 导出，见 [输出与渲染](./output) |
 | `events` | 事件 | `events.on(type, handler)`，见 [事件订阅与命令系统](/guide/advanced/events-and-commands) |
+| `toast` | 提示 | `toast(text, kind?)`，在设计器视图中显示提示 |
 | `state` | 状态 | 同步只读状态快照与订阅 |
 | `errors` | 错误 | 统一错误运行时 |
 | `plugins` / `use` | 扩展 | 插件安装与管理，见 [插件与扩展接口](./plugins) |
 | `mount` / `unmount` | 视图 | 挂载 / 卸载可视化设计器界面 |
 | `dispose` | 生命周期 | 销毁实例并联动卸载视图，之后实例不可再用 |
+
+## 提示 API
+
+视图挂载后，调用 `studio.toast('模板已保存', 'success')` 显示提示。`kind` 类型为 `DesignerToastKind`，支持 `info`（默认）、`success` 和 `error`；前两种显示为消息，`error` 显示为通知。提示会自动消失，可通过 `studio.events.on('toast:shown', handler)` 监听。
 
 ## 选区与编辑 API
 

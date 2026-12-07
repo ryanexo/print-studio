@@ -145,6 +145,7 @@ export function createDesignerFacade(
     state: stateFacade.state,
     template: createTemplatesFacade(access, defaultElementType),
     templateLibrary: createTemplateLibraryFacade(access, ctx, trackCleanup),
+    toast: (text, kind) => access.store().ui.toast(text, kind),
     unmount: () => unmountDesigner(),
     use: ctx.plugins.use.bind(ctx.plugins),
     ...createViewFacade(access),

@@ -175,7 +175,7 @@
   "builtins": {
     "newDocumentTitle": "新建文档",
     "openDocumentTitle": "打开 JSON…",
-    "saveDocumentTitle": "保存 JSON",
+    "saveAsJsonTitle": "另存为 JSON",
     "saveTemplateTitle": "保存模板",
     "pageSettingsTitle": "页面设置…",
     "undoTitle": "撤销",

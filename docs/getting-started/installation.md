@@ -112,7 +112,7 @@ pnpm add @printstack/bridge
 | 配置项 | 类型 | 默认值 | 说明 |
 | --- | --- | --- | --- |
 | `storage` | `DocumentStorage \| false` | `false` | 自动草稿存储；默认关闭，传入 `{ get(), set() }` 后自动保存与恢复本地草稿 |
-| `onSave` | `(document: PrintDocument) => Promise<void>` | 未配置 | 业务保存回调；配置后界面「保存」按钮与 `studio.document.save()` 才可用 |
+| `onSave` | `(document: PrintDocument) => Promise<void>` | 未配置 | 业务保存回调；配置后显示「文件 → 保存模板」，并可调用 `studio.document.save()` |
 | `initialDocument` | `PrintDocument` | 未配置 | 初始文档对象；优先于自动草稿，省略且无草稿时打开空白文档 |
 | `persistPreferences` | `boolean` | `false` | 界面偏好持久化（主题、画布背景、面板布局）；设为 `true` 后默认使用 `localStorage` |
 | `preferenceStorage` | `PreferenceStorage` | `localStorage` 实现 | 自定义偏好存储位置，仅在 `persistPreferences: true` 时生效 |

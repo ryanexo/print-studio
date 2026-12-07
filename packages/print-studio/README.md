@@ -50,6 +50,8 @@ const studio = createDesigner({
 
 await studio.mount({ el: '#print-designer' })
 
+studio.toast('设计器已就绪', 'success')
+
 // 不再使用时释放：
 // studio.dispose()
 ```
@@ -175,7 +177,7 @@ const activeTemplate = printer.document.resolveTemplate(doc, doc.pages[0], 1)
 printer.dispose()
 ```
 
-需要响应设计器顶部「保存」按钮时，在 `createDesigner({ onSave })` 中传入保存回调即可。
+在 `createDesigner({ onSave })` 中配置保存回调后，「文件 → 保存模板」会把当前文档交给宿主。「文件 → 另存为 JSON」始终下载模板文件，不调用保存回调。
 
 ### 2. 连接桌面客户端实现静默打印
 
@@ -223,7 +225,7 @@ studio.document.load(document)
 | --- | --- | --- | --- |
 | `initialDocument` | `PrintDocument` | 未配置 | 启动时加载的文档，优先于 `storage` 与 `createDocument` |
 | `createDocument` | `() => PrintDocument` | 内置空白文档 | 用于新建文档，以及未提供初始文档且无草稿时的初始化 |
-| `onSave` | `(document: PrintDocument) => Promise<void>` | `undefined` | 触发 `document.save()` 或点击保存按钮时的持久化回调 |
+| `onSave` | `(document: PrintDocument) => Promise<void>` | `undefined` | 「文件 → 保存模板」和 `document.save()` 使用的持久化回调 |
 | `storage` | `DocumentStorage \| false` | `false` | 文档草稿自动保存存储（默认关闭，不写 `localStorage`） |
 | `persistPreferences` | `boolean` | `false` | 是否持久化主题、画布背景与面板布局等界面偏好；设为 `true` 时默认使用 `localStorage` |
 | `preferenceStorage` | `PreferenceStorage` | `localStorage`（开启持久化时） | 自定义界面偏好存储，配合 `persistPreferences: true` 使用 |

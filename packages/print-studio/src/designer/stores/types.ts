@@ -1,5 +1,5 @@
 import type { AlignTarget } from '../../core/align'
-import type { DesignerDialogName } from '../../core/events'
+import type { DesignerDialogName, DesignerToastKind } from '../../core/events'
 import type {
   DataSource,
   ElementLayoutPatch,
@@ -79,7 +79,7 @@ export interface ToastItem {
   /** 通知条目的递增唯一标识。 */
   id: number
   /** 通知类型：`'info'` 提示、`'success'` 成功或 `'error'` 错误。 */
-  kind: 'error' | 'info' | 'success'
+  kind: DesignerToastKind
   /** 通知正文文案。 */
   text: string
 }

@@ -77,7 +77,7 @@ async function openTemplateEditor(templateId: string): Promise<void> {
 void openTemplateEditor('contract-a4')
 ```
 
-- `onSave` 未配置时，界面「保存」按钮不可用，`studio.document.save()` 会直接抛错。
+- 配置 `onSave` 后才显示「文件 → 保存模板」；未配置时，`studio.document.save()` 会直接抛错。「文件 → 另存为 JSON」始终可用。
 - 自动草稿 `storage` 保持 `false`，避免浏览器本地草稿覆盖服务端模板；换模板时统一用 `studio.document.load()` / `loadJson()` 切换。
 - 配置项与默认值见[安装与环境配置](/getting-started/installation#核心配置项与默认值)，实例方法见[设计器 API](/api/designer)。
 
