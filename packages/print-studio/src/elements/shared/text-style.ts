@@ -118,6 +118,16 @@ export function buildTextStyle(
   return style
 }
 
+/** 获取居中文本内容的水平偏移，抵消 CSS 行尾字距对对齐位置的影响。 */
+export function resolveTextContentOffset(
+  style: Record<string, string>,
+): string | undefined {
+  if (style.textAlign === 'center' && style.letterSpacing) {
+    return `calc(${style.letterSpacing} / 2)`
+  }
+  return undefined
+}
+
 /**
  * 测量文本在指定宽度下的自然渲染高度（mm）：按同款样式离屏构建元素，
  * 量取浏览器实际布局高度。autoHeight 开启时元素高度据此跟随内容调整。

@@ -1,5 +1,81 @@
 import { expect, test } from '@playwright/test'
 
+test('centers spaced text in the element bounds in both preview modes', async ({
+  page,
+}) => {
+  await page.goto('/tests/standalone.html')
+  await expect(page.locator('[data-designer-shell]')).toBeVisible()
+  await page.waitForFunction(() => Boolean(window.__designer))
+  const result = await page.evaluate(async () => {
+    const store = window.__designer.store()
+    store.document.create()
+    const node = store.element.add('text', {
+      height: 50,
+      props: {
+        fontFamily: 'Microsoft YaHei',
+        fontSize: 36,
+        fontWeight: '700',
+        padding: 2,
+        text: '收款收据\n收据',
+        textAlign: 'center',
+      },
+      width: 120,
+    })
+    if (!node) {
+      throw new Error('Missing text element')
+    }
+    const deviations: number[] = []
+    for (const previewWithData of [false, true]) {
+      store.view.updateSettings({ previewWithData })
+      for (const letterSpacing of [15, -5, 0]) {
+        store.element.updateProps(node.id, { letterSpacing })
+        await new Promise<void>((resolve) =>
+          requestAnimationFrame(() => resolve()),
+        )
+        const element = document.querySelector(`[data-element-id="${node.id}"]`)
+        if (!element) {
+          throw new Error('Missing text element')
+        }
+        const walker = document.createTreeWalker(
+          element,
+          NodeFilter.SHOW_TEXT,
+          {
+            acceptNode: (node) =>
+              node.textContent === '收款收据\n收据'
+                ? NodeFilter.FILTER_ACCEPT
+                : NodeFilter.FILTER_SKIP,
+          },
+        )
+        const text = walker.nextNode()
+        if (!text || !text.parentElement) {
+          throw new Error('Missing text preview')
+        }
+        const box = element.getBoundingClientRect()
+        const style = getComputedStyle(text.parentElement)
+        const spacing = parseFloat(style.letterSpacing) || 0
+        const range = document.createRange()
+        for (const [start, end] of [
+          [0, 4],
+          [5, 7],
+        ]) {
+          range.setStart(text, start)
+          range.setEnd(text, end)
+          const line = range.getBoundingClientRect()
+          deviations.push(
+            line.left + (line.width - spacing) / 2 - (box.left + box.width / 2),
+          )
+        }
+      }
+    }
+    return deviations
+  })
+
+  expect(result).toHaveLength(12)
+  for (const deviation of result) {
+    expect(Math.abs(deviation)).toBeLessThan(1)
+  }
+})
+
 test('keeps browser print command events observable in the standalone designer', async ({
   page,
 }) => {

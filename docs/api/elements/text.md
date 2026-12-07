@@ -24,7 +24,7 @@
     { name: 'verticalAlign', type: 'string', default: &quot;'top'&quot;, description: &quot;垂直对齐；可选 'top' | 'middle' | 'bottom'&quot; },
     { name: 'color', type: 'string', default: &quot;'#111111'&quot;, description: '文字颜色' },
     { name: 'background', type: 'string', default: &quot;'transparent'&quot;, description: '背景颜色' },
-    { name: 'letterSpacing', type: 'number', default: '0', description: '字间距（单位 pt）' },
+    { name: 'letterSpacing', type: 'number', default: '0', description: '字间距（单位 pt）；水平居中时抵消行尾字距对对齐位置的影响' },
     { name: 'lineHeight', type: 'number', default: '1.4', description: '行高倍数' },
     { name: 'padding', type: 'number', default: '0', description: '内边距（单位 mm）' },
     { name: 'textDecoration', type: 'string', default: &quot;'none'&quot;, description: &quot;文本装饰；可选 'none' | 'underline' | 'line-through'&quot; },

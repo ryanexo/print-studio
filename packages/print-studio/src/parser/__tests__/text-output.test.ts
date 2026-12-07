@@ -4,6 +4,7 @@ import type { PrintDocument } from '../../core/types'
 
 import { createElement, createPage } from '../../core/document-model'
 import { PdfDraw } from '../../core/render/pdf-draw'
+import { ptToPx, PX_PER_MM } from '../../core/units'
 import { registerBuiltinElements } from '../../elements'
 import { textElement } from '../../elements/definitions/text-element'
 import { renderPrintTemplate, renderPrintTemplatePdf } from '../index'
@@ -19,6 +20,7 @@ beforeEach(() => {
         getContext: () => {
           return {
             fillText,
+            letterSpacing: '0px',
             measureText: (text: string) => {
               return { width: text.length * 6 }
             },
@@ -52,6 +54,36 @@ function createTemplate(fontFamily: string): PrintDocument {
 }
 
 describe('bound text output', () => {
+  it.each([15, -5, 0])(
+    'centers spaced text in HTML and raster PDF (%s pt)',
+    async (letterSpacing) => {
+      const template = createTemplate('Microsoft YaHei')
+      const node = template.pages[0].elements[0]
+      Object.assign(node.props, {
+        letterSpacing,
+        text: '收款收据',
+        textAlign: 'center',
+      })
+      const { html } = await renderPrintTemplate(template, {})
+      await renderPrintTemplatePdf(template, {})
+
+      if (letterSpacing) {
+        expect(html).toContain(
+          `left: calc(${ptToPx(letterSpacing)}px / 2); position: relative`,
+        )
+      } else {
+        expect(html).not.toContain('left: calc(0px / 2)')
+      }
+      expect(fillText).toHaveBeenCalledWith(
+        '收款收据',
+        expect.closeTo(
+          (node.width * PX_PER_MM) / 2 + ptToPx(letterSpacing) / 2,
+        ),
+        expect.any(Number),
+      )
+    },
+  )
+
   it.each([
     ['Microsoft YaHei', 1, '1'],
     ['Microsoft YaHei', 0, '0'],

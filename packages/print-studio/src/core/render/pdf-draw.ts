@@ -586,20 +586,26 @@ export class PdfDraw {
     }
     ctx.scale(RASTER_PX_PER_MM / PX_PER_MM, RASTER_PX_PER_MM / PX_PER_MM)
     ctx.font = fontCss
-    if ('letterSpacing' in ctx) {
+    const supportsLetterSpacing = 'letterSpacing' in ctx
+    if (supportsLetterSpacing) {
       ctx.letterSpacing = `${letterSpacingPx}px`
     }
     ctx.fillStyle = options.color
     ctx.textBaseline = 'alphabetic'
+    ctx.textAlign = options.align === 'justify' ? 'left' : options.align
+    const xPos = alignX(options.align, boxX - options.x, boxW)
+    const centerOffsetPx =
+      supportsLetterSpacing && options.align === 'center'
+        ? letterSpacingPx / 2
+        : 0
+    const drawXPx = xPos * PX_PER_MM + centerOffsetPx
     for (const [index, line] of lines.entries()) {
       if (!line) {
         continue
       }
       const baselineY =
         startY - options.y + index * lineAdvMm + baselineOffsetMm
-      const xPos = alignX(options.align, boxX - options.x, boxW)
-      ctx.textAlign = options.align === 'justify' ? 'left' : options.align
-      ctx.fillText(line, xPos * PX_PER_MM, baselineY * PX_PER_MM)
+      ctx.fillText(line, drawXPx, baselineY * PX_PER_MM)
       if (options.textDecoration && options.textDecoration !== 'none') {
         const lineWidth =
           measureTextWidth(line, fontCss, letterSpacingPx) / PX_PER_MM

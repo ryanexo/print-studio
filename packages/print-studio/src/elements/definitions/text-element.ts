@@ -13,7 +13,11 @@ import {
   horizontalAlignOptions,
   verticalAlignOptions,
 } from '../shared/alignment-options'
-import { buildTextStyle, measureTextHeightMm } from '../shared/text-style'
+import {
+  buildTextStyle,
+  measureTextHeightMm,
+  resolveTextContentOffset,
+} from '../shared/text-style'
 
 const weightOptions = [
   {
@@ -355,9 +359,13 @@ export const textElement = defineElement({
   shortcut: 't',
   toHtml(ctx) {
     const props = ctx.props as unknown as TextProps
-    const style = styleToString(buildTextStyle(props))
-    const text = props.text ?? ''
-    return `<div style="${style}">${escapeHtml(text)}</div>`
+    const style = buildTextStyle(props)
+    const offset = resolveTextContentOffset(style)
+    const text = escapeHtml(props.text)
+    const content = offset
+      ? `<div style="${styleToString({ left: offset, position: 'relative' })}">${text}</div>`
+      : text
+    return `<div style="${styleToString(style)}">${content}</div>`
   },
   toolOptions: [
     'fontFamily',

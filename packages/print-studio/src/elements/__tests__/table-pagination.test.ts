@@ -14,6 +14,7 @@ import {
   createPage,
   createTemplate,
 } from '../../core/document-model'
+import { round } from '../../core/units'
 import { tableElement } from '../definitions/table-element'
 import { buildTableLayout, splitTableChunks } from '../table/table-layout'
 import { resolveTableMerges } from '../table/table-merges'
@@ -176,6 +177,46 @@ describe('table row numbers', () => {
 })
 
 describe('table pagination and headers', () => {
+  it('keeps a static table on one page when its rounded position meets the bottom margin', () => {
+    const page = createPage(210, 297, 'A4', {
+      margins: { bottom: 10, left: 10, right: 10, top: 10 },
+    })
+    const props = createProps()
+    props.headerVisible = false
+    props.minRowHeightMm = 8.124
+    props.pagination.positionMode = 'flow'
+    props.rows = [['First'], ['Last']]
+    const height = resolveTableNaturalHeightMm(props, 120)
+    const table = createElement('table', {
+      height,
+      props: { ...props },
+      width: 120,
+      x: 20,
+      y: round(287 - height),
+    })
+    expect(table.y + table.height).toBeGreaterThan(287)
+    page.elements = [table]
+    const document = { name: 'Snapped table', pages: [page], version: '1' }
+
+    const snapped = expandDocument(document, {})
+    expect(snapped.warnings).toEqual([])
+    expect(snapped.document.pages).toHaveLength(1)
+    expect(snapped.document.pages[0].elements[0].props.rows).toEqual(props.rows)
+  })
+
+  it('keeps the last-page summary with all rows within layout rounding precision', () => {
+    const props = createProps()
+    props.rows = [['First'], ['Last']]
+    props.summary.enabled = true
+    const { heightMm } = buildTableLayout(props, {
+      elementHeightMm: 0,
+      elementWidthMm: 120,
+    })
+
+    expect(splitTableChunks(props, heightMm - 0.004)).toBeNull()
+    expect(splitTableChunks(props, heightMm - 0.02)).toHaveLength(2)
+  })
+
   it('skips an unrenderable table without adding pages or changing healthy elements', () => {
     const page = createPage(100, 50)
     const table = createElement('table', { height: 1, y: 49.9 })
