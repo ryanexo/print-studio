@@ -1,5 +1,6 @@
 import type { ElementPaginateChunk } from '../../core/element-registry'
 import type {
+  ElementNode,
   InspectorField,
   InspectorSection,
   InspectorValueAccessor,
@@ -33,7 +34,11 @@ import {
   horizontalAlignOptions,
   verticalAlignOptions,
 } from '../shared/alignment-options'
-import { resolveTableCellStyle } from '../table/table-cell-style'
+import {
+  resolveTableBodyStyle,
+  resolveTableCellStyle,
+  resolveTableHeaderStyle,
+} from '../table/table-cell-style'
 import {
   CONTINUATION_PRESENTATION_KEYS,
   reconcileTableContinuation,
@@ -46,9 +51,13 @@ import {
   splitTableChunks,
 } from '../table/table-layout'
 import { resolveTableMerges, sliceTableMerges } from '../table/table-merges'
-import { resolveTableOverflow } from '../table/table-overflow'
+import {
+  resolveOverflowMessageAlignment,
+  resolveTableOverflow,
+} from '../table/table-overflow'
 import { renderTablePdf } from '../table/table-pdf-render'
 import {
+  createStaticTableContentPreviewProps,
   createTablePreviewProps,
   getTableRemainingPageHeight,
   measureTablePreview,
@@ -150,37 +159,43 @@ const inspectorSections: InspectorSection[] = [
         type: 'string',
       },
       {
+        iconChoiceInheritance: {
+          getEffectiveValue(node) {
+            return resolveOverflowMessageAlignment(asTableProps(node.props))
+              .align
+          },
+          get label() {
+            return trans('elements.tableElement.followBodyAlignmentOption')
+          },
+          value: '',
+        },
         key: 'overflow.messageAlign',
         get label() {
           return trans('elements.tableElement.overflowMessageAlign')
         },
         get options() {
-          return [
-            {
-              icon: 'link',
-              label: trans('elements.tableElement.bodyFollowColumnOption'),
-              value: '',
-            },
-            ...horizontalAlignOptions(),
-          ]
+          return horizontalAlignOptions()
         },
         showIf: (props) => asTableProps(props).overflow.enabled,
         type: 'iconChoice',
       },
       {
+        iconChoiceInheritance: {
+          getEffectiveValue(node) {
+            return resolveOverflowMessageAlignment(asTableProps(node.props))
+              .vAlign
+          },
+          get label() {
+            return trans('elements.tableElement.followBodyAlignmentOption')
+          },
+          value: '',
+        },
         key: 'overflow.messageVAlign',
         get label() {
           return trans('elements.tableElement.overflowMessageVAlign')
         },
         get options() {
-          return [
-            {
-              icon: 'link',
-              label: trans('elements.tableElement.bodyFollowColumnOption'),
-              value: '',
-            },
-            ...verticalAlignOptions(),
-          ]
+          return verticalAlignOptions()
         },
         showIf: (props) => asTableProps(props).overflow.enabled,
         type: 'iconChoice',
@@ -491,19 +506,32 @@ const inspectorSections: InspectorSection[] = [
     advanced: true,
     fields: [
       {
+        iconChoiceInheritance: {
+          getEffectiveValue(node) {
+            const props = {
+              ...asTableProps(node.props),
+              headerAlign: '' as const,
+            }
+            const directions = new Set(
+              props.columns.map((column) => {
+                return resolveTableHeaderStyle(props, column).align
+              }),
+            )
+            return directions.size === 1
+              ? directions.values().next().value
+              : undefined
+          },
+          get label() {
+            return trans('elements.tableElement.headerFollowColumnOption')
+          },
+          value: '',
+        },
         key: 'headerAlign',
         get label() {
           return trans('elements.tableElement.headerAlignLabel')
         },
         get options() {
-          return [
-            {
-              icon: 'link',
-              label: trans('elements.tableElement.headerFollowColumnOption'),
-              value: '',
-            },
-            ...horizontalAlignOptions(),
-          ]
+          return horizontalAlignOptions()
         },
         showIf: (props) => props.headerVisible !== false,
         type: 'iconChoice',
@@ -687,16 +715,17 @@ const inspectorSections: InspectorSection[] = [
           return trans('elements.tableElement.bodyAlignLabel')
         },
         get options() {
-          return [
-            {
-              icon: 'link',
-              label: trans('elements.tableElement.bodyFollowColumnOption'),
-              value: '',
-            },
-            ...horizontalAlignOptions(),
-          ]
+          return horizontalAlignOptions()
         },
         type: 'iconChoice',
+        value: {
+          get(node) {
+            return resolveTableBodyStyle(asTableProps(node.props)).align
+          },
+          set(node, value) {
+            return { props: { ...node.props, bodyAlign: value } }
+          },
+        },
       },
       {
         advanced: true,
@@ -706,16 +735,17 @@ const inspectorSections: InspectorSection[] = [
           return trans('elements.tableElement.bodyVAlignLabel')
         },
         get options() {
-          return [
-            {
-              icon: 'link',
-              label: trans('elements.tableElement.bodyFollowColumnOption'),
-              value: '',
-            },
-            ...verticalAlignOptions(),
-          ]
+          return verticalAlignOptions()
         },
         type: 'iconChoice',
+        value: {
+          get(node) {
+            return resolveTableBodyStyle(asTableProps(node.props)).vAlign
+          },
+          set(node, value) {
+            return { props: { ...node.props, bodyVAlign: value } }
+          },
+        },
       },
       {
         advanced: true,
@@ -1027,6 +1057,14 @@ const inspectorSections: InspectorSection[] = [
         type: 'number',
       },
       {
+        iconChoiceInheritance: {
+          getEffectiveValue(node) {
+            return resolveTableBodyStyle(asTableProps(node.props)).align
+          },
+          get label() {
+            return trans('elements.tableElement.followBodyAlignmentOption')
+          },
+        },
         key: 'summary.style.align',
         get label() {
           return trans('elements.tableElement.headerAlignLabel')
@@ -1038,6 +1076,14 @@ const inspectorSections: InspectorSection[] = [
         type: 'iconChoice',
       },
       {
+        iconChoiceInheritance: {
+          getEffectiveValue(node) {
+            return resolveTableBodyStyle(asTableProps(node.props)).vAlign
+          },
+          get label() {
+            return trans('elements.tableElement.followBodyAlignmentOption')
+          },
+        },
         key: 'summary.style.vAlign',
         get label() {
           return trans('elements.tableElement.headerVAlignLabel')
@@ -1158,6 +1204,18 @@ function asTableProps(props: Record<string, unknown>): TableProps {
   return normalizeTableProps(props) as unknown as TableProps
 }
 
+/** 按画布布局测量最小高度：静态表格包含全部单元格，动态表格保留一行占位。 */
+function measureTableDesignHeight(
+  node: ElementNode,
+  props: TableProps,
+): number {
+  const preview = node.bindings?.rows
+    ? createTablePreviewProps(props)
+    : createStaticTableContentPreviewProps(props)
+  const { baseHeightMm } = measureTablePreview(preview, node.width)
+  return Math.max(1, baseHeightMm)
+}
+
 /** showIf 谓词里读取嵌套 props 的类型收窄助手 */
 function paginationOf(props: Record<string, unknown>): TablePagination {
   return asTableProps(props).pagination
@@ -1214,13 +1272,9 @@ export const tableElement = defineElement({
   },
   defaultSize: { height: 40, width: 120 },
   getMinSize({ node, props }) {
-    const tableProps = createTablePreviewProps(asTableProps(props))
-    const layout = buildTableLayout(tableProps, {
-      elementHeightMm: node.height,
-      elementWidthMm: node.width,
-    })
+    const tableProps = asTableProps(props)
     return {
-      height: Math.max(1, layout.heightMm),
+      height: measureTableDesignHeight(node, tableProps),
       width: (tableProps.borders?.outer?.width ?? 0.2) * 2,
     }
   },
@@ -1262,24 +1316,25 @@ export const tableElement = defineElement({
   get label() {
     return trans('elements.tableElement.tableSection')
   },
-  /** 画布按静态结构和一行空白表体约束最小高度；输出按全部实际内容测量。 */
+  /** 设计和画布约束定界框的最小高度；自动高度输出按实际内容测量。 */
   measureSize({ mode, node, props }) {
-    const isPreview = mode === 'design' || mode === 'preview'
-    const tableProps = isPreview
-      ? createTablePreviewProps(asTableProps(props))
-      : asTableProps(props)
-    if (!isPreview && tableProps.heightMode !== 'auto') {
+    const tableProps = asTableProps(props)
+    if (mode === 'design' || mode === 'preview') {
+      return {
+        height: Math.max(
+          node.height,
+          measureTableDesignHeight(node, tableProps),
+        ),
+      }
+    }
+    if (tableProps.heightMode !== 'auto') {
       return {}
     }
     const layout = buildTableLayout(tableProps, {
       elementHeightMm: node.height,
       elementWidthMm: node.width,
     })
-    return {
-      height: isPreview
-        ? Math.max(node.height, layout.heightMm)
-        : layout.heightMm,
-    }
+    return { height: layout.heightMm }
   },
   normalizeProps: (props) => normalizeTableProps(props),
   order: 80,
@@ -1485,8 +1540,11 @@ export const tableElement = defineElement({
     }
     return { props: { ...props, rows, sourceRows: collection }, skipKeys }
   },
-  resolvePreviewProps({ props }) {
+  resolvePreviewProps({ node, props }) {
     const tableProps = asTableProps(props)
+    if (!node.bindings?.rows) {
+      return { ...createStaticTableContentPreviewProps(tableProps) }
+    }
     return {
       ...createTablePreviewProps(tableProps),
       heightMode: tableProps.heightMode,
@@ -1501,7 +1559,7 @@ export const tableElement = defineElement({
   shortcut: 'g',
   snapResizeHeight({ height, node, page, threshold, width }) {
     const tableProps = asTableProps(node.props)
-    if (!tableShowsCapacity(tableProps)) {
+    if (!node.bindings?.rows || !tableShowsCapacity(tableProps)) {
       return undefined
     }
     const availableHeightMm = getTableRemainingPageHeight(page, node.y)

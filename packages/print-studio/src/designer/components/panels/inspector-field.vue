@@ -12,6 +12,7 @@ import type {
 import { useClassPrefix } from '../../../composables/use-class-prefix'
 import {
   expressionBinding,
+  ignoresEmptyInspectorValue,
   readInspectorValue,
   usesVariableText,
 } from '../../../core/inspector'
@@ -132,11 +133,7 @@ const boundValue = computed<unknown>({
     return mixed.value ? undefined : readInspectorValue(props.node, props.field)
   },
   set(value) {
-    if (
-      isBatch.value &&
-      props.field.type !== 'number' &&
-      (value === undefined || value === null)
-    ) {
+    if (isBatch.value && ignoresEmptyInspectorValue(props.field, value)) {
       return
     }
     const edits = validation.prepare(value)

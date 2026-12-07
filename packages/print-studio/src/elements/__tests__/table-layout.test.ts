@@ -603,14 +603,20 @@ describe('table design and output sizing', () => {
     ).toBeCloseTo(80 - resolveTableBorderHeightMm(props), 3)
   })
 
-  it.each([false, true])(
-    'keeps a single design row with header=%s',
-    (headerVisible) => {
+  it.each([
+    { bodyRows: 100, dynamic: false, headerVisible: true },
+    { bodyRows: 100, dynamic: false, headerVisible: false },
+    { bodyRows: 1, dynamic: true, headerVisible: true },
+    { bodyRows: 1, dynamic: true, headerVisible: false },
+  ])(
+    'measures $bodyRows body rows at minimum with dynamic=$dynamic and header=$headerVisible',
+    ({ bodyRows, dynamic, headerVisible }) => {
       const props = createProps()
       props.headerVisible = headerVisible
       props.summary.enabled = true
       props.rows = Array.from({ length: 100 }, () => ['Item'])
       const node: ElementNode = {
+        bindings: dynamic ? { rows: 'items' } : undefined,
         height: 30,
         id: 'table',
         locked: false,
@@ -626,9 +632,17 @@ describe('table design and output sizing', () => {
       }
       const minimum = tableElement.getMinSize?.({ node, props: node.props })
       expect(minimum?.height).toBeCloseTo(
-        resolveTableNaturalHeightMm(props, 1),
+        resolveTableNaturalHeightMm(props, bodyRows),
         3,
       )
+      for (const mode of ['design', 'preview'] as const) {
+        const measured = tableElement.measureSize?.({
+          mode,
+          node: { ...node, height: 0 },
+          props: node.props,
+        })
+        expect(measured?.height).toBe(minimum?.height)
+      }
       const design = tableElement.measureSize?.({
         mode: 'design',
         node,
@@ -639,7 +653,7 @@ describe('table design and output sizing', () => {
         node,
         props: node.props,
       })
-      expect(design?.height).toBe(30)
+      expect(design?.height).toBe(Math.max(30, minimum?.height ?? 0))
       expect(output?.height).toBeCloseTo(
         resolveTableNaturalHeightMm(props, 100),
         3,

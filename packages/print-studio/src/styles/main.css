@@ -1,7 +1,6 @@
 @import 'tailwindcss';
 @import './scrollbar.css';
 @import './theme-colors.css';
-@import './preview-colors.css';
 
 @source '../';
 

@@ -447,7 +447,7 @@ test('keeps canvas background settings separate from page editing', async ({
     const ctx = window.__designer
     await ctx.commands.execute('view.theme.light')
   })
-  await expect(background).toHaveCSS('background-color', 'rgb(245, 246, 248)')
+  await expect(background).toHaveCSS('background-color', 'rgb(221, 227, 236)')
   await expect(surface).toHaveCSS('background-color', paperColor)
 })
 
@@ -541,9 +541,9 @@ test('uses themed surfaces and selection colors across the designer', async ({
   })
   await expect(selectedSetting).toHaveCSS(
     'background-color',
-    'rgb(240, 245, 255)',
+    'rgb(220, 232, 255)',
   )
-  await expect(selectedSetting).toHaveCSS('color', 'rgb(0, 82, 217)')
+  await expect(selectedSetting).toHaveCSS('color', 'rgb(0, 62, 179)')
   await expect(selectedTab).toHaveCSS('box-shadow', 'none')
 })
 
@@ -1130,7 +1130,7 @@ test('updates the print preview workspace when switching themes', async ({
     const ctx = window.__designer
     await ctx.commands.execute('view.theme.light')
   })
-  await expect.poll(previewBackground).toBe('rgb(245, 246, 248)')
+  await expect.poll(previewBackground).toBe('rgb(221, 227, 236)')
   const light = await previewColors()
   await expect(page.locator('html')).toHaveAttribute(
     'data-theme',
@@ -2042,6 +2042,82 @@ test('shows a transparent canvas editor with a compact variable button', async (
   )
   await expect(previewChip).toHaveCSS('background-color', 'rgb(226, 238, 255)')
   await expect(previewChip).toHaveCSS('color', 'rgb(23, 74, 139)')
+})
+
+test('keeps table settings flat and separates alignment from inheritance', async ({
+  page,
+}) => {
+  await page.evaluate(async () => {
+    const ctx = window.__designer
+    await ctx.commands.execute('view.theme.light')
+    const store = ctx.store()
+    const table = store.element.add('table')
+    if (!table) {
+      throw new Error('Missing table element')
+    }
+    store.element.updateProps(table.id, {
+      overflow: { enabled: true },
+      summary: { columns: {}, enabled: true },
+    })
+    store.selection.set([table.id])
+    store.ui.openDialog('element')
+  })
+
+  const workspace = page.locator('[data-component="settings-workspace"]')
+  const search = workspace.getByRole('textbox', { name: '搜索设置名称' })
+  const section = workspace.locator('[data-part="settings-workspace__section"]')
+
+  await search.fill('表体文字样式')
+  await expect(section).toHaveCSS('box-shadow', 'none')
+  await expect(section).toHaveCSS('border-left-width', '0px')
+  const horizontal = section.getByRole('group', { name: '表体水平对齐' })
+  const vertical = section.getByRole('group', { name: '表体垂直对齐' })
+  await expect(horizontal.getByRole('button')).toHaveCount(3)
+  await expect(vertical.getByRole('button')).toHaveCount(3)
+  await expect(
+    horizontal.getByRole('button', { name: '左对齐' }),
+  ).toHaveAttribute('aria-pressed', 'true')
+  await expect(
+    vertical.getByRole('button', { name: '垂直居中' }),
+  ).toHaveAttribute('aria-pressed', 'true')
+  await horizontal.getByRole('button', { name: '右对齐' }).click()
+
+  await search.fill('对齐与间距')
+  const header = section.getByRole('group', { exact: true, name: '水平对齐' })
+  const followColumn = section.getByRole('button', { name: '水平对齐：跟随列' })
+  await expect(header.getByRole('button')).toHaveCount(3)
+  await expect(followColumn).toHaveAttribute('aria-pressed', 'true')
+  await expect(header.locator('[aria-pressed="true"]')).toHaveCount(0)
+  await header.getByRole('button', { name: '左对齐' }).click()
+  await expect(followColumn).toHaveAttribute('aria-pressed', 'false')
+  await followColumn.click()
+  await expect(header.locator('[aria-pressed="true"]')).toHaveCount(0)
+
+  await search.fill('汇总行样式')
+  const summary = section.getByRole('group', { exact: true, name: '水平对齐' })
+  const followBody = section.getByRole('button', {
+    exact: true,
+    name: '水平对齐：跟随表体',
+  })
+  const summaryRight = summary.getByRole('button', { name: '右对齐' })
+  await expect(followBody).toHaveAttribute('aria-pressed', 'true')
+  await expect(summaryRight).toHaveAttribute('aria-pressed', 'true')
+  await summaryRight.click()
+  await expect(followBody).toHaveAttribute('aria-pressed', 'false')
+  await summary.getByRole('button', { name: '左对齐' }).click()
+  await followBody.click()
+  await expect(followBody).toHaveAttribute('aria-pressed', 'true')
+  await expect(summaryRight).toHaveAttribute('aria-pressed', 'true')
+
+  await search.fill('提示水平对齐')
+  await expect(
+    section.getByRole('button', { name: '提示水平对齐：跟随表体' }),
+  ).toHaveAttribute('aria-pressed', 'true')
+  await expect(
+    section
+      .getByRole('group', { name: '提示水平对齐' })
+      .getByRole('button', { name: '右对齐' }),
+  ).toHaveAttribute('aria-pressed', 'true')
 })
 
 test('applies text alignment directly with icon buttons', async ({ page }) => {

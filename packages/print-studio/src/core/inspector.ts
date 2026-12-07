@@ -10,6 +10,22 @@ import type {
 import { containsExpression, isPlainObject } from './data-context'
 import { getPageExtensionContext } from './page-extensions'
 
+/** 判断批量或工具选项是否应忽略空值；显式声明的继承操作可清除独立配置。 */
+export function ignoresEmptyInspectorValue(
+  field: InspectorField,
+  value: unknown,
+): boolean {
+  if (field.type === 'number' || (value !== undefined && value !== null)) {
+    return false
+  }
+  const inheritance = field.iconChoiceInheritance
+  return !(
+    field.type === 'iconChoice' &&
+    inheritance &&
+    inheritance.value === value
+  )
+}
+
 /** 受管承载元素的属性面板分区：用能力声明字段替换各分区中同 key 的字段；非承载元素原样返回。 */
 export function getContextInspectorSections(
   sections: InspectorSection[],

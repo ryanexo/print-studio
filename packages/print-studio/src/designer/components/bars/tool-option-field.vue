@@ -6,7 +6,11 @@ import type { SFormValues } from '../../../components/s-form'
 import type { ElementNode, InspectorField } from '../../../core/types'
 
 import { useClassPrefix } from '../../../composables/use-class-prefix'
-import { readInspectorValue, writePropsPatch } from '../../../core/inspector'
+import {
+  ignoresEmptyInspectorValue,
+  readInspectorValue,
+  writePropsPatch,
+} from '../../../core/inspector'
 import { useEditorContext } from '../../context/editor-context'
 import DesignerForm from '../forms/designer-form.vue'
 import { createInspectorSchema } from '../forms/inspector-schema'
@@ -56,8 +60,7 @@ const values = computed<SFormValues>({
   set(value) {
     if (
       disabled.value ||
-      (props.field.type !== 'number' &&
-        (value.value === undefined || value.value === null))
+      ignoresEmptyInspectorValue(props.field, value.value)
     ) {
       return
     }

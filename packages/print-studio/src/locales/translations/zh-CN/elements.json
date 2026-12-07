@@ -174,7 +174,7 @@
     "bodyVAlignLabel": "表体垂直对齐",
     "bodyBoldLabel": "表体加粗",
     "bodyWrapLabel": "表体自动换行",
-    "bodyFollowColumnOption": "默认",
+    "followBodyAlignmentOption": "跟随表体",
     "headerBottomBorderLabel": "表头底部边框",
     "bordersLabel": "边框",
     "fontFamilyLabel": "字体",

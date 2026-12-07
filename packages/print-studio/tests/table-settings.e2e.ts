@@ -159,7 +159,7 @@ test('lays out table structure synchronously without browser layout errors', asy
     )
     expect(columns.every((width) => width >= 80)).toBe(true)
     expect(columns.reduce((sum, width) => sum + width, 0)).toBeCloseTo(
-      width - gutter - 1,
+      width - gutter,
       0,
     )
   }
@@ -1269,7 +1269,7 @@ test('keeps neutral switch and radio controls visible in dark theme', async ({
   await expect(customBorderLabel).toHaveCSS('outline-style', 'none')
   await workspace.getByRole('button', { exact: true, name: '基本设置' }).click()
   await workspace.getByRole('button', { exact: true, name: '结构与列' }).click()
-  await expect(radioGroup).toHaveCSS('background-color', 'rgb(243, 245, 247)')
+  await expect(radioGroup).toHaveCSS('background-color', 'rgb(232, 237, 244)')
   await expect(radioGroup).toHaveCSS('box-shadow', 'none')
   await expect(dataSource.locator('.t-radio-group__bg-block')).toHaveCSS(
     'background-color',

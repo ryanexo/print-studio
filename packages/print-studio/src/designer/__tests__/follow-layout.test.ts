@@ -465,9 +465,11 @@ describe('canvas follow layout', () => {
     expect(store.page.active.elements).toHaveLength(2)
   })
 
-  it('keeps design height independent of row count and commits property edits atomically', () => {
+  it('keeps dynamic table design height independent of row count and commits property edits atomically', () => {
     const store = ctx.store()
-    const table = required(store.element.add('table', { x: 10, y: 10 }))
+    const table = required(
+      store.element.add('table', { bindings: { rows: 'items' }, x: 10, y: 10 }),
+    )
     const footer = required(store.element.add('text', { y: 150 }))
     const block = required(
       store.followBlock.create(

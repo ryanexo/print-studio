@@ -1,13 +1,33 @@
 import type { PageLayout } from '../../core/page-layout'
 import type { TableProps } from './table-style'
 
-import { mapBindingProps, stripTemplateExpressions } from '../../core/data-context'
+import {
+  mapBindingProps,
+  stripTemplateExpressions,
+} from '../../core/data-context'
 import { getPageContentRect } from '../../core/page-layout'
 import { buildTableLayout, resolveSummaryValues } from './table-layout'
 import { resolveTableMerges } from './table-merges'
 import { resolveRowHeightMm } from './table-style'
 
-/** 画布只展示静态样式结构，不使用数据、空值占位或运行时派生内容。 */
+/** 按自然行高展示模板中的静态单元格和样式，忽略绑定表达式及输出派生状态。 */
+export function createStaticTableContentPreviewProps(
+  props: TableProps,
+): TableProps {
+  const preview = mapBindingProps(props, stripTemplateExpressions) as TableProps
+  return {
+    ...preview,
+    blankCells: undefined,
+    heightFill: undefined,
+    heightMode: 'auto',
+    resolvedMerges: undefined,
+    rowOffset: 0,
+    sourceRows: undefined,
+    summary: { ...preview.summary, values: undefined },
+  }
+}
+
+/** 为动态表格的画布展示和定界框测量生成一行空白的设计结构。 */
 export function createTablePreviewProps(props: TableProps): TableProps {
   const preview = mapBindingProps(props, stripTemplateExpressions) as TableProps
   const rows = [preview.columns.map(() => '')]
@@ -52,7 +72,7 @@ export function createTablePreviewProps(props: TableProps): TableProps {
   }
 }
 
-/** 使用单行静态预览测量表头、汇总行及第一行的高度。 */
+/** 测量画布表格的完整高度及用于容量估算的基础行高。 */
 export function measureTablePreview(preview: TableProps, widthMm: number) {
   const layout = buildTableLayout(preview, {
     elementHeightMm: 0,
