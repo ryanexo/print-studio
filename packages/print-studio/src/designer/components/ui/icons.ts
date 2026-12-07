@@ -80,10 +80,11 @@ import {
   ZoomOutIcon,
 } from 'tdesign-icons-vue-next'
 
-import { ALIGN_ICON_COMPONENTS } from './align-icons'
+import { ALIGN_ICON_COMPONENTS, LAYOUT_ICON_COMPONENTS } from './align-icons'
 
 export const ICON_COMPONENTS: Readonly<Partial<Record<string, Component>>> = {
   ...ALIGN_ICON_COMPONENTS,
+  ...LAYOUT_ICON_COMPONENTS,
   'align-bottom': FormatHorizontalAlignBottomIcon,
   'align-hcenter': FormatVerticalAlignCenterIcon,
   'align-left': FormatVerticalAlignLeftIcon,

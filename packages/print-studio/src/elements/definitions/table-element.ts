@@ -29,6 +29,10 @@ import { readInspectorValue, writePropsPatch } from '../../core/inspector'
 import { getPageContentRect } from '../../core/page-layout'
 import { FONT_FAMILIES } from '../../core/render/text-layout'
 import { trans } from '../../locales/runtime'
+import {
+  horizontalAlignOptions,
+  verticalAlignOptions,
+} from '../shared/alignment-options'
 import { resolveTableCellStyle } from '../table/table-cell-style'
 import {
   CONTINUATION_PRESENTATION_KEYS,
@@ -116,38 +120,6 @@ const headerBoldValue: InspectorValueAccessor = {
   },
 }
 
-function alignHOptions(): { label: string; value: string }[] {
-  return [
-    { label: trans('designer.fieldTable.leftAlignOption'), value: 'left' },
-    { label: trans('designer.fieldTable.centerAlignOption'), value: 'center' },
-    { label: trans('designer.fieldTable.rightAlignOption'), value: 'right' },
-  ]
-}
-
-function vAlignOptions(): { label: string; value: string }[] {
-  return [
-    { label: trans('elements.tableElement.topAlignOption'), value: 'top' },
-    {
-      label: trans('elements.tableElement.middleAlignOption'),
-      value: 'middle',
-    },
-    {
-      label: trans('elements.tableElement.bottomAlignOption'),
-      value: 'bottom',
-    },
-  ]
-}
-
-function headerAlignOptions(): { label: string; value: string }[] {
-  return [
-    {
-      label: trans('elements.tableElement.headerFollowColumnOption'),
-      value: '',
-    },
-    ...alignHOptions(),
-  ]
-}
-
 const inspectorSections: InspectorSection[] = [
   {
     advanced: true,
@@ -183,10 +155,17 @@ const inspectorSections: InspectorSection[] = [
           return trans('elements.tableElement.overflowMessageAlign')
         },
         get options() {
-          return headerAlignOptions()
+          return [
+            {
+              icon: 'link',
+              label: trans('elements.tableElement.bodyFollowColumnOption'),
+              value: '',
+            },
+            ...horizontalAlignOptions(),
+          ]
         },
         showIf: (props) => asTableProps(props).overflow.enabled,
-        type: 'select',
+        type: 'iconChoice',
       },
       {
         key: 'overflow.messageVAlign',
@@ -196,14 +175,15 @@ const inspectorSections: InspectorSection[] = [
         get options() {
           return [
             {
-              label: trans('elements.tableElement.headerFollowColumnOption'),
+              icon: 'link',
+              label: trans('elements.tableElement.bodyFollowColumnOption'),
               value: '',
             },
-            ...vAlignOptions(),
+            ...verticalAlignOptions(),
           ]
         },
         showIf: (props) => asTableProps(props).overflow.enabled,
-        type: 'select',
+        type: 'iconChoice',
       },
       {
         key: 'overflow.scope',
@@ -309,25 +289,6 @@ const inspectorSections: InspectorSection[] = [
     },
     get title() {
       return trans('elements.tableElement.basicSection')
-    },
-  },
-  {
-    advanced: true,
-    fields: [
-      {
-        controlProps: { tableMode: 'rows' },
-        key: 'rows',
-        label: '',
-        stacked: true,
-        type: 'table',
-        value: tableValue,
-      },
-    ],
-    get tab() {
-      return trans('elements.tableElement.settingsBasicTab')
-    },
-    get title() {
-      return trans('elements.tableElement.dataSection')
     },
   },
   {
@@ -534,18 +495,29 @@ const inspectorSections: InspectorSection[] = [
         get label() {
           return trans('elements.tableElement.headerAlignLabel')
         },
-        options: headerAlignOptions(),
+        get options() {
+          return [
+            {
+              icon: 'link',
+              label: trans('elements.tableElement.headerFollowColumnOption'),
+              value: '',
+            },
+            ...horizontalAlignOptions(),
+          ]
+        },
         showIf: (props) => props.headerVisible !== false,
-        type: 'select',
+        type: 'iconChoice',
       },
       {
         key: 'headerVAlign',
         get label() {
           return trans('elements.tableElement.headerVAlignLabel')
         },
-        options: vAlignOptions(),
+        get options() {
+          return verticalAlignOptions()
+        },
         showIf: (props) => props.headerVisible !== false,
-        type: 'select',
+        type: 'iconChoice',
         value: {
           get(node) {
             return node.props.headerVAlign ?? 'middle'
@@ -714,16 +686,17 @@ const inspectorSections: InspectorSection[] = [
         get label() {
           return trans('elements.tableElement.bodyAlignLabel')
         },
-        options: [
-          {
-            get label() {
-              return trans('elements.tableElement.bodyFollowColumnOption')
+        get options() {
+          return [
+            {
+              icon: 'link',
+              label: trans('elements.tableElement.bodyFollowColumnOption'),
+              value: '',
             },
-            value: '',
-          },
-          ...alignHOptions(),
-        ],
-        type: 'select',
+            ...horizontalAlignOptions(),
+          ]
+        },
+        type: 'iconChoice',
       },
       {
         advanced: true,
@@ -732,16 +705,17 @@ const inspectorSections: InspectorSection[] = [
         get label() {
           return trans('elements.tableElement.bodyVAlignLabel')
         },
-        options: [
-          {
-            get label() {
-              return trans('elements.tableElement.bodyFollowColumnOption')
+        get options() {
+          return [
+            {
+              icon: 'link',
+              label: trans('elements.tableElement.bodyFollowColumnOption'),
+              value: '',
             },
-            value: '',
-          },
-          ...vAlignOptions(),
-        ],
-        type: 'select',
+            ...verticalAlignOptions(),
+          ]
+        },
+        type: 'iconChoice',
       },
       {
         advanced: true,
@@ -1058,10 +1032,10 @@ const inspectorSections: InspectorSection[] = [
           return trans('elements.tableElement.headerAlignLabel')
         },
         get options() {
-          return alignHOptions()
+          return horizontalAlignOptions()
         },
         showIf: (props) => summaryOf(props).enabled,
-        type: 'select',
+        type: 'iconChoice',
       },
       {
         key: 'summary.style.vAlign',
@@ -1069,10 +1043,10 @@ const inspectorSections: InspectorSection[] = [
           return trans('elements.tableElement.headerVAlignLabel')
         },
         get options() {
-          return vAlignOptions()
+          return verticalAlignOptions()
         },
         showIf: (props) => summaryOf(props).enabled,
-        type: 'select',
+        type: 'iconChoice',
       },
       {
         key: 'summary.style.paddingMm',

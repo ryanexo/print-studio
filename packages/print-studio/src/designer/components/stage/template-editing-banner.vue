@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 
+import { PopupLayerSelect } from '../../../components/popup-layer/popup-layer-select'
 import { resolveTemplateBackground } from '../../../core/document-model'
 import { trans } from '../../../locales/runtime'
 import { useEditorContext } from '../../context/editor-context'
@@ -144,7 +145,7 @@ watch(
     <label class="flex shrink-0 items-center gap-1 text-compact text-ink-dim">
       {{ trans('designer.templateBanner.baseTemplateLabel') }}
       <div class="w-32 shrink-0">
-        <t-select
+        <popup-layer-select
           size="small"
           :value="store.template.editingTemplate?.baseTemplateId ?? ''"
           :options="baseTemplateOptions"

@@ -139,10 +139,12 @@ export function reindexTableColumns(
 }
 
 /**
- * 把表头上的起止选区扩展为一个合并区域：反复吸收与之相交的既有合并，
- * 返回结果合并的锚点与跨度。表头框选合并时使用。
+ * 将表格起止坐标间的选区扩展到完整覆盖所有相交的合并单元格。
+ *
+ * @example
+ * tableCellSelection({ col: 0, row: 0 }, { col: 1, row: 0 }, [])
  */
-export function tableHeaderSelection(
+export function tableCellSelection(
   start: { col: number; row: number },
   end: { col: number; row: number },
   merges: TableCellMerge[],

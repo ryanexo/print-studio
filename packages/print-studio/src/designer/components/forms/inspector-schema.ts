@@ -69,6 +69,17 @@ const builtinControls = {
       type: 'colorField',
     }
   },
+  iconChoice(field, commit) {
+    return {
+      field: 'value',
+      props: {
+        label: field.label,
+        onChange: commit,
+        options: field.options ?? [],
+      },
+      type: 'iconChoiceField',
+    }
+  },
   image(field, commit) {
     return { field: 'value', props: { onCommit: commit }, type: 'imageField' }
   },

@@ -67,6 +67,70 @@ for (const mode of ['iframe', 'standalone'] as const) {
   })
 }
 
+test('keeps element settings select menus styled and clickable in the standalone browser bundle', async ({
+  page,
+}) => {
+  await page.goto('/tests/standalone-print-preview.html')
+  await page.evaluate(async (entry) => {
+    const { createDesigner, getDesignerContext }: BrowserSdk = await import(
+      entry
+    )
+    const studio = createDesigner({ storage: false })
+    await studio.mount({ el: '#preview', mode: 'standalone' })
+    const store = getDesignerContext(studio).store()
+    store.document.create()
+    const table = store.element.add('table')
+    if (!table) {
+      throw new Error('Missing table')
+    }
+    store.selection.set([table.id])
+    store.ui.openDialog('element')
+  }, sdkEntry)
+
+  const workspace = page.locator('[data-component="settings-workspace"]')
+  await workspace.getByRole('button', { name: '结构与列' }).click()
+  await workspace
+    .locator('[data-component="table-structure__column-button"]')
+    .first()
+    .click()
+  const bodyStyle = workspace.getByRole('group', { name: '表体样式' })
+  await bodyStyle.getByText('独立设置', { exact: true }).click()
+  await bodyStyle.getByText('边框', { exact: true }).click()
+  const borderFields = bodyStyle.locator('[data-component="field-borders"]')
+  const borderMode = borderFields
+    .locator('[data-part="field-borders__row"]')
+    .filter({ hasText: '边框模式' })
+    .locator('.t-select')
+  const outerLineStyle = borderFields
+    .locator('[data-part="field-borders__group"]')
+    .filter({ hasText: '外边框' })
+    .locator('.t-select')
+  const previewZoom = workspace.locator(
+    '[data-component="settings-workspace__toolbar"] .t-select',
+  )
+
+  for (const { control, label } of [
+    { control: borderMode, label: '仅外框' },
+    { control: outerLineStyle, label: '虚线' },
+    { control: previewZoom, label: '80%' },
+  ]) {
+    await control.click()
+    const option = page
+      .locator('.t-select-option:visible')
+      .filter({ hasText: label })
+    await expect(option).toBeVisible()
+    await expect(option).toHaveCSS('list-style-type', 'none')
+    expect(
+      await option.evaluate((element) =>
+        Boolean(element.closest('[data-print-studio]')),
+      ),
+    ).toBe(true)
+    await option.click()
+    await expect(control.locator('input')).toHaveValue(label)
+    await expect(option).toBeHidden()
+  }
+})
+
 for (const { mode, outcome } of [
   { mode: 'iframe', outcome: 'ready' },
   { mode: 'standalone', outcome: 'ready' },

@@ -267,6 +267,35 @@ test('opens settings for the double-clicked page title', async ({ page }) => {
   )
 })
 
+test('swaps custom paper dimensions without retyping them', async ({
+  page,
+}) => {
+  await page.evaluate(() => {
+    const ctx = window.__designer
+    const store = ctx.store()
+    store.template.applyToPages([store.page.activeId], 'template-none')
+    store.page.update(store.page.activeId, { height: 180, width: 110 })
+    ctx.commands.invoke('file.pageSetup')
+  })
+  const dialog = page.getByRole('dialog', { name: '页面设置' })
+  const width = dialog.locator('[data-sform-field="width"] input')
+  const height = dialog.locator('[data-sform-field="height"] input')
+  await width.fill('125.5')
+  await dialog.getByRole('button', { name: '横向' }).click()
+  await expect(width).toHaveValue('180')
+  await expect(height).toHaveValue('125.5')
+  await expect(dialog.getByRole('button', { name: '横向' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
+  await dialog.getByRole('button', { name: '应用' }).click()
+  const dimensions = await page.evaluate(() => {
+    const { height, width } = window.__designer.store().page.active
+    return { height, width }
+  })
+  expect(dimensions).toEqual({ height: 125.5, width: 180 })
+})
+
 test('restores the page settings draft after editing its template', async ({
   page,
 }) => {
@@ -277,6 +306,7 @@ test('restores the page settings draft after editing its template', async ({
   })
   const dialog = page.getByRole('dialog', { name: '页面设置' })
   const editTemplate = dialog.getByRole('button', { name: '修改模板设置' })
+  await expect(dialog.getByRole('button', { name: '横向' })).toBeDisabled()
   await dialog.getByRole('textbox').first().fill('页面草稿')
   await editTemplate.click()
 
@@ -284,6 +314,7 @@ test('restores the page settings draft after editing its template', async ({
   await expect(done).toBeVisible()
   await expect(dialog).toHaveCount(1)
   await expect(editTemplate).toBeHidden()
+  await expect(dialog.getByRole('button', { name: '横向' })).toBeEnabled()
   await dialog.getByRole('button', { exact: true, name: '应用' }).click()
   await expect(dialog).toBeHidden()
   await done.click()
@@ -2011,6 +2042,44 @@ test('shows a transparent canvas editor with a compact variable button', async (
   )
   await expect(previewChip).toHaveCSS('background-color', 'rgb(226, 238, 255)')
   await expect(previewChip).toHaveCSS('color', 'rgb(23, 74, 139)')
+})
+
+test('applies text alignment directly with icon buttons', async ({ page }) => {
+  const id = await page.evaluate(() => {
+    const store = window.__designer.store()
+    const node = store.element.add('text')
+    if (!node) {
+      throw new Error('Missing text fixture')
+    }
+    store.selection.set([node.id])
+    store.ui.openDialog('element')
+    return node.id
+  })
+  const dialog = page.locator('[data-dialog-host][data-dialog-active="true"]')
+  await dialog
+    .locator('[data-dialog-tab]')
+    .getByText('对齐与颜色', { exact: true })
+    .click()
+  const horizontal = dialog.getByRole('group', {
+    exact: true,
+    name: '水平对齐',
+  })
+  const vertical = dialog.getByRole('group', { exact: true, name: '垂直对齐' })
+  await expect(
+    horizontal.getByRole('button', { name: '左对齐' }),
+  ).toHaveAttribute('aria-pressed', 'true')
+  const justify = horizontal.getByRole('button', { name: '两端对齐' })
+  const bottom = vertical.getByRole('button', { name: '底对齐' })
+  await justify.focus()
+  await justify.press('Space')
+  await bottom.click()
+  await expect(justify).toHaveAttribute('aria-pressed', 'true')
+  await expect(bottom).toHaveAttribute('aria-pressed', 'true')
+  const props = await page.evaluate(
+    (id) => window.__designer.store().element.get(id)?.props,
+    id,
+  )
+  expect(props).toMatchObject({ textAlign: 'justify', verticalAlign: 'bottom' })
 })
 
 test('keeps continuous and composed text input in element settings', async ({

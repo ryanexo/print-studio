@@ -6,6 +6,7 @@ import type {
   TableBorderStyle,
 } from '../../../elements/table/table-style'
 
+import { PopupLayerSelect } from '../../../components/popup-layer/popup-layer-select'
 import { useClassPrefix } from '../../../composables/use-class-prefix'
 import { isPlainObject } from '../../../core/data-context'
 import { defaultTableBorderStyle } from '../../../elements/table/table-style'
@@ -176,7 +177,7 @@ function updateSide(
       :class="bem('field-borders__row')"
       :label="trans('designer.fieldBorders.styleTitle')"
     >
-      <t-select
+      <popup-layer-select
         :model-value="single.style"
         :options="lineStyleOptions"
         @update:model-value="
@@ -212,7 +213,7 @@ function updateSide(
         :class="bem('field-borders__row')"
         :label="trans('designer.fieldBorders.modeTitle')"
       >
-        <t-select
+        <popup-layer-select
           :model-value="borders.mode"
           :options="modeOptions"
           @update:model-value="
@@ -267,7 +268,7 @@ function updateSide(
           :class="bem('field-borders__row')"
           :label="trans('designer.fieldBorders.styleTitle')"
         >
-          <t-select
+          <popup-layer-select
             :model-value="borders.outer.style"
             :options="lineStyleOptions"
             @update:model-value="
@@ -329,7 +330,7 @@ function updateSide(
           :class="bem('field-borders__row')"
           :label="trans('designer.fieldBorders.styleTitle')"
         >
-          <t-select
+          <popup-layer-select
             :model-value="borders.inner.style"
             :options="lineStyleOptions"
             @update:model-value="
@@ -389,7 +390,7 @@ function updateSide(
           :class="bem('field-borders__row')"
           :label="trans('designer.fieldBorders.styleTitle')"
         >
-          <t-select
+          <popup-layer-select
             :model-value="borders[side.key]?.style ?? borders.outer.style"
             :options="lineStyleOptions"
             @update:model-value="

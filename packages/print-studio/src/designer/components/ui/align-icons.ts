@@ -40,6 +40,39 @@ function createRectIcon(rects: IconRect[], transpose: boolean): Component {
 
 const GUIDE_WIDTH = 1.5
 
+/** 四条文字行中的长短行，沿同一边缘或中心排列。 */
+function textAlignRects(
+  kind: 'center' | 'justify' | 'left' | 'right',
+): IconRect[] {
+  return [18, 12, 18, 10].map((length, index) => {
+    const width = kind === 'justify' ? 18 : length
+    let start = 3
+    if (kind === 'center') {
+      start = 12 - width / 2
+    } else if (kind === 'right') {
+      start = 21 - width
+    }
+    return [start, 5 + index * 4, width, 1.5]
+  })
+}
+
+const paperOutline: IconRect[] = [
+  [5, 2, 14, 1.5],
+  [5, 20.5, 14, 1.5],
+  [5, 3.5, 1.5, 17],
+  [17.5, 3.5, 1.5, 17],
+]
+
+/** 文字排版及纸张方向使用的线条图标。 */
+export const LAYOUT_ICON_COMPONENTS: Record<string, Component> = {
+  'paper-landscape': createRectIcon(paperOutline, true),
+  'paper-portrait': createRectIcon(paperOutline, false),
+  'text-align-center': createRectIcon(textAlignRects('center'), false),
+  'text-align-justify': createRectIcon(textAlignRects('justify'), false),
+  'text-align-left': createRectIcon(textAlignRects('left'), false),
+  'text-align-right': createRectIcon(textAlignRects('right'), false),
+}
+
 /** 两个不同宽度的对象共用一条边缘或中心参考线。 */
 function alignRects(kind: 'center' | 'left' | 'right'): IconRect[] {
   const guidePositions = { center: 11.25, left: 2, right: 20.5 }

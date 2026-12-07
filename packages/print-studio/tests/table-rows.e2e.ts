@@ -29,22 +29,23 @@ test('edits a lightweight grid and preserves merged content through undo', async
     store.ui.openDialog('element')
     return node.id
   })
-  await page.getByRole('button', { exact: true, name: '数据源' }).click()
-  const grid = page.getByRole('grid', { name: '数据行网格' })
+  await page.getByRole('button', { exact: true, name: '结构与列' }).click()
+  const grid = page.getByRole('grid', { name: '表格网格' })
+  const body = grid.locator('[data-test-part="table-grid-body"]')
   const cell = (name: string) =>
     grid.getByRole('gridcell', { exact: true, name })
-  await expect(grid.getByRole('gridcell')).toHaveCount(300)
+  await expect(body.getByRole('gridcell')).toHaveCount(300)
   await expect(
     page.locator(
-      '[data-test-part="table-rows"] [data-component="variable-text"]',
+      '[data-test-part="table-rows__formula"] [data-component="variable-text"]',
     ),
   ).toHaveCount(1)
   await cell('A1').click()
   await cell('B2').click({ modifiers: ['Shift'] })
   await expect(grid.locator('[aria-selected="true"]')).toHaveCount(4)
   await page.getByRole('button', { exact: true, name: '合并选区' }).click()
-  await expect(grid.getByRole('gridcell')).toHaveCount(297)
-  await expect(cell('A1')).toHaveCSS('grid-row', '2 / span 2')
+  await expect(body.getByRole('gridcell')).toHaveCount(297)
+  await expect(cell('A1')).toHaveAttribute('rowspan', '2')
   await cell('C2').click()
   await cell('A1').click({ modifiers: ['Shift'] })
   await expect(grid.locator('[aria-selected="true"]')).toHaveCount(3)
@@ -56,7 +57,7 @@ test('edits a lightweight grid and preserves merged content through undo', async
   await expect(inline).toBeFocused()
   await expect(
     page.locator(
-      '[data-test-part="table-rows"] [data-component="variable-text"]',
+      '[data-test-part="table-grid-body"] [data-component="variable-text"]',
     ),
   ).toHaveCount(1)
   await inline.fill('新的内容')
@@ -109,12 +110,35 @@ test('edits a lightweight grid and preserves merged content through undo', async
   await expect(
     cell('D1').locator('[data-component="variable-text__chip"]'),
   ).toBeVisible()
-  await page.getByRole('button', { exact: true, name: '+ 添加行' }).click()
-  await expect(grid).toHaveAttribute('aria-rowcount', '51')
+  await page.getByRole('button', { exact: true, name: '添加数据行' }).click()
+  await expect(body.locator('tr')).toHaveCount(51)
   await expect(
     page.locator('[data-test-part="table-rows__address"]'),
   ).toHaveText('A51')
-  await page.getByRole('button', { exact: true, name: '删除行' }).click()
-  await expect(grid).toHaveAttribute('aria-rowcount', '50')
+  await page.getByRole('button', { exact: true, name: '删除数据行' }).click()
+  await expect(body.locator('tr')).toHaveCount(50)
+  await cell('A1').click()
+  await page.keyboard.press('Shift+ArrowUp')
+  await expect(
+    grid.locator('[data-header-row][aria-selected="true"]'),
+  ).toHaveCount(1)
+  await expect(
+    page.getByRole('button', { exact: true, name: '合并选区' }),
+  ).toBeDisabled()
+  await expect(
+    page.getByRole('button', { exact: true, name: '拆分单元格' }),
+  ).toBeDisabled()
+
+  await cell('A1').dblclick()
+  await inline.fill('隐藏表头时保留正文编辑')
+  await page
+    .getByRole('dialog', { exact: true, name: '表格' })
+    .locator('[data-component="table-structure"]')
+    .locator('[data-component="designer-field"]')
+    .filter({ has: page.getByText('显示表头', { exact: true }) })
+    .getByRole('switch', { checked: true })
+    .click()
+  await expect(grid.locator('[data-header-row]')).toHaveCount(0)
+  await expect(cell('A1')).toHaveText('隐藏表头时保留正文编辑')
   expect(errors).toEqual([])
 })

@@ -9,6 +9,10 @@ import { isNoColor } from '../../core/render/color'
 import { escapeHtml, styleToString } from '../../core/render/html'
 import { FONT_FAMILIES } from '../../core/render/text-layout'
 import { trans } from '../../locales/runtime'
+import {
+  horizontalAlignOptions,
+  verticalAlignOptions,
+} from '../shared/alignment-options'
 import { buildTextStyle, measureTextHeightMm } from '../shared/text-style'
 
 const weightOptions = [
@@ -169,33 +173,10 @@ export const inspectorSections: InspectorSection[] = [
         get label() {
           return trans('elements.textElement.horizontalAlignLabel')
         },
-        options: [
-          {
-            get label() {
-              return trans('elements.textElement.leftAlignOption')
-            },
-            value: 'left',
-          },
-          {
-            get label() {
-              return trans('elements.textElement.centerAlignOption')
-            },
-            value: 'center',
-          },
-          {
-            get label() {
-              return trans('elements.textElement.rightAlignOption')
-            },
-            value: 'right',
-          },
-          {
-            get label() {
-              return trans('elements.textElement.justifyAlignOption')
-            },
-            value: 'justify',
-          },
-        ],
-        type: 'select',
+        get options() {
+          return horizontalAlignOptions(true)
+        },
+        type: 'iconChoice',
       },
       {
         batchEditable: true,
@@ -203,27 +184,10 @@ export const inspectorSections: InspectorSection[] = [
         get label() {
           return trans('elements.textElement.verticalAlignLabel')
         },
-        options: [
-          {
-            get label() {
-              return trans('elements.textElement.topAlignOption')
-            },
-            value: 'top',
-          },
-          {
-            get label() {
-              return trans('elements.textElement.centerAlignOption')
-            },
-            value: 'middle',
-          },
-          {
-            get label() {
-              return trans('elements.textElement.bottomAlignOption')
-            },
-            value: 'bottom',
-          },
-        ],
-        type: 'select',
+        get options() {
+          return verticalAlignOptions()
+        },
+        type: 'iconChoice',
       },
       {
         batchEditable: true,

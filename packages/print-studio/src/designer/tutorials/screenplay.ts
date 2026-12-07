@@ -349,24 +349,7 @@ export function buildTutorialOperations(
     )
     click(commandTarget('element.openSettings'))
     scene.updateUi({ dialog: { name: 'element' }, tab: undefined })
-    click(
-      dialog('settings-group', {
-        text: trans('elements.tableElement.settingsBasicTab'),
-      }),
-      trans('designer.tutorialPlayback.tabHint', {
-        tab: trans('elements.tableElement.settingsBasicTab'),
-      }),
-    )
-    scene.updateUi({ section: undefined, tab: '__basic__' })
-    click(
-      dialog('settings-section', {
-        text: trans('elements.tableElement.dataSection'),
-      }),
-      trans('designer.tutorialPlayback.tabHint', {
-        tab: trans('elements.tableElement.dataSection'),
-      }),
-    )
-    scene.updateUi({ section: trans('elements.tableElement.dataSection') })
+    selectWorkspaceGroup(trans('elements.tableElement.columnsTab'))
     click(
       dialog('dynamic-rows'),
       trans('designer.tutorialPlayback.tableDataTabHint'),
@@ -381,7 +364,18 @@ export function buildTutorialOperations(
     scene.updateUi({
       binding: { field: 'rows', nodeId: TUTORIAL_TABLE_ID, path: 'bill.items' },
     })
-    click(dialog('id', { id: 'replace' }))
+    add(
+      'input',
+      dialog('id', { id: 'replace' }),
+      trans('designer.tutorialPlayback.clickTitle'),
+      trans('designer.fieldTable.replaceStaticDataWarning'),
+      {
+        inputs: [
+          { target: dialog('id', { id: 'replace' }) },
+          { target: dialog('id', { id: 'confirm-replace' }) },
+        ],
+      },
+    )
     scene.remember((ctx) => {
       const store = ctx.store()
       const node = store.element.get(TUTORIAL_TABLE_ID)
@@ -392,7 +386,6 @@ export function buildTutorialOperations(
     })
     scene.updateUi({ binding: undefined })
     scene.updateUi({ section: undefined })
-    selectWorkspaceGroup(trans('elements.tableElement.columnsTab'))
     const columnInputs: NonNullable<TutorialOperation['inputs']> = []
     tutorialTableColumns.forEach((column, index) => {
       columnInputs.push(

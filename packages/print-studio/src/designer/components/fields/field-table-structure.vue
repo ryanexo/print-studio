@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref } from 'vue'
 
 import type { ElementNode } from '../../../core/types'
 import type { TableProps } from '../../../elements/table/table-style'
@@ -12,12 +12,7 @@ import {
   WarningCollector,
 } from '../../../core/data-context'
 import { buildSampleInput } from '../../../core/data-source'
-import {
-  buildTableLayout,
-  computeMergeMap,
-  resolveColumnWidthsMm,
-} from '../../../elements/table/table-layout'
-import { tableHeaderRows } from '../../../elements/table/table-structure'
+import { resolveColumnWidthsMm } from '../../../elements/table/table-layout'
 import { normalizeTableProps } from '../../../elements/table/table-style'
 import { trans } from '../../../locales/runtime'
 import { useRestoredUiState } from '../../composables/use-restored-ui-state'
@@ -26,15 +21,18 @@ import DesignerField from '../forms/designer-field.vue'
 import FormBlock from '../ui/form-block.vue'
 import Icon from '../ui/icon.vue'
 import VariableTextField from '../variable-text/variable-text-field.vue'
+import VariableTextPreview from '../variable-text/variable-text-preview.vue'
 import FieldBoolean from './field-boolean.vue'
 import FieldTable from './field-table.vue'
 import {
+  buildTablePreviewRows,
   MINIMUM_PREVIEW_COLUMN_WIDTH,
   resolveTablePreviewLayout,
 } from './table-preview-layout'
 import { useTableColumnResize } from './use-table-column-resize'
 import { useTableColumns } from './use-table-columns'
-import { useTableHeaderSelection } from './use-table-header-selection'
+import { useTableGrid } from './use-table-grid'
+import { dataCellAddress, useTableGridEditor } from './use-table-grid-editor'
 import { useTableHeaders } from './use-table-headers'
 
 const bem = useClassPrefix()
@@ -49,21 +47,12 @@ const ctx = useEditorContext()
 const store = ctx.store()
 const selectedColumn = ref(0)
 const previewColumns = ref<HTMLTableColElement>()
+const gridElement = ref<HTMLTableElement>()
 const tableProps = computed(() => {
   return normalizeTableProps(model.value) as unknown as TableProps
 })
-const headerRows = computed(() => {
-  return tableHeaderRows(tableProps.value)
-})
-const headerMap = computed(() => {
-  return computeMergeMap(
-    tableProps.value.columns.map((column) => {
-      return { ...column, mergeSame: false }
-    }),
-    headerRows.value,
-    tableProps.value.headerMerges,
-  )
-})
+const dynamic = computed(() => Boolean(props.bindings?.rows))
+const bodyEditable = computed(() => !props.widthOnly && !dynamic.value)
 const columnWidths = computed(() => {
   return resolveColumnWidthsMm(tableProps.value, props.node?.width ?? 120)
 })
@@ -71,6 +60,9 @@ const previewLayout = computed(() => {
   return resolveTablePreviewLayout(columnWidths.value)
 })
 const previewRows = computed(() => {
+  if (bodyEditable.value) {
+    return []
+  }
   let resolved = tableProps.value
   if (
     props.node &&
@@ -87,18 +79,11 @@ const previewRows = computed(() => {
     )
     resolved = normalizeTableProps(node.props) as unknown as TableProps
   }
-  return buildTableLayout(
-    {
-      ...resolved,
-      headerVisible: false,
-      summary: { ...resolved.summary, enabled: false },
-    },
-    {
-      elementHeightMm: 40,
-      elementWidthMm: props.node?.width ?? 120,
-      rows: resolved.rows.slice(0, 3),
-    },
-  ).rows
+  return buildTablePreviewRows(
+    resolved,
+    props.node?.width ?? 120,
+    Boolean(props.widthOnly),
+  )
 })
 const selectedColumnIndex = computed(() => {
   return Math.min(
@@ -106,32 +91,48 @@ const selectedColumnIndex = computed(() => {
     Math.max(0, tableProps.value.columns.length - 1),
   )
 })
-const columnCount = computed(() => tableProps.value.columns.length)
-const headerMerges = computed(() => tableProps.value.headerMerges ?? [])
-const {
-  begin: beginHeaderSelection,
-  clear: clearHeaderSelection,
-  contains: isHeaderSelected,
-  focus: focusHeader,
-  select: selectHeader,
-  selection: headerSelection,
-} = useTableHeaderSelection({
-  columnCount,
-  merges: headerMerges,
+const grid = useTableGrid({
+  bodyEditable,
+  commit,
   onColumnSelect: setSelectedColumn,
-  rows: headerRows,
+  table: tableProps,
+  write: updateProps,
 })
 const {
+  addBodyRow,
+  bodyMap,
+  bodyRows,
+  canMerge,
+  canSplit,
+  headerCount,
+  headerMap,
+  headerRows,
+  headerSelection,
+  localRange,
+  region,
+  removeBodyRow,
+  rowCount,
+} = grid
+const {
+  activeText,
+  address,
+  beginSelection,
+  bodyCell,
+  commitText,
+  editBodyCell,
+  inlineEditing,
+  resetEditing,
+  scrollSelection,
+  selectBodyCell,
+  setInlineEditor,
+} = useTableGridEditor({ bodyEditable, grid, table: gridElement })
+const {
   addRow: addHeaderRow,
-  canMerge: canMergeSelection,
-  canSplit: canSplitSelection,
   commitText: commitHeaderText,
-  mergeSelection,
   removeRow: removeHeaderRow,
   setText: setHeaderText,
-  splitSelection,
 } = useTableHeaders({
-  clearSelection: clearHeaderSelection,
+  clearSelection: grid.clear,
   commit,
   getInput: () => buildSampleInput(store.document.data),
   getRowsBinding: () => props.bindings?.rows,
@@ -159,7 +160,7 @@ const {
   onBlocked: showMergeProtected,
   write(value) {
     updateProps({ ...value })
-    clearHeaderSelection()
+    grid.clear()
     commit()
   },
 })
@@ -179,6 +180,14 @@ const { popupProps } = usePopupLayer(
   'popup',
   () => blockedColumn.value !== null,
 )
+const canAddRow = computed(() =>
+  Boolean(region.value && tableProps.value.columns.length),
+)
+const canRemoveRow = computed(() => {
+  return Boolean(
+    localRange.value && (region.value !== 'header' || headerCount.value > 1),
+  )
+})
 
 function updateProps(patch: Record<string, unknown>): void {
   if (props.widthOnly) {
@@ -209,16 +218,21 @@ function setSelectedColumn(index: number): void {
 }
 
 function addColumn(): void {
+  resetEditing()
   if (insertColumn()) {
-    selectedColumn.value = tableProps.value.columns.length - 1
+    void nextTick(() => {
+      selectedColumn.value = tableProps.value.columns.length - 1
+    })
   }
 }
 
 function removeColumn(): void {
+  resetEditing()
   deleteColumn(selectedColumnIndex.value)
 }
 
 function moveColumn(from: number, to: number): void {
+  resetEditing()
   if (reorderColumn(from, to)) {
     selectedColumn.value = to
   }
@@ -228,27 +242,95 @@ function commit(): void {
   emit('commit')
 }
 
+async function setHeaderVisible(visible: boolean | undefined): Promise<void> {
+  if (visible === undefined) {
+    return
+  }
+  if (resetEditing()) {
+    await nextTick()
+  }
+  updateProps({ headerVisible: visible })
+  commit()
+}
+
 function columnLabel(index: number): string {
   return trans('designer.tableStructure.columnLabel', { number: index + 1 })
 }
 
-function headerSpan(
-  row: number,
-  col: number,
-): { colspan: number; rowspan: number } {
-  return (
-    headerMap.value.spans.get(`${row}:${col}`) ?? { colspan: 1, rowspan: 1 }
-  )
+function selectColumn(index: number): void {
+  resetEditing()
+  selectedColumn.value = index
+  grid.clear()
 }
 
-function selectColumn(index: number): void {
-  selectedColumn.value = index
-  clearHeaderSelection()
+function beginHeaderSelection(
+  event: PointerEvent,
+  row: number,
+  col: number,
+): void {
+  if (event.button === 0) {
+    resetEditing()
+    grid.begin(event, row, col)
+  }
+}
+
+function selectHeader(row: number, col: number, extend: boolean): void {
+  resetEditing()
+  grid.select(row, col, extend)
+}
+
+function focusHeader(row: number, col: number): void {
+  resetEditing()
+  grid.focus(row, col)
+}
+
+function addRow(): void {
+  resetEditing()
+  if (!canAddRow.value) {
+    return
+  }
+  const area = region.value
+  if (area === 'header') {
+    addHeaderRow()
+  } else {
+    addBodyRow()
+  }
+  void nextTick(() => {
+    const lastRow =
+      area === 'header' ? headerCount.value - 1 : rowCount.value - 1
+    grid.select(lastRow, area === 'header' ? selectedColumnIndex.value : 0)
+    scrollSelection()
+  })
+}
+
+function removeRow(): void {
+  resetEditing()
+  const range = localRange.value
+  if (!range || !canRemoveRow.value) {
+    return
+  }
+  if (region.value === 'header') {
+    removeHeaderRow()
+  } else {
+    removeBodyRow(range.row)
+  }
+}
+
+function mergeSelection(): void {
+  resetEditing()
+  grid.mergeSelection()
+}
+
+function splitSelection(): void {
+  resetEditing()
+  grid.splitSelection()
 }
 
 useRestoredUiState('column', (column) => {
   selectedColumn.value = column ?? 0
 })
+
+onBeforeUnmount(commitHeaderText)
 </script>
 
 <template>
@@ -258,7 +340,15 @@ useRestoredUiState('column', (column) => {
     :class="bem('table-structure')"
     data-table-structure
   >
-    <form-block :title="trans('designer.tableStructure.headerSection')">
+    <form-block
+      :title="
+        trans(
+          widthOnly
+            ? 'designer.tableStructure.headerSection'
+            : 'designer.tableStructure.gridSection',
+        )
+      "
+    >
       <div
         class="flex flex-col min-w-0 gap-2"
         :class="bem('table-structure__section-content')"
@@ -273,8 +363,7 @@ useRestoredUiState('column', (column) => {
           >
             <field-boolean
               :model-value="tableProps.headerVisible !== false"
-              @update:model-value="model = { ...model, headerVisible: $event }"
-              @commit="commit"
+              @update:model-value="setHeaderVisible"
             />
           </designer-field>
         </div>
@@ -292,57 +381,110 @@ useRestoredUiState('column', (column) => {
             <template #icon><icon name="plus" class="h-3.5 w-3.5" /></template>
             {{ trans('designer.tableStructure.addColumn') }}
           </t-button>
-          <template v-if="tableProps.headerVisible !== false">
-            <t-button variant="outline" size="small" @click="addHeaderRow">
-              <template #icon>
-                <icon name="plus" class="h-3.5 w-3.5" />
-              </template>
-              {{ trans('designer.tableStructure.addHeaderRow') }}
-            </t-button>
-            <t-button
-              variant="outline"
-              size="small"
-              :disabled="!headerSelection || headerRows.length <= 1"
-              @click="removeHeaderRow"
-            >
-              <template #icon>
-                <icon name="minus" class="h-3.5 w-3.5" />
-              </template>
-              {{ trans('designer.tableStructure.removeHeaderRow') }}
-            </t-button>
-            <t-button
-              variant="outline"
-              size="small"
-              :disabled="!canMergeSelection"
-              @click="mergeSelection"
-            >
-              <template #icon>
-                <icon name="merge" class="h-3.5 w-3.5" />
-              </template>
-              {{ trans('designer.tableStructure.mergeSelection') }}
-            </t-button>
-            <t-button
-              variant="outline"
-              size="small"
-              :disabled="!canSplitSelection"
-              @click="splitSelection"
-            >
-              <template #icon>
-                <icon name="split" class="h-3.5 w-3.5" />
-              </template>
-              {{ trans('designer.tableStructure.splitSelection') }}
-            </t-button>
-          </template>
+          <t-button
+            v-if="bodyEditable || headerCount"
+            variant="outline"
+            size="small"
+            :disabled="!canAddRow"
+            @click="addRow"
+          >
+            <template #icon>
+              <icon name="plus" class="h-3.5 w-3.5" />
+            </template>
+            {{
+              trans(
+                region === 'header'
+                  ? 'designer.tableStructure.addHeaderRow'
+                  : 'designer.tableStructure.addBodyRow',
+              )
+            }}
+          </t-button>
+          <t-button
+            v-if="bodyEditable || headerCount"
+            variant="outline"
+            size="small"
+            :disabled="!canRemoveRow"
+            @click="removeRow"
+          >
+            <template #icon>
+              <icon name="minus" class="h-3.5 w-3.5" />
+            </template>
+            {{
+              trans(
+                region === 'header'
+                  ? 'designer.tableStructure.removeHeaderRow'
+                  : 'designer.tableStructure.removeBodyRow',
+              )
+            }}
+          </t-button>
+          <t-button
+            variant="outline"
+            size="small"
+            :disabled="!canMerge"
+            @click="mergeSelection"
+          >
+            <template #icon>
+              <icon name="merge" class="h-3.5 w-3.5" />
+            </template>
+            {{ trans('designer.tableStructure.mergeSelection') }}
+          </t-button>
+          <t-button
+            variant="outline"
+            size="small"
+            :disabled="!canSplit"
+            @click="splitSelection"
+          >
+            <template #icon>
+              <icon name="split" class="h-3.5 w-3.5" />
+            </template>
+            {{ trans('designer.tableStructure.splitSelection') }}
+          </t-button>
         </div>
+        <div
+          v-if="bodyEditable"
+          data-test-part="table-rows__formula"
+          class="flex min-w-0 items-center gap-2"
+        >
+          <span
+            data-test-part="table-rows__address"
+            class="w-12 shrink-0 text-center tabular-nums text-accent"
+          >
+            {{ address }}
+          </span>
+          <variable-text-field
+            v-if="!inlineEditing"
+            v-model="activeText"
+            :disabled="!bodyCell"
+            :aria-label="trans('designer.fieldTable.cellContent')"
+            :placeholder="trans('designer.fieldTable.selectCell')"
+            @commit="commitText"
+          />
+        </div>
+        <p
+          v-else-if="!widthOnly"
+          class="text-ink-dim text-xs"
+          data-test-part="table-grid-sample-hint"
+        >
+          {{ trans('designer.tableStructure.sampleHint') }}
+        </p>
         <div
           data-test-part="table-structure__viewport"
           class="@container overflow-x-auto max-w-full"
           :class="bem('table-structure__viewport')"
         >
           <table
+            ref="gridElement"
             data-component="table-structure__table"
-            class="table-fixed border-collapse"
+            class="table-fixed border-collapse outline-none focus-visible:[outline:2px_solid_var(--td-brand-color)] focus-visible:[outline-offset:-2px]"
             :class="bem('table-structure__table')"
+            :role="widthOnly ? undefined : 'grid'"
+            :tabindex="widthOnly ? undefined : 0"
+            :aria-label="
+              widthOnly
+                ? undefined
+                : trans('designer.tableStructure.gridSection')
+            "
+            data-table-edit-grid
             :style="{
               '--table-preview-minimum-width': `${previewLayout.minimumWidth}px`,
               '--table-preview-minimum-column-width': `${MINIMUM_PREVIEW_COLUMN_WIDTH}px`,
@@ -419,7 +561,7 @@ useRestoredUiState('column', (column) => {
                   </t-popup>
                 </th>
               </tr>
-              <template v-if="tableProps.headerVisible !== false">
+              <template v-if="headerCount">
                 <tr v-for="(row, rowIndex) in headerRows" :key="rowIndex">
                   <template
                     v-for="(_, colIndex) in tableProps.columns"
@@ -428,14 +570,26 @@ useRestoredUiState('column', (column) => {
                     <th
                       v-if="!headerMap.covered.has(`${rowIndex}:${colIndex}`)"
                       data-component="table-structure__header"
-                      :data-selected="isHeaderSelected(rowIndex, colIndex)"
-                      :colspan="headerSpan(rowIndex, colIndex).colspan"
-                      :rowspan="headerSpan(rowIndex, colIndex).rowspan"
+                      :data-selected="grid.contains(rowIndex, colIndex)"
+                      :colspan="
+                        grid.span('header', rowIndex, colIndex)?.colspan
+                      "
+                      :rowspan="
+                        grid.span('header', rowIndex, colIndex)?.rowspan
+                      "
+                      :role="widthOnly ? undefined : 'gridcell'"
+                      :aria-selected="
+                        widthOnly
+                          ? undefined
+                          : grid.contains(rowIndex, colIndex)
+                      "
+                      :data-grid-row="widthOnly ? undefined : rowIndex"
+                      :data-grid-col="widthOnly ? undefined : colIndex"
                       :data-header-row="rowIndex"
                       :data-header-col="colIndex"
                       :class="{
                         [bem('table-structure__header--selected')]:
-                          isHeaderSelected(rowIndex, colIndex),
+                          grid.contains(rowIndex, colIndex),
                       }"
                       @pointerdown="
                         !widthOnly &&
@@ -472,13 +626,81 @@ useRestoredUiState('column', (column) => {
                 </tr>
               </template>
             </thead>
-            <tbody>
+            <tbody v-if="bodyEditable" data-test-part="table-grid-body">
+              <tr v-for="(row, rowIndex) in bodyRows" :key="rowIndex">
+                <template
+                  v-for="(_, colIndex) in tableProps.columns"
+                  :key="colIndex"
+                >
+                  <td
+                    v-if="!bodyMap.covered.has(`${rowIndex}:${colIndex}`)"
+                    data-component="table-structure__body-cell"
+                    class="cursor-cell wrap-anywhere text-xs"
+                    :class="bem('table-structure__body-cell')"
+                    :colspan="grid.span('body', rowIndex, colIndex)?.colspan"
+                    :rowspan="grid.span('body', rowIndex, colIndex)?.rowspan"
+                    :data-grid-row="headerCount + rowIndex"
+                    :data-grid-col="colIndex"
+                    role="gridcell"
+                    :aria-label="dataCellAddress(rowIndex, colIndex)"
+                    :aria-selected="
+                      grid.contains(headerCount + rowIndex, colIndex)
+                    "
+                    :data-selected="
+                      grid.contains(headerCount + rowIndex, colIndex)
+                    "
+                    @pointerdown.prevent="
+                      beginSelection($event, headerCount + rowIndex, colIndex)
+                    "
+                    @click="
+                      selectBodyCell($event, headerCount + rowIndex, colIndex)
+                    "
+                    @dblclick="editBodyCell(headerCount + rowIndex, colIndex)"
+                  >
+                    <div
+                      v-if="
+                        inlineEditing &&
+                        bodyCell?.row === rowIndex &&
+                        bodyCell?.col === colIndex
+                      "
+                      @pointerdown.stop
+                      @click.stop
+                      @dblclick.stop
+                    >
+                      <variable-text-field
+                        :ref="setInlineEditor"
+                        v-model="activeText"
+                        :aria-label="trans('designer.fieldTable.cellContent')"
+                        @commit="commitText"
+                        @leave="resetEditing"
+                      />
+                    </div>
+                    <variable-text-preview
+                      v-else-if="row[colIndex]?.includes('{{')"
+                      :text="row[colIndex]"
+                    />
+                    <span v-else>{{ row[colIndex] || '\u00a0' }}</span>
+                  </td>
+                </template>
+              </tr>
+              <tr v-if="!bodyRows.length && tableProps.columns.length">
+                <td
+                  :colspan="tableProps.columns.length"
+                  class="text-center text-ink-dim text-xs"
+                >
+                  {{ trans('designer.tableStructure.emptyBodyHint') }}
+                </td>
+              </tr>
+            </tbody>
+            <tbody v-else data-test-part="table-grid-samples">
               <tr v-for="(row, rowIndex) in previewRows" :key="rowIndex">
                 <td
                   v-for="cell in row.cells"
                   :key="cell.col"
                   :colspan="cell.colSpan"
                   :rowspan="cell.rowSpan"
+                  :role="widthOnly ? undefined : 'gridcell'"
+                  :aria-readonly="widthOnly ? undefined : true"
                 >
                   <button
                     data-component="table-structure__data"
@@ -584,6 +806,18 @@ useRestoredUiState('column', (column) => {
 [data-component='table-structure__header'][data-selected='true'] {
   background: var(--td-brand-color-light);
   box-shadow: inset 0 0 0 1px var(--td-brand-color);
+}
+[data-component='table-structure__body-cell'][data-selected='true'] {
+  background: var(--td-brand-color-light);
+  box-shadow: inset 0 0 0 1px var(--td-brand-color);
+}
+[data-component='table-structure__body-cell'] > span {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  min-height: 28px;
+  overflow: hidden;
+  white-space: pre-wrap;
 }
 [data-component='table-structure__header'][data-selected='true']
   [data-component='table-structure__header-input']

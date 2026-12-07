@@ -5,12 +5,12 @@ import {
   Input,
   InputNumber,
   RadioGroup,
-  Select,
   Switch,
   Textarea,
   TimePicker,
 } from 'tdesign-vue-next'
 
+import { PopupLayerSelect } from '../popup-layer/popup-layer-select'
 import { withPopupLayer } from '../popup-layer/with-popup-layer'
 import FlexLayout from './layouts/FlexLayout'
 import GridLayout from './layouts/GridLayout'
@@ -27,7 +27,7 @@ registerSFormComponents({
   input: Input,
   inputNumber: InputNumber,
   radioGroup: RadioGroup,
-  select: withPopupLayer(Select, 'popup'),
+  select: PopupLayerSelect,
   switch: Switch,
   textarea: Textarea,
   timePicker: withPopupLayer(TimePicker),

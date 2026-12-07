@@ -5,6 +5,7 @@ import type { FollowBlock } from '../../../core/types'
 import type { DialogSession } from '../../stores/types'
 
 import { BaseDialog } from '../../../components/base-dialog'
+import { PopupLayerSelect } from '../../../components/popup-layer/popup-layer-select'
 import { useClassPrefix } from '../../../composables/use-class-prefix'
 import { resolveLayoutTarget } from '../../../core/follow-block'
 import { trans } from '../../../locales/runtime'
@@ -131,7 +132,7 @@ function execute(id: string, ...args: unknown[]): void {
           <div class="mb-1 text-xs text-ink-dim">
             {{ trans('designer.repeatManager.pageLabel') }}
           </div>
-          <t-select
+          <popup-layer-select
             v-model="pageId"
             :aria-label="trans('designer.repeatManager.pageLabel')"
             :options="pageOptions"

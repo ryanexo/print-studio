@@ -9,8 +9,8 @@ import {
   reindexTableColumns,
   remapTableMerges,
   resizeTableColumnPair,
+  tableCellSelection,
   tableHeaderRows,
-  tableHeaderSelection,
 } from '../table/table-structure'
 
 function createProps(): TableProps {
@@ -98,7 +98,7 @@ describe('safe column reordering', () => {
 
 describe('header range selection', () => {
   it('expands the range to include complete intersecting merges', () => {
-    const range = tableHeaderSelection({ col: 1, row: 1 }, { col: 2, row: 1 }, [
+    const range = tableCellSelection({ col: 1, row: 1 }, { col: 2, row: 1 }, [
       { col: 0, colspan: 2, row: 0, rowspan: 2 },
     ])
     expect(range).toEqual({ col: 0, colspan: 3, row: 0, rowspan: 2 })

@@ -6,6 +6,7 @@ import { nextTick, reactive } from 'vue'
 
 import { ZIndexKey } from '../../../composables/use-z-index'
 import { createZIndexState, ZIndexManager } from '../../../core/z-index'
+import { PopupLayerSelect } from '../popup-layer-select'
 import { withPopupLayer } from '../with-popup-layer'
 
 describe('withPopupLayer', () => {
@@ -14,7 +15,7 @@ describe('withPopupLayer', () => {
     const manager = new ZIndexManager(state)
     const dialog = manager.open({ zIndex: 8000 })
     const onVisible = vi.fn()
-    const wrapper = mount(withPopupLayer(Select, 'popup'), {
+    const wrapper = mount(PopupLayerSelect, {
       attrs: { onPopupVisibleChange: onVisible },
       global: { provide: { [ZIndexKey]: manager } },
       props: { modelValue: 'selected' },

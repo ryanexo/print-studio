@@ -9,6 +9,7 @@ import type { DataSource } from '../../../core/types'
 
 import { BaseDialog } from '../../../components/base-dialog'
 import { ButtonGroup } from '../../../components/button-group'
+import { PopupLayerSelect } from '../../../components/popup-layer/popup-layer-select'
 import { useClassPrefix } from '../../../composables/use-class-prefix'
 import { sourceAsField } from '../../../core/data-source'
 import { sourceContainsCollection } from '../../../core/data-source-path'
@@ -34,6 +35,8 @@ const props = defineProps<{
   mode?: 'collection' | 'field'
   /** 相对模式：以该数组路径的元素字段为树根，输出相对路径（表格列绑定用） */
   relativeTo?: string
+  /** 替换前必须确认的自定义提示。 */
+  replaceWarning?: string
   sources: DataSource[]
   title?: string
 }>()
@@ -81,7 +84,8 @@ const {
 } = useBindingSubmission({
   canSubmit,
   expression,
-  getContent: () => props.currentContent,
+  needsReplaceConfirmation: () =>
+    Boolean(props.replaceWarning || props.currentContent?.trim()),
   onApply(path, mode) {
     emit('apply', path, mode)
   },
@@ -546,7 +550,7 @@ function onConfirmClick(context: ButtonGroupClickContext): void {
               :label="trans('designer.bindingPicker.formatLabel')"
               stacked
             >
-              <t-select
+              <popup-layer-select
                 :model-value="presetKey"
                 :options="presetOptions"
                 :disabled="!selectedField"
@@ -660,6 +664,7 @@ function onConfirmClick(context: ButtonGroupClickContext): void {
           <icon name="swap" class="h-3.5 w-3.5 shrink-0 text-danger" />
           <span class="min-w-0 text-compact text-ink" :title="currentContent">
             {{
+              replaceWarning ??
               trans('designer.bindingPicker.replaceWarning', {
                 content: currentContentDisplay,
               })

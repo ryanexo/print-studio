@@ -13,12 +13,17 @@ import { usePopupLayer } from '../../../../components/popup-layer/use-popup-laye
 import { useClassPrefix } from '../../../../composables/use-class-prefix'
 import { FONT_FAMILIES } from '../../../../core/render/text-layout'
 import {
+  horizontalAlignOptions,
+  verticalAlignOptions,
+} from '../../../../elements/shared/alignment-options'
+import {
   resolveTableBodyStyle,
   resolveTableHeaderStyle,
 } from '../../../../elements/table/table-cell-style'
 import { trans } from '../../../../locales/runtime'
 import DesignerFieldGroup from '../../forms/designer-field-group.vue'
 import DesignerField from '../../forms/designer-field.vue'
+import IconChoiceField from '../../forms/icon-choice-field.vue'
 import ValidatedNumberField from '../../forms/validated-number-field.vue'
 import FieldBoolean from '../field-boolean.vue'
 import FieldColor from '../field-color.vue'
@@ -59,16 +64,6 @@ const borders = computed(() => {
     )
   }
   return model.value?.borders ?? props.tableProps.borders
-})
-const alignOptions = computed(() => {
-  return ['left', 'center', 'right'].map((value) => {
-    return { label: trans(`designer.fieldTable.${value}AlignOption`), value }
-  })
-})
-const vAlignOptions = computed(() => {
-  return ['top', 'middle', 'bottom'].map((value) => {
-    return { label: trans(`designer.fieldTable.${value}AlignOption`), value }
-  })
 })
 
 function setInherited(value: boolean): void {
@@ -158,22 +153,20 @@ function updateBorders(value: unknown): void {
         />
       </designer-field>
       <designer-field :label="trans('designer.fieldTable.alignTitle')">
-        <t-select
+        <icon-choice-field
+          :label="trans('designer.fieldTable.alignTitle')"
           :model-value="style.align"
-          :options="alignOptions"
-          :popup-props="popupProps"
-          @popup-visible-change="onVisibleChange"
+          :options="horizontalAlignOptions()"
           @update:model-value="
             update({ align: String($event) as TableCellOverride['align'] })
           "
         />
       </designer-field>
       <designer-field :label="trans('designer.fieldTable.vAlignTitle')">
-        <t-select
+        <icon-choice-field
+          :label="trans('designer.fieldTable.vAlignTitle')"
           :model-value="style.vAlign"
-          :options="vAlignOptions"
-          :popup-props="popupProps"
-          @popup-visible-change="onVisibleChange"
+          :options="verticalAlignOptions()"
           @update:model-value="
             update({ vAlign: String($event) as TableCellOverride['vAlign'] })
           "

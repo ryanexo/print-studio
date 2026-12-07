@@ -2,6 +2,7 @@
 import { computed, ref, useId } from 'vue'
 
 import type { ElementNode } from '../../../core/types'
+import type { TableProps } from '../../../elements/table/table-style'
 
 import { useClassPrefix } from '../../../composables/use-class-prefix'
 import { splitPath } from '../../../core/data-context'
@@ -22,6 +23,17 @@ const pickerOpen = ref(false)
 const sourceInputName = useId()
 const restoredPath = ref<string>()
 const rowsBinding = computed(() => props.node.bindings?.rows ?? '')
+const replaceWarning = computed(() => {
+  const { cellOverrides, merges, rows } =
+    props.propsObject as Partial<TableProps>
+  if (
+    !rowsBinding.value &&
+    (rows?.length || merges?.length || Object.keys(cellOverrides ?? {}).length)
+  ) {
+    return trans('designer.fieldTable.replaceStaticDataWarning')
+  }
+  return undefined
+})
 const source = computed(() => {
   const [key] = splitPath(rowsBinding.value)
   return store.dataSource.list.find((entry) => entry.key === key)
@@ -50,7 +62,14 @@ function applyBinding(path: string): void {
     props.node.id,
     {
       bindings: { ...props.node.bindings, rows: path },
-      props: { ...props.propsObject, cellOverrides: {}, merges: [], rows: [] },
+      ...(!rowsBinding.value && {
+        props: {
+          ...props.propsObject,
+          cellOverrides: {},
+          merges: [],
+          rows: [],
+        },
+      }),
     },
     { transient: true },
   )
@@ -114,6 +133,7 @@ useRestoredUiState('binding', (state) => {
       :sources="store.dataSource.list"
       mode="collection"
       :initial-path="restoredPath ?? rowsBinding"
+      :replace-warning="replaceWarning"
       :title="trans('designer.fieldTable.pickSourceTitle')"
       @apply="applyBinding"
       @close="pickerOpen = false"
