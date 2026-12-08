@@ -19,7 +19,7 @@ import FieldInheritanceMode from '../field-inheritance-mode.vue'
 
 const bem = useClassPrefix()
 defineProps<{
-  appearance: Required<TableCellOverride>
+  appearance: TableCellOverride
   inherited: boolean
   inheritLabel: string
   label: string
@@ -55,6 +55,7 @@ function update(patch: TableCellOverride): void {
       <designer-field :label="trans('designer.fieldTable.backgroundTitle')">
         <field-color
           :model-value="appearance.background"
+          :mixed="appearance.background === undefined"
           allow-none
           @update:model-value="update({ background: String($event) })"
         />
@@ -62,6 +63,7 @@ function update(patch: TableCellOverride): void {
       <designer-field :label="trans('elements.tableElement.textColorLabel')">
         <field-color
           :model-value="appearance.color"
+          :mixed="appearance.color === undefined"
           @update:model-value="update({ color: String($event) })"
         />
       </designer-field>
@@ -83,6 +85,7 @@ function update(patch: TableCellOverride): void {
           :max="60"
           :step="0.5"
           :suffix="trans('elements.tableElement.fontSizeUnit')"
+          theme="normal"
           @update:model-value="update({ fontSize: Number($event) })"
         />
       </designer-field>
@@ -114,18 +117,21 @@ function update(patch: TableCellOverride): void {
           :max="10"
           :step="0.5"
           :suffix="trans('elements.tableElement.distanceUnit')"
+          theme="normal"
           @update:model-value="update({ paddingMm: Number($event) })"
         />
       </designer-field>
       <designer-field :label="trans('elements.tableElement.headerBoldLabel')">
         <field-boolean
           :model-value="appearance.bold"
+          :mixed="appearance.bold === undefined"
           @update:model-value="update({ bold: Boolean($event) })"
         />
       </designer-field>
       <designer-field :label="trans('elements.tableElement.headerWrapLabel')">
         <field-boolean
           :model-value="appearance.wrap"
+          :mixed="appearance.wrap === undefined"
           @update:model-value="update({ wrap: Boolean($event) })"
         />
       </designer-field>

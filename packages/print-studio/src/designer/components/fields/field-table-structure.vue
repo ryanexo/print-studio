@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import type { DropdownOption } from 'tdesign-vue-next'
+import type { CSSProperties } from 'vue'
 
 import { computed, nextTick, onBeforeUnmount, ref } from 'vue'
 
 import type { ElementNode } from '../../../core/types'
+import type { TableRowArea } from '../../../elements/table/table-structure'
 import type { TableProps } from '../../../elements/table/table-style'
 
 import { PopupLayerDropdown } from '../../../components/popup-layer/popup-layer-dropdown'
@@ -15,8 +17,17 @@ import {
   WarningCollector,
 } from '../../../core/data-context'
 import { buildSampleInput } from '../../../core/data-source'
+import { ptToPx, PX_PER_MM } from '../../../core/units'
+import { resolveTableCellAppearance } from '../../../elements/table/table-cell-style'
 import { resolveColumnWidthsMm } from '../../../elements/table/table-layout'
-import { normalizeTableProps } from '../../../elements/table/table-style'
+import {
+  reindexTableRows,
+  removeTableRow,
+} from '../../../elements/table/table-structure'
+import {
+  isVisibleColor,
+  normalizeTableProps,
+} from '../../../elements/table/table-style'
 import { trans } from '../../../locales/runtime'
 import { useRestoredUiState } from '../../composables/use-restored-ui-state'
 import { useEditorContext } from '../../context/editor-context'
@@ -33,6 +44,7 @@ import {
   MINIMUM_PREVIEW_COLUMN_WIDTH,
   resolveTablePreviewLayout,
 } from './table-preview-layout'
+import { useTableAxisDrag } from './use-table-axis-drag'
 import { useTableColumnResize } from './use-table-column-resize'
 import { useTableColumns } from './use-table-columns'
 import { useTableGrid } from './use-table-grid'
@@ -65,10 +77,7 @@ const columnWidths = computed(() => {
 const previewLayout = computed(() => {
   return resolveTablePreviewLayout(columnWidths.value)
 })
-const previewRows = computed(() => {
-  if (bodyEditable.value) {
-    return []
-  }
+const previewTable = computed(() => {
   let resolved = tableProps.value
   if (
     props.node &&
@@ -85,11 +94,16 @@ const previewRows = computed(() => {
     )
     resolved = normalizeTableProps(node.props) as unknown as TableProps
   }
-  return buildTablePreviewRows(
-    resolved,
-    props.node?.width ?? 120,
-    Boolean(props.widthOnly),
-  )
+  return resolved
+})
+const previewRows = computed(() => {
+  return bodyEditable.value
+    ? []
+    : buildTablePreviewRows(
+        previewTable.value,
+        props.node?.width ?? 120,
+        Boolean(props.widthOnly),
+      )
 })
 const selectedColumnIndex = computed(() => {
   return Math.min(
@@ -105,20 +119,18 @@ const grid = useTableGrid({
   write: updateProps,
 })
 const {
-  addBodyRow,
   bodyMap,
   bodyRows,
   canMerge,
   canSplit,
-  cellStyle,
+  hasCellStyleOverride,
   headerCount,
   headerMap,
   headerRows,
   localRange,
   region,
-  removeBodyRow,
-  rowCount,
-  styleCell,
+  selectionAppearance,
+  styleCells,
 } = grid
 const {
   activeText,
@@ -132,30 +144,17 @@ const {
   selectBodyCell,
   setInlineEditor,
 } = useTableGridEditor({ bodyEditable, grid, table: gridElement })
-const {
-  addRow: appendHeaderRow,
-  commitText: commitHeaderText,
-  removeRow: removeHeaderRow,
-  setText: setHeaderText,
-} = useTableHeaders({
-  clearSelection: grid.clear,
-  commit,
-  getInput: () => buildSampleInput(store.document.data),
-  getRowsBinding: () => props.bindings?.rows,
-  onBlocked: showMergeProtected,
-  table: tableProps,
-  write: updateProps,
-})
+const { commitText: commitHeaderText, setText: setHeaderText } =
+  useTableHeaders({
+    commit,
+    getInput: () => buildSampleInput(store.document.data),
+    getRowsBinding: () => props.bindings?.rows,
+    table: tableProps,
+    write: updateProps,
+  })
 const {
   addColumn: insertColumn,
-  columnDropPosition,
-  dragColumnIndex: dragColumn,
   moveColumn: reorderColumn,
-  onColumnDragEnd: endColumnDrag,
-  onColumnDragLeave,
-  onColumnDragOver,
-  onColumnDragStart: startColumnDrag,
-  onColumnDrop: dropColumn,
   removeColumn: deleteColumn,
 } = useTableColumns({
   createColumn(number) {
@@ -174,6 +173,10 @@ const {
     commit()
   },
 })
+const columnDrag = useTableAxisDrag(moveColumn)
+const rowDrag = useTableAxisDrag((from, to) => moveRow('body', from, to))
+const { source: dragColumn } = columnDrag
+const { source: dragRow } = rowDrag
 const { blockedColumn, resizeColumn } = useTableColumnResize({
   commit,
   getPixelsPerMm() {
@@ -199,16 +202,20 @@ const gridDimensions = computed(() => {
     { columns: tableProps.value.columns.length, rows: bodyRows.value.length },
   )
 })
-const headerActions = computed<DropdownOption[]>(() => {
-  return [
-    { content: trans('designer.tableStructure.addHeaderRow'), value: 'add' },
-    {
-      content: trans('designer.tableStructure.removeHeaderRow'),
-      disabled: headerCount.value <= 1,
-      theme: 'error',
-      value: 'remove',
-    },
-  ]
+const styleAddress = computed(() => {
+  const range = localRange.value
+  if (!range) {
+    return ''
+  }
+  const start = dataCellAddress(range.row, range.col)
+  if (styleCells.value.length === 1) {
+    return start
+  }
+  const end = dataCellAddress(
+    range.row + range.rowspan - 1,
+    range.col + range.colspan - 1,
+  )
+  return `${start}–${end}`
 })
 const selectionLabel = computed(() => {
   const range = localRange.value
@@ -241,6 +248,34 @@ const selectionHint = computed(() => {
   }
   return trans('designer.tableStructure.dragSelectionHint')
 })
+
+/** 将数据单元格的生效样式映射到网格，行高仍由内容和编辑框所需空间决定。 */
+function bodyCellStyle(row: number, col: number): CSSProperties {
+  const style = grid.cellAppearance(row, col)
+  return {
+    ...cellColors(style),
+    fontFamily: `"${style.fontFamily}", sans-serif`,
+    fontSize: `${ptToPx(style.fontSize)}px`,
+    fontWeight: style.bold ? 700 : 400,
+    padding: `${style.paddingMm * PX_PER_MM}px`,
+    textAlign: style.align,
+    verticalAlign: style.vAlign,
+    whiteSpace: style.wrap ? 'pre-wrap' : 'nowrap',
+  }
+}
+
+/** 内容单元格使用纸张底色，外围操作控件独立跟随主题。 */
+function cellColors(style: {
+  background: string
+  color: string
+}): CSSProperties {
+  return {
+    '--table-preview-cell-background': isVisibleColor(style.background)
+      ? style.background
+      : undefined,
+    color: style.color,
+  }
+}
 
 function updateProps(patch: Record<string, unknown>): void {
   if (props.widthOnly) {
@@ -390,37 +425,127 @@ function focusHeader(row: number, col: number): void {
   grid.focus(row, col)
 }
 
-function addRow(area: 'body' | 'header'): void {
+function rowsIn(area: TableRowArea): string[][] {
+  return area === 'header' ? headerRows.value : bodyRows.value
+}
+
+function updateRowOrder(
+  area: TableRowArea,
+  editOrder: (order: number[]) => number | undefined,
+): void {
   changeStructure(() => {
-    if (area === 'header') {
-      appendHeaderRow()
-    } else {
-      addBodyRow()
+    const order = rowsIn(area).map((_, index) => index)
+    const target = editOrder(order)
+    if (target === undefined) {
+      return
     }
+    const patch = reindexTableRows(tableProps.value, area, order)
+    if (!patch) {
+      showMergeProtected()
+      return
+    }
+    updateProps(patch)
+    grid.clear()
+    commit()
     void nextTick(() => {
-      const lastRow =
-        area === 'header' ? headerCount.value - 1 : rowCount.value - 1
-      grid.select(lastRow, area === 'header' ? selectedColumnIndex.value : 0)
+      grid.select(
+        area === 'header' ? target : headerCount.value + target,
+        area === 'header' ? selectedColumnIndex.value : 0,
+      )
       scrollSelection()
+      gridElement.value?.focus({ preventScroll: true })
     })
   })
 }
 
-function deleteBodyRow(index: number): void {
+function insertRow(area: TableRowArea, index?: number): void {
+  updateRowOrder(area, (order) => {
+    const target = index ?? order.length
+    order.splice(target, 0, -1)
+    return target
+  })
+}
+
+function moveRow(area: TableRowArea, from: number, to: number): void {
+  updateRowOrder(area, (order) => {
+    if (from === to || !order.includes(from) || !order.includes(to)) {
+      return undefined
+    }
+    order.splice(from, 1)
+    order.splice(to, 0, from)
+    return to
+  })
+}
+
+function removeRow(area: TableRowArea, row: number): void {
   changeStructure(() => {
-    removeBodyRow(index)
+    const patch = removeTableRow(tableProps.value, area, row)
+    if (!patch) {
+      showMergeProtected()
+      return
+    }
+    updateProps(patch)
+    grid.clear()
+    commit()
     gridElement.value?.focus({ preventScroll: true })
   })
 }
 
-function runHeaderAction(action: DropdownOption, index: number): void {
-  if (action.value === 'add') {
-    addRow('header')
-  } else if (action.value === 'remove') {
-    changeStructure(() => {
-      removeHeaderRow(index)
-      gridElement.value?.focus({ preventScroll: true })
-    })
+function rowActions(area: TableRowArea, index: number): DropdownOption[] {
+  const count = rowsIn(area).length
+  return [
+    {
+      content: trans('designer.tableStructure.insertRowAbove'),
+      value: 'above',
+    },
+    {
+      content: trans('designer.tableStructure.insertRowBelow'),
+      value: 'below',
+    },
+    {
+      content: trans('designer.tableStructure.moveRowUp'),
+      disabled: index === 0,
+      value: 'up',
+    },
+    {
+      content: trans('designer.tableStructure.moveRowDown'),
+      disabled: index === count - 1,
+      value: 'down',
+    },
+    {
+      content: trans(
+        area === 'header'
+          ? 'designer.tableStructure.removeHeaderRow'
+          : 'designer.tableStructure.removeBodyRow',
+      ),
+      disabled: area === 'header' && count <= 1,
+      theme: 'error',
+      value: 'remove',
+    },
+  ]
+}
+
+function runRowAction(
+  action: DropdownOption,
+  area: TableRowArea,
+  index: number,
+): void {
+  switch (action.value) {
+    case 'above':
+      insertRow(area, index)
+      break
+    case 'below':
+      insertRow(area, index + 1)
+      break
+    case 'down':
+      moveRow(area, index, index + 1)
+      break
+    case 'remove':
+      removeRow(area, index)
+      break
+    case 'up':
+      moveRow(area, index, index - 1)
+      break
   }
 }
 
@@ -474,7 +599,10 @@ onBeforeUnmount(commitHeaderText)
               {{ trans('designer.tableStructure.sampleHint') }}
             </p>
           </div>
-          <div data-component="table-structure__frame">
+          <div
+            data-component="table-structure__frame"
+            class="overflow-hidden rounded-[var(--td-radius-default)] border border-edge"
+          >
             <div
               v-if="!widthOnly"
               class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-2 py-1.5 bg-panel-2 border-b border-edge"
@@ -580,10 +708,10 @@ onBeforeUnmount(commitHeaderText)
                         class="relative"
                         :class="bem('table-structure__column')"
                         :data-dragging="dragColumn === index"
-                        :data-drop="columnDropPosition(index)"
-                        @dragover="onColumnDragOver($event, index)"
-                        @dragleave="onColumnDragLeave($event, index)"
-                        @drop="dropColumn(index, moveColumn)"
+                        :data-drop="columnDrag.position(index)"
+                        @dragover="columnDrag.over($event, index)"
+                        @dragleave="columnDrag.leave($event, index)"
+                        @drop="columnDrag.drop(index)"
                       >
                         <div class="flex min-w-0 items-center">
                           <button
@@ -603,8 +731,8 @@ onBeforeUnmount(commitHeaderText)
                             "
                             :aria-pressed="selectedColumnIndex === index"
                             @click="selectColumn(index)"
-                            @dragstart="!widthOnly && startColumnDrag(index)"
-                            @dragend="endColumnDrag"
+                            @dragstart="!widthOnly && columnDrag.start(index)"
+                            @dragend="columnDrag.end"
                           >
                             <span>{{ columnLabel(index) }}</span>
                             <span
@@ -675,12 +803,13 @@ onBeforeUnmount(commitHeaderText)
                         <th
                           v-if="!widthOnly"
                           data-component="table-structure__gutter"
+                          class="bg-panel-2 text-ink-dim text-center text-compact whitespace-nowrap"
                           scope="row"
                         >
                           <popup-layer-dropdown
-                            :options="headerActions"
+                            :options="rowActions('header', rowIndex)"
                             trigger="click"
-                            @click="runHeaderAction($event, rowIndex)"
+                            @click="runRowAction($event, 'header', rowIndex)"
                           >
                             <t-button
                               variant="text"
@@ -714,6 +843,15 @@ onBeforeUnmount(commitHeaderText)
                               !headerMap.covered.has(`${rowIndex}:${colIndex}`)
                             "
                             data-component="table-structure__header"
+                            :style="
+                              cellColors(
+                                resolveTableCellAppearance(tableProps, {
+                                  column: tableProps.columns[colIndex],
+                                  kind: 'header',
+                                  sourceRowIndex: rowIndex,
+                                }),
+                              )
+                            "
                             :data-selected="grid.contains(rowIndex, colIndex)"
                             :colspan="
                               grid.span('header', rowIndex, colIndex)?.colspan
@@ -777,32 +915,56 @@ onBeforeUnmount(commitHeaderText)
                     </template>
                   </thead>
                   <tbody v-if="bodyEditable" data-test-part="table-grid-body">
-                    <tr v-for="(row, rowIndex) in bodyRows" :key="rowIndex">
-                      <th data-component="table-structure__gutter" scope="row">
-                        <span
-                          class="inline-flex items-center justify-center gap-0.5"
-                        >
-                          {{ rowIndex + 1 }}
-                          <t-button
-                            data-component="table-structure__delete-row"
-                            variant="text"
-                            shape="square"
-                            size="small"
-                            theme="danger"
-                            :aria-label="
-                              trans('designer.tableStructure.removeBodyRowAt', {
-                                row: rowIndex + 1,
-                              })
-                            "
+                    <tr
+                      v-for="(row, rowIndex) in bodyRows"
+                      :key="rowIndex"
+                      data-component="table-structure__body-row"
+                      class="relative data-[dragging=true]:opacity-50"
+                      :data-dragging="dragRow === rowIndex"
+                      :data-drop="rowDrag.position(rowIndex)"
+                      @dragover="rowDrag.over($event, rowIndex)"
+                      @dragleave="rowDrag.leave($event, rowIndex)"
+                      @drop="rowDrag.drop(rowIndex)"
+                    >
+                      <th
+                        data-component="table-structure__gutter"
+                        class="bg-panel-2 text-ink-dim text-center text-compact whitespace-nowrap"
+                        scope="row"
+                      >
+                        <span class="flex items-center justify-center">
+                          <span
+                            data-test-part="table-structure__row-handle"
+                            class="inline-flex min-w-0 cursor-grab items-center gap-0.5"
+                            draggable="true"
                             :title="
-                              trans('designer.tableStructure.removeBodyRowAt', {
+                              trans('designer.tableStructure.dragBodyRow', {
                                 row: rowIndex + 1,
                               })
                             "
-                            @click="deleteBodyRow(rowIndex)"
+                            @dragstart="rowDrag.start(rowIndex)"
+                            @dragend="rowDrag.end"
                           >
-                            <icon name="trash" class="h-3 w-3" />
-                          </t-button>
+                            <icon name="drag" class="h-3 w-3 shrink-0" />
+                            {{ rowIndex + 1 }}
+                          </span>
+                          <popup-layer-dropdown
+                            :options="rowActions('body', rowIndex)"
+                            trigger="click"
+                            @click="runRowAction($event, 'body', rowIndex)"
+                          >
+                            <button
+                              type="button"
+                              class="flex w-4 shrink-0 cursor-pointer justify-center rounded border-0 bg-transparent hover:bg-panel"
+                              :aria-label="
+                                trans(
+                                  'designer.tableStructure.bodyRowActions',
+                                  { row: rowIndex + 1 },
+                                )
+                              "
+                            >
+                              <icon name="dots" class="h-3 w-3" />
+                            </button>
+                          </popup-layer-dropdown>
                         </span>
                       </th>
                       <template
@@ -812,7 +974,8 @@ onBeforeUnmount(commitHeaderText)
                         <td
                           v-if="!bodyMap.covered.has(`${rowIndex}:${colIndex}`)"
                           data-component="table-structure__body-cell"
-                          class="cursor-cell wrap-anywhere text-xs"
+                          class="cursor-cell"
+                          :style="bodyCellStyle(rowIndex, colIndex)"
                           :class="bem('table-structure__body-cell')"
                           :colspan="
                             grid.span('body', rowIndex, colIndex)?.colspan
@@ -848,38 +1011,52 @@ onBeforeUnmount(commitHeaderText)
                             editBodyCell(headerCount + rowIndex, colIndex)
                           "
                         >
-                          <div
-                            v-if="
-                              inlineEditing &&
-                              bodyCell?.row === rowIndex &&
-                              bodyCell?.col === colIndex
-                            "
-                            @pointerdown.stop
-                            @click.stop
-                            @dblclick.stop
-                          >
-                            <variable-text-field
-                              :ref="setInlineEditor"
-                              v-model="activeText"
-                              :aria-label="
-                                trans('designer.fieldTable.cellContent')
+                          <div data-component="table-structure__cell-content">
+                            <div
+                              data-component="table-structure__cell-preview"
+                              :data-editing="
+                                inlineEditing &&
+                                bodyCell?.row === rowIndex &&
+                                bodyCell?.col === colIndex
                               "
-                              @commit="commitText"
-                              @leave="resetEditing"
-                            />
+                            >
+                              <variable-text-preview
+                                v-if="row[colIndex]?.includes('{{')"
+                                :text="row[colIndex]"
+                              />
+                              <template v-else>
+                                {{ row[colIndex] || '\u00a0' }}
+                              </template>
+                            </div>
+                            <div
+                              v-if="
+                                inlineEditing &&
+                                bodyCell?.row === rowIndex &&
+                                bodyCell?.col === colIndex
+                              "
+                              data-component="table-structure__cell-editor"
+                              @pointerdown.stop
+                              @click.stop
+                              @dblclick.stop
+                            >
+                              <variable-text-field
+                                :ref="setInlineEditor"
+                                v-model="activeText"
+                                :aria-label="
+                                  trans('designer.fieldTable.cellContent')
+                                "
+                                @commit="commitText"
+                                @leave="resetEditing"
+                              />
+                            </div>
                           </div>
-                          <variable-text-preview
-                            v-else-if="row[colIndex]?.includes('{{')"
-                            :text="row[colIndex]"
-                          />
-                          <span v-else>{{ row[colIndex] || '\u00a0' }}</span>
                         </td>
                       </template>
                     </tr>
                     <tr v-if="!bodyRows.length && tableProps.columns.length">
                       <td
                         :colspan="tableProps.columns.length + 1"
-                        class="text-center text-ink-dim text-xs"
+                        class="bg-panel-2 text-center text-ink-dim text-xs"
                       >
                         {{ trans('designer.tableStructure.emptyBodyHint') }}
                       </td>
@@ -897,6 +1074,12 @@ onBeforeUnmount(commitHeaderText)
                       <td
                         v-for="cell in row.cells"
                         :key="cell.col"
+                        data-component="table-structure__sample-cell"
+                        :style="
+                          cellColors(
+                            resolveTableCellAppearance(previewTable, cell),
+                          )
+                        "
                         :colspan="cell.colSpan"
                         :rowspan="cell.rowSpan"
                         :role="widthOnly ? undefined : 'gridcell'"
@@ -905,7 +1088,7 @@ onBeforeUnmount(commitHeaderText)
                         <button
                           data-component="table-structure__data"
                           type="button"
-                          class="flex items-center gap-2 w-full text-ink text-left bg-transparent border-0 cursor-pointer wrap-anywhere"
+                          class="flex items-center gap-2 w-full text-left bg-transparent border-0 cursor-pointer wrap-anywhere"
                           :class="bem('table-structure__data')"
                           :aria-label="columnLabel(cell.col)"
                           @click="selectColumn(cell.col)"
@@ -934,7 +1117,7 @@ onBeforeUnmount(commitHeaderText)
               type="button"
               class="flex w-full cursor-pointer items-center justify-center gap-1 border-t border-edge bg-panel-2 py-1.5 text-xs text-accent hover:bg-panel disabled:cursor-not-allowed"
               :disabled="!tableProps.columns.length"
-              @click="addRow('body')"
+              @click="insertRow('body')"
             >
               <icon name="plus" class="h-3.5 w-3.5" />
               {{ trans('designer.tableStructure.addBodyRow') }}
@@ -943,14 +1126,12 @@ onBeforeUnmount(commitHeaderText)
         </div>
       </form-block>
       <field-table-cell-style
-        v-if="styleCell && tableProps.columns[styleCell.col]"
-        :key="dataCellAddress(styleCell.row, styleCell.col)"
-        :address="dataCellAddress(styleCell.row, styleCell.col)"
-        :cell="styleCell"
-        :column="tableProps.columns[styleCell.col]"
-        :override="cellStyle"
-        :table-props="tableProps"
-        @update:override="grid.setCellStyle"
+        v-if="styleCells.length"
+        :key="styleAddress"
+        :address="styleAddress"
+        :appearance="selectionAppearance"
+        :has-overrides="hasCellStyleOverride"
+        @update:override="grid.setSelectionStyle"
       />
       <form-block
         v-if="tableProps.columns.length"
@@ -991,6 +1172,11 @@ onBeforeUnmount(commitHeaderText)
 
 [data-component='table-structure__table'] {
   --table-preview-border-width: 1px;
+  --table-preview-editor-height: max(
+    calc(8 * var(--spacing)),
+    var(--td-comp-size-m)
+  );
+  --table-preview-cell-padding: var(--spacing);
   --table-preview-columns-width: calc(
     var(--table-preview-width) - var(--table-preview-border-width) -
       var(--table-preview-gutter-width)
@@ -998,6 +1184,7 @@ onBeforeUnmount(commitHeaderText)
   --table-preview-width: max(100cqi, var(--table-preview-minimum-width));
   width: var(--table-preview-width);
   border-style: hidden;
+  background: var(--color-paper);
 }
 
 [data-component='table-structure__table']
@@ -1011,12 +1198,6 @@ onBeforeUnmount(commitHeaderText)
   );
 }
 
-[data-component='table-structure__frame'] {
-  overflow: hidden;
-  border: 1px solid var(--color-edge);
-  border-radius: var(--td-radius-default);
-}
-
 [data-component='table-structure__gutter-col'] {
   width: var(--table-preview-gutter-width);
 }
@@ -1024,52 +1205,111 @@ onBeforeUnmount(commitHeaderText)
 [data-component='table-structure__table']
   [data-component='table-structure__gutter'] {
   padding: 0;
-  background: var(--color-panel-2);
-  color: var(--color-ink-dim);
-  text-align: center;
-  font-size: 11px;
-  white-space: nowrap;
 }
 
 [data-component='table-structure__add-column'] > span {
   writing-mode: vertical-rl;
 }
 
-@media (hover: hover) and (pointer: fine) {
-  [data-component='table-structure__delete-row'] {
-    opacity: 0;
-    pointer-events: none;
-  }
+[data-component='table-structure__body-row'][data-drop]::after {
+  position: absolute;
+  z-index: 2;
+  inset-inline: 0;
+  height: 2px;
+  background: var(--td-brand-color);
+  content: '';
+  pointer-events: none;
+}
 
-  tr:hover [data-component='table-structure__delete-row'],
-  [data-component='table-structure__delete-row']:focus-visible {
-    opacity: 1;
-    pointer-events: auto;
-  }
+[data-component='table-structure__body-row'][data-drop='before']::after {
+  top: 0;
+}
+
+[data-component='table-structure__body-row'][data-drop='after']::after {
+  bottom: 0;
 }
 
 [data-component='table-structure__header'][data-selected='true'],
 [data-component='table-structure__body-cell'][data-selected='true'] {
-  background: var(--td-brand-color-light);
-  box-shadow: inset 0 0 0 1px var(--td-brand-color);
+  box-shadow: inset 0 0 0 2px var(--td-brand-color);
 }
-[data-component='table-structure__body-cell'] > span {
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  min-height: 28px;
+
+[data-component='table-structure__header'],
+[data-component='table-structure__body-cell'],
+[data-component='table-structure__sample-cell'] {
+  background-color: var(--table-preview-cell-background, var(--color-paper));
+}
+
+[data-component='table-structure__column'] {
+  background: var(--color-panel-2);
+}
+[data-component='table-structure__table'] tr {
+  height: calc(
+    var(--table-preview-editor-height) + 2 * var(--table-preview-cell-padding) +
+      var(--table-preview-border-width)
+  );
+}
+
+[data-component='table-structure__body-cell'] {
+  line-height: 1.25;
+}
+
+[data-component='table-structure__cell-content'] {
+  --table-preview-cell-editor-height: max(
+    var(--table-preview-editor-height),
+    calc(1.25em + 10px)
+  );
+  position: relative;
+  min-height: var(--table-preview-cell-editor-height);
+  align-content: center;
+}
+
+[data-component='table-structure__cell-preview'] {
   overflow: hidden;
-  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  text-overflow: ellipsis;
 }
-[data-component='table-structure__header'][data-selected='true']
-  [data-component='table-structure__header-input']
-  :deep([data-component='variable-text']) {
-  background: transparent;
+
+[data-component='table-structure__cell-preview'][data-editing='true'] {
+  visibility: hidden;
+}
+
+[data-component='table-structure__cell-preview']
+  :deep([data-test-part='variable-text-preview']) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: inherit;
+}
+
+[data-component='table-structure__cell-content']
+  :deep([data-component='variable-text__chip']) {
+  font: inherit;
+  white-space: inherit;
+}
+
+[data-component='table-structure__cell-preview']
+  :deep([data-component='variable-text__chip']:not([data-invalid='true'])) {
+  color: inherit;
+}
+
+[data-component='table-structure__cell-editor'] {
+  position: absolute;
+  inset-inline: 0;
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+[data-component='table-structure__cell-editor']
+  :deep([data-component='variable-text__editor']) {
+  height: calc(var(--table-preview-cell-editor-height) - 2px);
+  color: inherit;
+  font: inherit;
+  text-align: start;
 }
 
 [data-component='table-structure__table'] th,
 [data-component='table-structure__table'] td {
-  padding: 4px;
+  padding: var(--table-preview-cell-padding);
   border: var(--table-preview-border-width) solid var(--color-edge);
   font-weight: normal;
 }
@@ -1106,12 +1346,15 @@ onBeforeUnmount(commitHeaderText)
   right: 0;
 }
 
+[data-component='table-structure__cell-editor']
+  :deep([data-component='variable-text']),
 [data-component='table-structure__header-input']
   :deep([data-component='variable-text']) {
-  background: var(--td-bg-color-specialcomponent);
+  background: transparent;
 }
 [data-component='table-structure__header-input']
   :deep([data-component='variable-text__editor']) {
+  color: inherit;
   font: inherit;
 }
 </style>

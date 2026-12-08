@@ -553,7 +553,7 @@ test('switches row data sources atomically and edits independent column header a
     workspace.getByRole('button', { name: '添加数据行' }),
   ).toHaveCount(0)
   await expect(
-    workspace.getByRole('button', { name: /删除第 .* 数据行/ }),
+    workspace.getByRole('button', { name: /第 .* 数据行操作/ }),
   ).toHaveCount(0)
   await expect(
     workspace.locator('[data-header-row="0"] [contenteditable]').first(),

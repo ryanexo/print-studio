@@ -12,11 +12,9 @@ import {
 import { tableHeaderRows } from '../../../elements/table/table-structure'
 
 export function useTableHeaders(options: {
-  clearSelection: () => void
   commit: () => void
   getInput: () => Record<string, unknown>
   getRowsBinding: () => string | undefined
-  onBlocked: () => void
   table: Ref<TableProps>
   write: (patch: Record<string, unknown>) => void
 }) {
@@ -63,41 +61,8 @@ export function useTableHeaders(options: {
     }
   }
 
-  function addRow(): void {
-    options.write({
-      headerRows: [...rows.value, table.value.columns.map(() => '')],
-    })
-    options.commit()
-  }
-
-  function removeRow(rowIndex: number): void {
-    if (!rows.value[rowIndex] || rows.value.length <= 1) {
-      return
-    }
-    const merges = table.value.headerMerges ?? []
-    if (
-      merges.some(
-        (merge) =>
-          rowIndex >= merge.row && rowIndex < merge.row + merge.rowspan,
-      )
-    ) {
-      options.onBlocked()
-      return
-    }
-    options.write({
-      headerMerges: merges.map((merge) => {
-        return merge.row > rowIndex ? { ...merge, row: merge.row - 1 } : merge
-      }),
-      headerRows: rows.value.filter((_, index) => index !== rowIndex),
-    })
-    options.commit()
-    options.clearSelection()
-  }
-
   return {
-    addRow,
     commitText,
-    removeRow,
     setText,
   }
 }
