@@ -2,6 +2,9 @@
   "name": "@printstack/print-studio-workspace",
   "private": true,
   "type": "module",
+  "engines": {
+    "node": "24.x"
+  },
   "scripts": {
     "dev": "pnpm bridge:build && pnpm --filter @printstack/designer-web dev",
     "desktop": "pnpm desktop:dev",

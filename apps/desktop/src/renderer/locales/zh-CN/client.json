@@ -56,6 +56,7 @@
   "update": {
     "approve": "接收安装包",
     "busy": "还有未完成的打印任务。处理完成后，请返回「设置 → 关于 → 软件升级」安装。",
+    "close": "关闭",
     "disabled": "此客户端未启用离线升级，请从部署方获取安装包。",
     "discard": "放弃更新",
     "idle": "暂无可安装的更新。请在已配对的网页中发起软件升级。",
@@ -68,7 +69,8 @@
     "ready": "版本 {version} 已验证，可以安装。客户端将退出，随后打开 Windows 安装程序。",
     "readyHint": "版本 {version} 已验证，可从「设置 → 关于 → 软件升级」安装。",
     "receiving": "正在接收版本 {version} 的安装包（{percent}%）。",
-    "unavailable": "此安装包已不可用。请在网页重新发起升级。"
+    "unavailable": "此安装包已不可用。请在网页重新发起升级。",
+    "verifiedOnly": "版本 {version} 已验证并暂存。开发验证模式仅校验安装包。"
   },
   "overview": {
     "navigation": "工作台",
@@ -183,11 +185,12 @@
     "closeBehaviorHint": "直接关闭时，启用托盘则隐藏窗口，否则退出客户端。",
     "closeDirect": "直接关闭",
     "closeAsk": "询问",
-    "closeTitle": "关闭客户端窗口",
-    "closeExit": "退出客户端",
+    "closeTitle": "关闭窗口",
+    "closeExit": "关闭",
     "closeHide": "隐藏到托盘",
     "closeExitHint": "退出后，打印服务将停止运行。",
-    "closeWithTrayHint": "隐藏到托盘可继续处理打印任务；退出将停止打印服务。",
+    "closeRemember": "不再询问",
+    "closeWithTrayHint": "隐藏到托盘可继续处理打印任务；关闭将停止打印服务。",
     "tray": "显示系统托盘图标",
     "trayHint": "隐藏到托盘后，打印服务继续运行。可从托盘恢复窗口或退出客户端。",
     "launchAtLogin": "开机自启",

@@ -1,8 +1,18 @@
 import vue from '@vitejs/plugin-vue'
 import { createPublicKey } from 'node:crypto'
-import { copyFile, rm } from 'node:fs/promises'
+import { copyFile, readFile, rm } from 'node:fs/promises'
 import { isBuiltin } from 'node:module'
+import semver from 'semver'
 import { build } from 'vite'
+
+const { engines } = JSON.parse(
+  await readFile(new URL('../../../package.json', import.meta.url), 'utf8'),
+)
+if (!semver.satisfies(process.version, engines.node)) {
+  throw new Error(
+    `Desktop build requires Node.js ${engines.node}; found ${process.version}`,
+  )
+}
 
 const updatePublicKey = process.env.PRINT_STUDIO_UPDATE_PUBLIC_KEY ?? ''
 if (updatePublicKey) {

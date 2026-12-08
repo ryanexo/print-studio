@@ -1,0 +1,37 @@
+{
+  "title": "客户端离线升级",
+  "description": "选择同一版本的签名清单与 Windows x64 NSIS 完整安装包。接收和安装均须在桌面客户端确认。",
+  "connection": {
+    "label": "连接状态：{state}",
+    "retry": "重试连接",
+    "confirmSource": "请在桌面客户端核对网页来源并授权。",
+    "reconnectHint": "正在尝试连接，请确认桌面客户端已启动。",
+    "pair": "配对",
+    "pairingCode": "配对码",
+    "pairingPlaceholder": "六位配对码"
+  },
+  "manifest": "签名清单（.exe.update.json）",
+  "installer": "完整安装包（.exe）",
+  "send": "发送升级包",
+  "cancel": "取消发送",
+  "progress": {
+    "approval": "请在桌面客户端确认接收升级包。",
+    "cancelling": "正在取消发送",
+    "verifying": "上传完成，正在等待客户端校验。",
+    "uploading": "已上传 {percent}%"
+  },
+  "result": {
+    "current": "客户端版本不低于所选升级包的版本，无需升级。",
+    "declined": "客户端未批准接收升级包。",
+    "incompatible": "当前客户端无法接收此升级包。",
+    "ready": "客户端已校验升级包。请在「设置 → 关于 → 软件升级」查看状态；如果提供「退出并安装」，可在此确认安装。",
+    "cancelled": "已取消等待或上传。",
+    "unsupported": "此客户端未启用离线升级，请使用支持离线升级的已安装版本。",
+    "failed": "升级包交付失败：{reason}"
+  },
+  "manifestError": {
+    "size": "签名清单超过大小限制，请选择安装包配套的 .exe.update.json 文件。",
+    "unreadable": "无法读取签名清单，请选择安装包配套的 .exe.update.json 文件。",
+    "invalid": "签名清单格式无效，请选择安装包配套的 .exe.update.json 文件。"
+  }
+}

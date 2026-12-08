@@ -378,6 +378,7 @@ describe('desktop offline update workspace', () => {
   it('keeps a verified installer when choosing later and does not install it until confirmed', async () => {
     const { desktop, interaction, workspace } = await createFixture()
     vi.mocked(desktop.updates.state).mockResolvedValue({
+      canInstall: true,
       id: 'ready',
       phase: 'ready',
       version: '1.2.3',
@@ -403,6 +404,32 @@ describe('desktop offline update workspace', () => {
     clickButton(document.body, '退出并安装')
     await confirm
     expect(desktop.updates.install).toHaveBeenCalledExactlyOnceWith('ready')
+  })
+
+  it('lets a development client discard a verified package without offering installation', async () => {
+    const { desktop, interaction, workspace } = await createFixture()
+    vi.mocked(desktop.updates.state).mockResolvedValue({
+      canInstall: false,
+      id: 'test-package',
+      phase: 'ready',
+      version: '1.2.3',
+    })
+    const dialog = workspace.openUpdate()
+    await vi.waitFor(() =>
+      expect(interaction.dialog.request.value).toMatchObject({
+        canInstall: false,
+        kind: 'update-ready',
+      }),
+    )
+    const card = findControl(document.body, '.client-dialog-card')
+    expect(card.textContent).toContain('开发验证模式')
+    expect(card.textContent).not.toContain('退出并安装')
+    clickButton(document.body, '放弃更新')
+    await dialog
+    expect(desktop.updates.dismiss).toHaveBeenCalledExactlyOnceWith(
+      'test-package',
+    )
+    expect(desktop.updates.install).not.toHaveBeenCalled()
   })
 })
 

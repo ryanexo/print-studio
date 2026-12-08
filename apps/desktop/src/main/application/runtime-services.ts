@@ -25,6 +25,7 @@ import type { createPairingCodeService } from '../services/pairing-code'
 import type { createPreferenceService } from '../services/preferences'
 import type { createPrinterSelection } from '../services/printer-selection'
 import type { createPrinterSettings } from '../services/printer-settings'
+import type { UpdateConfiguration } from './update-configuration'
 
 /** 桌面应用启动时的队列和连接服务资源限制。 */
 export interface ClientRuntimeOptions {
@@ -72,7 +73,7 @@ export interface RuntimeEnvironment {
   root: string
   /** 设置库、信任库和任务存储所在目录。 */
   storageDirectory: string
-  updatePublicKey?: string
+  update?: UpdateConfiguration
   userData: string
   version: string
 }

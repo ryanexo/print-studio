@@ -1529,7 +1529,7 @@ try {
   await window.waitForFunction(
     () => document.documentElement.getAttribute('theme-mode') === 'light',
   )
-  await checkRadioHighlight(themes, 'rgb(255, 255, 255)', 'rgb(31, 31, 31)')
+  await checkRadioHighlight(themes, 'rgb(255, 255, 255)', 'rgb(17, 24, 39)')
   await themes.locator('label').filter({ hasText: '深色' }).click()
   await window.waitForFunction(
     () => document.documentElement.getAttribute('theme-mode') === 'dark',

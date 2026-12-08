@@ -6,7 +6,7 @@ import { join } from 'node:path'
 
 import type { StagedInstaller } from '../../services/desktop-update'
 
-/** 从构建时预置的 SPKI 公钥建立离线验签器；不接收对端提供的密钥。 */
+/** 从主进程配置的 SPKI 公钥建立离线验签器；不接收对端提供的密钥。 */
 export function createUpdateVerifier(publicKey: string) {
   const bytes = Buffer.from(publicKey, 'base64')
   if (bytes.toString('base64') !== publicKey) {

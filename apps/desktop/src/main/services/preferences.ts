@@ -1,6 +1,7 @@
 import type {
   CloseBehavior,
   DesktopThemeMode,
+  GeneralPreferences,
   LoggingPreferences,
   PrintPreferences,
 } from '../../shared/preferences'
@@ -93,11 +94,6 @@ export function createPreferenceService(options: {
       return { ...DEFAULT_PRINT_PREFERENCES, ...print }
     },
     set,
-    /** 保存已验证的关闭行为。 */
-    setCloseBehavior(value: CloseBehavior): void {
-      options.store.save({ closeBehavior: value })
-      closeBehavior = value
-    },
     /** 保存已验证的任务历史保留天数。 */
     setJobRetentionDays(value: number): void {
       options.store.save({ jobRetentionDays: value })
@@ -113,10 +109,15 @@ export function createPreferenceService(options: {
       logging = { ...value }
     },
     setPrint,
-    /** 保存托盘偏好。 */
-    setTrayEnabled(value: boolean): void {
-      options.store.save({ trayEnabled: value })
-      trayEnabled = value
+    /** 一次保存关闭行为和托盘偏好中的所有变更。 */
+    setWindowPreferences(
+      change: Partial<
+        Pick<GeneralPreferences, 'closeBehavior' | 'trayEnabled'>
+      >,
+    ): void {
+      options.store.save(change)
+      closeBehavior = change.closeBehavior ?? closeBehavior
+      trayEnabled = change.trayEnabled ?? trayEnabled
     },
     /** 读取托盘偏好。 */
     trayEnabled: () => trayEnabled,

@@ -35,7 +35,7 @@ interface DesktopUpdateOptions {
   log(error: unknown): void
   onOffer?(): void
   publish(): void
-  requestInstall(
+  requestInstall?(
     launch: (signal: AbortSignal) => Promise<void>,
   ): DesktopUpdateInstallResult
   verifyOffer?: (manifest: string, signature: string) => boolean
@@ -406,8 +406,10 @@ export function createDesktopUpdate(options: DesktopUpdateOptions) {
     /** 仅在本地确认后交给退出流程，交接时对同一文件再次核验。 */
     install(id: string): DesktopUpdateInstallResult {
       const entry = current
+      const { requestInstall } = options
       if (
         closed ||
+        !requestInstall ||
         entry?.phase !== 'ready' ||
         entry.id !== id ||
         !entry.file
@@ -418,7 +420,7 @@ export function createDesktopUpdate(options: DesktopUpdateOptions) {
       entry.phase = 'installing'
       let result: DesktopUpdateInstallResult
       try {
-        result = options.requestInstall(async (signal) => {
+        result = requestInstall(async (signal) => {
           try {
             if (!(await file.check(entry.manifest, signal))) {
               throw new Error('暂存安装包校验失败')
@@ -458,6 +460,13 @@ export function createDesktopUpdate(options: DesktopUpdateOptions) {
       switch (phase) {
         case 'offered':
           return { id, origin, phase, size, version }
+        case 'ready':
+          return {
+            canInstall: Boolean(options.requestInstall),
+            id,
+            phase,
+            version,
+          }
         case 'receiving':
           return { phase, received, size, version }
         default:

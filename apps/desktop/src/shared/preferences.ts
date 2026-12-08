@@ -78,12 +78,16 @@ export interface LoggingPreferences {
   retentionDays: number
 }
 
-/** 常规偏好每次只提交一个独立变更。 */
+/** 关闭确认中可记住的操作。 */
+export type WindowCloseChoice = 'exit' | 'hide'
+
+/** 常规偏好支持的设置操作。 */
 export type GeneralPreferenceChange =
   | { kind: 'closeBehavior'; value: CloseBehavior }
   | { kind: 'jobRetentionDays' | 'logRetentionDays'; value: number }
   | { kind: 'launchAtLogin' | 'loggingEnabled' | 'trayEnabled'; value: boolean }
   | { kind: 'logDirectory'; value: string }
+  | { kind: 'rememberWindowClose'; value: WindowCloseChoice }
 
 /** 校验跨进程和持久化的日志配置结构。 */
 export function isLoggingPreferences(

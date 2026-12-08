@@ -51,13 +51,28 @@ const progressMessage = computed(() => {
         variant: 'outline',
       },
     ]"
-    :cancel-label="trans('client.update.later')"
-    :confirm-label="trans('client.update.install')"
+    :cancel-label="
+      request.canInstall ? trans('client.update.later') : undefined
+    "
+    :confirm-label="
+      trans(
+        request.canInstall ? 'client.update.install' : 'client.update.close',
+      )
+    "
     :title="trans('client.menu.update')"
     @action="emit('complete', 'discard')"
     @cancel="emit('complete', null)"
-    @confirm="emit('complete', true)"
+    @confirm="emit('complete', request.canInstall ? true : null)"
   >
-    <p>{{ trans('client.update.ready', { version: request.version }) }}</p>
+    <p>
+      {{
+        trans(
+          request.canInstall
+            ? 'client.update.ready'
+            : 'client.update.verifiedOnly',
+          { version: request.version },
+        )
+      }}
+    </p>
   </client-dialog>
 </template>

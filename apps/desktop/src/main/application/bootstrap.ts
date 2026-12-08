@@ -9,21 +9,19 @@ import { createApplicationLifecycle } from './lifecycle'
 import { resolvePortableExecutable } from './portable-executable'
 import { resetClientProfile } from './reset-profile'
 import { createClientRuntime } from './runtime'
+import { resolveUpdateConfiguration } from './update-configuration'
 
 declare const __PRINT_STUDIO_UPDATE_PUBLIC_KEY__: string
 
-/** 只在 Windows x64 的 NSIS 已安装客户端启用升级。 */
-function updatePublicKey(portableExecutable?: string): string | undefined {
-  if (
-    !app.isPackaged ||
-    process.platform !== 'win32' ||
-    process.arch !== 'x64' ||
-    portableExecutable ||
-    !existsSync(join(process.resourcesPath, 'print-studio-nsis'))
-  ) {
-    return undefined
-  }
-  return __PRINT_STUDIO_UPDATE_PUBLIC_KEY__ || undefined
+/** 只有 Windows x64 的 NSIS 安装版支持启动真正的安装。 */
+function isInstalledNsis(portableExecutable?: string): boolean {
+  return (
+    app.isPackaged &&
+    process.platform === 'win32' &&
+    process.arch === 'x64' &&
+    !portableExecutable &&
+    existsSync(join(process.resourcesPath, 'print-studio-nsis'))
+  )
 }
 
 /** 获取单实例锁并启动桌面客户端。 */
@@ -48,6 +46,15 @@ export function bootstrap(): void {
       platform: process.platform,
     })
     migratePortableData(userData, portableExecutable)
+    const version = app.getVersion()
+    const update = resolveUpdateConfiguration({
+      developmentPublicKey: process.env.PRINT_STUDIO_E2E_UPDATE_PUBLIC_KEY,
+      developmentVersion: process.env.PRINT_STUDIO_E2E_UPDATE_VERSION,
+      installedNsis: isInstalledNsis(portableExecutable),
+      packaged: app.isPackaged,
+      releasePublicKey: __PRINT_STUDIO_UPDATE_PUBLIC_KEY__,
+      version,
+    })
 
     return createClientRuntime({
       developmentOrigin: getDevelopmentOrigin(
@@ -84,9 +91,9 @@ export function bootstrap(): void {
       },
       root: app.getAppPath(),
       storageDirectory: userData,
-      updatePublicKey: updatePublicKey(portableExecutable),
+      update,
       userData,
-      version: app.getVersion(),
+      version,
     })
   })
 }

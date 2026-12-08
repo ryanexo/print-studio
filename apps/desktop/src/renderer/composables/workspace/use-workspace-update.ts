@@ -85,18 +85,28 @@ export function useWorkspaceUpdate({
     () => (state.value?.phase === 'ready' ? state.value.id : undefined),
     (id) => {
       if (id && state.value?.phase === 'ready') {
-        const { version } = state.value
+        const { canInstall, version } = state.value
+        const key = canInstall ? 'readyHint' : 'verifiedOnly'
         void message
-          .info(trans('client.update.readyHint', { version }))
+          .info(trans(`client.update.${key}`, { version }))
           .catch(feedback.reportError)
       }
     },
   )
 
-  /** 只对用户在当前对话框中确认的安装包执行安装。 */
-  async function confirmInstall({ id, version }: ReadyUpdate): Promise<void> {
-    const decision = await dialog.open({ id, kind: 'update-ready', version })
-    if (decision === true) {
+  /** 展示已验证的包，仅在支持安装且用户确认时发起安装。 */
+  async function showVerifiedPackage({
+    canInstall,
+    id,
+    version,
+  }: ReadyUpdate): Promise<void> {
+    const decision = await dialog.open({
+      canInstall,
+      id,
+      kind: 'update-ready',
+      version,
+    })
+    if (canInstall && decision === true) {
       const result = await updates.install(id)
       if (result !== 'started') {
         await dialog.alert({
@@ -139,7 +149,7 @@ export function useWorkspaceUpdate({
         return
       }
       if (current.phase === 'ready') {
-        await confirmInstall(current)
+        await showVerifiedPackage(current)
       } else if (current.phase === 'receiving') {
         await showProgress()
       } else {

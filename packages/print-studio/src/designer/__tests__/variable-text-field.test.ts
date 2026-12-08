@@ -9,6 +9,7 @@ import type { BindingVariable } from '../../core/binding-expression'
 import type { SchemaFieldType } from '../../core/types'
 
 import { ZIndexKey } from '../../composables/use-z-index'
+import { bindingFormatterRegistry } from '../../core/binding-formatters'
 // @vitest-environment jsdom
 import { registerBuiltinElements } from '../../elements'
 import { i18n } from '../../locales/runtime'
@@ -255,6 +256,16 @@ describe('variable text field', () => {
     )
   })
 
+  it('labels a grouped number chip without rewriting the binding', async () => {
+    const expression = '{{ $document.pageNumber | thousand:2 }}'
+    const wrapper = mountField(expression)
+    const chip = wrapper.get('[data-component="variable-text__chip"]')
+    expect(chip.text()).toBe('当前页码 · 小数位与分组')
+    expect(chip.attributes('title')).toBe(expression)
+    await chip.trigger('click')
+    expect(wrapper.emitted('update:modelValue')).toBeUndefined()
+  })
+
   it('shows when the variable source could not be resolved', async () => {
     const wrapper = mountField('{{ missing.field }}')
     await wrapper.get('[data-component="variable-text__chip"]').trigger('click')
@@ -296,18 +307,15 @@ describe('variable formatter editor', () => {
       [
         '',
         'number',
-        'thousand',
         'currency',
-        'accounting',
         'percentage',
         'fraction',
         'scientific',
         'chineseNumber',
-        'rmbUppercase',
         'excel',
       ],
     ],
-    ['string', ['', 'upper', 'lower']],
+    ['string', ['', 'upper']],
     ['date', ['', 'date']],
     ['boolean', ['']],
   ])('only lists formatters compatible with %s fields', (type, expected) => {
@@ -317,6 +325,129 @@ describe('variable formatter editor', () => {
     )
 
     expect(optionValues(wrapper)).toEqual(expected)
+  })
+
+  it.each([
+    { args: [], display: '1,234.56789', mode: 'unlimited', updated: ['all'] },
+    {
+      args: ['4', '2'],
+      display: '1,234.5679',
+      mode: 'range',
+      updated: ['4', '2'],
+    },
+    {
+      args: ['2', '', 'false'],
+      display: '1234.57',
+      mode: 'fixed',
+      updated: ['2', '', 'true'],
+    },
+  ])(
+    'edits thousand:$args through the shared number format',
+    async ({ args, display, mode, updated }) => {
+      const path = 'order.total'
+      const wrapper = mountFormatterEditor(
+        { args, formatter: 'thousand', path },
+        'number',
+      )
+      expect(
+        wrapper.getComponent({ name: 'TSelect' }).props('modelValue'),
+      ).toBe('number')
+      const fields = wrapper.get('[data-component="decimal-display-fields"]')
+      expect(fields.getComponent({ name: 'TSelect' }).props('modelValue')).toBe(
+        mode,
+      )
+      expect(
+        wrapper.get('[data-component="variable-formatter__examples"]').text(),
+      ).toContain(display)
+      expect(wrapper.emitted('update:variable')).toBeUndefined()
+
+      const grouping = fields.getComponent({ name: 'TSwitch' })
+      const useGrouping = args[2] !== 'false'
+      expect(grouping.props('modelValue')).toBe(useGrouping)
+      grouping.vm.$emit('update:modelValue', !useGrouping)
+      await nextTick()
+      expect(wrapper.emitted('update:variable')?.at(-1)).toEqual([
+        { args: updated, formatter: 'number', path },
+      ])
+    },
+  )
+
+  it('keeps plugin replacements independent from built-in groups', async () => {
+    const unregister = bindingFormatterRegistry.register({
+      label: () => 'Custom lowercase',
+      name: 'lower',
+      params: [],
+      types: ['string'],
+    })
+    try {
+      const path = 'order.code'
+      const wrapper = mountFormatterEditor(
+        { args: [], formatter: 'upper', path },
+        'string',
+      )
+      expect(optionValues(wrapper)).toEqual(['', 'upper', 'lower'])
+      expect(wrapper.findAllComponents({ name: 'TSelect' })).toHaveLength(1)
+      await wrapper.setProps({
+        variable: { args: [], formatter: 'lower', path },
+      })
+      const selects = wrapper.findAllComponents({ name: 'TSelect' })
+      expect(selects).toHaveLength(1)
+      expect(selects[0].props('modelValue')).toBe('lower')
+    } finally {
+      unregister()
+    }
+  })
+
+  it('keeps the symbol and display options when selecting the accounting variant', async () => {
+    const path = 'order.total'
+    const args = ['$', '4', '2', 'false']
+    const wrapper = mountFormatterEditor(
+      { args, formatter: 'currency', path },
+      'number',
+    )
+    const [category, variant] = wrapper.findAllComponents({ name: 'TSelect' })
+    expect(category.props('modelValue')).toBe('currency')
+    expect(variant.props('options')).toEqual([
+      { label: '普通金额', value: 'currency' },
+      { label: '会计专用', value: 'accounting' },
+      { label: '人民币大写', value: 'rmbUppercase' },
+    ])
+    variant.vm.$emit('change', 'accounting')
+    await nextTick()
+    expect(wrapper.emitted('update:variable')?.at(-1)).toEqual([
+      { args, formatter: 'accounting', path },
+    ])
+
+    await wrapper.setProps({
+      variable: { args, formatter: 'accounting', path },
+    })
+    expect(category.props('modelValue')).toBe('currency')
+    expect(variant.props('modelValue')).toBe('accounting')
+    variant.vm.$emit('change', 'rmbUppercase')
+    await nextTick()
+    expect(wrapper.emitted('update:variable')?.at(-1)).toEqual([
+      { args: [], formatter: 'rmbUppercase', path },
+    ])
+  })
+
+  it('edits upper and lower as variants of the same letter case format', async () => {
+    const path = 'order.code'
+    const wrapper = mountFormatterEditor(
+      { args: [], formatter: 'lower', path },
+      'string',
+    )
+    const [category, variant] = wrapper.findAllComponents({ name: 'TSelect' })
+    expect(category.props('modelValue')).toBe('upper')
+    expect(variant.props('modelValue')).toBe('lower')
+    expect(wrapper.emitted('update:variable')).toBeUndefined()
+    category.vm.$emit('change', 'upper')
+    await nextTick()
+    expect(wrapper.emitted('update:variable')).toBeUndefined()
+    variant.vm.$emit('change', 'upper')
+    await nextTick()
+    expect(wrapper.emitted('update:variable')?.at(-1)).toEqual([
+      { args: [], formatter: 'upper', path },
+    ])
   })
 
   it('selects a formatter with default parameters and exposes its parameters', async () => {
@@ -340,7 +471,7 @@ describe('variable formatter editor', () => {
       },
     })
     expect(wrapper.findAllComponents({ name: 'TInputNumber' })).toHaveLength(1)
-    expect(wrapper.findAllComponents({ name: 'TSelect' })).toHaveLength(3)
+    expect(wrapper.findAllComponents({ name: 'TSelect' })).toHaveLength(4)
     expect(
       wrapper.get('[data-component="variable-formatter__examples"]').text(),
     ).toContain('¥1,234.50')

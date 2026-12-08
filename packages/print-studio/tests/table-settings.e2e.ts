@@ -1431,7 +1431,7 @@ test('keeps neutral switch and radio controls visible in dark theme', async ({
   await expect(customBorderLabel).toHaveCSS('outline-style', 'none')
   await workspace.getByRole('button', { exact: true, name: '基本设置' }).click()
   await workspace.getByRole('button', { exact: true, name: '表格结构' }).click()
-  await expect(radioGroup).toHaveCSS('background-color', 'rgb(232, 237, 244)')
+  await expect(radioGroup).toHaveCSS('background-color', 'rgb(216, 224, 235)')
   await expect(radioGroup).toHaveCSS('box-shadow', 'none')
   await expect(dataSource.locator('.t-radio-group__bg-block')).toHaveCSS(
     'background-color',

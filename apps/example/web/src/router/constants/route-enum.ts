@@ -1,4 +1,5 @@
 export enum CoreRouteNameEnum {
+  DesktopUpdate = 'desktop-update',
   Home = 'home',
   NotFound = 'not-found',
   Orders = 'orders',
@@ -7,6 +8,7 @@ export enum CoreRouteNameEnum {
 }
 
 export enum CoreRoutePathEnum {
+  DesktopUpdate = '/desktop-update',
   Home = '/',
   NotFound = '/:pathMatch(.*)*',
   Orders = '/orders',

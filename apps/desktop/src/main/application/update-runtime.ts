@@ -7,7 +7,7 @@ import {
 } from '../infrastructure/update/staged-installer'
 import { createDesktopUpdate } from '../services/desktop-update'
 
-/** 仅为受支持且预置发布公钥的客户端装配离线更新。 */
+/** 以选定的信任根装配离线升级；验证模式不允许移交安装。 */
 export function registerUpdateService(
   services: ServiceContainer<ClientServices>,
   environment: RuntimeEnvironment,
@@ -16,6 +16,7 @@ export function registerUpdateService(
     'update',
     ['desktop', 'diagnostics', 'queue'],
     async ({ desktop, diagnostics, queue }) => {
+      const { requestUpdate, update } = environment
       let verifyOffer: ReturnType<typeof createUpdateVerifier> | undefined
       let createInstaller:
         Awaited<ReturnType<typeof openUpdateStaging>> | undefined
@@ -23,9 +24,9 @@ export function registerUpdateService(
         diagnostics.record(`离线升级失败：${String(error)}`)
         console.error(error)
       }
-      if (environment.updatePublicKey && environment.requestUpdate) {
+      if (update && (update.mode === 'verify' || requestUpdate)) {
         try {
-          verifyOffer = createUpdateVerifier(environment.updatePublicKey)
+          verifyOffer = createUpdateVerifier(update.publicKey)
           createInstaller = await openUpdateStaging(environment.userData, log)
         } catch (error) {
           log(error)
@@ -38,22 +39,22 @@ export function registerUpdateService(
           }
           return createInstaller()
         },
-        currentVersion: environment.version,
+        currentVersion: update?.currentVersion ?? environment.version,
         log,
         onOffer: desktop.focusForApproval,
         publish: () => desktop.publish('update:changed', undefined),
-        requestInstall(launch) {
-          if (!environment.requestUpdate) {
-            return 'unavailable'
-          }
-          if (queue.hasUnfinishedJobs()) {
-            return 'busy'
-          }
-          environment.requestUpdate(launch)
-          // 同一主进程同步调用内锁住接单，不让新任务穿过空队列检查。
-          void queue.stop().catch(log)
-          return 'started'
-        },
+        requestInstall:
+          update?.mode === 'install' && requestUpdate
+            ? (launch) => {
+                if (queue.hasUnfinishedJobs()) {
+                  return 'busy'
+                }
+                requestUpdate(launch)
+                // 同一主进程同步调用内锁住接单，不让新任务穿过空队列检查。
+                void queue.stop().catch(log)
+                return 'started'
+              }
+            : undefined,
         verifyOffer: createInstaller ? verifyOffer : undefined,
       })
     },
