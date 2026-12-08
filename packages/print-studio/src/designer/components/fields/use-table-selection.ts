@@ -72,6 +72,7 @@ export function useTableSelection(options: {
     select(row, col, event.shiftKey)
     const target = event.currentTarget as HTMLElement
     stopDrag = startPointerDrag({
+      captureAfterThreshold: true,
       onMove(session) {
         const element = document.elementFromPoint(
           session.lastPoint.x,

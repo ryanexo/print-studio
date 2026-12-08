@@ -7,6 +7,8 @@
     "desktop": "pnpm desktop:dev",
     "desktop:dev": "pnpm bridge:build && pnpm --filter @printstack/desktop dev",
     "desktop:start": "pnpm --filter @printstack/desktop start",
+    "example-web:dev": "turbo run build --filter=\"@printstack/example-web^...\" && pnpm --filter @printstack/example-web dev",
+    "example-server:dev": "turbo run build --filter=\"@printstack/example-server^...\" && pnpm --filter @printstack/example-server dev",
     "docs:dev": "pnpm print-studio:build && pnpm --filter @printstack/docs dev",
     "docs:preview": "pnpm --filter @printstack/docs preview",
     "build": "turbo run build --filter=@printstack/desktop --filter=@printstack/docs --filter=@printstack/bridge --filter=@printstack/protocol --filter=@printstack/designer-web --filter=@printstack/print-studio",

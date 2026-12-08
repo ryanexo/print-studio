@@ -80,6 +80,62 @@ test('guides cost sheet row source selection and applies an array source', async
   ).toBe(true)
 })
 
+test('distinguishes variable clicks from table header range selection', async ({
+  page,
+}) => {
+  const dragEvents: string[] = []
+  page.on('console', (message) => {
+    const text = message.text()
+    if (text.startsWith('drag:') && text.includes('table-grid-selection')) {
+      dragEvents.push(text.split(' ')[0])
+    }
+  })
+  await page.goto('/tests/standalone.html')
+  await page.waitForFunction(() => Boolean(window.__designer))
+  await page.evaluate(() => {
+    const ctx = window.__designer
+    ctx.events.on('*', console.log)
+    const store = ctx.store()
+    const node = store.element.add('table')
+    if (!node) {
+      throw new Error('Missing table element')
+    }
+    store.selection.set([node.id])
+    store.ui.openDialog('element')
+  })
+
+  const workspace = page.locator('[data-component="settings-workspace"]')
+  await workspace.getByRole('button', { exact: true, name: '表格结构' }).click()
+  const header = workspace.locator('[data-header-row="0"][data-header-col="0"]')
+  const editor = header.getByRole('textbox')
+  await editor.fill('')
+  await header.getByRole('button', { name: '插入变量' }).click()
+  const picker = page.locator('[data-test-part="binding-picker"]')
+  await picker.getByRole('button', { name: '当前页码' }).click()
+  await picker.getByRole('button', { name: '应用' }).click()
+
+  const chip = editor.locator('[data-component="variable-text__chip"]')
+  await expect(chip).toHaveText('当前页码')
+  const remove = page.getByRole('button', { name: '移除变量' })
+  const nextHeader = workspace.locator(
+    '[data-header-row="0"][data-header-col="1"]',
+  )
+  await chip.dragTo(nextHeader)
+  await expect(header).toHaveAttribute('aria-selected', 'true')
+  await expect(nextHeader).toHaveAttribute('aria-selected', 'true')
+  await expect(chip).toHaveText('当前页码')
+  await expect(nextHeader.getByRole('textbox')).toHaveText('数量')
+  await expect(remove).toBeHidden()
+  await expect.poll(() => dragEvents).toEqual(['drag:start', 'drag:end'])
+
+  await chip.click()
+  await expect(remove).toBeVisible()
+  await remove.click()
+  await expect(chip).toHaveCount(0)
+  await expect(remove).toBeHidden()
+  expect(dragEvents).toEqual(['drag:start', 'drag:end'])
+})
+
 test('lays out table structure synchronously without browser layout errors', async ({
   page,
 }) => {

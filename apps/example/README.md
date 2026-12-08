@@ -33,15 +33,16 @@ apps/example/
 
 ```bash
 pnpm install
-pnpm exec turbo run build --filter=@printstack/example-web^... --filter=@printstack/example-server^...
-pnpm --filter @printstack/example-server dev
+pnpm example-server:dev
 ```
 
-另开一个终端启动前端：
+待后端启动后，另开一个终端启动前端：
 
 ```bash
-pnpm --filter @printstack/example-web dev
+pnpm example-web:dev
 ```
+
+两个命令都会先构建各自依赖的 workspace 包。
 
 启动后访问 <http://localhost:5176>。Vite 会将前端的 `/api` 请求代理到 <http://localhost:3001>。
 
@@ -66,7 +67,7 @@ pnpm --filter @printstack/example-web dev
 
 ```bash
 # 启动前端
-pnpm --filter @printstack/example-web dev
+pnpm example-web:dev
 
 # 检查前端类型
 pnpm --filter @printstack/example-web typecheck
@@ -78,7 +79,7 @@ pnpm --filter @printstack/example-web build
 pnpm --filter @printstack/example-web e2e
 
 # 启动后端
-pnpm --filter @printstack/example-server dev
+pnpm example-server:dev
 
 # 检查后端类型
 pnpm --filter @printstack/example-server typecheck
