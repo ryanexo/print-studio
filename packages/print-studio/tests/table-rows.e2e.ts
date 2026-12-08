@@ -423,9 +423,20 @@ test('keeps grid cell colors independent of the dark theme and selection', async
     'background-color',
     'rgb(204, 238, 255)',
   )
-  await expect(
-    grid.locator('[data-component="table-structure__column"]').first(),
-  ).not.toHaveCSS('background-color', 'rgb(255, 255, 255)')
+  const column = grid
+    .locator('[data-component="table-structure__column"]')
+    .first()
+  const columnBackground = await column.evaluate(
+    (element) => getComputedStyle(element).backgroundColor,
+  )
+  expect(columnBackground).not.toBe('rgb(255, 255, 255)')
+  expect(columnBackground).not.toBe('rgba(0, 0, 0, 0)')
+  const gutters = grid.locator('[data-component="table-structure__gutter"]')
+  await expect(gutters).toHaveCount(3)
+  await expect(gutters.first()).toHaveText('#')
+  for (const gutter of await gutters.all()) {
+    await expect(gutter).toHaveCSS('background-color', columnBackground)
+  }
 })
 
 test('keeps width controls within their field and the preview stable across tabs', async ({
