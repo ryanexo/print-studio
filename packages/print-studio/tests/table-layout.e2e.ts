@@ -3,6 +3,69 @@ import type { TableProps } from '@printstack/print-studio'
 import { expect, test } from '@playwright/test'
 import { PDFDocument } from 'pdf-lib'
 
+test('preserves a static table snapped to the bottom margin until the final row wraps', async ({
+  page,
+}) => {
+  await page.goto('/tests/standalone.html')
+  const longText = 'Last row with content that wraps. '.repeat(2).trim()
+  const result = await page.evaluate(async (longText) => {
+    const { registerBuiltinElements } = await import('/@sdk/elements/index.ts')
+    const { createElement, createPage } =
+      await import('/@sdk/core/document-model.ts')
+    const { expandDocument } = await import('/@sdk/core/document-expand.ts')
+    const { translateNodePatch } = await import('/@sdk/core/geometry.ts')
+    const { getElementLayoutBounds } =
+      await import('/@sdk/core/layout-bounds.ts')
+    const { computeSnap } = await import('/@sdk/designer/interactions/snap.ts')
+    registerBuiltinElements()
+    const table = createElement('table', {
+      height: 1,
+      props: {
+        headerVisible: false,
+        minRowHeightMm: 8.124,
+        pagination: { positionMode: 'flow' },
+        rows: [['First'], ['Last']],
+      },
+      width: 120,
+      x: 20,
+      y: 270,
+    })
+    const sheet = createPage(210, 297, 'A4', {
+      margins: { bottom: 10, left: 10, right: 10, top: 10 },
+    })
+    const snap = computeSnap(getElementLayoutBounds(table), sheet, new Set(), {
+      gridSize: 1,
+      snapElements: false,
+      snapGrid: false,
+      snapGuides: false,
+      snapMargins: true,
+      threshold: 1,
+    })
+    Object.assign(table, translateNodePatch(table, snap.dx, snap.dy))
+    sheet.elements = [table]
+    const source = { name: 'Snapped table', pages: [sheet], version: '1' }
+    const snapped = expandDocument(source, {})
+    table.props.rows = [['First'], [longText]]
+    const wrapped = expandDocument(source, {})
+
+    return {
+      snapLines: snap.hLines,
+      snappedRows: snapped.document.pages.map((entry) => {
+        return entry.elements[0]?.props.rows
+      }),
+      warnings: [...snapped.warnings, ...wrapped.warnings],
+      wrappedRows: wrapped.document.pages.map((entry) => {
+        return entry.elements[0]?.props.rows
+      }),
+    }
+  }, longText)
+
+  expect(result.snapLines).toEqual([287])
+  expect(result.warnings).toEqual([])
+  expect(result.snappedRows).toEqual([[['First'], ['Last']]])
+  expect(result.wrappedRows).toEqual([[['First']], [[longText]]])
+})
+
 test('leaves an oversized cell blank while preserving adjacent values and source data', async ({
   page,
 }) => {

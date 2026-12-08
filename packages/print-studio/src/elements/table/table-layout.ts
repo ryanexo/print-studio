@@ -905,10 +905,13 @@ function blankRows(count: number, colCount: number): string[][] {
   })
 }
 
+const TABLE_PAGINATION_ROUNDING_TOLERANCE_MM = 0.01
+
 /**
  * 按可用页高切块：仅 auto 高度 + 允许跨页时生效，否则返回 null（整表单块）。
  * rowsPerPage 优先于高度推算容量（固定行数 / 指定行后分页）；
  * 空白补行把每块补齐到固定行数；汇总行按 scope 挂载。
+ * 分页高度判定容纳画布坐标与表格布局的取整差值。
  */
 export function splitTableChunks(
   props: TableProps,
@@ -952,13 +955,19 @@ export function splitTableChunks(
         : 0,
     ),
   )
-  const buildChunk = function (
+  function getHeightLimit(chunkIndex: number): number {
+    const height =
+      getAvailableHeight?.(chunkIndex) ??
+      (chunkIndex === 0 ? availableHeightMm : continuationHeightMm)
+    return height + TABLE_PAGINATION_ROUNDING_TOLERANCE_MM
+  }
+  function buildChunk(
     slice: string[][],
     isFirst: boolean,
     isLast: boolean,
     startRow: number,
     capacity: number,
-    recover = false,
+    recoveryHeightMm?: number,
   ): TableChunk {
     // 空白补行对两种容量模式一致生效：固定行数补齐到 rowsPerPage；
     // 自动行数补齐到本页高度容量（fillEmptyRows 的容量扩展只在配置行数路径生效过）
@@ -998,14 +1007,7 @@ export function splitTableChunks(
     const layout = buildTableLayout(chunkProps, {
       elementHeightMm: 0,
       elementWidthMm,
-      maxCellHeightMm: recover
-        ? resolveRecoveryHeight(
-            chunks.length,
-            availableHeightMm,
-            continuationHeightMm,
-            getAvailableHeight,
-          )
-        : undefined,
+      maxCellHeightMm: recoveryHeightMm,
       onWarning,
     })
     chunkProps.blankCells = [
@@ -1020,7 +1022,7 @@ export function splitTableChunks(
       blankCells: chunkProps.blankCells,
       heightMm: Math.max(
         layout.heightMm,
-        recover
+        recoveryHeightMm !== undefined
           ? layout.heightMm
           : round(
               chunkHeaderHeightMm +
@@ -1042,9 +1044,7 @@ export function splitTableChunks(
   let start = 0
   do {
     const isFirst = chunks.length === 0
-    const height =
-      getAvailableHeight?.(chunks.length) ??
-      (isFirst ? availableHeightMm : continuationHeightMm)
+    const heightLimit = getHeightLimit(chunks.length)
     const firstDataChunk = start === 0
     const showHeader =
       props.headerVisible !== false &&
@@ -1054,14 +1054,14 @@ export function splitTableChunks(
       summaryEnabled &&
       (props.summary.scope === 'eachPage' ||
         bodyHeight(start, rows.length - start) + reserved + summaryHeightMm <=
-          height)
+          heightLimit)
     const bodyAvailable =
-      height - reserved - (reserveSummary ? summaryHeightMm : 0)
+      heightLimit - reserved - (reserveSummary ? summaryHeightMm : 0)
     let heightCapacity = 0
     let occupied = 0
     while (start + heightCapacity < rows.length) {
       const next = bodyHeights[start + heightCapacity]
-      if (occupied + next > bodyAvailable + 0.000001) {
+      if (occupied + next > bodyAvailable) {
         break
       }
       occupied += next
@@ -1073,18 +1073,20 @@ export function splitTableChunks(
         Math.floor((bodyAvailable - occupied) / rowHeightMm),
       )
     }
-    if (heightCapacity < 1 && rows.length > start) {
-      const nextHeight = getAvailableHeight?.(1) ?? continuationHeightMm
-      if (isFirst && nextHeight > height) {
-        chunks.push({
-          heightMm: 0,
-          rows: [],
-          showHeader: false,
-          showSummary: false,
-          startRow: 0,
-        })
-        continue
-      }
+    if (
+      isFirst &&
+      heightCapacity < 1 &&
+      rows.length > start &&
+      getHeightLimit(1) > heightLimit
+    ) {
+      chunks.push({
+        heightMm: 0,
+        rows: [],
+        showHeader: false,
+        showSummary: false,
+        startRow: 0,
+      })
+      continue
     }
     // 至少构造一行候选；无法容纳时恢复单元格，恢复失败交给通用元素隔离。
     const fitCapacity = Math.max(1, heightCapacity)
@@ -1108,7 +1110,7 @@ export function splitTableChunks(
       (!summaryEnabled ||
         props.summary.scope === 'eachPage' ||
         bodyHeight(start, end - start) + reserved + summaryHeightMm <=
-          height + 0.000001)
+          heightLimit)
     let chunk = buildChunk(
       rows.slice(start, end),
       firstDataChunk,
@@ -1117,7 +1119,7 @@ export function splitTableChunks(
       capacity,
     )
     // 切开跨行合并或每页汇总后需要再次测量，容量不能只依赖整表行高。
-    while (chunk.heightMm > height + 0.001 && end - start > 1) {
+    while (chunk.heightMm > heightLimit && end - start > 1) {
       end--
       capacity = end - start
       isLast = false
@@ -1129,16 +1131,16 @@ export function splitTableChunks(
         capacity,
       )
     }
-    if (!Number.isFinite(chunk.heightMm) || chunk.heightMm > height + 0.001) {
+    if (!Number.isFinite(chunk.heightMm) || chunk.heightMm > heightLimit) {
       chunk = buildChunk(
         rows.slice(start, end),
         firstDataChunk,
         isLast,
         start,
         capacity,
-        true,
+        heightLimit,
       )
-      if (!Number.isFinite(chunk.heightMm) || chunk.heightMm > height + 0.001) {
+      if (!Number.isFinite(chunk.heightMm) || chunk.heightMm > heightLimit) {
         throw new DesignerException(
           trans('elements.tableElement.paginationFailed'),
           { code: 'render.pagination-failed' },
@@ -1148,12 +1150,18 @@ export function splitTableChunks(
     chunks.push(chunk)
     start = end
     if (start >= rows.length && !isLast) {
-      const summaryChunk = buildChunk([], false, true, start, 0, true)
-      const summaryHeight =
-        getAvailableHeight?.(chunks.length) ?? continuationHeightMm
+      const summaryHeightLimit = getHeightLimit(chunks.length)
+      const summaryChunk = buildChunk(
+        [],
+        false,
+        true,
+        start,
+        0,
+        summaryHeightLimit,
+      )
       if (
         !Number.isFinite(summaryChunk.heightMm) ||
-        summaryChunk.heightMm > summaryHeight + 0.001
+        summaryChunk.heightMm > summaryHeightLimit
       ) {
         throw new DesignerException(
           trans('elements.tableElement.paginationFailed'),
@@ -1171,20 +1179,4 @@ export function splitTableChunks(
     return null
   }
   return chunks
-}
-
-function resolveRecoveryHeight(
-  chunkIndex: number,
-  availableHeightMm: number,
-  continuationHeightMm: number,
-  getAvailableHeight?: (chunkIndex: number) => number,
-): number {
-  const customHeight = getAvailableHeight?.(chunkIndex)
-  if (customHeight !== undefined) {
-    return customHeight
-  }
-  if (chunkIndex === 0) {
-    return availableHeightMm
-  }
-  return continuationHeightMm
 }
