@@ -47,6 +47,8 @@ export interface DragSession {
 export interface PointerDragOptions {
   /** 窗口失焦时取消拖拽。 */
   cancelOnBlur?: boolean
+  /** 越过拖动阈值后再捕获指针，让未拖动的点击保留原目标。 */
+  captureAfterThreshold?: boolean
   /** 会话被取消（pointercancel / 失焦 / 手动取消）时调用；未提供时回退 `onEnd`。 */
   onCancel?: (session: DragSession, moved: boolean) => void
   /** 指针抬起正常结束时调用；`moved` 表示是否真正发生了拖动。 */
@@ -79,8 +81,8 @@ export interface PointerDragHandle {
 }
 
 /**
- * 启动指针拖拽会话：对 `target` 执行 setPointerCapture 并监听 window 级
- * move / up / cancel 事件，越过阈值时广播 `drag:start`，结束时广播 `drag:end`。
+ * 启动指针拖拽会话：默认立即捕获指针并监听 window 级 move / up / cancel 事件，
+ * 越过阈值时广播 `drag:start`，结束时广播 `drag:end`。
  * 返回幂等的结束句柄，供调用方在卸载或替换会话时释放监听。
  */
 export function startPointerDrag(
@@ -89,6 +91,7 @@ export function startPointerDrag(
   const { pointerId, startPoint, target } = options
   const threshold = options.threshold ?? 0
   let active = false
+  let captured = false
   let ended = false
   const tag = options.tag ?? 'unknown'
   const thresholdOrigin = options.startClient ?? startPoint
@@ -100,10 +103,8 @@ export function startPointerDrag(
   }
   const bus = scope?.events ?? getEventBus()
 
-  try {
-    ;(target as HTMLElement).setPointerCapture?.(pointerId)
-  } catch {
-    // 部分元素不支持 capture，window 监听仍然有效
+  if (!options.captureAfterThreshold) {
+    capturePointer()
   }
 
   const session: DragSession = {
@@ -126,10 +127,26 @@ export function startPointerDrag(
       if (dist < threshold) {
         return
       }
+      if (options.captureAfterThreshold) {
+        capturePointer()
+      }
       active = true
       bus.emit('drag:start', { tag })
     }
     options.onMove?.(session)
+  }
+
+  /** 尝试为当前会话捕获指针；失败时继续使用 window 监听。 */
+  function capturePointer(): void {
+    if (!target.setPointerCapture) {
+      return
+    }
+    try {
+      target.setPointerCapture(pointerId)
+      captured = true
+    } catch {
+      // 非活动指针或已脱离文档的元素可能无法捕获。
+    }
   }
 
   function finish(cancelled = false): void {
@@ -143,10 +160,12 @@ export function startPointerDrag(
     window.removeEventListener('pointerup', onUp)
     window.removeEventListener('pointercancel', onCancel)
     window.removeEventListener('blur', cancel)
-    try {
-      ;(target as HTMLElement).releasePointerCapture?.(pointerId)
-    } catch {
-      // 忽略：capture 可能已随元素移除
+    if (captured) {
+      try {
+        target.releasePointerCapture?.(pointerId)
+      } catch {
+        // 忽略：capture 可能已随元素移除
+      }
     }
     if (active) {
       bus.emit('drag:end', { moved: active, tag })

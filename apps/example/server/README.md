@@ -1,4 +1,4 @@
-git# Print Studio 示例后端
+# Print Studio 示例后端
 
 这是生产打印示例的 Express 后端，负责提供生产订单和打印模板 API。项目使用内存仓储，便于本地运行和演示，不依赖数据库。
 
@@ -8,14 +8,14 @@ git# Print Studio 示例后端
 
 ```bash
 pnpm install
-pnpm --filter @printstack/example-server dev
+pnpm example-server:dev
 ```
 
 服务默认监听 `http://localhost:3001`。可以通过 `PORT` 环境变量修改端口，例如：
 
 ```bash
 $env:PORT=4000
-pnpm --filter @printstack/example-server dev
+pnpm example-server:dev
 ```
 
 后端启动时会加载固定的订单种子数据和内置打印模板。服务重启后，运行期间创建、修改或删除的模板会恢复为初始状态。

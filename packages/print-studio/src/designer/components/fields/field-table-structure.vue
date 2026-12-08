@@ -889,6 +889,7 @@ onBeforeUnmount(commitHeaderText)
                               @click.shift="
                                 selectHeader(rowIndex, colIndex, true)
                               "
+                              @dragstart.prevent
                             >
                               <variable-text-field
                                 :model-value="row[colIndex] ?? ''"

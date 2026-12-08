@@ -94,6 +94,77 @@ describe('pointer drag lifecycle', () => {
     ])
   })
 
+  it.each(['pointerup', 'pointercancel'])(
+    'leaves pointer capture untouched when %s occurs before the threshold',
+    (reason) => {
+      const target = document.createElement('div')
+      const onEnd = vi.fn()
+      const onMove = vi.fn()
+      target.setPointerCapture = vi.fn()
+      target.releasePointerCapture = vi.fn()
+      disposers.push(
+        startPointerDrag({
+          captureAfterThreshold: true,
+          onEnd,
+          onMove,
+          pointerId: 1,
+          startPoint: { x: 0, y: 0 },
+          target,
+          threshold: 4,
+        }),
+      )
+
+      dispatchPointer('pointermove', 1, 3, 0)
+      dispatchPointer(reason, 1)
+
+      expect(target.setPointerCapture).not.toHaveBeenCalled()
+      expect(target.releasePointerCapture).not.toHaveBeenCalled()
+      expect(onMove).not.toHaveBeenCalled()
+      expect(onEnd).toHaveBeenCalledExactlyOnceWith(expect.any(Object), false)
+    },
+  )
+
+  it.each([false, true])(
+    'captures once at the threshold and releases only on successful capture (failure: %s)',
+    (failsCapture) => {
+      const target = document.createElement('div')
+      const onMove = vi.fn()
+      const setPointerCapture = vi.fn(() => {
+        if (failsCapture) {
+          throw new DOMException('Inactive pointer', 'NotFoundError')
+        }
+      })
+      const releasePointerCapture = vi.fn()
+      target.setPointerCapture = setPointerCapture
+      target.releasePointerCapture = releasePointerCapture
+      disposers.push(
+        startPointerDrag({
+          captureAfterThreshold: true,
+          onMove,
+          pointerId: 1,
+          startPoint: { x: 0, y: 0 },
+          target,
+          threshold: 4,
+        }),
+      )
+
+      dispatchPointer('pointermove', 1, 3, 0)
+      expect(setPointerCapture).not.toHaveBeenCalled()
+      dispatchPointer('pointermove', 1, 4, 0)
+      expect(setPointerCapture).toHaveBeenCalledExactlyOnceWith(1)
+      dispatchPointer('pointermove', 1, 8, 0)
+      dispatchPointer('pointerup', 1)
+
+      expect(setPointerCapture).toHaveBeenCalledTimes(1)
+      expect(onMove).toHaveBeenCalledTimes(2)
+      if (failsCapture) {
+        expect(releasePointerCapture).not.toHaveBeenCalled()
+      } else {
+        expect(releasePointerCapture).toHaveBeenCalledExactlyOnceWith(1)
+      }
+    },
+  )
+
   it('finishes cancelled gestures and removes move listeners', () => {
     const onMove = vi.fn()
     const onEnd = vi.fn()
@@ -117,8 +188,10 @@ describe('pointer drag lifecycle', () => {
     const onMove = vi.fn()
     const onEnd = vi.fn()
     const target = document.createElement('div')
-    const releaseCapture = vi.fn()
-    target.releasePointerCapture = releaseCapture
+    const setPointerCapture = vi.fn()
+    const releasePointerCapture = vi.fn()
+    target.setPointerCapture = setPointerCapture
+    target.releasePointerCapture = releasePointerCapture
     const dispose = startPointerDrag({
       onEnd,
       onMove,
@@ -128,6 +201,7 @@ describe('pointer drag lifecycle', () => {
     })
     disposers.push(dispose)
 
+    expect(setPointerCapture).toHaveBeenCalledExactlyOnceWith(1)
     dispatchPointer('pointermove', 1, 10, 20)
     dispose()
     dispose()
@@ -136,6 +210,6 @@ describe('pointer drag lifecycle', () => {
 
     expect(onMove).toHaveBeenCalledTimes(1)
     expect(onEnd).toHaveBeenCalledExactlyOnceWith(expect.any(Object), true)
-    expect(releaseCapture).toHaveBeenCalledExactlyOnceWith(1)
+    expect(releasePointerCapture).toHaveBeenCalledExactlyOnceWith(1)
   })
 })
