@@ -52,6 +52,23 @@ Windows 安装器输出为 `apps/desktop/release/Print Studio Desktop v<版本>.
 
 桌面客户端的 `package.json` 版本号更新并推送到 `master` 后，GitHub Actions 构建 Windows x64 安装器并发布到仓库 Releases，标签为 `desktop-v<版本>`。也可在 Actions 中手动运行 **Publish desktop release** 补发当前版本；已有 Release 不会被覆盖。
 
+## 软件升级（离线）
+
+支持已安装的 Windows x64 NSIS 版本。已配对网页提供完整安装包及签名清单，Desktop 不访问更新服务器。收到提议后，在 Desktop 确认接收；校验成功后，从「设置 → 关于 → 软件升级」选择「退出并安装」。有未完成打印任务时不会退出，处理完成后可重试。退出客户端会丢弃未安装的暂存包。便携版、开发版和未预置升级公钥的安装版仍使用人工升级。
+
+### 准备部署包
+
+1. 为部署生成并妥善保管一对 Ed25519 密钥。`PRINT_STUDIO_UPDATE_PUBLIC_KEY` 为公钥的 SPKI DER Base64 文本；在构建引导安装包和后续更新包时设置同一公钥。先人工安装含此公钥的版本；旧版不能通过网页获得信任公钥。
+2. 发布稳定版时，在构建后的 Windows x64 完整 NSIS 安装器旁生成签名清单。以下命令在仓库根目录运行，`<版本>` 与桌面 `package.json` 一致：
+
+   ```text
+   node apps/desktop/scripts/sign-update.mjs "apps/desktop/release/Print Studio Desktop v<版本>.exe" "<私钥.pem>"
+   ```
+
+3. 将 `.exe` 与同名 `.exe.update.json` 一起提供给 Web 部署。可在部署时导入，无需公共下载地址；不要把签名私钥交给 Web 或 Desktop。
+
+现有桌面发布工作流可以生成清单：设置仓库变量 `PRINT_STUDIO_UPDATE_PUBLIC_KEY` 和仓库密钥 `PRINT_STUDIO_UPDATE_PRIVATE_KEY`（Ed25519 PEM），稳定版发布时会附带 `.exe.update.json`。两者不匹配则停止发布；未设置公钥时仍发布手动安装包。配置仓库发布不影响已安装客户端的离线运行。
+
 ## 快速开始
 
 ### 运行开发版

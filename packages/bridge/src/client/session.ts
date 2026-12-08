@@ -11,7 +11,11 @@ import type {
   PrintClientTestOptions,
 } from './types'
 
-import { pairingContract, printClientContract } from '../contracts'
+import {
+  desktopUpdateContract,
+  pairingContract,
+  printClientContract,
+} from '../contracts'
 import { isPairingCode } from '../contracts/pairing'
 import { createCredentialStore } from './credentials'
 import { failure, PrintClientError } from './error'
@@ -19,7 +23,8 @@ import { createClientExtensions } from './extensions'
 import { testPrintConnection } from './probe'
 import { createProtocolClient, wrapOpener } from './protocol-client'
 
-type Methods = typeof pairingContract.methods &
+type Methods = typeof desktopUpdateContract.methods &
+  typeof pairingContract.methods &
   typeof printClientContract.methods
 type RequestOptions = NonNullable<Parameters<Client['request']>[2]>
 const pairingTimeoutMs = 120_000
@@ -69,7 +74,7 @@ export function createPrintSession(
   let announced: PrintClientState = 'disconnected'
   const protocol = createProtocolClient({
     autoReconnect: true,
-    extensions: [printClientContract, pairingContract],
+    extensions: [printClientContract, pairingContract, desktopUpdateContract],
     maxSendBufferBytes: options.maxSendBufferBytes,
     open: wrapOpener(options.open ?? createWebSocketOpener(options.url)),
     async prepareSession({ authenticate, extensionVersions, signal }) {
@@ -336,6 +341,32 @@ export function createPrintSession(
         return extensions.on(event, listener)
       } catch (error) {
         throw failure(error)
+      }
+    },
+    /** 批量请求绑定认证时的连接代际；断线后不重连或重放这些请求。 */
+    async openSession<K extends keyof Methods>(
+      signal?: AbortSignal,
+    ): Promise<{
+      request<M extends K>(
+        method: M,
+        params: MethodParams<Methods[M]>,
+        options?: RequestOptions,
+      ): Promise<MethodResult<Methods[M]>>
+    }> {
+      if (signal?.aborted) {
+        throw new ProtocolError('REQUEST_CANCELLED')
+      }
+      const connection = await waitForAuthorization(authorize(), signal)
+      connection.throwIfAborted()
+      return {
+        request(method, params, options) {
+          return rpc(method, params, {
+            ...options,
+            signal: options?.signal
+              ? AbortSignal.any([connection, options.signal])
+              : connection,
+          })
+        },
       }
     },
     async pair(code: string): Promise<void> {

@@ -7,6 +7,7 @@ import type {
   ConnectionHandle,
   ExtensionHandlers,
   RegisteredExtension,
+  SessionInfo,
 } from './types'
 
 import { integer } from '../protocol/decode'
@@ -37,6 +38,8 @@ export interface ServerOptions {
   limits?: Partial<ServerLimits>
   /** 已认证连接数变化后调用；参数为当前数量。 */
   onAuthenticatedConnectionCountChanged?: (count: number) => void
+  /** 会话终止并取消未完成的请求后，通知宿主回收会话资源。 */
+  onConnectionClosed?: (session: Readonly<SessionInfo>) => void
   /** 计时实现；测试可注入虚拟时间。 */
   timers?: Timers
 }
@@ -93,6 +96,8 @@ export class Server {
 
   private readonly onAuthenticatedConnectionCountChanged?: ServerOptions['onAuthenticatedConnectionCountChanged']
 
+  private readonly onConnectionClosed?: ServerOptions['onConnectionClosed']
+
   private registrationClosed = false
   private sessionSequence = 0
 
@@ -105,6 +110,7 @@ export class Server {
     this.diagnostics = options.diagnostics
     this.onAuthenticatedConnectionCountChanged =
       options.onAuthenticatedConnectionCountChanged
+    this.onConnectionClosed = options.onConnectionClosed
     const v = { ...DEFAULT_SERVER_LIMITS, ...options.limits }
     this.limits = Object.freeze({
       maxConnections: integer(v.maxConnections, 1, 65536),
@@ -170,11 +176,16 @@ export class Server {
           this.authenticatedConnections.add(connection)
           this.notifyAuthenticatedConnectionCount()
         },
-        onClose: (connection) => {
+        onClose: (connection, session) => {
           this.connections.delete(connection)
           if (this.authenticatedConnections.delete(connection)) {
             this.notifyAuthenticatedConnectionCount()
           }
+          this.notify(
+            this.onConnectionClosed,
+            session,
+            'connection close notification failed',
+          )
         },
         reserve: (method, core) => this.tryReserveHandler(method, core),
         timers: this.timers,
@@ -247,22 +258,28 @@ export class Server {
     })
   }
 
-  private notifyAuthenticatedConnectionCount(): void {
-    if (!this.onAuthenticatedConnectionCountChanged) return
+  private notify<T>(
+    listener: ((value: T) => void) | undefined,
+    value: T,
+    message: string,
+  ): void {
     try {
-      this.onAuthenticatedConnectionCountChanged(
-        this.authenticatedConnectionCount,
-      )
+      listener?.(value)
     } catch (error) {
       try {
-        this.diagnostics?.(
-          'authenticated connection notification failed',
-          error,
-        )
+        this.diagnostics?.(message, error)
       } catch {
         // 诊断回调不能中断连接生命周期。
       }
     }
+  }
+
+  private notifyAuthenticatedConnectionCount(): void {
+    this.notify(
+      this.onAuthenticatedConnectionCountChanged,
+      this.authenticatedConnectionCount,
+      'authenticated connection notification failed',
+    )
   }
 
   private tryReserveHandler(

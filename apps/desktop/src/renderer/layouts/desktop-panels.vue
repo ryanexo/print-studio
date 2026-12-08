@@ -6,16 +6,18 @@ import { RouterView } from 'vue-router'
 import type { useDesktopWorkspace } from '../composables/use-desktop-workspace'
 
 const props = defineProps<{
+  update?: () => void
   version?: string
   workspace: ReturnType<typeof useDesktopWorkspace>
 }>()
 
 /** 仅向声明了附加参数的工作区页面传递对应属性。 */
 function pageProps(route: RouteLocationNormalizedLoaded): {
+  onUpdate?: () => void
   version?: string
 } {
   if (route.name === 'configuration') {
-    return { version: props.version ?? '' }
+    return { onUpdate: props.update, version: props.version ?? '' }
   }
   return {}
 }

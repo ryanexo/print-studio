@@ -62,7 +62,7 @@ describe('Electron application lifecycle', () => {
     runtime.close.mockReturnValue(closing.promise)
     const lifecycle = createApplicationLifecycle(app, options)
     await lifecycle.start(() => runtime)
-    lifecycle.reset(clear)
+    lifecycle.quitAfterRelease(clear)
     expect(workspace.requestClose).not.toHaveBeenCalled()
     expect(clear).not.toHaveBeenCalled()
     closing.resolve()
@@ -72,6 +72,20 @@ describe('Electron application lifecycle', () => {
     clearing.resolve()
     await Promise.resolve()
     expect(quitProcess).toHaveBeenCalledOnce()
+  })
+
+  it('never invokes a handoff when runtime cleanup fails', async () => {
+    const { app, options, runtime } = createFixture()
+    const installer = vi.fn(async () => {})
+    const error = new Error('database fails to close')
+    runtime.close.mockRejectedValue(error)
+    const lifecycle = createApplicationLifecycle(app, options)
+    await lifecycle.start(() => runtime)
+    lifecycle.quitAfterRelease(installer)
+    await Promise.resolve()
+    expect(installer).not.toHaveBeenCalled()
+    expect(options.reportShutdownError).toHaveBeenCalledExactlyOnceWith(error)
+    expect(app.exit).toHaveBeenCalledExactlyOnceWith(1)
   })
 
   it('focuses on second instance, reopens on activation, and waits for close confirmation', async () => {

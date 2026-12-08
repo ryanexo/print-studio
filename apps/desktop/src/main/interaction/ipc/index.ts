@@ -3,6 +3,7 @@ import type { createDiagnosticLog } from '../../infrastructure/diagnostics/log'
 import type { ElectronPreparedPrint } from '../../infrastructure/executor/electron-executor'
 import type { createClientDataActions } from '../../services/client-data'
 import type { manageConnection } from '../../services/connection'
+import type { createDesktopUpdate } from '../../services/desktop-update'
 import type { createGeneralPreferences } from '../../services/general-preferences'
 import type { createPairingApproval } from '../../services/pairing-approval'
 import type { createPreferenceService } from '../../services/preferences'
@@ -18,6 +19,7 @@ import { registerConnectionIpc } from './connection'
 import { registerPreferenceIpc } from './preferences'
 import { registerPrintingIpc } from './printing'
 import { registerSystemIpc } from './system'
+import { registerUpdateIpc } from './update'
 import { registerWindowIpc } from './windows'
 
 /** 将受限的桌面宿主操作绑定到主窗口的 IPC 请求。 */
@@ -35,6 +37,7 @@ export function registerDesktopIpc(options: {
   printerSettings: ReturnType<typeof createPrinterSettings>
   printPreview: ReturnType<typeof createPrintPreview<ElectronPreparedPrint>>
   queue: ReturnType<typeof createJobQueue<ElectronPreparedPrint>>
+  update: ReturnType<typeof createDesktopUpdate>
   windows: ReturnType<typeof createWindowManager>
 }): void {
   const { desktop, ipc, windows } = options
@@ -51,5 +54,6 @@ export function registerDesktopIpc(options: {
     (id, value) => openPrint(value, id),
   )
   registerSystemIpc(scope, options)
+  registerUpdateIpc(scope, options.update)
   registerWindowIpc(scope, options)
 }

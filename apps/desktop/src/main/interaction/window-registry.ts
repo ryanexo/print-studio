@@ -57,6 +57,7 @@ const roleEvents: Partial<
     'preference:theme-changed',
     'printers:selection',
     'server:changed',
+    'update:changed',
     'window:close-requested',
     'window:hidden',
     'window:message',

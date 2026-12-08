@@ -37,6 +37,44 @@ describe('runtime boundaries', () => {
     expect(vi.getTimerCount()).toBe(0)
   })
 
+  it('notifies the host after closing a session and isolates observer errors', async () => {
+    const notificationError = new Error('observer failed')
+    const diagnostics = vi.fn()
+    const onConnectionClosed = vi.fn(() => {
+      expect(server.connectionCount).toBe(0)
+      expect(server.authenticatedConnectionCount).toBe(0)
+      throw notificationError
+    })
+    const server = new Server({
+      authenticate: () => ({ id: 'owner' }),
+      diagnostics,
+      onConnectionClosed,
+    })
+    const pair = createLoopbackPair()
+    const connection = server.acceptConnection(pair.server, {
+      origin: 'https://example.test',
+    })
+    const client = new Client({ open: async () => pair.client })
+    try {
+      await client.connect()
+      await client.authenticate({})
+      server.disconnectPrincipal('owner')
+      connection?.close()
+      expect(onConnectionClosed).toHaveBeenCalledExactlyOnceWith({
+        id: 'session-1',
+        origin: 'https://example.test',
+        principal: { id: 'owner' },
+      })
+      expect(diagnostics).toHaveBeenCalledExactlyOnceWith(
+        'connection close notification failed',
+        notificationError,
+      )
+    } finally {
+      client.close()
+      server.close()
+    }
+  })
+
   it('restarts the watchdog on a frame and closes a silent server at the deadline', async () => {
     vi.useFakeTimers()
     const pair = createLoopbackPair()

@@ -13,6 +13,7 @@ import type {
   PrintPreferences,
   ServerInfo,
 } from '../shared/contracts'
+import type { DesktopUpdateState } from '../shared/update'
 
 import { useDesktopWorkspace } from '../renderer/composables/use-desktop-workspace'
 import DialogApp from '../renderer/dialogs/dialog-app.vue'
@@ -141,6 +142,8 @@ async function createFixture(addressInUse = false) {
     logging: { directory: 'logs', enabled: true, retentionDays: 7 },
     trayEnabled: false,
   }
+  let updateChanged: (() => void) | undefined
+  const unsubscribeUpdate = vi.fn()
   const desktop: DesktopApi = {
     actOnJob: vi.fn(async () => true),
     clearJobHistory: vi.fn(async () => 0),
@@ -221,6 +224,18 @@ async function createFixture(addressInUse = false) {
       throw new Error('Unexpected print request')
     }),
     testListener: vi.fn(async () => true),
+    updates: {
+      decide: vi.fn(async () => {}),
+      dismiss: vi.fn(async () => {}),
+      install: vi.fn(async () => 'unavailable' as const),
+      onChanged: vi.fn((listener) => {
+        updateChanged = listener
+        return unsubscribeUpdate
+      }),
+      state: vi.fn(async (): Promise<DesktopUpdateState> => {
+        return { phase: 'disabled' }
+      }),
+    },
   }
   const interaction = workspaceInteraction.createInteraction(window.interaction)
   interaction.window = {
@@ -268,7 +283,15 @@ async function createFixture(addressInUse = false) {
     useInteraction.mockRestore()
     container.remove()
   }
-  return { container, desktop, interaction, router, workspace }
+  return {
+    container,
+    desktop,
+    interaction,
+    router,
+    unsubscribeUpdate,
+    updateChanged,
+    workspace,
+  }
 }
 
 function clickButton(container: HTMLElement, label: string): void {
@@ -301,6 +324,86 @@ function errorMessages(): string {
 afterEach(() => {
   dispose?.()
   dispose = undefined
+})
+
+describe('desktop offline update workspace', () => {
+  it('withdraws a stale approval and sends only an explicit current decision', async () => {
+    const { desktop, interaction, unsubscribeUpdate, updateChanged } =
+      await createFixture()
+    const offer = {
+      id: 'first',
+      origin: 'https://trusted.example',
+      phase: 'offered',
+      size: 1024 * 1024,
+      version: '1.2.3',
+    } as const
+    vi.mocked(desktop.updates.state).mockResolvedValue(offer)
+    updateChanged?.()
+    await vi.waitFor(() =>
+      expect(interaction.dialog.request.value).toMatchObject({
+        kind: 'notice',
+      }),
+    )
+    expect(document.body.textContent).toContain(offer.origin)
+
+    vi.mocked(desktop.updates.state).mockResolvedValue({ phase: 'idle' })
+    updateChanged?.()
+    await vi.waitFor(() =>
+      expect(interaction.dialog.request.value).toBeUndefined(),
+    )
+    expect(desktop.updates.decide).not.toHaveBeenCalled()
+
+    vi.mocked(desktop.updates.state).mockResolvedValue({
+      ...offer,
+      id: 'second',
+    })
+    updateChanged?.()
+    await vi.waitFor(() =>
+      expect(interaction.dialog.request.value).toMatchObject({
+        kind: 'notice',
+      }),
+    )
+    clickButton(document.body, '接收安装包')
+    await vi.waitFor(() =>
+      expect(desktop.updates.decide).toHaveBeenCalledExactlyOnceWith(
+        'second',
+        true,
+      ),
+    )
+    dispose?.()
+    dispose = undefined
+    expect(unsubscribeUpdate).toHaveBeenCalledOnce()
+  })
+
+  it('keeps a verified installer when choosing later and does not install it until confirmed', async () => {
+    const { desktop, interaction, workspace } = await createFixture()
+    vi.mocked(desktop.updates.state).mockResolvedValue({
+      id: 'ready',
+      phase: 'ready',
+      version: '1.2.3',
+    })
+    vi.mocked(desktop.updates.install).mockResolvedValue('started')
+    const later = workspace.openUpdate()
+    await vi.waitFor(() =>
+      expect(interaction.dialog.request.value).toMatchObject({
+        kind: 'update-ready',
+      }),
+    )
+    clickButton(document.body, '稍后')
+    await later
+    expect(desktop.updates.install).not.toHaveBeenCalled()
+    expect(desktop.updates.dismiss).not.toHaveBeenCalled()
+
+    const confirm = workspace.openUpdate()
+    await vi.waitFor(() =>
+      expect(interaction.dialog.request.value).toMatchObject({
+        kind: 'update-ready',
+      }),
+    )
+    clickButton(document.body, '退出并安装')
+    await confirm
+    expect(desktop.updates.install).toHaveBeenCalledExactlyOnceWith('ready')
+  })
 })
 
 describe('desktop workspace', () => {

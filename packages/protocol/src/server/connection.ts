@@ -36,7 +36,7 @@ type ConnectionOptions = Readonly<{
   maxMethodInFlightRequests: number
   maxSendBufferBytes: number
   onAuthenticated(connection: ServerConnection): void
-  onClose(connection: ServerConnection): void
+  onClose(connection: ServerConnection, session: Readonly<SessionInfo>): void
   reserve(method: string, core: boolean): (() => void) | undefined
   timers: Timers
 }>
@@ -144,6 +144,7 @@ export class ServerConnection implements ConnectionHandle {
 
   private cleanup(): void {
     if (this.closed) return
+    const session = this.session
     this.closed = true
     this.negotiated = undefined
     this.principal = undefined
@@ -152,7 +153,7 @@ export class ServerConnection implements ConnectionHandle {
     this.unsubscribe = undefined
     unsubscribe?.()
     this.inFlight.clear((_id, controller) => controller.abort())
-    this.options.onClose(this)
+    this.options.onClose(this, session)
   }
 
   private diagnose(message: string, error: unknown): void {

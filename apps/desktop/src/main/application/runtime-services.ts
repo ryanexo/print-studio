@@ -18,6 +18,7 @@ import type { createPrintPreview } from '../interaction/print-preview'
 import type { createDesktopTray } from '../interaction/tray'
 import type { createWindowManager } from '../interaction/window-manager'
 import type { manageConnection } from '../services/connection'
+import type { createDesktopUpdate } from '../services/desktop-update'
 import type { createGeneralPreferences } from '../services/general-preferences'
 import type { createPairingApproval } from '../services/pairing-approval'
 import type { createPairingCodeService } from '../services/pairing-code'
@@ -55,6 +56,7 @@ export interface ClientServices {
   settingsStore: SettingsStore
   tray: ReturnType<typeof createDesktopTray>
   trust: ReturnType<typeof openTrustStore>
+  update: ReturnType<typeof createDesktopUpdate>
   windows: ReturnType<typeof createWindowManager>
   workspace: void
 }
@@ -66,9 +68,11 @@ export interface RuntimeEnvironment {
   portableExecutable?: string
   requestQuit(): void
   requestReset?(options: { clearLogs(): void; restart: boolean }): void
+  requestUpdate?(launch: (signal: AbortSignal) => Promise<void>): void
   root: string
   /** 设置库、信任库和任务存储所在目录。 */
   storageDirectory: string
+  updatePublicKey?: string
   userData: string
   version: string
 }

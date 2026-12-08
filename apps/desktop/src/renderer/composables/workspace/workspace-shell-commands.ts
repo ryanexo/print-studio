@@ -12,6 +12,7 @@ import { trans } from '../../locales/runtime'
 export function createWorkspaceShellCommands(options: {
   dialog: Pick<InteractionDialogApi, 'alert'>
   toggleSidebar: () => void
+  update: () => Promise<void>
   version: () => string
   window: Pick<InteractionWindowApi, 'action'>
   workspace: Pick<
@@ -35,11 +36,7 @@ export function createWorkspaceShellCommands(options: {
     'theme-light': setTheme('light'),
     'theme-system': setTheme('system'),
     'toggle-sidebar': options.toggleSidebar,
-    update: () =>
-      dialog.alert({
-        message: trans('client.menu.updateMessage'),
-        title: trans('client.menu.update'),
-      }),
+    update: options.update,
     version: () =>
       dialog.alert({
         message: versionMessage(),

@@ -62,6 +62,37 @@ describe('Node WebSocket boundary', () => {
     env.service.close()
   })
 
+  it('notifies the host once when an accepted session socket closes', async () => {
+    const onConnectionClosed = vi.fn()
+    const service = new Server({
+      allowUnauthenticated: true,
+      onConnectionClosed,
+    })
+    const server = createWebSocketServer(service, {
+      allowedOrigins: ['https://trusted.example'],
+    })
+    if (!server.httpServer.listening) await once(server.httpServer, 'listening')
+    const address = server.httpServer.address() as AddressInfo
+    const socket = new WebSocket(`ws://127.0.0.1:${address.port}/print`, {
+      origin: 'https://trusted.example',
+    })
+    try {
+      await once(socket, 'open')
+      socket.terminate()
+      await vi.waitFor(() =>
+        expect(onConnectionClosed).toHaveBeenCalledExactlyOnceWith({
+          id: 'session-1',
+          origin: 'https://trusted.example',
+        }),
+      )
+      expect(service.connectionCount).toBe(0)
+    } finally {
+      socket.terminate()
+      await server.close()
+      service.close()
+    }
+  })
+
   it('enforces the service message limit on fragmented WebSocket messages', async () => {
     const env = await start()
     const socket = new WebSocket(env.url, { origin: 'https://trusted.example' })

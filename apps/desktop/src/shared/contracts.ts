@@ -17,6 +17,7 @@ import type {
   PrintPreferences,
   ResetDataRequest,
 } from './preferences'
+import type { DesktopUpdateInstallResult, DesktopUpdateState } from './update'
 
 export type { PrintPreferences } from './preferences'
 export type {
@@ -187,6 +188,8 @@ export type DesktopDialogRequest =
   | { id: string; kind: 'pairing'; request: PairingApproval }
   | { id: string; kind: 'printer'; request: PrinterSelection }
   | { id: string; kind: 'reset-data' }
+  | { id: string; kind: 'update-ready'; version: string }
+  | { id: string; kind: 'update-receiving' }
   | {
       id: string
       kind: 'job-reprint'
@@ -424,6 +427,14 @@ export interface DesktopApi {
   submit(request: PrintRequest): Promise<PrintJob>
   /** 不传端点时测试当前监听；传入新端点时测试其绑定能力。 */
   testListener(address?: ListenerAddress): Promise<boolean>
+  /** 工作区的离线更新状态及本地确认操作。 */
+  updates: {
+    decide(id: string, approved: boolean): Promise<void>
+    dismiss(id: string): Promise<void>
+    install(id: string): Promise<DesktopUpdateInstallResult>
+    onChanged(listener: () => void): () => void
+    state(): Promise<DesktopUpdateState>
+  }
 }
 
 /** 窗口间共享的受限宿主接口。 */

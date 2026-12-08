@@ -18,13 +18,14 @@ import PrinterSelectionDialog from './printer-selection-dialog.vue'
 import PromptDialog from './prompt-dialog.vue'
 import QuickPrintDialog from './quick-print-dialog.vue'
 import ResetDataDialog from './reset-data-dialog.vue'
+import UpdateDialog from './update-dialog.vue'
 
 /** 渲染队列当前的工作区弹层，并返回用户操作结果。 */
 const props = defineProps<{
   request: DesktopDialogRequest
   workspace: Pick<
     ReturnType<typeof useDesktopWorkspace>,
-    'printers' | 'printersStatus' | 'refreshPrinters' | 'run'
+    'printers' | 'printersStatus' | 'refreshPrinters' | 'run' | 'updateState'
   >
 }>()
 const emit = defineEmits<{
@@ -48,6 +49,14 @@ function complete(result: DesktopDialogResult): void {
     :title="request.title"
     @close="complete(null)"
     @confirm="complete(true)"
+  />
+  <update-dialog
+    v-else-if="
+      request.kind === 'update-ready' || request.kind === 'update-receiving'
+    "
+    :request="request"
+    :update-state="workspace.updateState.value"
+    @complete="complete"
   />
   <client-dialog
     v-else-if="request.kind === 'close-workspace'"

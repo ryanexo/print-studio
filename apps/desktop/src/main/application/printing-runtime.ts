@@ -26,6 +26,7 @@ import { createPairingApproval } from '../services/pairing-approval'
 import { createPairingCodeService } from '../services/pairing-code'
 import { createPrinterSelection } from '../services/printer-selection'
 import { createPrinterSettings } from '../services/printer-settings'
+import { registerUpdateService } from './update-runtime'
 
 /** 将连接快照失效通知送到工作区，通知失败不改变业务结果。 */
 function notifyServerChanged({
@@ -178,6 +179,7 @@ export function registerPrintingServices(
       return queue.stop()
     },
   )
+  registerUpdateService(services, environment)
   services.register(
     'connection',
     [
@@ -190,6 +192,7 @@ export function registerPrintingServices(
       'queue',
       'settingsStore',
       'trust',
+      'update',
       'windows',
     ],
     async ({
@@ -202,6 +205,7 @@ export function registerPrintingServices(
       queue,
       settingsStore,
       trust,
+      update,
       windows,
     }) => {
       const publishChange = () => notifyServerChanged({ diagnostics, windows })
@@ -223,6 +227,7 @@ export function registerPrintingServices(
             queue,
             selectPrinter: printerSelection.select,
             trust,
+            update: update.bind(),
           }),
         log: diagnostics.record,
         onChange: publishChange,

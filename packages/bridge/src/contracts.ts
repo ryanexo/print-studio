@@ -26,6 +26,7 @@ export { isRecord } from './contracts/decode'
 export * from './contracts/limits'
 export { decodeCredential, pairingContract } from './contracts/pairing'
 export * from './contracts/print'
+export * from './contracts/update'
 
 /** 桌面监听器上的 WebSocket 路径。 */
 export const PRINT_CLIENT_PATH = `/v${PROTOCOL_VERSION}`

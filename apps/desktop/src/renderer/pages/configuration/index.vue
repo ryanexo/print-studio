@@ -21,6 +21,7 @@ const props = defineProps<{
     InstanceType<typeof PrintSettings>['$props']['workspace'] &
     Pick<ReturnType<typeof useDesktopWorkspace>, 'run'>
 }>()
+const emit = defineEmits<{ update: [] }>()
 const route = useRoute()
 const router = useRouter()
 type SettingsTab = 'about' | 'connection' | 'general'
@@ -79,7 +80,11 @@ function changeTab(value: number | string): void {
     <print-settings :workspace="workspace" />
     <data-settings :workspace="workspace" />
   </div>
-  <client-card v-if="active === 'about'" class="grid gap-3 py-3">
-    <client-heading :title="`Print Studio ${version}`" />
+  <client-card v-if="active === 'about'" class="py-3">
+    <client-heading :title="`Print Studio ${version}`">
+      <t-button theme="primary" variant="outline" @click="emit('update')">
+        {{ trans('client.menu.update') }}
+      </t-button>
+    </client-heading>
   </client-card>
 </template>

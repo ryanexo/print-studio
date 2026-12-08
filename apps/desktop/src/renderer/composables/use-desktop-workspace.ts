@@ -10,12 +10,13 @@ import { useWorkspaceNavigation } from './workspace/use-workspace-navigation'
 import { useWorkspacePreferences } from './workspace/use-workspace-preferences'
 import { useWorkspacePrinters } from './workspace/use-workspace-printers'
 import { useWorkspacePrinting } from './workspace/use-workspace-printing'
+import { useWorkspaceUpdate } from './workspace/use-workspace-update'
 
 /** 装配工作区能力；状态、订阅和操作由各领域模块持有。 */
 export function useDesktopWorkspace(
   desktop: DesktopApi,
   interaction: {
-    dialog: Pick<InteractionDialogApi, 'confirm' | 'dismiss' | 'open'>
+    dialog: Pick<InteractionDialogApi, 'alert' | 'confirm' | 'dismiss' | 'open'>
     message: WorkspaceMessages
   },
 ) {
@@ -55,6 +56,13 @@ export function useDesktopWorkspace(
     submitTestPage,
   })
 
+  const update = useWorkspaceUpdate({
+    dialog,
+    feedback,
+    message,
+    updates: desktop.updates,
+  })
+
   return {
     ...connection,
     ...jobs,
@@ -63,6 +71,7 @@ export function useDesktopWorkspace(
     ...preferences,
     ...printers,
     ...printing,
+    ...update,
     clearJobHistory: desktop.clearJobHistory,
     error: feedback.error,
     resetData: desktop.resetData,

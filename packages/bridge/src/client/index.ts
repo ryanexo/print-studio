@@ -11,6 +11,7 @@ import { failure } from './error'
 import { waitForJob } from './jobs'
 import { createPrintSession } from './session'
 import { encodeSubmission } from './submission'
+import { createUpdateClient } from './update'
 
 export type {
   JobStatus,
@@ -21,6 +22,7 @@ export type {
   PrintSettings,
   SubmitOptions,
 } from '../contracts'
+
 export { PRINT_CLIENT_ERROR_CODES, PrintClientError } from './error'
 export type { PrintClientErrorCode } from './error'
 export type {
@@ -31,6 +33,10 @@ export type {
   PrintClientState,
   PrintClientTestOptions,
 } from './types'
+export type {
+  DesktopUpdateUploadOptions,
+  DesktopUpdateUploadResult,
+} from './update'
 
 /** 本机桌面服务的默认连接地址。 */
 export const DEFAULT_URL = `ws://${DEFAULT_HOST}:${DEFAULT_PORT}${PRINT_CLIENT_PATH}`
@@ -110,6 +116,7 @@ export function createPrintClient(options: PrintClientOptions = {}) {
       return session.state
     },
     test: session.test,
+    updates: createUpdateClient(session),
     use: session.use,
   }
 }

@@ -171,6 +171,10 @@ try {
 仅当确认**仍处于同一授权主体**且业务允许重试时，才使用保存的 `retryKey` 与**完全相同**的内容和参数重新提交（同键同请求返回原任务，同键不同请求返回 `IDEMPOTENCY_CONFLICT`）。若期间重新配对创建了新授权主体，新旧主体不共享幂等记录，必须先在桌面端确认任务是否已入队。
 :::
 
+## 离线软件升级
+
+部署方将签名清单和完整安装包提供给网页。网页使用已配对的客户端调用 `client.updates.upload(offer, installerFile)`，在 Desktop 用户确认后传输安装包。网页取得 `ready` 后，可引导用户在 Desktop「设置 → 关于 → 软件升级」确认安装；网页不负责退出或重启 Desktop。支持已预置部署方公钥的 Windows x64 NSIS 安装版。详见[离线软件升级 API](/api/bridge#离线软件升级)。
+
 ## 与 Print Studio 集成
 
 使用 `@printstack/bridge/studio` 为设计器或纯输出打印器注册 `'desktop'` 目标，同时自动注入 TypeScript 的 `PrintTargetTypes` 类型提示：

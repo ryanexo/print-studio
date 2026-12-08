@@ -25,6 +25,25 @@ import {
 import { waitForClientWindow } from './electron-test-window.mjs'
 import { prepareSmokeProfile, selectSmokePort } from './smoke-profile.mjs'
 
+/** 检查未启用时的升级说明，并验证关闭对话框后恢复键盘焦点。 */
+async function checkUpdateEntry(page) {
+  const settingsTabs = page.locator('[data-sticky-tabs]')
+  await settingsTabs.getByText('关于', { exact: true }).click()
+  const install = page.getByRole('button', { exact: true, name: '软件升级' })
+  await install.press('Enter')
+  const dialog = page.getByRole('dialog', { name: '软件升级' })
+  await dialog
+    .getByText('此客户端未启用离线升级，请从部署方获取安装包。')
+    .waitFor()
+  await page.keyboard.press('Escape')
+  await dialog.waitFor({ state: 'hidden' })
+  await page.waitForFunction(
+    (button) => document.activeElement === button,
+    await install.elementHandle(),
+  )
+  await settingsTabs.getByText('常规', { exact: true }).click()
+}
+
 /** 校验工作区表面与导航选中态使用对应主题色。 */
 async function checkWorkspaceAccent(page) {
   await page.mouse.move(0, 0)
@@ -1152,6 +1171,13 @@ try {
     )
   }
   await desktopMenu.getByRole('button', { exact: true, name: '设置' }).click()
+  await app.evaluate(({ BrowserWindow }, id) => {
+    BrowserWindow.fromId(id)?.setSize(960, 600)
+  }, mainWindowId)
+  await checkUpdateEntry(window)
+  await app.evaluate(({ BrowserWindow }, id) => {
+    BrowserWindow.fromId(id)?.setSize(1440, 900)
+  }, mainWindowId)
   const renderTimeout = window.getByRole('textbox', {
     exact: true,
     name: '渲染超时',
@@ -1508,6 +1534,7 @@ try {
   await window.waitForFunction(
     () => document.documentElement.getAttribute('theme-mode') === 'dark',
   )
+  await checkUpdateEntry(window)
   if (
     !(await themes
       .getByRole('radio', { exact: true, name: '深色' })
