@@ -697,6 +697,7 @@ onBeforeUnmount(commitHeaderText)
                       <th
                         v-if="!widthOnly"
                         data-component="table-structure__gutter"
+                        class="text-ink-dim text-center text-compact whitespace-nowrap"
                         aria-hidden="true"
                       >
                         #
@@ -803,7 +804,7 @@ onBeforeUnmount(commitHeaderText)
                         <th
                           v-if="!widthOnly"
                           data-component="table-structure__gutter"
-                          class="bg-panel-2 text-ink-dim text-center text-compact whitespace-nowrap"
+                          class="text-ink-dim text-center text-compact whitespace-nowrap"
                           scope="row"
                         >
                           <popup-layer-dropdown
@@ -928,7 +929,7 @@ onBeforeUnmount(commitHeaderText)
                     >
                       <th
                         data-component="table-structure__gutter"
-                        class="bg-panel-2 text-ink-dim text-center text-compact whitespace-nowrap"
+                        class="text-ink-dim text-center text-compact whitespace-nowrap"
                         scope="row"
                       >
                         <span class="flex items-center justify-center">
@@ -1240,8 +1241,9 @@ onBeforeUnmount(commitHeaderText)
   background-color: var(--table-preview-cell-background, var(--color-paper));
 }
 
-[data-component='table-structure__column'] {
-  background: var(--color-panel-2);
+[data-component='table-structure__column'],
+[data-component='table-structure__gutter'] {
+  background-color: var(--color-panel-2);
 }
 [data-component='table-structure__table'] tr {
   height: calc(
