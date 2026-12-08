@@ -6,16 +6,16 @@ import type { ElementNode, PageNode } from '../../../core/types'
 
 import { useClassPrefix } from '../../../composables/use-class-prefix'
 import { HANDLE_IDS, isPointNode } from '../../../core/geometry'
-import { getElementSelectionBox, getLayoutBounds } from '../../../core/layout-bounds'
+import {
+  getElementSelectionBox,
+  getLayoutBounds,
+} from '../../../core/layout-bounds'
 import { trans } from '../../../locales/runtime'
 import { useEditorContext } from '../../context/editor-context'
 import { useElementRegistryQuery } from '../../context/use-element-definition'
 import { beginMoveDrag } from '../../interactions/move'
 import { beginPointDrag } from '../../interactions/point'
-import {
-  beginResizeDrag,
-  beginRotateDrag,
-} from '../../interactions/transform'
+import { beginResizeDrag, beginRotateDrag } from '../../interactions/transform'
 import { nodeBoxStyle } from './node-style'
 import SelectionMember from './selection-member.vue'
 
@@ -141,7 +141,7 @@ function onMoveDown(event: PointerEvent): void {
   event.stopPropagation()
   event.preventDefault()
   store.scope.activate(props.page.id)
-  beginMoveDrag(store, event, node.id, props.page, { selectKeyObject: false })
+  beginMoveDrag(store, event, node.id, props.page, { selectOnClick: false })
 }
 
 function handleStyle(handleId: HandleId): Record<string, string> {

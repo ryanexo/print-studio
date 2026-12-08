@@ -1,7 +1,12 @@
 import type { SchemaFieldType } from './types'
 
 import { trans } from '../locales/runtime'
-import { fractionOptions } from './binding-number-formats'
+import {
+  createDecimalDisplayArgs,
+  fractionOptions,
+  isDecimalDisplayFormat,
+  parseDecimalDisplayArgs,
+} from './binding-number-formats'
 import { MAX_DECIMAL_DIGITS } from './decimal-value'
 
 /** 格式化器参数的下拉选项。 */
@@ -120,22 +125,33 @@ export function isFormatterCompatible(
   return !type || definition.types.includes(type)
 }
 
-/** 参数补全：缺省或空值取默认值，数量以定义为准 */
+/** 补全格式参数并规范化数值显示参数。 */
 export function normalizeFormatterArgs(
   definition: BindingFormatterDefinition,
   args: string[],
 ): string[] {
-  return definition.params.map((param, index) => {
+  const params = definition.params.map((param, index) => {
     const value = args[index]
     return value === undefined || value === '' ? param.defaultValue : value
   })
+  const name = definition.name
+  return isDecimalDisplayFormat(name)
+    ? createDecimalDisplayArgs(
+        name,
+        parseDecimalDisplayArgs(name, args),
+        params[0],
+      )
+    : params
 }
 
 /** 生成格式化器的缺省参数列表（全部取参数默认值）。 */
 export function createDefaultFormatterArgs(
   definition: BindingFormatterDefinition,
 ): string[] {
-  return normalizeFormatterArgs(definition, [])
+  return normalizeFormatterArgs(
+    definition,
+    definition.name === 'thousand' ? ['2'] : [],
+  )
 }
 
 function createDigitsParam(defaultValue: string): FormatterParam {
@@ -180,31 +196,31 @@ export const builtinBindingFormatters: readonly BindingFormatterDefinition[] = [
   {
     label: () => trans('designer.formatters.number'),
     name: 'number',
-    params: [createDigitsParam('2')],
+    params: [],
     types: ['number'],
   },
   {
     label: () => trans('designer.formatters.thousand'),
     name: 'thousand',
-    params: [createDigitsParam('2')],
+    params: [],
     types: ['number'],
   },
   {
     label: () => trans('designer.formatters.currency'),
     name: 'currency',
-    params: [createCurrencySymbolParam(), createDigitsParam('2')],
+    params: [createCurrencySymbolParam()],
     types: ['number'],
   },
   {
     label: () => trans('designer.formatters.accounting'),
     name: 'accounting',
-    params: [createCurrencySymbolParam(), createDigitsParam('2')],
+    params: [createCurrencySymbolParam()],
     types: ['number'],
   },
   {
     label: () => trans('designer.formatters.percentage'),
     name: 'percentage',
-    params: [createDigitsParam('2')],
+    params: [],
     types: ['number'],
   },
   {

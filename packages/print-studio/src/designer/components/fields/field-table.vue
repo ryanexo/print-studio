@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 
+import type { DecimalDisplayOptions } from '../../../core/binding-number-formats'
 import type { SchemaFieldType } from '../../../core/types'
 import type {
   TableCellFormatType,
@@ -11,6 +12,7 @@ import type {
 import { usePopupLayer } from '../../../components/popup-layer/use-popup-layer'
 import { useClassPrefix } from '../../../composables/use-class-prefix'
 import { isFormatterCompatible } from '../../../core/binding-formatters'
+import { isDecimalDisplayFormat } from '../../../core/binding-number-formats'
 import {
   createChildContext,
   createDataContext,
@@ -19,6 +21,7 @@ import {
 } from '../../../core/data-context'
 import { buildSampleInput, inferSourceSchema } from '../../../core/data-source'
 import { findBindingField } from '../../../core/data-source-path'
+import { resolveTableDecimalDisplay } from '../../../elements/table/table-style'
 import { trans } from '../../../locales/runtime'
 import { useEditorContext } from '../../context/editor-context'
 import { useInspectorLayout } from '../../context/inspector-layout'
@@ -28,6 +31,7 @@ import ValidatedNumberField from '../forms/validated-number-field.vue'
 import HintText from '../ui/hint-text.vue'
 import Icon from '../ui/icon.vue'
 import VariableTextField from '../variable-text/variable-text-field.vue'
+import DecimalDisplayFields from './decimal-display-fields.vue'
 import FieldBoolean from './field-boolean.vue'
 import FieldTableColumnStyle from './field-table/field-table-column-style.vue'
 import FieldTableMergeRules from './field-table/field-table-merge-rules.vue'
@@ -129,6 +133,8 @@ const formatDefinitions = computed(() => {
       label: trans('designer.fieldTable.formatCurrencyOption'),
       value: 'currency',
     },
+    { label: trans('designer.formatters.accounting'), value: 'accounting' },
+    { label: trans('designer.formatters.percentage'), value: 'percentage' },
     { label: trans('designer.fieldTable.formatDateOption'), value: 'date' },
     { label: trans('designer.fieldTable.formatUpperOption'), value: 'upper' },
     { label: trans('designer.fieldTable.formatLowerOption'), value: 'lower' },
@@ -186,7 +192,11 @@ const activeFormat = computed(() => {
   const selected = options.some((option) => option.value === type)
     ? type
     : undefined
-  return { options, selected }
+  const decimalDisplay =
+    column.format && selected && isDecimalDisplayFormat(selected)
+      ? resolveTableDecimalDisplay(selected, column.format)
+      : undefined
+  return { decimalDisplay, options, selected }
 })
 
 /** 正在为该列选取绑定字段（列索引）；null 表示选择器关闭 */
@@ -273,6 +283,16 @@ function setColumnFormat(column: TableColumn, value: unknown): void {
     ensureColumnFormat(column).type = option.value
     commit()
   }
+}
+
+function updateColumnDecimalDisplay(
+  column: TableColumn,
+  value: DecimalDisplayOptions,
+): void {
+  const format = ensureColumnFormat(column)
+  delete format.digits
+  Object.assign(format, value)
+  commit()
 }
 
 function ensureColumnFormat(
@@ -599,28 +619,6 @@ function applyColumnBinding(path: string): void {
                   <hint-text v-if="!activeFormat.selected" variant="danger">
                     {{ trans('designer.variableText.incompatibleFormatter') }}
                   </hint-text>
-                  <validated-number-field
-                    v-else-if="
-                      activeFormat.selected === 'number' ||
-                      activeFormat.selected === 'thousand' ||
-                      activeFormat.selected === 'currency'
-                    "
-                    data-control-width="short"
-                    :model-value="column.format?.digits ?? 2"
-                    theme="normal"
-                    :min="0"
-                    :max="10"
-                    :step="1"
-                    :placeholder="
-                      trans('designer.fieldTable.formatDigitsTitle')
-                    "
-                    @update:model-value="
-                      (value: unknown) => {
-                        ensureColumnFormat(column).digits = Number(value)
-                      }
-                    "
-                    @blur="commit"
-                  />
                   <t-input
                     v-else-if="activeFormat.selected === 'date'"
                     data-control-width="long"
@@ -638,6 +636,12 @@ function applyColumnBinding(path: string): void {
                   />
                 </div>
               </designer-field>
+              <decimal-display-fields
+                v-if="activeFormat.decimalDisplay"
+                :key="`${index}:${activeFormat.selected}`"
+                :model-value="activeFormat.decimalDisplay"
+                @update:model-value="updateColumnDecimalDisplay(column, $event)"
+              />
               <designer-field
                 :stacked="!embedded"
                 :label="trans('designer.fieldTable.nullTextTitle')"

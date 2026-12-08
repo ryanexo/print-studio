@@ -340,8 +340,77 @@ describe('variable formatter editor', () => {
       },
     })
     expect(wrapper.findAllComponents({ name: 'TInputNumber' })).toHaveLength(1)
-    expect(wrapper.findAllComponents({ name: 'TSelect' })).toHaveLength(2)
+    expect(wrapper.findAllComponents({ name: 'TSelect' })).toHaveLength(3)
+    expect(
+      wrapper.get('[data-component="variable-formatter__examples"]').text(),
+    ).toContain('¥1,234.50')
   })
+
+  it('switches decimal modes, updates the preview and keeps the currency symbol', async () => {
+    const wrapper = mountFormatterEditor(
+      { args: ['$', '2'], formatter: 'currency', path: 'order.total' },
+      'number',
+    )
+    const mode = wrapper
+      .get('[data-component="decimal-display-fields"]')
+      .getComponent({ name: 'TSelect' })
+    mode.vm.$emit('change', 'maximum')
+    await nextTick()
+    const variable = {
+      args: ['$', '2', '0'],
+      formatter: 'currency',
+      path: 'order.total',
+    }
+    expect(wrapper.emitted('update:variable')?.at(-1)).toEqual([variable])
+    await wrapper.setProps({ variable })
+    expect(
+      wrapper.get('[data-component="variable-formatter__examples"]').text(),
+    ).toContain('$1,234.5')
+
+    mode.vm.$emit('change', 'range')
+    await nextTick()
+    expect(wrapper.find('input[aria-label="最少"]').exists()).toBe(true)
+    expect(wrapper.find('input[aria-label="最多"]').exists()).toBe(true)
+
+    mode.vm.$emit('change', 'unlimited')
+    await nextTick()
+    const unlimited = { ...variable, args: ['$', 'all'] }
+    expect(wrapper.emitted('update:variable')?.at(-1)).toEqual([unlimited])
+    await wrapper.setProps({ variable: unlimited })
+    expect(wrapper.findComponent({ name: 'TInputNumber' }).exists()).toBe(false)
+
+    wrapper
+      .getComponent({ name: 'TSwitch' })
+      .vm.$emit('update:modelValue', false)
+    await nextTick()
+    expect(wrapper.emitted('update:variable')?.at(-1)).toEqual([
+      { ...variable, args: ['$', 'all', '', 'false'] },
+    ])
+  })
+
+  it.each([
+    { args: ['2'], inputs: 1, mode: 'fixed' },
+    { args: ['4', '0'], inputs: 1, mode: 'maximum' },
+    { args: ['4', '2'], inputs: 2, mode: 'range' },
+    { args: ['all', '2'], inputs: 2, mode: 'range' },
+    { args: ['all'], inputs: 0, mode: 'unlimited' },
+  ])(
+    'reopens number:$args in $mode mode without writing it back',
+    ({ args, inputs, mode }) => {
+      const wrapper = mountFormatterEditor(
+        { args, formatter: 'number', path: 'order.total' },
+        'number',
+      )
+      const fields = wrapper.get('[data-component="decimal-display-fields"]')
+      expect(fields.getComponent({ name: 'TSelect' }).props('modelValue')).toBe(
+        mode,
+      )
+      expect(fields.findAllComponents({ name: 'TInputNumber' })).toHaveLength(
+        inputs,
+      )
+      expect(wrapper.emitted('update:variable')).toBeUndefined()
+    },
+  )
 
   it('flags an incompatible existing formatter without offering it', () => {
     const wrapper = mountFormatterEditor(

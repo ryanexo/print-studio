@@ -6,6 +6,7 @@ import type {
   BindingVariableField,
 } from '../../../core/binding-expression'
 import type { FormatterParam } from '../../../core/binding-formatters'
+import type { DecimalDisplayOptions } from '../../../core/binding-number-formats'
 
 import { usePopupLayer } from '../../../components/popup-layer/use-popup-layer'
 import { useClassPrefix } from '../../../composables/use-class-prefix'
@@ -15,8 +16,15 @@ import {
   isFormatterCompatible,
   normalizeFormatterArgs,
 } from '../../../core/binding-formatters'
-import { isExcelPattern } from '../../../core/binding-number-formats'
+import {
+  createDecimalDisplayArgs,
+  isDecimalDisplayFormat,
+  isExcelPattern,
+  parseDecimalDisplayArgs,
+} from '../../../core/binding-number-formats'
+import { formatValue } from '../../../core/data-context'
 import { trans } from '../../../locales/runtime'
+import DecimalDisplayFields from '../fields/decimal-display-fields.vue'
 import { vControlAttributes } from '../forms/control-attributes'
 import DesignerField from '../forms/designer-field.vue'
 import ValidatedNumberField from '../forms/validated-number-field.vue'
@@ -74,6 +82,28 @@ const paramValues = computed(() => {
   return definition
     ? normalizeFormatterArgs(definition, props.variable.args)
     : []
+})
+const decimalDisplay = computed(() => {
+  const name = currentDefinition.value?.name
+  return name && isDecimalDisplayFormat(name)
+    ? parseDecimalDisplayArgs(name, paramValues.value)
+    : undefined
+})
+const displayExamples = computed(() => {
+  if (
+    !decimalDisplay.value &&
+    (props.field?.type !== 'number' || props.variable.formatter)
+  ) {
+    return []
+  }
+  return [12, 1234.5, 1234.56789].map((value) => {
+    return {
+      display: props.variable.formatter
+        ? formatValue(value, props.variable.formatter, paramValues.value)
+        : String(value),
+      value,
+    }
+  })
 })
 const patternIndex = computed(() => {
   return (
@@ -133,6 +163,17 @@ function updateParam(index: number, value: unknown): void {
   })
 }
 
+function updateDecimalDisplay(options: DecimalDisplayOptions): void {
+  const name = currentDefinition.value?.name
+  if (name && isDecimalDisplayFormat(name)) {
+    emit('update:variable', {
+      args: createDecimalDisplayArgs(name, options, paramValues.value[0]),
+      formatter: name,
+      path: props.variable.path,
+    })
+  }
+}
+
 function commitPattern(index: number): void {
   const value = patternDraft.value.trim()
   if (!isInvalidPattern.value && value !== paramValues.value[index]) {
@@ -161,128 +202,164 @@ watch(
 
 <template>
   <div
-    class="flex flex-col gap-2 w-65 p-3"
+    class="@container flex max-h-[calc(100dvh-2rem)] w-[min(24rem,calc(100vw-2rem))] flex-col overflow-hidden"
     :class="bem('variable-formatter')"
     role="dialog"
   >
-    <div
-      class="flex items-center gap-1.5 text-xs"
-      :class="bem('variable-formatter__heading')"
-    >
-      <icon name="link" class="h-3.5 w-3.5 text-accent" />
-      <strong class="min-w-0 truncate">
-        {{ field?.label || trans('designer.variableText.fieldLabel') }}
-      </strong>
-      <span
-        v-if="field?.type"
-        class="border border-edge text-caption text-ink-dim [padding:1px_6px] [border-radius:3px]"
-        :class="bem('variable-formatter__type')"
-      >
-        {{ trans(`designer.fieldTree.${field.type}`) }}
-      </span>
-    </div>
-    <dl
-      class="mb-1 grid grid-cols-[max-content_minmax(0,1fr)] gap-x-2 gap-y-1 rounded-md border border-edge/75 px-2 py-1.5 text-compact text-ink-dim"
-    >
-      <div class="col-span-2 grid grid-cols-subgrid items-center">
-        <dt>{{ trans('designer.variableText.fieldPathLabel') }}</dt>
-        <dd class="min-w-0">
-          <code
-            class="bg-panel-2 text-ink"
-            :class="[bem('variable-formatter__path'), metadataValueClass]"
-          >
-            {{ variable.path }}
-          </code>
-        </dd>
-      </div>
+    <div class="flex min-h-0 flex-col gap-2 overflow-y-auto p-3">
       <div
-        data-component="variable-formatter__source"
-        class="col-span-2 grid grid-cols-subgrid items-center"
-        :class="bem('variable-formatter__source')"
+        class="flex items-center gap-1.5 text-xs"
+        :class="bem('variable-formatter__heading')"
       >
-        <dt>{{ trans('designer.variableText.source') }}</dt>
-        <dd class="min-w-0">
-          <span
-            :class="[
-              metadataValueClass,
-              field ? 'bg-panel-2 text-ink' : 'bg-warning-surface text-warning',
-            ]"
-            :title="sourceName"
-          >
-            {{ sourceName }}
-          </span>
-        </dd>
+        <icon name="link" class="h-3.5 w-3.5 text-accent" />
+        <strong class="min-w-0 truncate">
+          {{ field?.label || trans('designer.variableText.fieldLabel') }}
+        </strong>
+        <span
+          v-if="field?.type"
+          class="rounded-sm border border-edge px-1.5 py-px text-caption text-ink-dim"
+          :class="bem('variable-formatter__type')"
+        >
+          {{ trans(`designer.fieldTree.${field.type}`) }}
+        </span>
       </div>
-    </dl>
-
-    <designer-field
-      :label="trans('designer.variableText.formatterLabel')"
-      stacked
-    >
-      <t-select
-        data-control-width="long"
-        :model-value="selectedFormatter"
-        :options="formatterOptions"
-        :popup-props="popupProps"
-        :placeholder="trans('designer.variableText.reselectFormatter')"
-        :aria-label="trans('designer.variableText.formatterLabel')"
-        @popup-visible-change="onVisibleChange"
-        @change="selectFormatter"
-      />
-    </designer-field>
-    <hint-text v-if="isIncompatible" variant="danger">
-      {{ trans('designer.variableText.incompatibleFormatter') }}
-    </hint-text>
-
-    <template v-if="currentDefinition && !isIncompatible">
-      <designer-field
-        v-for="(param, index) in currentDefinition.params"
-        :key="`${currentDefinition.name}:${param.key}`"
-        :label="param.label()"
-        stacked
+      <dl
+        class="mb-1 grid grid-cols-[max-content_minmax(0,1fr)] gap-x-2 gap-y-1 rounded-md border border-edge/75 px-2 py-1.5 text-compact text-ink-dim"
       >
-        <validated-number-field
-          v-if="param.kind === 'number'"
-          data-control-width="short"
-          theme="normal"
-          :integer="param.integer"
-          :max="param.max"
-          :min="param.min"
-          :model-value="Number(paramValues[index])"
-          :aria-label="param.label()"
-          @update:model-value="updateParam(index, $event)"
-        />
-        <t-select
-          v-else-if="param.kind === 'select'"
-          data-control-width="long"
-          :model-value="paramValues[index]"
-          :options="createParamOptions(param)"
-          :popup-props="popupProps"
-          :aria-label="param.label()"
-          @popup-visible-change="onVisibleChange"
-          @change="updateParam(index, $event)"
-        />
-        <template v-else>
-          <t-input
-            v-model="patternDraft"
-            v-control-attributes="{
-              'aria-label': param.label(),
-              'aria-invalid': String(isInvalidPattern),
-            }"
+        <div class="col-span-2 grid grid-cols-subgrid items-center">
+          <dt>{{ trans('designer.variableText.fieldPathLabel') }}</dt>
+          <dd class="min-w-0">
+            <code
+              class="bg-panel-2 text-ink"
+              :class="[bem('variable-formatter__path'), metadataValueClass]"
+            >
+              {{ variable.path }}
+            </code>
+          </dd>
+        </div>
+        <div
+          data-component="variable-formatter__source"
+          class="col-span-2 grid grid-cols-subgrid items-center"
+          :class="bem('variable-formatter__source')"
+        >
+          <dt>{{ trans('designer.variableText.source') }}</dt>
+          <dd class="min-w-0">
+            <span
+              :class="[
+                metadataValueClass,
+                field
+                  ? 'bg-panel-2 text-ink'
+                  : 'bg-warning-surface text-warning',
+              ]"
+              :title="sourceName"
+            >
+              {{ sourceName }}
+            </span>
+          </dd>
+        </div>
+      </dl>
+
+      <div
+        class="grid grid-cols-[repeat(auto-fit,minmax(min(100%,var(--designer-control-width-medium)),1fr))] gap-x-3 gap-y-1 [&>[data-component=designer-field]]:m-0"
+      >
+        <designer-field
+          :label="trans('designer.variableText.formatterLabel')"
+          stacked
+        >
+          <t-select
             data-control-width="long"
-            :status="isInvalidPattern ? 'error' : undefined"
-            @blur="commitPattern(index)"
-            @enter="commitPattern(index)"
+            :model-value="selectedFormatter"
+            :options="formatterOptions"
+            :popup-props="popupProps"
+            :placeholder="trans('designer.variableText.reselectFormatter')"
+            :aria-label="trans('designer.variableText.formatterLabel')"
+            @popup-visible-change="onVisibleChange"
+            @change="selectFormatter"
           />
-          <hint-text v-if="isInvalidPattern" role="alert" variant="danger">
-            {{ trans('designer.formatters.invalidExcelPattern') }}
-          </hint-text>
+        </designer-field>
+        <template v-if="currentDefinition && !isIncompatible">
+          <designer-field
+            v-for="(param, index) in currentDefinition.params"
+            :key="`${currentDefinition.name}:${param.key}`"
+            :class="{ 'col-span-full': param.kind === 'excelPattern' }"
+            :label="param.label()"
+            stacked
+          >
+            <validated-number-field
+              v-if="param.kind === 'number'"
+              data-control-width="short"
+              theme="normal"
+              :integer="param.integer"
+              :max="param.max"
+              :min="param.min"
+              :model-value="Number(paramValues[index])"
+              :aria-label="param.label()"
+              @update:model-value="updateParam(index, $event)"
+            />
+            <t-select
+              v-else-if="param.kind === 'select'"
+              data-control-width="long"
+              :model-value="paramValues[index]"
+              :options="createParamOptions(param)"
+              :popup-props="popupProps"
+              :aria-label="param.label()"
+              @popup-visible-change="onVisibleChange"
+              @change="updateParam(index, $event)"
+            />
+            <template v-else>
+              <t-input
+                v-model="patternDraft"
+                v-control-attributes="{
+                  'aria-label': param.label(),
+                  'aria-invalid': String(isInvalidPattern),
+                }"
+                data-control-width="long"
+                :status="isInvalidPattern ? 'error' : undefined"
+                @blur="commitPattern(index)"
+                @enter="commitPattern(index)"
+              />
+              <hint-text v-if="isInvalidPattern" role="alert" variant="danger">
+                {{ trans('designer.formatters.invalidExcelPattern') }}
+              </hint-text>
+            </template>
+          </designer-field>
         </template>
-      </designer-field>
-    </template>
+      </div>
+      <hint-text v-if="isIncompatible" variant="danger">
+        {{ trans('designer.variableText.incompatibleFormatter') }}
+      </hint-text>
+      <decimal-display-fields
+        v-if="decimalDisplay && !isIncompatible"
+        :key="variable.formatter"
+        :model-value="decimalDisplay"
+        @update:model-value="updateDecimalDisplay"
+      />
+      <div
+        v-if="displayExamples.length"
+        class="rounded-md bg-panel-2 px-2 py-1.5"
+        data-component="variable-formatter__examples"
+      >
+        <p class="text-xs text-ink-dim">
+          {{ trans('designer.formatters.samplePreview') }}
+        </p>
+        <dl
+          class="m-0 grid gap-1 text-xs tabular-nums @min-[19rem]:grid-cols-3"
+          aria-live="polite"
+        >
+          <div
+            v-for="example in displayExamples"
+            :key="example.value"
+            class="min-w-0 wrap-anywhere @max-[19rem]:grid @max-[19rem]:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)] @max-[19rem]:gap-1"
+          >
+            <dt class="text-ink-dim">{{ example.value }}</dt>
+            <dd class="m-0 font-medium">{{ example.display }}</dd>
+          </div>
+        </dl>
+      </div>
+    </div>
 
     <div
-      class="flex justify-between gap-2"
+      class="flex shrink-0 flex-wrap justify-between gap-2 border-t border-edge px-3 py-2"
       :class="bem('variable-formatter__actions')"
     >
       <t-button

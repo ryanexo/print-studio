@@ -953,9 +953,11 @@ onBeforeUnmount(commitHeaderText)
                             trigger="click"
                             @click="runRowAction($event, 'body', rowIndex)"
                           >
-                            <button
-                              type="button"
-                              class="flex w-4 shrink-0 cursor-pointer justify-center rounded border-0 bg-transparent hover:bg-panel"
+                            <t-button
+                              variant="text"
+                              shape="square"
+                              size="small"
+                              class="shrink-0"
                               :aria-label="
                                 trans(
                                   'designer.tableStructure.bodyRowActions',
@@ -963,8 +965,8 @@ onBeforeUnmount(commitHeaderText)
                                 )
                               "
                             >
-                              <icon name="dots" class="h-3 w-3" />
-                            </button>
+                              <icon name="dots" class="h-3.5 w-3.5" />
+                            </t-button>
                           </popup-layer-dropdown>
                         </span>
                       </th>

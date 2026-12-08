@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 
 import { useClassPrefix } from '../../../composables/use-class-prefix'
 import { useKeyboardShortcuts } from '../../../composables/use-keyboard-shortcuts'
@@ -8,6 +8,7 @@ import { trans } from '../../../locales/runtime'
 const bem = useClassPrefix()
 const props = defineProps<{
   disabled?: boolean
+  label?: string
   mixed?: boolean
   readonly?: boolean
 }>()
@@ -19,6 +20,14 @@ const emit = defineEmits<{
 
 const model = defineModel<boolean>()
 const controlRef = ref<HTMLElement>()
+const displayLabel = computed(() => {
+  if (props.label !== undefined) {
+    return props.label
+  }
+  return model.value
+    ? trans('designer.fieldBoolean.enabledLabel')
+    : trans('designer.fieldBoolean.disabledLabel')
+})
 
 useKeyboardShortcuts([{ run: toggle, shortcut: ['Space', 'Enter'] }], {
   enabled: function () {
@@ -68,22 +77,12 @@ function toggle(event: KeyboardEvent): void {
       :aria-checked="Boolean(model)"
       :model-value="model"
       :disabled="disabled || readonly"
-      :aria-label="
-        model
-          ? trans('designer.fieldBoolean.enabledLabel')
-          : trans('designer.fieldBoolean.disabledLabel')
-      "
+      :aria-label="displayLabel"
       @update:model-value="change"
       @change="$emit('commit')"
       @blur="$emit('blur', $event)"
     />
-    <span v-if="!mixed" class="text-ink-dim">
-      {{
-        model
-          ? trans('designer.fieldBoolean.enabledLabel')
-          : trans('designer.fieldBoolean.disabledLabel')
-      }}
-    </span>
+    <span v-if="!mixed" class="text-ink-dim">{{ displayLabel }}</span>
   </div>
 </template>
 

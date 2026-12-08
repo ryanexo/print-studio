@@ -70,7 +70,18 @@ const pickerOpen = ref(false)
 const editingChip = shallowRef<HTMLElement | null>(null)
 const editingVariable = ref<BindingVariable | null>(null)
 const anchorStyle = ref<Record<string, string>>({})
-const { popupProps } = usePopupLayer({}, 'popup', () => {
+const formatterPopupOptions = {
+  popperOptions: {
+    modifiers: [
+      { name: 'flip', options: { padding: 12 } },
+      {
+        name: 'preventOverflow',
+        options: { altAxis: true, padding: 12, tether: false },
+      },
+    ],
+  },
+}
+const { popupProps } = usePopupLayer(formatterPopupOptions, 'popup', () => {
   return editingChip.value !== null
 })
 const editable = computed(() => {

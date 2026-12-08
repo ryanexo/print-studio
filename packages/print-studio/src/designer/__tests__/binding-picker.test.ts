@@ -142,7 +142,7 @@ describe('binding picker', () => {
     expect(
       wrapper.get('[data-component="binding-picker__expression"]').text(),
     ).toBe('orders[0].amount | currency:¥:2')
-    expect(wrapper.get('output').text()).toBe('¥1,234.5')
+    expect(wrapper.get('output').text()).toBe('¥1,234.50')
     await clickButton(wrapper, '应用')
     expect(wrapper.emitted('apply')?.[0]).toEqual([
       'orders[0].amount | currency:¥:2',

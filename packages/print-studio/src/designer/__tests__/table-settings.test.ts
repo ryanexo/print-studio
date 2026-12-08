@@ -726,13 +726,37 @@ describe('table settings', () => {
     })
     wrappers.push(editor)
     await getButton(editor, '更多列设置').trigger('click')
-    const input = editor.get('input[placeholder="小数位"]')
+    const input = editor.get('input[aria-label="小数位数"]')
     await input.setValue('4')
     expect(propsObject.columns[0].format.digits).toBe(2)
     expect(editor.emitted('update:propsObject')).toBeUndefined()
     await input.trigger('blur')
     expect(editor.emitted('update:propsObject')?.[0][0]).toMatchObject({
-      columns: [{ format: { digits: 4 } }],
+      columns: [
+        {
+          format: {
+            maxFractionDigits: 4,
+            minFractionDigits: 4,
+            useGrouping: false,
+          },
+        },
+      ],
+    })
+    const advanced = editor.get('[data-component="field-table__advanced"]')
+    advanced
+      .getComponent({ name: 'TSwitch' })
+      .vm.$emit('update:modelValue', true)
+    await nextTick()
+    expect(editor.emitted('update:propsObject')?.at(-1)?.[0]).toMatchObject({
+      columns: [
+        {
+          format: {
+            maxFractionDigits: 4,
+            minFractionDigits: 4,
+            useGrouping: true,
+          },
+        },
+      ],
     })
   })
 
@@ -782,12 +806,19 @@ describe('table settings', () => {
     expect(optionValues()).toEqual(['none', 'upper', 'lower'])
     expect(advanced.text()).toContain('当前格式不适用于该字段类型')
     expect(
-      advanced.find('.t-input-number input[placeholder="小数位"]').exists(),
+      advanced.find('[data-component="decimal-display-fields"]').exists(),
     ).toBe(false)
     expect(editor.emitted('update:propsObject')).toBeUndefined()
 
     await bindingInput.setValue('price')
-    expect(optionValues()).toEqual(['none', 'number', 'thousand', 'currency'])
+    expect(optionValues()).toEqual([
+      'none',
+      'number',
+      'thousand',
+      'currency',
+      'accounting',
+      'percentage',
+    ])
     expect(format.props('modelValue')).toBe('number')
     expect(advanced.text()).not.toContain('当前格式不适用于该字段类型')
     await bindingInput.setValue('created')
@@ -805,14 +836,21 @@ describe('table settings', () => {
     expect(editor.find('button[aria-label="从数据源选取字段"]').exists()).toBe(
       false,
     )
-    expect(optionValues()).toEqual(['none', 'number', 'thousand', 'currency'])
+    expect(optionValues()).toEqual([
+      'none',
+      'number',
+      'thousand',
+      'currency',
+      'accounting',
+      'percentage',
+    ])
   })
 
   it.each([
     [
       'only numeric',
       [['123'], [''], ['1.25']],
-      ['none', 'number', 'thousand', 'currency'],
+      ['none', 'number', 'thousand', 'currency', 'accounting', 'percentage'],
     ],
     ['only dates', [['2025-03-01'], ['2026-11-19']], ['none', 'date']],
     ['mixed values', [['123'], ['abc']], ['none', 'upper', 'lower']],

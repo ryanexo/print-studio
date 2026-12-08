@@ -22,26 +22,27 @@ import { computeSnap, snapThresholdMm } from './snap'
  * @param event - 发起移动的指针按下事件。
  * @param nodeId - 指针命中的元素标识。
  * @param page - 元素所属页面。
- * @param options - 点击行为选项。`onClick` 在指针抬起且未达到拖动阈值时调用。
+ * @param options - 点击行为选项。`selectOnClick` 控制已选元素的点击选区操作；
+ * `onClick` 在指针抬起且未达到拖动阈值时调用。
  */
 export function beginMoveDrag(
   store: EditorStore,
   event: PointerEvent,
   nodeId: string,
   page: PageNode,
-  options: { onClick?: () => void; selectKeyObject?: boolean } = {},
+  options: { onClick?: () => void; selectOnClick?: boolean } = {},
 ): void {
   const additive = event.shiftKey
   const alreadySelected = store.selection.has(nodeId)
+  const selectOnClick = options.selectOnClick !== false && alreadySelected
   const shouldSetKeyObject =
-    options.selectKeyObject !== false &&
-    alreadySelected &&
+    selectOnClick &&
     !additive &&
     !event.altKey &&
     store.selection.ids.length > 1
 
   if (!alreadySelected) {
-    store.selection.set([nodeId], additive && store.selection.ids.length > 0)
+    store.selection.set([nodeId], additive)
   }
 
   const target = event.currentTarget as HTMLElement
@@ -102,13 +103,16 @@ export function beginMoveDrag(
     onCancel: finishMove,
     onEnd(session, moved) {
       finishMove(session, moved)
-      if (!moved && shouldSetKeyObject) {
+      if (moved) {
+        return
+      }
+      if (selectOnClick && additive) {
+        store.selection.set([nodeId], true)
+      } else if (shouldSetKeyObject) {
         store.selection.setKeyId(nodeId)
         store.view.updateAlignPanel({ target: 'key' })
       }
-      if (!moved) {
-        options.onClick?.()
-      }
+      options.onClick?.()
     },
     onMove(session, shiftPressed) {
       if (session.event.altKey && duplicateIds.length === 0) {
