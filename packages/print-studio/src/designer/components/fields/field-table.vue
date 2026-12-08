@@ -32,6 +32,7 @@ import FieldBoolean from './field-boolean.vue'
 import FieldTableColumnStyle from './field-table/field-table-column-style.vue'
 import FieldTableMergeRules from './field-table/field-table-merge-rules.vue'
 import FieldTableSummary from './field-table/field-table-summary.vue'
+import { useTableAxisDrag } from './use-table-axis-drag'
 import { useTableColumns } from './use-table-columns'
 import { useTableDraft } from './use-table-draft'
 
@@ -63,12 +64,7 @@ const { columns, commit, draft, replace, summary } = useTableDraft(
 )
 const {
   addColumn: addNewColumn,
-  dragColumnIndex,
-  dragOverColumnIndex,
-  onColumnDragEnd,
-  onColumnDragOver,
-  onColumnDragStart,
-  onColumnDrop,
+  moveColumn,
   removeColumn,
 } = useTableColumns({
   createColumn(number) {
@@ -88,6 +84,8 @@ const {
     commit()
   },
 })
+const columnDrag = useTableAxisDrag(moveColumn)
+const { source: dragColumnIndex } = columnDrag
 /** 行数据绑定的数组路径（如 data.items）；未绑定时列不可从数据源选取 */
 const rowsBinding = computed(() => {
   return props.bindings?.rows
@@ -378,7 +376,7 @@ function applyColumnBinding(path: string): void {
         data-sortable="true"
         data-component="field-table__entry"
         :data-embedded="embedded"
-        :data-drop="dragOverColumnIndex === index && dragColumnIndex !== index"
+        :data-drop="Boolean(columnDrag.position(index))"
         :data-dragging="dragColumnIndex === index"
         class="relative border border-edge rounded-[var(--td-radius-default)] p-2 pl-6"
         :class="[
@@ -387,16 +385,18 @@ function applyColumnBinding(path: string): void {
           {
             [bem('field-table__entry--embedded')]: embedded,
             'field-table__entry--wide': layout === 'wide',
-            [bem('field-table__entry--drop')]:
-              dragOverColumnIndex === index && dragColumnIndex !== index,
+            [bem('field-table__entry--drop')]: Boolean(
+              columnDrag.position(index),
+            ),
             [bem('field-table__entry--dragging')]: dragColumnIndex === index,
           },
         ]"
         :draggable="!embedded"
-        @dragstart="onColumnDragStart(index)"
-        @dragover="onColumnDragOver($event, index)"
-        @drop="onColumnDrop(index)"
-        @dragend="onColumnDragEnd"
+        @dragstart="columnDrag.start(index)"
+        @dragover="columnDrag.over($event, index)"
+        @dragleave="columnDrag.leave($event, index)"
+        @drop="columnDrag.drop(index)"
+        @dragend="columnDrag.end"
       >
         <span
           v-if="!embedded"

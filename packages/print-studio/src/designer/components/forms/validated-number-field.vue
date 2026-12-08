@@ -125,6 +125,7 @@ watch(model, (value) => {
         :key="revision"
         v-control-attributes="{ 'aria-label': ariaLabel }"
         v-bind="{ ...$attrs, class: undefined }"
+        :data-has-suffix="Boolean(suffix)"
         :status="error ? 'error' : undefined"
         :model-value="inputValue"
         :min="min"
@@ -158,5 +159,13 @@ watch(model, (value) => {
 .number-field--compact :deep(.t-tips) {
   margin: 0;
   padding: 0;
+}
+[data-has-suffix='true'] :deep(.t-input__suffix) {
+  flex: none;
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+[data-has-suffix='true'] :deep(input + .t-input__suffix) {
+  margin-inline-start: var(--spacing);
 }
 </style>

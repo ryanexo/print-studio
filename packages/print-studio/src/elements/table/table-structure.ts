@@ -2,6 +2,9 @@ import type { TableCellMerge, TableColumn, TableProps } from './table-style'
 
 import { round } from '../../core/units'
 
+type TableAxis = 'col' | 'row'
+export type TableRowArea = 'body' | 'header'
+
 /** 表头行文本：headerRows 存在时直接返回，否则由列标题派生单行。 */
 export function tableHeaderRows(props: TableProps): string[][] {
   if (props.headerRows?.length) {
@@ -34,33 +37,117 @@ export function changeTableHeaderMode(
 }
 
 /**
- * 按新列顺序映射手动合并：跨度内的列保持连续时平移锚点，
- * 列被删除导致跨度断裂时返回 null（调用方应放弃本次重排）。
+ * 按新行或列顺序映射手动合并；跨度不连续、减少或锚点改变时返回 null。
  *
- * @param order - 新列位次 → 旧列索引的映射。
+ * @param order - 新位次 → 旧索引的映射。
  */
 export function remapTableMerges(
   merges: TableCellMerge[],
   order: number[],
+  axis: TableAxis = 'col',
 ): null | TableCellMerge[] {
   const result: TableCellMerge[] = []
   for (const merge of merges) {
+    const span = axis === 'row' ? merge.rowspan : merge.colspan
+    const start = merge[axis]
     const positions = order.flatMap((oldIndex, newIndex) => {
-      if (oldIndex >= merge.col && oldIndex < merge.col + merge.colspan) {
+      if (oldIndex >= start && oldIndex < start + span) {
         return [newIndex]
       }
       return []
     })
     if (
-      positions.length !== merge.colspan ||
-      positions[positions.length - 1] - positions[0] + 1 !== merge.colspan ||
-      order[positions[0]] !== merge.col
+      positions.length !== span ||
+      positions[positions.length - 1] - positions[0] + 1 !== span ||
+      order[positions[0]] !== start
     ) {
       return null
     }
-    result.push({ ...merge, col: positions[0] })
+    result.push({ ...merge, [axis]: positions[0] })
   }
   return result
+}
+
+/** 重排同一区域的行和关联坐标；顺序中的 -1 表示插入空行。 */
+export function reindexTableRows(
+  props: TableProps,
+  area: TableRowArea,
+  order: number[],
+): null | Partial<TableProps> {
+  const header = area === 'header'
+  const source = header ? tableHeaderRows(props) : props.rows
+  const merges = remapTableMerges(
+    (header ? props.headerMerges : props.merges) ?? [],
+    order,
+    'row',
+  )
+  if (!merges) {
+    return null
+  }
+  const rows = order.map(
+    (index) => source[index] ?? props.columns.map(() => ''),
+  )
+  if (header) {
+    return { headerMerges: merges, headerRows: rows }
+  }
+  return {
+    cellOverrides: remapCellOverrides(props, order, 'row'),
+    merges,
+    rows,
+  }
+}
+
+/** 删除行；表头合并受保护，表体合并随保留下来的单元格调整。 */
+export function removeTableRow(
+  props: TableProps,
+  area: TableRowArea,
+  row: number,
+): null | Partial<TableProps> {
+  const rows = area === 'header' ? tableHeaderRows(props) : props.rows
+  if (!rows[row] || (area === 'header' && rows.length <= 1)) {
+    return null
+  }
+  const order = rows.map((_, index) => index).filter((index) => index !== row)
+  if (area === 'header') {
+    return reindexTableRows(props, area, order)
+  }
+  const merges = (props.merges ?? [])
+    .flatMap((merge) => {
+      if (merge.row === row) {
+        return []
+      }
+      if (merge.row > row) {
+        return [{ ...merge, row: merge.row - 1 }]
+      }
+      if (merge.row + merge.rowspan > row) {
+        return [{ ...merge, rowspan: merge.rowspan - 1 }]
+      }
+      return [merge]
+    })
+    .filter((merge) => merge.colspan > 1 || merge.rowspan > 1)
+  return {
+    cellOverrides: remapCellOverrides(props, order, 'row'),
+    merges,
+    rows: order.map((index) => rows[index]),
+  }
+}
+
+function remapCellOverrides(
+  props: TableProps,
+  order: number[],
+  axis: TableAxis,
+): NonNullable<TableProps['cellOverrides']> {
+  const newIndices = new Map(order.map((old, index) => [old, index]))
+  const cellOverrides: TableProps['cellOverrides'] = {}
+  for (const [key, value] of Object.entries(props.cellOverrides ?? {})) {
+    const [row, col] = key.split(':').map(Number)
+    const mapped = newIndices.get(axis === 'row' ? row : col)
+    if (mapped !== undefined) {
+      const newKey = axis === 'row' ? `${mapped}:${col}` : `${row}:${mapped}`
+      cellOverrides[newKey] = { ...value }
+    }
+  }
+  return cellOverrides
 }
 
 /**
@@ -94,17 +181,9 @@ export function reindexTableColumns(
       summaryColumns[String(newIndex)] = { ...config }
     }
   })
-  const cellOverrides: TableProps['cellOverrides'] = {}
-  for (const [key, value] of Object.entries(props.cellOverrides ?? {})) {
-    const [row, col] = key.split(':').map(Number)
-    const mapped = order.indexOf(col)
-    if (mapped >= 0) {
-      cellOverrides[`${row}:${mapped}`] = { ...value }
-    }
-  }
   return {
     ...props,
-    cellOverrides,
+    cellOverrides: remapCellOverrides(props, order, 'col'),
     columns,
     headerMerges,
     headerRows: props.headerRows?.map((row) => {

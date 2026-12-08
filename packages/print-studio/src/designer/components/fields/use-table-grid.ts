@@ -8,6 +8,7 @@ import type {
   TableProps,
 } from '../../../elements/table/table-style'
 
+import { resolveTableCellAppearance } from '../../../elements/table/table-cell-style'
 import { computeMergeMap, mergeKey } from '../../../elements/table/table-layout'
 import { tableHeaderRows } from '../../../elements/table/table-structure'
 import { useTableSelection } from './use-table-selection'
@@ -113,24 +114,61 @@ export function useTableGrid(options: {
     )
   })
   const canSplit = computed(() => regionMerges.value.some(isMergeSelected))
-  const styleCell = computed(() => {
+  const styleCells = computed(() => {
     const range = localRange.value
     if (!bodyEditable.value || region.value !== 'body' || !range) {
-      return undefined
+      return []
     }
-    const merged = span('body', range.row, range.col)
-    if (
-      range.colspan !== (merged?.colspan ?? 1) ||
-      range.rowspan !== (merged?.rowspan ?? 1)
-    ) {
-      return undefined
+    const cells: { col: number; row: number }[] = []
+    for (let row = range.row; row < range.row + range.rowspan; row++) {
+      for (let col = range.col; col < range.col + range.colspan; col++) {
+        if (!bodyMap.value.covered.has(mergeKey(row, col))) {
+          cells.push({ col, row })
+        }
+      }
     }
-    return { col: range.col, row: range.row }
+    return cells
   })
-  const cellStyle = computed(() => {
-    const cell = styleCell.value
-    return cell && table.value.cellOverrides?.[mergeKey(cell.row, cell.col)]
+  const hasCellStyleOverride = computed(() => {
+    return styleCells.value.some(({ col, row }) =>
+      Boolean(cellOverride(row, col)),
+    )
   })
+  const selectionAppearance = computed(() => {
+    const [first, ...rest] = styleCells.value
+    if (!first) {
+      return {}
+    }
+    const common: TableCellOverride = cellAppearance(first.row, first.col)
+    for (const { col, row } of rest) {
+      const style = cellAppearance(row, col)
+      for (const key of Object.keys(common) as (keyof TableCellOverride)[]) {
+        if (style[key] !== common[key]) {
+          delete common[key]
+        }
+      }
+    }
+    return common
+  })
+
+  function cellOverride(
+    row: number,
+    col: number,
+  ): TableCellOverride | undefined {
+    return table.value.cellOverrides?.[mergeKey(row, col)]
+  }
+
+  function cellAppearance(
+    row: number,
+    col: number,
+  ): Required<TableCellOverride> {
+    return resolveTableCellAppearance(table.value, {
+      column: table.value.columns[col],
+      kind: 'body',
+      override: cellOverride(row, col),
+      sourceRowIndex: row,
+    })
+  }
 
   function isMergeSelected(merge: TableCellMerge): boolean {
     const range = localRange.value
@@ -184,71 +222,21 @@ export function useTableGrid(options: {
     commit()
   }
 
-  function setCellStyle(
-    cell: Pick<TableCellMerge, 'col' | 'row'>,
-    style: TableCellOverride | undefined,
-  ): void {
-    if (
-      !bodyEditable.value ||
-      !bodyRows.value[cell.row] ||
-      !columns.value[cell.col]
-    ) {
+  /** 按属性更新选区内的可见数据单元格；省略补丁时清除这些单元格的覆盖。 */
+  function setSelectionStyle(patch?: TableCellOverride): void {
+    if (!styleCells.value.length) {
       return
     }
-    const key = mergeKey(cell.row, cell.col)
     const cellOverrides = { ...table.value.cellOverrides }
-    if (style) {
-      cellOverrides[key] = style
-    } else {
-      delete cellOverrides[key]
+    for (const { col, row } of styleCells.value) {
+      const key = mergeKey(row, col)
+      if (patch) {
+        cellOverrides[key] = { ...cellOverrides[key], ...patch }
+      } else {
+        delete cellOverrides[key]
+      }
     }
     write({ cellOverrides })
-    commit()
-  }
-
-  function addBodyRow(): void {
-    if (bodyEditable.value && columnCount.value) {
-      write({ rows: [...bodyRows.value, columns.value.map(() => '')] })
-      commit()
-    }
-  }
-
-  function removeBodyRow(row: number): void {
-    if (!bodyEditable.value || !bodyRows.value[row]) {
-      return
-    }
-    const merges = bodyMerges.value
-      .flatMap((merge) => {
-        if (merge.row === row) {
-          return []
-        }
-        if (merge.row > row) {
-          return [{ ...merge, row: merge.row - 1 }]
-        }
-        if (merge.row + merge.rowspan > row) {
-          return [{ ...merge, rowspan: merge.rowspan - 1 }]
-        }
-        return [merge]
-      })
-      .filter((merge) => merge.colspan > 1 || merge.rowspan > 1)
-    const cellOverrides = Object.fromEntries(
-      Object.entries(table.value.cellOverrides ?? {}).flatMap(
-        ([key, override]) => {
-          const [rowIndex, col] = key.split(':').map(Number)
-          if (rowIndex === row) {
-            return []
-          }
-          return [
-            [mergeKey(rowIndex > row ? rowIndex - 1 : rowIndex, col), override],
-          ]
-        },
-      ),
-    )
-    write({
-      cellOverrides,
-      merges,
-      rows: bodyRows.value.filter((_, index) => index !== row),
-    })
     commit()
   }
 
@@ -259,25 +247,25 @@ export function useTableGrid(options: {
 
   return {
     ...selectionState,
-    addBodyRow,
     bodyMap,
     bodyRows,
     canMerge,
     canSplit,
-    cellStyle,
+    cellAppearance,
     columnCount,
+    hasCellStyleOverride,
     headerCount,
     headerMap,
     headerRows,
     localRange,
     mergeSelection,
     region,
-    removeBodyRow,
     rowCount,
+    selectionAppearance,
     setBodyText,
-    setCellStyle,
+    setSelectionStyle,
     span,
     splitSelection,
-    styleCell,
+    styleCells,
   }
 }

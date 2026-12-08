@@ -7,7 +7,9 @@ import { renderTableHtml } from '../table/table-render'
 import {
   changeTableHeaderMode,
   reindexTableColumns,
+  reindexTableRows,
   remapTableMerges,
+  removeTableRow,
   resizeTableColumnPair,
   tableCellSelection,
   tableHeaderRows,
@@ -41,6 +43,51 @@ describe('table header modes', () => {
       }),
     ])
     expect(restored.headerMerges).toBeUndefined()
+  })
+})
+
+describe('safe row reordering', () => {
+  it('remaps row spans and styles without changing the source', () => {
+    const props = createProps()
+    props.rows = [['First'], ['Second'], ['Third']]
+    const merge = { col: 0, colspan: 1, row: 0, rowspan: 2 }
+    props.merges = [merge]
+    props.cellOverrides = { '0:0': { bold: true }, '2:0': { bold: false } }
+    expect(reindexTableRows(props, 'body', [0, -1, 1, 2])).toBeNull()
+    expect(reindexTableRows(props, 'body', [0, 2, 1])).toBeNull()
+    const patch = reindexTableRows(props, 'body', [2, -1, 0, 1])
+    expect(patch?.rows).toEqual([
+      ['Third'],
+      props.columns.map(() => ''),
+      ['First'],
+      ['Second'],
+    ])
+    expect(patch?.merges).toEqual([{ ...merge, row: 2 }])
+    expect(patch?.cellOverrides).toEqual({
+      '0:0': { bold: false },
+      '2:0': { bold: true },
+    })
+    expect(props.merges).toEqual([merge])
+  })
+
+  it('preserves header merges and remaps remaining body style overrides on deletion', () => {
+    const props = createProps()
+    props.headerRows = [['A'], ['B'], ['C']]
+    props.headerMerges = [{ col: 0, colspan: 1, row: 0, rowspan: 2 }]
+    props.rows = [['A'], ['B'], ['C']]
+    props.merges = [{ col: 0, colspan: 2, row: 0, rowspan: 2 }]
+    props.cellOverrides = { '1:0': { bold: true }, '2:0': { color: '#123456' } }
+
+    expect(removeTableRow(props, 'header', 1)).toBeNull()
+    expect(removeTableRow(props, 'header', 2)?.headerRows).toEqual([
+      ['A'],
+      ['B'],
+    ])
+    expect(removeTableRow(props, 'body', 1)).toEqual({
+      cellOverrides: { '1:0': { color: '#123456' } },
+      merges: [{ col: 0, colspan: 2, row: 0, rowspan: 1 }],
+      rows: [['A'], ['C']],
+    })
   })
 })
 

@@ -1,4 +1,32 @@
+import type { Locator } from '@playwright/test'
+
 import { expect, test } from '@playwright/test'
+
+async function expectInlineNumberSuffix(control: Locator, unit: string) {
+  const suffix = control.locator('.t-input-number .t-input__suffix')
+  await expect(suffix).toHaveText(unit)
+  await expect
+    .poll(() => {
+      return suffix.evaluate((element) => {
+        const range = element.ownerDocument.createRange()
+        range.selectNodeContents(element)
+        const text = range.getBoundingClientRect()
+        const field = element.parentElement?.getBoundingClientRect()
+        const input = element.previousElementSibling?.getBoundingClientRect()
+        return Boolean(
+          field &&
+          input &&
+          range.getClientRects().length === 1 &&
+          input.width >= 20 &&
+          input.right <= text.left &&
+          text.right < field.right &&
+          text.top >= field.top &&
+          text.bottom <= field.bottom,
+        )
+      })
+    })
+    .toBe(true)
+}
 
 test('edits a lightweight grid and preserves merged content through undo', async ({
   page,
@@ -59,7 +87,9 @@ test('edits a lightweight grid and preserves merged content through undo', async
   await cell('A1').click()
   await cell('B2').click({ modifiers: ['Shift'] })
   await expect(grid.locator('[aria-selected="true"]')).toHaveCount(4)
-  await expect(layout.getByRole('group', { name: /单元格样式/ })).toHaveCount(0)
+  await expect(
+    layout.getByRole('group', { name: '单元格样式 · A1–B2' }),
+  ).toBeVisible()
   await page.getByRole('button', { exact: true, name: '合并选区' }).click()
   await expect(
     layout.getByRole('group', { name: '单元格样式 · A1' }),
@@ -142,10 +172,10 @@ test('edits a lightweight grid and preserves merged content through undo', async
   await expect(
     page.locator('[data-test-part="table-structure__selection"]'),
   ).toHaveText('数据行 · A51')
-  await cell('A51').hover()
   await page
-    .getByRole('button', { exact: true, name: '删除第 51 数据行' })
+    .getByRole('button', { exact: true, name: '第 51 数据行操作' })
     .click()
+  await page.getByText('删除数据行', { exact: true }).click()
   await expect(body.locator('tr')).toHaveCount(50)
   await cell('A1').click()
   await page.keyboard.press('Shift+ArrowUp')
@@ -217,10 +247,19 @@ test('applies and clears an independent static cell style in the live preview', 
   const inheritedOverrides = await readOverrides()
   await cell.click()
   await style.getByText('独立设置', { exact: true }).click()
-  const fontSize = style
+  const fontSizeField = style
     .locator('[data-component="designer-field"]')
     .filter({ hasText: '字号' })
-    .locator('input')
+  const paddingField = style
+    .locator('[data-component="designer-field"]')
+    .filter({ hasText: '单元格内边距' })
+  const fontSize = fontSizeField.locator('input')
+  for (const viewportWidth of [1440, 920]) {
+    await page.setViewportSize({ height: 1000, width: viewportWidth })
+    await expectInlineNumberSuffix(fontSizeField, 'pt')
+    await expectInlineNumberSuffix(paddingField, 'mm')
+  }
+  await page.setViewportSize({ height: 1000, width: 1440 })
   await expect(fontSize).toHaveValue('12')
   expect(await readOverrides()).toEqual(inheritedOverrides)
   await fontSize.fill('18')
@@ -238,6 +277,155 @@ test('applies and clears an independent static cell style in the live preview', 
   await style.getByText('跟随列样式', { exact: true }).click()
   await expect.poll(readOverrides).toEqual({})
   await expect(styledCell).toHaveCSS('font-size', '16px')
+})
+
+test('batches style patches on visible data cells and keeps grid rows stable', async ({
+  page,
+}) => {
+  await page.goto('/tests/standalone.html')
+  await page.waitForFunction(() => Boolean(window.__designer))
+  const id = await page.evaluate(() => {
+    const store = window.__designer.store()
+    const node = store.element.add('table')
+    if (!node) {
+      throw new Error('Missing table')
+    }
+    store.element.updateProps(node.id, {
+      cellOverrides: { '0:0': { fontSize: 14 }, '1:0': { bold: false } },
+      columns: [
+        { bodyStyle: { bold: true }, title: 'Name', width: 1 },
+        { title: 'Value', width: 1 },
+      ],
+      merges: [{ col: 0, colspan: 1, row: 0, rowspan: 2 }],
+      rows: [
+        ['{{ missing.path }}', 'Value'],
+        ['Covered', ''],
+        ['A long value '.repeat(12), 'Last'],
+      ],
+    })
+    store.selection.set([node.id])
+    store.ui.openDialog('element')
+    return node.id
+  })
+  const readOverrides = () => {
+    return page.evaluate((id) => {
+      return window.__designer.store().element.get(id)?.props.cellOverrides
+    }, id)
+  }
+  await page.getByRole('button', { exact: true, name: '表格结构' }).click()
+  const grid = page.getByRole('grid', { name: '表格网格' })
+  const cell = (name: string) =>
+    grid.getByRole('gridcell', { exact: true, name })
+  const rowHeight = (index: number) => {
+    return grid
+      .locator('[data-test-part="table-grid-body"] > tr')
+      .nth(index)
+      .evaluate((element) => element.getBoundingClientRect().height)
+  }
+  await expect(
+    cell('A1').locator('[data-component="variable-text__chip"]'),
+  ).toHaveCSS('font-weight', '700')
+  await expect(cell('B1')).toHaveCSS('font-weight', '400')
+  const initialOverrides = await readOverrides()
+  await cell('A1').click()
+  await cell('B2').click({ modifiers: ['Shift'] })
+  const style = page.getByRole('group', { name: '单元格样式 · A1–B2' })
+  const bold = style
+    .locator('[data-component="designer-field"]')
+    .filter({ hasText: '加粗' })
+  await expect(bold.getByRole('checkbox')).toHaveJSProperty(
+    'indeterminate',
+    true,
+  )
+  await bold.locator('label[aria-checked="mixed"]').click()
+  await expect.poll(readOverrides).toEqual({
+    '0:0': { bold: true, fontSize: 14 },
+    '0:1': { bold: true },
+    '1:0': { bold: false },
+    '1:1': { bold: true },
+  })
+  await expect(cell('B1')).toHaveCSS('font-weight', '700')
+  await page.getByRole('button', { exact: true, name: '撤销' }).click()
+  await expect.poll(readOverrides).toEqual(initialOverrides)
+  await expect(cell('B1')).toHaveCSS('font-weight', '400')
+  await cell('A1').click()
+  await cell('B2').click({ modifiers: ['Shift'] })
+  await style.getByText('跟随列样式', { exact: true }).click()
+  await expect.poll(readOverrides).toEqual({ '1:0': { bold: false } })
+
+  const emptyHeight = await rowHeight(1)
+  const wrappedHeight = await rowHeight(2)
+  await cell('B2').dblclick()
+  const inline = grid.getByRole('textbox', { name: '单元格内容' })
+  await expect(inline).toBeFocused()
+  const editorBox = await inline.boundingBox()
+  expect(emptyHeight).toBeGreaterThanOrEqual((editorBox?.height ?? 0) + 2)
+  expect(await rowHeight(1)).toBeCloseTo(emptyHeight, 1)
+  await page.keyboard.press('Escape')
+  await cell('A3').dblclick()
+  await expect(inline).toBeFocused()
+  expect(await rowHeight(2)).toBeCloseTo(wrappedHeight, 1)
+  await page.keyboard.press('Escape')
+
+  const resize = grid
+    .locator('[data-test-part="table-structure__resize"]')
+    .first()
+  const handle = await resize.boundingBox()
+  if (!handle) {
+    throw new Error('Missing resize handle')
+  }
+  const x = handle.x + handle.width / 2
+  const y = handle.y + handle.height / 2
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  await page.mouse.move(x + 180, y, { steps: 6 })
+  await page.mouse.up()
+  expect(await rowHeight(2)).toBeLessThan(wrappedHeight)
+  expect(await rowHeight(1)).toBeCloseTo(emptyHeight, 1)
+})
+
+test('keeps grid cell colors independent of the dark theme and selection', async ({
+  page,
+}) => {
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await page.goto('/tests/standalone.html')
+  await page.waitForFunction(() => Boolean(window.__designer))
+  await page.evaluate(() => {
+    const ctx = window.__designer
+    const store = ctx.store()
+    const node = store.element.add('table')
+    if (!node) {
+      throw new Error('Missing table')
+    }
+    store.element.updateProps(node.id, {
+      cellOverrides: {
+        '0:0': { background: 'transparent' },
+        '0:1': { background: '#f5cd67' },
+      },
+      headerBackground: '#cceeff',
+      rows: [['Default', 'Custom', 'Unset']],
+    })
+    store.selection.set([node.id])
+    store.ui.openDialog('element')
+  })
+  await page.getByRole('button', { exact: true, name: '表格结构' }).click()
+  const grid = page.getByRole('grid', { name: '表格网格' })
+  const cell = (name: string) =>
+    grid.getByRole('gridcell', { exact: true, name })
+  await expect(cell('A1')).toHaveCSS('background-color', 'rgb(255, 255, 255)')
+  await expect(cell('C1')).toHaveCSS('background-color', 'rgb(255, 255, 255)')
+  const custom = cell('B1')
+  await custom.click()
+  await expect(custom).toHaveAttribute('aria-selected', 'true')
+  await expect(custom).toHaveCSS('background-color', 'rgb(245, 205, 103)')
+  await expect(custom).not.toHaveCSS('box-shadow', 'none')
+  await expect(grid.locator('[data-header-row="0"]').first()).toHaveCSS(
+    'background-color',
+    'rgb(204, 238, 255)',
+  )
+  await expect(
+    grid.locator('[data-component="table-structure__column"]').first(),
+  ).not.toHaveCSS('background-color', 'rgb(255, 255, 255)')
 })
 
 test('keeps width controls within their field and the preview stable across tabs', async ({
@@ -276,6 +464,9 @@ test('keeps width controls within their field and the preview stable across tabs
         .getByText(option, { exact: true })
         .click()
       await expect(mode.locator('input')).toHaveValue(option)
+      if (option !== '权重') {
+        await expectInlineNumberSuffix(width, option === '百分比' ? '%' : 'mm')
+      }
       if (viewportWidth === 1440) {
         await expect
           .poll(() => {
@@ -426,15 +617,19 @@ test('applies commands from their row and column menus', async ({ page }) => {
       throw new Error('Missing table')
     }
     store.element.updateProps(node.id, {
+      cellOverrides: { '0:0': { bold: true } },
       headerRows: [['名称', '规格', '数量']],
-      rows: [['笔记本', 'A5', '2']],
+      rows: [
+        ['笔记本', 'A5', '2'],
+        ['纸张', 'A4', '1'],
+      ],
     })
     store.selection.set([node.id])
     store.ui.openDialog('element')
   })
   await page.getByRole('button', { exact: true, name: '表格结构' }).click()
   const grid = page.getByRole('grid', { name: '表格网格' })
-  const addHeader = page.getByText('添加表头行', { exact: true })
+  const addHeader = page.getByText('在下方插入行', { exact: true })
   await grid.getByRole('button', { name: '表头第 1 行操作' }).click()
   await addHeader.click()
   await expect(addHeader).toBeHidden()
@@ -457,4 +652,27 @@ test('applies commands from their row and column menus', async ({ page }) => {
   await expect(
     grid.getByRole('gridcell', { exact: true, name: 'B1' }),
   ).toHaveText('笔记本')
+
+  const cell = (name: string) =>
+    grid.getByRole('gridcell', { exact: true, name })
+  await grid.getByRole('button', { name: '第 2 数据行操作' }).click()
+  const insertAbove = page.getByText('在上方插入行', { exact: true })
+  await insertAbove.click()
+  await expect(insertAbove).toBeHidden()
+  await expect(cell('B2')).toHaveText('')
+  await expect(cell('B3')).toHaveText('纸张')
+  await grid.getByRole('button', { name: '第 3 数据行操作' }).click()
+  await page.getByText('向上移动行', { exact: true }).click()
+  await expect(cell('B2')).toHaveText('纸张')
+
+  const handles = grid.locator('[data-test-part="table-structure__row-handle"]')
+  const target = grid
+    .locator('[data-component="table-structure__body-row"]')
+    .nth(2)
+  await handles.first().dragTo(target)
+  await expect(cell('B3')).toHaveText('笔记本')
+  await expect(cell('B3')).toHaveCSS('font-weight', '700')
+  await page.getByRole('button', { exact: true, name: '撤销' }).click()
+  await expect(cell('B1')).toHaveText('笔记本')
+  await expect(cell('B1')).toHaveCSS('font-weight', '700')
 })

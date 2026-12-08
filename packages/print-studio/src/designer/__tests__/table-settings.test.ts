@@ -1238,7 +1238,7 @@ describe('table settings', () => {
     ).toHaveLength(0)
     await setHeaderValue(editor.get('[data-header-col="0"]'), '自定义标题')
     await editor.get('[data-header-col="0"] [role="textbox"]').trigger('focus')
-    await chooseGridAction(editor, '表头第 1 行操作', 'add')
+    await chooseGridAction(editor, '表头第 1 行操作', 'below')
     expect(node.props.headerRows).toEqual([
       ['自定义标题', '数量', '备注'],
       ['', '', ''],
@@ -1319,7 +1319,7 @@ describe('table settings', () => {
     await nextTick()
     const originalRows = structuredClone(toRaw(node.props.rows))
     await editor.get('[data-header-col="0"] [role="textbox"]').trigger('focus')
-    await chooseGridAction(editor, '表头第 1 行操作', 'add')
+    await chooseGridAction(editor, '表头第 1 行操作', 'below')
     expect(node.props.headerRows).toHaveLength(2)
     await chooseGridAction(editor, '表头第 2 行操作', 'remove')
     expect(node.props.headerRows).toEqual([['A', 'B', 'C']])
@@ -1346,7 +1346,7 @@ describe('table settings', () => {
     await editor
       .get('[data-test-part="table-grid-body"] [aria-label="A2"]')
       .trigger('click')
-    await editor.get('button[aria-label="删除第 1 数据行"]').trigger('click')
+    await chooseGridAction(editor, '第 1 数据行操作', 'remove')
     expect(node.props.headerRows).toEqual([['A', 'B', 'C', '']])
     expect(node.props.rows).toEqual([['d', 'e', 'f', '']])
     expect(node.props.cellOverrides).toEqual({ '0:1': { color: '#123456' } })
