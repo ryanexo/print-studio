@@ -79,8 +79,20 @@ interface TableColumnStyle extends TableCellOverride {
 }
 
 interface TableCellFormat {
-  type: 'currency' | 'date' | 'lower' | 'none' | 'number' | 'thousand' | 'upper'
+  type:
+    | 'accounting'
+    | 'currency'
+    | 'date'
+    | 'lower'
+    | 'none'
+    | 'number'
+    | 'percentage'
+    | 'thousand'
+    | 'upper'
   digits?: number
+  maxFractionDigits?: number | null
+  minFractionDigits?: number
+  useGrouping?: boolean
   pattern?: string
 }
 
@@ -101,6 +113,8 @@ interface TableBorderStyle {
   width: number // mm
 }
 ```
+
+数字、千分位、货币、会计与百分比支持相同的小数显示设置。`maxFractionDigits` 和 `minFractionDigits` 接受 `0–20`；`maxFractionDigits: null` 表示不限制。旧的 `digits` 可设置固定位数；若同时设置 `maxFractionDigits`，以 `maxFractionDigits` 为准。省略最少位数时默认固定到最多位数（不限制时为 `0`）。`useGrouping` 独立控制千分位；默认在千分位、货币和会计格式下开启。
 
 ## 分页配置 pagination
 
@@ -130,7 +144,7 @@ interface TableBorderStyle {
 />
 
 - **高精度十进制求和**：`sum` 采用十进制精确运算（支持带千分位逗号的数值文本，上限 10,000 位有效数字）；空值、非数值按 `0` 计入。
-- **精度与舍入**：通过 `precision: { digits: 0..8, rounding?: 0..8 }` 控制保留小数与舍入模式（`rounding` 默认 `4` 四舍五入，例如 `1` 为向零截断，`6` 为银行家舍入）；省略 `precision` 时沿用列格式或最多保留 4 位小数。
+- **精度与舍入**：先对原始数值求和，再应用显示格式。省略 `precision` 时沿用列的数值格式，未设置数值格式时最多保留 4 位小数。显式设置 `precision: { digits: 0..8, rounding?: 0..8 }` 时只覆盖小数位数与舍入方式，千分位、符号和百分比显示规则仍沿用列格式。`rounding` 默认 `4` 四舍五入，`1` 为向零截断，`6` 为银行家舍入。
 
 ## 表尾溢出延续（overflow）
 

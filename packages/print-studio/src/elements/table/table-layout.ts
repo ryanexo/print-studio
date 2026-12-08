@@ -16,6 +16,10 @@ import type {
   TableSummaryPrecision,
 } from './table-style'
 
+import {
+  formatDecimalDisplay,
+  isDecimalDisplayFormat,
+} from '../../core/binding-number-formats'
 import { formatValue } from '../../core/data-context'
 import {
   DEFAULT_DECIMAL_ROUNDING,
@@ -35,6 +39,7 @@ import {
   resolveRowHeightMm,
   resolveSummaryHeightMm,
   resolveTableBorderHeightMm,
+  resolveTableDecimalDisplay,
 } from './table-style'
 import { reportTableCellFailure, tableCellKey } from './table-warning'
 
@@ -172,14 +177,16 @@ function formatTableValue(
     return formatValue(value, format.type, [format.pattern || 'yyyy-MM-dd'])
   }
 
-  const args: string[] = []
-  if (format.digits !== undefined) {
-    if (format.type === 'currency') {
-      args.push('')
-    }
-    args.push(String(format.digits))
+  if (isDecimalDisplayFormat(format.type)) {
+    return formatDecimalDisplay(
+      value,
+      format.type,
+      resolveTableDecimalDisplay(format.type, format),
+      undefined,
+      rounding,
+    )
   }
-  return formatValue(value, format.type, args, rounding)
+  return formatValue(value, format.type)
 }
 
 function formatTotal(
@@ -188,18 +195,19 @@ function formatTotal(
   precision?: TableSummaryPrecision,
 ): string {
   const columnFormat = column?.format
-  let format: TableCellFormat | undefined
-  if (
-    columnFormat?.type === 'currency' ||
-    columnFormat?.type === 'number' ||
-    columnFormat?.type === 'thousand'
-  ) {
-    format = columnFormat
-  }
+  const format =
+    columnFormat && isDecimalDisplayFormat(columnFormat.type)
+      ? columnFormat
+      : undefined
   if (precision) {
     return formatTableValue(
       total,
-      { digits: precision.digits, type: format?.type ?? 'number' },
+      {
+        maxFractionDigits: precision.digits,
+        minFractionDigits: precision.digits,
+        type: format?.type ?? 'number',
+        useGrouping: format?.useGrouping,
+      },
       precision.rounding ?? DEFAULT_DECIMAL_ROUNDING,
     )
   }

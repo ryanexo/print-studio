@@ -626,7 +626,14 @@ test('switches row data sources atomically and edits independent column header a
     configuration.getByText('第 2 列', { exact: true }),
   ).toBeVisible()
   await controls.locator('.t-select__wrap').click()
-  await expect(formatMenu).toHaveText(['无', '数字', '千分位', '金额'])
+  await expect(formatMenu).toHaveText([
+    '无',
+    '数字',
+    '千分位',
+    '金额',
+    '会计专用',
+    '百分比',
+  ])
   await workspace
     .locator('[data-component="table-structure__column-button"]')
     .first()
@@ -1409,7 +1416,7 @@ test('shows summary precision and rounding hints without blocking option selecti
     .filter({ hasText: '小数位数' })
   const options = target.locator('.t-select-option:visible')
   const autoHint = target.getByText(
-    '沿用列的数字、千分位或货币格式；未设置时最多保留 4 位小数。',
+    '沿用列的数值格式；未设置时最多保留 4 位小数。',
     { exact: true },
   )
 

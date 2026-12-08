@@ -7,6 +7,12 @@
 
 import type { Decimal } from 'decimal.js'
 
+import type {
+  DecimalDisplayFormat,
+  DecimalDisplayOptions,
+} from '../../core/binding-number-formats'
+
+import { resolveDecimalDisplay } from '../../core/binding-number-formats'
 import { isPlainObject } from '../../core/data-context'
 import { DEFAULT_DECIMAL_ROUNDING } from '../../core/decimal-value'
 import { isNoColor } from '../../core/render/color'
@@ -37,13 +43,14 @@ export type TableWidthMode = 'fixed' | 'percent' | 'weight'
  * - `'none'`：不格式化，按原始文本输出。
  * - `'number'`：按小数位数格式化数字。
  * - `'thousand'`：千分位数字格式。
- * - `'currency'`：金额格式。
+ * - `'currency'`、`'accounting'`：货币、会计格式。
+ * - `'percentage'`：按原值的 100 倍显示百分比。
  * - `'date'`：按日期模式字符串格式化。
  * - `'upper'`：转为大写。
  * - `'lower'`：转为小写。
  */
 export type TableCellFormatType =
-  'currency' | 'date' | 'lower' | 'none' | 'number' | 'thousand' | 'upper'
+  'date' | 'lower' | 'none' | 'upper' | DecimalDisplayFormat
 
 /** 单条表格边框的样式定义，包含颜色、线型与线宽。 */
 export interface TableBorderStyle {
@@ -88,13 +95,28 @@ export interface TableBorders {
 }
 
 /** 单元格内容格式化配置，支持数字、千分位、金额、日期与大小写转换。 */
-export interface TableCellFormat {
-  /** 小数位数，适用于 `'number'`、`'thousand'`、`'currency'` 类型。 */
+export interface TableCellFormat extends Partial<DecimalDisplayOptions> {
+  /** 固定小数位数；`maxFractionDigits` 缺省时作为最多位数使用。 */
   digits?: number
   /** 日期格式化模式（如 `'yyyy-MM-dd'`、`'HH:mm'`），适用于 `'date'` 类型；缺省为 `'yyyy-MM-dd'`。 */
   pattern?: string
   /** 格式化类型。 */
   type: TableCellFormatType
+}
+
+/** 读取列的小数显示规则，显式最多位数优先于固定小数位。 */
+export function resolveTableDecimalDisplay(
+  type: DecimalDisplayFormat,
+  format: TableCellFormat,
+): DecimalDisplayOptions {
+  return resolveDecimalDisplay(type, {
+    maxFractionDigits:
+      format.maxFractionDigits === undefined
+        ? format.digits
+        : format.maxFractionDigits,
+    minFractionDigits: format.minFractionDigits,
+    useGrouping: format.useGrouping,
+  })
 }
 
 /** 单元格级样式覆盖（第三级优先级），用于静态默认数据单元格、列样式继承与汇总行。 */

@@ -641,6 +641,16 @@ test('applies commands from their row and column menus', async ({ page }) => {
   await page.getByRole('button', { exact: true, name: '表格结构' }).click()
   const grid = page.getByRole('grid', { name: '表格网格' })
   const addHeader = page.getByText('在下方插入行', { exact: true })
+  const columnActions = grid.getByRole('button', { name: '第 2 列操作' })
+  await columnActions.hover()
+  const radius = await columnActions.evaluate(
+    (button) => getComputedStyle(button).borderRadius,
+  )
+  for (const name of ['表头第 1 行操作', '第 1 数据行操作']) {
+    const rowActions = grid.getByRole('button', { exact: true, name })
+    await rowActions.hover()
+    await expect(rowActions).toHaveCSS('border-radius', radius)
+  }
   await grid.getByRole('button', { name: '表头第 1 行操作' }).click()
   await addHeader.click()
   await expect(addHeader).toBeHidden()

@@ -17,18 +17,16 @@ import type { ElementNode } from './types'
 
 import { trans } from '../locales/runtime'
 import {
-  formatAccounting,
   formatChineseNumber,
+  formatDecimalDisplay,
   formatExcelNumber,
   formatFraction,
-  formatPercentage,
   formatRmbUppercase,
   formatScientific,
-  groupThousands,
+  isDecimalDisplayFormat,
   isExcelPattern,
-  resolveDigits,
+  parseDecimalDisplayArgs,
 } from './binding-number-formats'
-import { DEFAULT_DECIMAL_ROUNDING } from './decimal-value'
 import { resolveElementRegistry } from './element-registry'
 import { elementFailureWarning } from './render/element-warning'
 /**
@@ -171,77 +169,29 @@ type Formatter = (
 const SINGLE_PATTERN_FORMATTERS = new Set(['date', 'excel'])
 
 const FORMATTERS: Record<string, Formatter> = {
-  accounting: formatAccounting,
   chineseNumber: formatChineseNumber,
-  currency: (value, args, rounding) => {
-    const num = resolveFormatNumber(value)
-    if (num === undefined) {
-      return String(value ?? '')
-    }
-    const symbol = args[0] !== undefined && args[0] !== '' ? args[0] : '¥'
-    const digits = resolveDigits(args[1], 2)
-    if (Decimal.isDecimal(num)) {
-      const rounded = num.toDecimalPlaces(
-        digits,
-        rounding ?? DEFAULT_DECIMAL_ROUNDING,
-      )
-      const text =
-        rounding === undefined
-          ? rounded.toString()
-          : formatFixedDecimal(rounded, digits)
-      return symbol + groupThousands(text)
-    }
-    return symbol + FORMATTERS.thousand(num.toFixed(digits), [])
-  },
   date: (value, args) => formatDate(value, args[0] ?? 'yyyy-MM-dd'),
   excel: formatExcelNumber,
   fraction: formatFraction,
   lower: (value) => String(value ?? '').toLowerCase(),
-  number: (value, args, rounding) => {
-    const num = resolveFormatNumber(value)
-    if (num === undefined) {
-      return String(value ?? '')
-    }
-    return formatFixedNumber(num, resolveDigits(args[0], 2), rounding)
-  },
-  percentage: formatPercentage,
   rmbUppercase: formatRmbUppercase,
   scientific: formatScientific,
-  thousand: (value, args, rounding) => {
-    const num = resolveFormatNumber(value)
-    if (num === undefined) {
-      return String(value ?? '')
-    }
-    const digits =
-      args[0] !== undefined && args[0] !== '' ? resolveDigits(args[0], -1) : -1
-    const fixed =
-      digits >= 0 ? formatFixedNumber(num, digits, rounding) : String(num)
-    return groupThousands(fixed)
-  },
   upper: (value) => String(value ?? '').toUpperCase(),
 }
 
-function resolveFormatNumber(value: unknown): Decimal | number | undefined {
-  if (Decimal.isDecimal(value)) {
-    return value.isFinite() ? value : undefined
+function resolveFormatter(name: string): Formatter | undefined {
+  if (isDecimalDisplayFormat(name)) {
+    return (value, args, rounding) => {
+      return formatDecimalDisplay(
+        value,
+        name,
+        parseDecimalDisplayArgs(name, args),
+        args[0],
+        rounding,
+      )
+    }
   }
-  const number = Number(value)
-  return Number.isFinite(number) ? number : undefined
-}
-
-function formatFixedNumber(
-  value: Decimal | number,
-  digits: number,
-  rounding: Decimal.Rounding = DEFAULT_DECIMAL_ROUNDING,
-): string {
-  if (Decimal.isDecimal(value)) {
-    return formatFixedDecimal(value.toDecimalPlaces(digits, rounding), digits)
-  }
-  return value.toFixed(digits)
-}
-
-function formatFixedDecimal(value: Decimal, digits: number): string {
-  return value.e > 308 ? value.toString() : value.toFixed(digits)
+  return Object.hasOwn(FORMATTERS, name) ? FORMATTERS[name] : undefined
 }
 
 /**
@@ -249,7 +199,7 @@ function formatFixedDecimal(value: Decimal, digits: number): string {
  * @param value - 待格式化的值。
  * @param formatter - 格式化器名称，未知名称按原值转为字符串。
  * @param args - 格式化器的位置参数。
- * @param rounding - Decimal 的舍入模式。指定时，货币格式也补足小数位。
+ * @param rounding - Decimal 的舍入模式，默认四舍五入（中点远离零）。
  * @example formatValue(1234.5, 'thousand', ['2']) // '1,234.50'
  */
 export function formatValue(
@@ -258,13 +208,11 @@ export function formatValue(
   args: string[] = [],
   rounding?: Decimal.Rounding,
 ): string {
-  if (
-    !Object.hasOwn(FORMATTERS, formatter) ||
-    !isFormatterArgsValid(formatter, args)
-  ) {
+  const render = resolveFormatter(formatter)
+  if (!render || !isFormatterArgsValid(formatter, args)) {
     return String(value ?? '')
   }
-  return FORMATTERS[formatter](value, args, rounding)
+  return render(value, args, rounding)
 }
 
 function isFormatterArgsValid(formatter: string, args: string[]): boolean {
@@ -369,7 +317,8 @@ function applyFormatter(
   if (!expression.formatter) {
     return value
   }
-  if (!Object.hasOwn(FORMATTERS, expression.formatter)) {
+  const render = resolveFormatter(expression.formatter)
+  if (!render) {
     warnings.add(
       trans('core.dataContext.unknownFormatter', {
         bindingPath: expression.path,
@@ -386,7 +335,7 @@ function applyFormatter(
     )
     return value
   }
-  return FORMATTERS[expression.formatter](value, expression.args)
+  return render(value, expression.args)
 }
 
 /**

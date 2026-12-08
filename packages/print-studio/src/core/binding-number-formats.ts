@@ -13,6 +13,102 @@ const { groupUnits, lowercaseDigits, minus, radix, rmbUnits, uppercaseDigits } =
   symbols
 const FRACTION_DENOMINATORS = [2, 4, 8, 16, 10, 100] as const
 
+/** 数值显示规则。小数位为 0–20；最多位数为 null 时不舍入。 */
+export interface DecimalDisplayOptions {
+  maxFractionDigits: null | number
+  minFractionDigits: number
+  useGrouping: boolean
+}
+
+const decimalDisplayPresets = {
+  accounting: { symbol: true, useGrouping: true },
+  currency: { symbol: true, useGrouping: true },
+  number: { symbol: false, useGrouping: false },
+  percentage: { symbol: false, useGrouping: false },
+  thousand: { symbol: false, useGrouping: true },
+}
+
+export type DecimalDisplayFormat = keyof typeof decimalDisplayPresets
+
+/** 判断格式是否使用小数位与千分位规则。 */
+export function isDecimalDisplayFormat(
+  name: string,
+): name is DecimalDisplayFormat {
+  return Object.hasOwn(decimalDisplayPresets, name)
+}
+
+/** 用格式预设补全小数位和分组设置。 */
+export function resolveDecimalDisplay(
+  name: DecimalDisplayFormat,
+  options: Partial<DecimalDisplayOptions> = {},
+): DecimalDisplayOptions {
+  const max = options.maxFractionDigits
+  const maxFractionDigits =
+    max === null || (max === undefined && name === 'thousand')
+      ? null
+      : resolveDigits(String(max ?? ''), 2)
+  const minFractionDigits = resolveDigits(
+    String(options.minFractionDigits ?? ''),
+    maxFractionDigits ?? 0,
+  )
+  return {
+    maxFractionDigits,
+    minFractionDigits: Math.min(
+      minFractionDigits,
+      maxFractionDigits ?? MAX_DECIMAL_DIGITS,
+    ),
+    useGrouping: options.useGrouping ?? decimalDisplayPresets[name].useGrouping,
+  }
+}
+
+/** 读取绑定表达式中的小数位及千分位参数。 */
+export function parseDecimalDisplayArgs(
+  name: DecimalDisplayFormat,
+  args: string[],
+): DecimalDisplayOptions {
+  const [max, min, grouping] = args.slice(
+    decimalDisplayPresets[name].symbol ? 1 : 0,
+  )
+  let maxFractionDigits: null | number | undefined
+  if (max === 'all') {
+    maxFractionDigits = null
+  } else if (max) {
+    maxFractionDigits = resolveDigits(max, 2)
+  }
+  return resolveDecimalDisplay(name, {
+    maxFractionDigits,
+    minFractionDigits: min ? resolveDigits(min, 0) : undefined,
+    useGrouping:
+      grouping === 'true' || grouping === 'false'
+        ? grouping === 'true'
+        : undefined,
+  })
+}
+
+/** 生成显示参数；仅在覆盖预设时写入分组和最少位数。 */
+export function createDecimalDisplayArgs(
+  name: DecimalDisplayFormat,
+  options: Partial<DecimalDisplayOptions>,
+  symbol = '¥',
+): string[] {
+  const preset = decimalDisplayPresets[name]
+  const { maxFractionDigits, minFractionDigits, useGrouping } =
+    resolveDecimalDisplay(name, options)
+  const args = preset.symbol ? [symbol] : []
+  args.push(maxFractionDigits === null ? 'all' : String(maxFractionDigits))
+  const min =
+    minFractionDigits === (maxFractionDigits ?? 0)
+      ? ''
+      : String(minFractionDigits)
+  if (min || useGrouping !== preset.useGrouping) {
+    args.push(min)
+  }
+  if (useGrouping !== preset.useGrouping) {
+    args.push(String(useGrouping))
+  }
+  return args
+}
+
 /** 分数预设的最大分母位数或固定分母。 */
 export const fractionOptions = [
   '1',
@@ -40,37 +136,62 @@ export function groupThousands(text: string): string {
   return fraction ? `${grouped}.${fraction}` : grouped
 }
 
-/** 百分比以输入值的 100 倍显示。 */
-export function formatPercentage(
+/** 先按最大位数舍入，再补足最少位数、分组并添加格式专属标记。 */
+export function formatDecimalDisplay(
   value: unknown,
-  [digits]: string[],
+  name: DecimalDisplayFormat,
+  options: DecimalDisplayOptions,
+  symbol = '¥',
   rounding: Decimal.Rounding = DEFAULT_DECIMAL_ROUNDING,
 ): string {
   const decimal = parseDecimalValue(value, DisplayDecimal)
-  if (!decimal || decimal.e > 308) {
+  if (!decimal) {
     return String(value ?? '')
   }
-  return `${decimal.times(100).toFixed(resolveDigits(digits, 2), rounding)}%`
+  const scaled = name === 'percentage' ? scalePercentage(decimal) : decimal
+  if (!scaled.isFinite()) {
+    return String(value ?? '')
+  }
+  const { maxFractionDigits, minFractionDigits, useGrouping } = options
+  const rounded =
+    maxFractionDigits === null
+      ? scaled
+      : scaled.toDecimalPlaces(maxFractionDigits, rounding)
+  const magnitude = rounded.abs()
+  const text =
+    magnitude.e > 308 || magnitude.e < -308
+      ? magnitude.toString()
+      : magnitude.toFixed(
+          Math.max(minFractionDigits, magnitude.decimalPlaces()),
+        )
+  const digits = useGrouping ? groupThousands(text) : text
+  const signed =
+    rounded.isNegative() && !rounded.isZero() ? `-${digits}` : digits
+  const prefix = symbol || '¥'
+  switch (name) {
+    case 'accounting': {
+      if (rounded.isZero()) {
+        return `${prefix} -`
+      }
+      return `${prefix} ${rounded.isNegative() ? `(${digits})` : digits}`
+    }
+    case 'currency':
+      return prefix + signed
+    case 'percentage':
+      return `${signed}%`
+    default:
+      return signed
+  }
 }
 
-/** 会计格式对负值使用括号，对零使用短横线。 */
-export function formatAccounting(
-  value: unknown,
-  [symbol, digits]: string[],
-  rounding: Decimal.Rounding = DEFAULT_DECIMAL_ROUNDING,
-): string {
-  const decimal = parseDecimalValue(value)
-  if (!decimal || decimal.e > 308) {
-    return String(value ?? '')
+/** 将小数点右移两位，保留输入的全部有效数字。 */
+function scalePercentage(decimal: Decimal): Decimal {
+  const precision = decimal.precision()
+  if (precision <= DisplayDecimal.precision) {
+    return decimal.times(100)
   }
-  const places = resolveDigits(digits, 2)
-  const rounded = decimal.toDecimalPlaces(places, rounding)
-  const prefix = symbol || '¥'
-  if (rounded.isZero()) {
-    return `${prefix} -`
-  }
-  const amount = groupThousands(rounded.abs().toFixed(places))
-  return `${prefix} ${rounded.isNegative() ? `(${amount})` : amount}`
+  const ExactDecimal = DisplayDecimal.clone({ precision })
+  return new ExactDecimal(decimal).times(100)
 }
 
 /** 科学记数法以带符号、至少两位的指数显示。 */

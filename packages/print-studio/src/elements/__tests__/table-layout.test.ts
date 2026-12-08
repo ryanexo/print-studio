@@ -56,11 +56,30 @@ describe('table summary', () => {
   it('uses the column currency format for body cells and automatic totals', () => {
     const props = createProps()
     const column = props.columns[0]
-    column.format = { digits: 1, type: 'currency' }
+    column.format = { digits: 2, type: 'currency' }
     props.summary.columns = { '0': { type: 'sum' } }
 
-    expect(resolveCellText('1234.46', column, props)).toBe('¥1,234.5')
-    expect(resolveSummaryValues(props, [['1234.46']])[0]).toBe('¥1,234.5')
+    expect(resolveCellText('1234.5', column, props)).toBe('¥1,234.50')
+    expect(resolveSummaryValues(props, [['1234.5']])[0]).toBe('¥1,234.50')
+  })
+
+  it('shares column display options with automatic totals and only overrides precision when requested', () => {
+    const props = createProps()
+    const column = props.columns[0]
+    column.format = {
+      maxFractionDigits: 4,
+      minFractionDigits: 2,
+      type: 'percentage',
+      useGrouping: true,
+    }
+    const rows = [['12.345'], ['0.0000045']]
+    props.summary.columns = { '0': { type: 'sum' } }
+
+    expect(resolveCellText(rows[0][0], column, props)).toBe('1,234.50%')
+    expect(resolveSummaryValues(props, rows)[0]).toBe('1,234.5005%')
+
+    props.summary.columns['0'].precision = { digits: 4, rounding: 1 }
+    expect(resolveSummaryValues(props, rows)[0]).toBe('1,234.5004%')
   })
 
   it('keeps the column precision independent of the explicit summary limit', () => {

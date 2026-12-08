@@ -204,9 +204,15 @@ describe('key object selection', () => {
     },
   )
 
-  it.each(['drag', 'cancel', 'group'])(
-    'preserves the key object during a %s gesture',
-    (gesture) => {
+  it.each([
+    { gesture: 'drag', shift: false },
+    { gesture: 'drag', shift: true },
+    { gesture: 'cancel', shift: true },
+    { gesture: 'group click', shift: false },
+    { gesture: 'group click', shift: true },
+  ])(
+    'preserves the key object during a $gesture gesture (Shift: $shift)',
+    ({ gesture, shift }) => {
       const first = requireValue(store.element.add('rect', { x: 10, y: 15 }))
       const second = requireValue(store.element.add('rect', { x: 60, y: 15 }))
       store.selection.set([first.id, second.id])
@@ -214,18 +220,19 @@ describe('key object selection', () => {
 
       beginMoveDrag(
         store,
-        pointerEvent('pointerdown', 60, 15),
+        pointerEvent('pointerdown', 60, 15, shift),
         second.id,
         store.page.active,
-        { selectKeyObject: gesture !== 'group' },
+        { selectOnClick: gesture !== 'group click' },
       )
       if (gesture === 'drag') {
-        dispatchPointer('pointermove', 70, 15)
+        dispatchPointer('pointermove', 70, 15, shift)
       }
       dispatchPointer(
         gesture === 'cancel' ? 'pointercancel' : 'pointerup',
         70,
         15,
+        shift,
       )
 
       expect(store.selection.keyId).toBe(first.id)
@@ -233,22 +240,47 @@ describe('key object selection', () => {
     },
   )
 
-  it('preserves the key object when Shift-clicking another selected member', () => {
+  it('adds an unselected element and removes a selected element with Shift-click', () => {
+    const first = requireValue(store.element.add('rect'))
+    const second = requireValue(store.element.add('rect'))
+    const third = requireValue(store.element.add('rect'))
+    store.selection.set([first.id, second.id])
+    store.selection.setKeyId(first.id)
+    const commit = vi.spyOn(store.history, 'commit')
+
+    for (const node of [third, second]) {
+      beginMoveDrag(
+        store,
+        pointerEvent('pointerdown', 0, 0, true),
+        node.id,
+        store.page.active,
+      )
+      dispatchPointer('pointerup', 0, 0)
+    }
+
+    expect(store.selection.ids).toEqual([first.id, third.id])
+    expect(store.selection.keyId).toBe(first.id)
+    expect(commit).not.toHaveBeenCalled()
+  })
+
+  it('clears the key object when Shift-clicking it and can empty the selection', () => {
     const first = requireValue(store.element.add('rect'))
     const second = requireValue(store.element.add('rect'))
     store.selection.set([first.id, second.id])
     store.selection.setKeyId(first.id)
 
-    beginMoveDrag(
-      store,
-      pointerEvent('pointerdown', 0, 0, true),
-      second.id,
-      store.page.active,
-    )
-    dispatchPointer('pointerup', 0, 0, true)
-
-    expect(store.selection.ids).toEqual([first.id, second.id])
-    expect(store.selection.keyId).toBe(first.id)
+    for (const node of [first, second]) {
+      beginMoveDrag(
+        store,
+        pointerEvent('pointerdown', 0, 0, true),
+        node.id,
+        store.page.active,
+      )
+      dispatchPointer('pointerup', 0, 0, true)
+      expect(store.selection.has(node.id)).toBe(false)
+      expect(store.selection.keyId).toBeNull()
+    }
+    expect(store.selection.ids).toEqual([])
   })
 
   it('selects an unselected element without assigning it as a key object', () => {

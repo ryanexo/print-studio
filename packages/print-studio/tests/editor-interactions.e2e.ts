@@ -1268,6 +1268,50 @@ test('lets clicks pass through locked elements and restores them after unlocking
     .toEqual([ids.upper])
 })
 
+test('toggles a canvas element with Shift without emitting drag events', async ({
+  page,
+}) => {
+  const ids = await page.evaluate(() => {
+    const store = window.__designer.store()
+    const first = store.element.add('rect', {
+      height: 20,
+      width: 35,
+      x: 20,
+      y: 20,
+    })
+    const second = store.element.add('rect', {
+      height: 20,
+      width: 35,
+      x: 65,
+      y: 20,
+    })
+    if (!first || !second) {
+      throw new Error('Missing selection fixtures')
+    }
+    store.selection.clear()
+    return { first: first.id, second: second.id }
+  })
+  const interactionEvents: string[] = []
+  page.on('console', (message) => {
+    const event = message.text().split(' ')[0]
+    if (['drag:end', 'drag:start', 'selection:changed'].includes(event)) {
+      interactionEvents.push(event)
+    }
+  })
+  const first = page.locator(`[data-element-id="${ids.first}"]`)
+  const second = page.locator(`[data-element-id="${ids.second}"]`)
+  await first.click()
+  await second.click({ modifiers: ['Shift'] })
+  await expect
+    .poll(() => page.evaluate(() => window.__designer.store().selection.ids))
+    .toEqual([ids.first, ids.second])
+  await second.click({ modifiers: ['Shift'] })
+  await expect
+    .poll(() => page.evaluate(() => window.__designer.store().selection.ids))
+    .toEqual([ids.first])
+  expect(interactionEvents).toEqual(Array<string>(3).fill('selection:changed'))
+})
+
 test('inserts a variable when a higher layer overlaps the inline text toolbar', async ({
   page,
 }) => {
@@ -1710,7 +1754,7 @@ test('keeps the variable formatter anchored and focused during canvas zoom', asy
   const chip = text.getByRole('textbox').getByText('quantity · 精度')
   await chip.click()
   const formatter = page.getByRole('dialog').filter({ hasText: '字段路径' })
-  const digits = formatter.locator('.t-input-number input')
+  const digits = formatter.getByRole('textbox', { name: '小数位数' })
   await digits.fill('4')
   const popup = page.locator('[data-td-popup]').filter({ has: formatter })
 
@@ -1786,7 +1830,7 @@ test('rejects invalid variable formatter drafts and restores the last integer', 
   const formatter = page
     .locator('[role="dialog"]')
     .filter({ hasText: '$document.pageNumber' })
-  const digits = formatter.locator('.t-input-number input')
+  const digits = formatter.getByRole('textbox', { name: '小数位数' })
   await expect(digits).toHaveValue('2')
   for (const [value, message] of [
     ['99', '小于或等于 20'],
@@ -1804,10 +1848,67 @@ test('rejects invalid variable formatter drafts and restores the last integer', 
   await digits.press('Enter')
   await expect(formatter.getByRole('alert')).toHaveCount(0)
   await expect(digits).toHaveValue('4')
+  const decimals = formatter.locator(
+    '[data-component="decimal-display-fields"]',
+  )
+  await decimals.locator('.t-select').click()
+  await page
+    .locator('.t-select-option:visible')
+    .getByText('最多', { exact: true })
+    .click()
+  await expect(digits).toHaveValue('4')
+  const grouping = formatter.getByRole('switch', { name: '千分位' })
+  await grouping.press('Space')
+  await expect(grouping).toHaveAttribute('aria-checked', 'true')
   await formatter.getByRole('button', { name: /完成/ }).click()
   await expect
     .poll(() => readText(page, id))
-    .toBe('{{ $document.pageNumber | number:4 }}')
+    .toBe('{{ $document.pageNumber | number:4:0:true }}')
+})
+
+test('keeps the compact currency editor and its actions inside a short viewport', async ({
+  page,
+}) => {
+  const id = await page.evaluate(() => {
+    const store = window.__designer.store()
+    store.view.setZoom(1)
+    const node = store.element.add('text', {
+      height: 24,
+      width: 90,
+      x: 25,
+      y: 25,
+    })
+    if (!node) {
+      throw new Error('Missing text fixture')
+    }
+    store.element.updateProps(node.id, { text: '{{ amount | currency:¥:2 }}' })
+    return node.id
+  })
+  const text = page.locator(`[data-element-id="${id}"]`)
+  await text.dblclick()
+  await text.locator('[data-expression]').click()
+  const formatter = page.getByRole('dialog').filter({ hasText: '字段路径' })
+  const decimals = formatter.locator(
+    '[data-component="decimal-display-fields"]',
+  )
+  const done = formatter.getByRole('button', { name: '完成' })
+  await expect(decimals.locator('.t-input-number input')).toHaveCount(1)
+  await expect(formatter.getByText('¥1,234.50', { exact: true })).toBeVisible()
+  await decimals.locator('.t-select').click()
+  await page
+    .locator('.t-select-option:visible')
+    .getByText('范围', { exact: true })
+    .click()
+  await expect(decimals.locator('.t-input-number input')).toHaveCount(2)
+  await expect(
+    formatter.getByText('¥1,234.5679', { exact: true }),
+  ).toBeVisible()
+  await page.setViewportSize({ height: 400, width: 720 })
+  await expect(done).toBeInViewport({ ratio: 1 })
+  await done.click()
+  await expect
+    .poll(() => readText(page, id))
+    .toBe('{{ amount | currency:¥:4:2 }}')
 })
 
 test('edits an Excel variable format code without saving invalid drafts', async ({
