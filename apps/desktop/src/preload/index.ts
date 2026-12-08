@@ -139,6 +139,23 @@ const api: DesktopApi = {
   testListener(address) {
     return ipc.invoke('server:test-listener', address)
   },
+  updates: {
+    decide(id, approved) {
+      return ipc.invoke('update:decide', { approved, id })
+    },
+    dismiss(id) {
+      return ipc.invoke('update:dismiss', id)
+    },
+    install(id) {
+      return ipc.invoke('update:install', id)
+    },
+    onChanged(listener) {
+      return ipc.subscribe('update:changed', listener)
+    },
+    state() {
+      return ipc.invoke('update:state')
+    },
+  },
 }
 
 contextBridge.exposeInMainWorld('desktop', api)

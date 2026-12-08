@@ -1,11 +1,30 @@
 import { app, dialog } from 'electron'
+import { existsSync } from 'node:fs'
+import { join } from 'node:path'
 
+import clientMessages from '../../renderer/locales/zh-CN/client.json'
 import { migratePortableData } from '../infrastructure/storage/portable-data'
 import { getDevelopmentOrigin } from '../interaction/window-registry'
 import { createApplicationLifecycle } from './lifecycle'
 import { resolvePortableExecutable } from './portable-executable'
 import { resetClientProfile } from './reset-profile'
 import { createClientRuntime } from './runtime'
+
+declare const __PRINT_STUDIO_UPDATE_PUBLIC_KEY__: string
+
+/** 只在 Windows x64 的 NSIS 已安装客户端启用升级。 */
+function updatePublicKey(portableExecutable?: string): string | undefined {
+  if (
+    !app.isPackaged ||
+    process.platform !== 'win32' ||
+    process.arch !== 'x64' ||
+    portableExecutable ||
+    !existsSync(join(process.resourcesPath, 'print-studio-nsis'))
+  ) {
+    return undefined
+  }
+  return __PRINT_STUDIO_UPDATE_PUBLIC_KEY__ || undefined
+}
 
 /** 获取单实例锁并启动桌面客户端。 */
 export function bootstrap(): void {
@@ -38,7 +57,7 @@ export function bootstrap(): void {
       portableExecutable,
       requestQuit: () => app.quit(),
       requestReset({ clearLogs, restart }) {
-        lifecycle.reset(() =>
+        lifecycle.quitAfterRelease(() =>
           resetClientProfile({
             clearLogs,
             portableExecutable,
@@ -47,8 +66,25 @@ export function bootstrap(): void {
           }),
         )
       },
+      requestUpdate(launch) {
+        lifecycle.quitAfterRelease(async (signal) => {
+          try {
+            await launch(signal)
+          } catch (error) {
+            if (signal.aborted) {
+              throw error
+            }
+            dialog.showErrorBox(
+              clientMessages.update.launchFailedTitle,
+              clientMessages.update.launchFailed,
+            )
+            throw error
+          }
+        })
+      },
       root: app.getAppPath(),
       storageDirectory: userData,
+      updatePublicKey: updatePublicKey(portableExecutable),
       userData,
       version: app.getVersion(),
     })

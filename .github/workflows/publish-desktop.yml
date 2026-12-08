@@ -87,12 +87,21 @@ jobs:
         run: pnpm test apps/desktop/src/tests
       - name: Build desktop installer
         if: steps.version.outputs.changed == 'true'
+        env:
+          PRINT_STUDIO_UPDATE_PUBLIC_KEY: ${{ vars.PRINT_STUDIO_UPDATE_PUBLIC_KEY }}
         run: |
           pnpm bridge:build
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           pnpm --filter @printstack/desktop build:app
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           pnpm --filter @printstack/desktop exec electron-builder --win nsis --x64 --publish never
+      - name: Sign offline update manifest
+        if: steps.version.outputs.changed == 'true' && !contains(steps.version.outputs.version, '-') && vars.PRINT_STUDIO_UPDATE_PUBLIC_KEY != ''
+        env:
+          PRINT_STUDIO_UPDATE_PRIVATE_KEY: ${{ secrets.PRINT_STUDIO_UPDATE_PRIVATE_KEY }}
+          PRINT_STUDIO_UPDATE_PUBLIC_KEY: ${{ vars.PRINT_STUDIO_UPDATE_PUBLIC_KEY }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: node apps/desktop/scripts/sign-update.mjs "apps/desktop/release/Print Studio Desktop v$env:VERSION.exe"
       - name: Publish release
         if: steps.version.outputs.changed == 'true'
         shell: bash
@@ -106,5 +115,10 @@ jobs:
           if [[ "$VERSION" == *-* ]]; then
             args+=(--prerelease)
           fi
-          gh release create "$TAG" "apps/desktop/release/Print Studio Desktop v$VERSION.exe" \
+          installer="apps/desktop/release/Print Studio Desktop v$VERSION.exe"
+          assets=("$installer")
+          if [[ -f "$installer.update.json" ]]; then
+            assets+=("$installer.update.json")
+          fi
+          gh release create "$TAG" "${assets[@]}" \
             --target "$GITHUB_SHA" --title "Print Studio Desktop v$VERSION" --generate-notes "${args[@]}"

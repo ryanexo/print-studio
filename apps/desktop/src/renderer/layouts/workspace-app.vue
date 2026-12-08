@@ -77,6 +77,7 @@ const {
 const invokeCommand = createWorkspaceShellCommands({
   dialog,
   toggleSidebar,
+  update: workspace.openUpdate,
   version: () => shell.value.version,
   window: interaction.window,
   workspace,
@@ -240,7 +241,11 @@ useKeyboardShortcuts(
           class="relative flex min-h-0 min-w-0 flex-1 overflow-hidden bg-app"
         >
           <workspace-page-layout :variant="pageVariant(section)">
-            <desktop-panels :workspace="workspace" :version="shell.version" />
+            <desktop-panels
+              :update="() => executeCommand('update')"
+              :workspace="workspace"
+              :version="shell.version"
+            />
           </workspace-page-layout>
         </div>
       </section>

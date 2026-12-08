@@ -1,9 +1,11 @@
+import type { DesktopUpdateHandlers } from '@printstack/bridge'
 import type { HandlerContext, ServerLimits } from '@printstack/protocol'
 
 import {
   decodeCredential,
   parsePrintPayload,
   PRINT_CLIENT_PATH,
+  registerDesktopUpdate,
   registerPrintClient,
 } from '@printstack/bridge'
 import { ProtocolError, Server } from '@printstack/protocol'
@@ -58,6 +60,11 @@ export async function createConnectionServer(options: {
     unavailableTarget: null | string,
   ) => Promise<null | PrinterInfo>
   trust: TrustStore
+  update?: {
+    close(): Promise<void>
+    disconnect(session: string): void
+    handlers: DesktopUpdateHandlers
+  }
 }) {
   const config = parseConnectionConfig(options.config)
   const tls = config.tlsEnabled
@@ -85,6 +92,7 @@ export async function createConnectionServer(options: {
     }
   }
 
+  const update = options.update
   const protocol = new Server({
     async authenticate(value, { origin }) {
       const { token } = decodeCredential(value)
@@ -97,6 +105,7 @@ export async function createConnectionServer(options: {
     diagnostics: (_message, error) => report(error ?? _message),
     limits: options.limits,
     onAuthenticatedConnectionCountChanged: publishChange,
+    onConnectionClosed: ({ id }) => update?.disconnect(id),
   })
 
   function requireTrust({ session, signal }: HandlerContext): TrustRecord {
@@ -251,6 +260,26 @@ export async function createConnectionServer(options: {
     },
   })
 
+  if (update) {
+    /** 每次读写都复查当前信任记录，不只依赖连接建立时的认证。 */
+    function authorized<Params, Result>(
+      handler: (params: Params, context: HandlerContext) => Result,
+    ): (params: Params, context: HandlerContext) => Result {
+      return (params, context) => {
+        requireTrust(context)
+        return handler(params, context)
+      }
+    }
+
+    const { handlers } = update
+    registerDesktopUpdate(protocol, {
+      'update.append': authorized(handlers['update.append']),
+      'update.cancel': authorized(handlers['update.cancel']),
+      'update.finish': authorized(handlers['update.finish']),
+      'update.offer': authorized(handlers['update.offer']),
+    })
+  }
+
   const http = tls
     ? createHttpsServer({
         cert: readFileSync(config.certificatePath),
@@ -284,7 +313,7 @@ export async function createConnectionServer(options: {
     })
   } catch (error) {
     protocol.close()
-    await listener.close()
+    await Promise.all([listener.close(), update?.close()])
     throw error
   }
   http.on('error', report)
@@ -298,7 +327,7 @@ export async function createConnectionServer(options: {
           http.close((error) => (error ? reject(error) : resolve()))
           http.closeAllConnections()
         })
-        await Promise.all([listener.close(), wait])
+        await Promise.all([listener.close(), update?.close(), wait])
       })()
       return closing
     },

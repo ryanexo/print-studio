@@ -42,6 +42,7 @@ import type {
   PrintPreferences,
   ResetDataRequest,
 } from './preferences'
+import type { DesktopUpdateInstallResult, DesktopUpdateState } from './update'
 
 /** 单个请求通道的参数和结果。 */
 type Request<Input, Output> = { input: Input; output: Output }
@@ -109,6 +110,10 @@ export interface DesktopIpcRequests {
   'server:select-tls-file': Request<undefined, null | string>
   'server:test-listener': Request<ListenerAddress | undefined, boolean>
   'system:reset-data': Request<ResetDataRequest, 'busy' | 'started'>
+  'update:decide': Request<{ approved: boolean; id: string }, void>
+  'update:dismiss': Request<string, void>
+  'update:install': Request<string, DesktopUpdateInstallResult>
+  'update:state': Request<undefined, DesktopUpdateState>
   'window:action': Request<WindowAction, void>
   'window:close': Request<string, void>
   'window:close-all': Request<undefined, void>
@@ -133,6 +138,7 @@ export interface DesktopIpcEvents {
   'preference:theme-changed': DesktopThemeMode
   'printers:selection': null | PrinterSelection
   'server:changed': undefined
+  'update:changed': undefined
   'window:close-requested': boolean
   'window:data': Record<string, unknown> | undefined
   'window:hidden': undefined

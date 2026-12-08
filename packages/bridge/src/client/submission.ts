@@ -3,16 +3,13 @@ import { ProtocolError } from '@printstack/protocol'
 import type { PrintInput, Submission } from '../contracts'
 
 import { decodeSubmission, MAX_DIRECT_BYTES } from '../contracts'
+import { encodeBase64 } from './base64'
 
 function base64(bytes: Uint8Array): string {
   if (bytes.byteLength > MAX_DIRECT_BYTES) {
     throw new ProtocolError('MESSAGE_TOO_LARGE')
   }
-  let binary = ''
-  for (let index = 0; index < bytes.length; index += 0x8000) {
-    binary += String.fromCharCode(...bytes.subarray(index, index + 0x8000))
-  }
-  return btoa(binary)
+  return encodeBase64(bytes)
 }
 
 export async function encodeSubmission(

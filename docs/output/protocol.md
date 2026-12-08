@@ -115,6 +115,8 @@ try {
 
 ## 通信语义与安全边界
 
+`ServerOptions.onConnectionClosed(session)` 在协议会话终止并取消未完成请求后通知宿主，可用于回收业务资源，不依赖具体传输。拒绝接入的连接不会触发通知。
+
 - **帧格式**：协议版本固定为 `1`，全部为 JSON 文本帧：请求 `{ id, method, params }`、响应 `{ id, ok, result | error }`、事件 `{ event, params }`、控制帧 `ctl`（`ping`、`pong`、`cancel-req`）。请求 ID 在单连接内不得重复。
 - **超时与重试**：请求超时、取消或断线**不代表宿主未执行**；宿主可通过 `ProtocolError` 的 `retryable` / `retryAfterMs` 给出重试建议，业务侧不得在结果未知时盲目重放非幂等操作。
 - **重连不重放请求**：`autoReconnect` 仅重新握手与认证，不自动重发业务请求；事件不持久化，断线期间可能丢失。

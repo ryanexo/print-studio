@@ -195,6 +195,7 @@ server.close()
 | `limits` | `Partial<ServerLimits>` | 见下表 | 按字段覆盖默认服务端资源预算 |
 | `heartbeat` | `{ intervalMs: number; timeoutMs: number }` | `{ intervalMs: 15000, timeoutMs: 10000 }` | 服务端心跳探测间隔与超时时间（毫秒） |
 | `onAuthenticatedConnectionCountChanged` | `(count: number) => void` | `undefined` | 已认证连接数变化回调；回调异常不会中断连接 |
+| `onConnectionClosed` | `(session: Readonly<SessionInfo>) => void` | `undefined` | 会话终止并取消未完成请求后通知宿主；参数为终止前快照 |
 | `diagnostics` | `(message: string, error?: unknown) => void` | `undefined` | 内部诊断日志回调 |
 | `timers` | `Timers` | 内置时钟 | 可注入时钟，便于测试控制超时与退避 |
 

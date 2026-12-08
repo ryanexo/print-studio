@@ -49,10 +49,26 @@
     "printers": "打印机管理",
     "devtools": "开发者工具",
     "version": "版本信息",
-    "update": "更新",
-    "updateMessage": "当前版本请通过发布渠道更新。",
+    "update": "软件升级",
     "about": "关于",
     "aboutDescription": "Web 打印，从此简单"
+  },
+  "update": {
+    "approve": "接收安装包",
+    "busy": "还有未完成的打印任务。处理完成后，请返回「设置 → 关于 → 软件升级」安装。",
+    "disabled": "此客户端未启用离线升级，请从部署方获取安装包。",
+    "discard": "放弃更新",
+    "idle": "暂无可安装的更新。请在已配对的网页中发起软件升级。",
+    "install": "退出并安装",
+    "installing": "正在退出客户端，准备打开安装程序。",
+    "later": "稍后",
+    "launchFailed": "无法启动已验证的安装包。请重新打开客户端后再试。",
+    "launchFailedTitle": "软件升级失败",
+    "offer": "网页 {origin} 提供了版本 {version}（{size} MiB）。是否接收安装包？接收完成后仍须确认安装。",
+    "ready": "版本 {version} 已验证，可以安装。客户端将退出，随后打开 Windows 安装程序。",
+    "readyHint": "版本 {version} 已验证，可从「设置 → 关于 → 软件升级」安装。",
+    "receiving": "正在接收版本 {version} 的安装包（{percent}%）。",
+    "unavailable": "此安装包已不可用。请在网页重新发起升级。"
   },
   "overview": {
     "navigation": "工作台",

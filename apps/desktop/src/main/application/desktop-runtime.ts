@@ -163,6 +163,7 @@ export function registerWorkspace(
       'printerSettings',
       'printPreview',
       'queue',
+      'update',
       'windows',
     ],
     async (dependencies) => {

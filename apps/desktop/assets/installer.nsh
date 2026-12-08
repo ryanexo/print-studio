@@ -22,3 +22,11 @@
     Abort
   FunctionEnd
 !macroend
+
+; 仅由 NSIS 安装流程写入，用于区分安装版和直接解压的构建产物。
+!macro customInstall
+  FileOpen $0 "$INSTDIR\resources\print-studio-nsis" w
+  IfErrors +3
+  FileWrite $0 "nsis"
+  FileClose $0
+!macroend

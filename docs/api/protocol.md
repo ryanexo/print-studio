@@ -31,7 +31,7 @@
 
 ## 服务端选项 ServerOptions 与默认预算
 
-构造 `new Server(options)` 时：提供 `authenticate` 即由宿主校验凭据并返回 `Principal`；未提供时必须显式传入 `allowUnauthenticated: true`（绑定共享 `local` 主体）。支持 `onAuthenticatedConnectionCountChanged` 监听已认证连接数变更。
+构造 `new Server(options)` 时：提供 `authenticate` 即由宿主校验凭据并返回 `Principal`；未提供时必须显式传入 `allowUnauthenticated: true`（绑定共享 `local` 主体）。支持 `onAuthenticatedConnectionCountChanged` 监听已认证连接数变更。`onConnectionClosed(session: Readonly<SessionInfo>)` 在协议会话终止并取消未完成请求后，提供会话关闭前的快照。
 
 `limits` 可按字段覆盖默认预算（常量导出为 `DEFAULT_SERVER_LIMITS`）：
 

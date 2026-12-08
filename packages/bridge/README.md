@@ -213,6 +213,20 @@ try {
 - 重新配对会产生新的授权主体，旧幂等键无法跨主体去重；SDK 不公开授权主体 ID，`account` 相同或状态为 `ready` 也不能证明主体一致。
 - 更多错误处理规范见 [Bridge 错误处理与幂等恢复](https://print-studio-docs.github.io/output/desktop-bridge#错误处理与幂等恢复)。
 
+### 7. 通过已配对网页交付离线升级
+
+部署方提供签名清单（`.exe.update.json`）和 Windows x64 NSIS 完整安装包后，网页可以从自身部署加载文件，或使用管理员导入的 `File`：
+
+```ts
+const controller = new AbortController()
+const result = await client.updates.upload(offer, installerFile, {
+  onProgress: (received, total) => console.log(received, total),
+  signal: controller.signal,
+})
+```
+
+`offer` 是清单文件解析出的 `{ manifest, signature }` 对象，`installerFile` 是 `Blob` 或 `File`。`ready` 表示 Desktop 已验证内容，用户仍须从 Desktop「软件升级」确认安装。`current` 表示目标版本不比本机新，`declined` 表示未在 Desktop 获得接收批准，`incompatible` 表示已协商端点无法接收该次提议。旧版或未启用升级的 Desktop 返回 `METHOD_NOT_FOUND`；断线后应重新发起上传，不会断点续传。
+
 ## Print Studio 集成
 
 使用 `@printstack/bridge/studio` 需要同时安装 `@printstack/print-studio`（`^1.2.0` 或 `^2.0.0`），可将桌面打印接入设计器或无界面打印器：

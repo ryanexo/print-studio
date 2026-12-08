@@ -52,6 +52,14 @@ const client: PrintClient = createPrintClient({
   ]"
 />
 
+## 离线软件升级
+
+`client.updates.upload(offer: DesktopUpdateOffer, installer: Blob, options?: DesktopUpdateUploadOptions)` 复用已配对连接。`offer` 为 `{ manifest: string, signature: string }`：`manifest` 是签名覆盖的原始 UTF-8 JSON（不应重新序列化），`signature` 是 Ed25519 签名的 Base64 文本。版本 1 清单包含 `schema: 1`、`product: 'org.printstack.studio.client'`、`platform: 'win32'`、`arch: 'x64'`、稳定版 `version`、`size`（字节数）和 `sha512`（小写十六进制）。
+
+`options.signal` 可取消上传；`options.onProgress(receivedBytes, totalBytes)` 在分块得到确认后调用。返回 `{ status: 'ready' | 'current' | 'declined' | 'incompatible' }`；`ready` 只表示包已校验，不代表已安装。未协商扩展返回 `METHOD_NOT_FOUND`，清单、签名或安装包无效返回 `INVALID_PARAMS`，另一个升级占用暂存槽时返回 `SERVER_BUSY`。断线后不能使用旧传输标识。
+
+宿主可用 `registerDesktopUpdate(server, handlers)` 独立注册 `desktopUpdateContract`。`update.offer` 等待本地批准并发放会话绑定的 `transferId`；`update.append` 接收 `{ bytes, offset, transferId }` 并返回下一偏移；`update.finish` 校验完整包；`update.cancel` 清理未完成传输。扩展不提供远程安装或重启方法。
+
 ## 提交参数 SubmitOptions 与 PrintSettings
 
 <ApiParams
