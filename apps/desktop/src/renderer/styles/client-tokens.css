@@ -17,6 +17,10 @@
   --spacing-client-inset-x-l: var(--td-comp-paddingLR-l);
   --spacing-client-control-m: var(--td-comp-size-m);
 
+  --radius-client-control-sm: var(--td-radius-small);
+  --radius-client-control: var(--td-radius-medium);
+  --radius-client-panel: var(--td-radius-large);
+
   --shadow-client-panel: var(--td-shadow-2);
   --font-client-mono: ui-monospace, 'Cascadia Mono', Consolas, monospace;
 }
@@ -24,7 +28,7 @@
 @theme {
   --animate-client-breathe: client-breathe 2.4s ease-out infinite;
   --animate-client-progress: client-progress 1.4s ease-in-out infinite alternate;
-  --animate-client-row-in: client-row-in 0.2s ease;
+  --animate-client-reveal: client-reveal 0.22s ease-out both;
 
   @keyframes client-breathe {
     from {
@@ -49,10 +53,10 @@
     }
   }
 
-  @keyframes client-row-in {
+  @keyframes client-reveal {
     from {
       opacity: 0;
-      transform: translateY(4px);
+      translate: 0 var(--spacing);
     }
   }
 }

@@ -375,45 +375,141 @@ describe('desktop offline update workspace', () => {
     expect(unsubscribeUpdate).toHaveBeenCalledOnce()
   })
 
-  it('keeps a verified installer when choosing later and does not install it until confirmed', async () => {
-    const { desktop, interaction, workspace } = await createFixture()
+  it('automatically replaces upload progress with one install confirmation and lets the user reopen it later', async () => {
+    const { desktop, interaction, updateChanged, workspace } =
+      await createFixture()
+    const ready = {
+      canInstall: true,
+      id: 'ready',
+      phase: 'ready',
+      version: '1.2.3',
+    } as const
+    vi.mocked(desktop.updates.state).mockResolvedValue({
+      phase: 'receiving',
+      received: 512,
+      size: 1024,
+      version: ready.version,
+    })
+    const openProgress = workspace.openUpdate()
+    await vi.waitFor(() =>
+      expect(interaction.dialog.request.value?.kind).toBe('update-receiving'),
+    )
+
+    vi.mocked(desktop.updates.state).mockResolvedValue(ready)
+    updateChanged?.()
+    await openProgress
+    await vi.waitFor(() =>
+      expect(interaction.dialog.request.value).toMatchObject({
+        canInstall: true,
+        kind: 'update-ready',
+        version: ready.version,
+      }),
+    )
+    expect(desktop.updates.install).not.toHaveBeenCalled()
+
+    const firstPrompt = interaction.dialog.request.value
+    if (!firstPrompt) {
+      throw new Error('Missing automatic install confirmation')
+    }
+
+    const refreshReady = { ...ready }
+    vi.mocked(desktop.updates.state).mockResolvedValue(refreshReady)
+    const later = workspace.openUpdate()
+    await vi.waitFor(() =>
+      expect(workspace.updateState.value).toBe(refreshReady),
+    )
+    clickButton(document.body, '稍后')
+    await later
+    expect(interaction.dialog.request.value).toBeUndefined()
+    expect(desktop.updates.install).not.toHaveBeenCalled()
+    expect(desktop.updates.dismiss).not.toHaveBeenCalled()
+
+    vi.mocked(desktop.updates.install).mockResolvedValue('started')
+    const confirm = workspace.openUpdate()
+    await vi.waitFor(() =>
+      expect(interaction.dialog.request.value?.kind).toBe('update-ready'),
+    )
+    interaction.dialog.complete(firstPrompt.id, true)
+    expect(interaction.dialog.request.value?.kind).toBe('update-ready')
+    expect(desktop.updates.install).not.toHaveBeenCalled()
+
+    clickButton(document.body, '退出并安装')
+    await confirm
+    expect(desktop.updates.install).toHaveBeenCalledExactlyOnceWith(ready.id)
+  })
+
+  it('does not automatically reopen an install prompt when printing is busy', async () => {
+    const { desktop, interaction, updateChanged, workspace } =
+      await createFixture()
+    const ready = {
+      canInstall: true,
+      id: 'ready',
+      phase: 'ready',
+      version: '1.2.3',
+    } as const
+    vi.mocked(desktop.updates.state).mockResolvedValue(ready)
+    vi.mocked(desktop.updates.install).mockImplementationOnce(async () => {
+      updateChanged?.()
+      return 'busy'
+    })
+    updateChanged?.()
+    await vi.waitFor(() =>
+      expect(interaction.dialog.request.value?.kind).toBe('update-ready'),
+    )
+    clickButton(document.body, '退出并安装')
+    await vi.waitFor(() =>
+      expect(interaction.dialog.request.value).toMatchObject({
+        kind: 'notice',
+        message: expect.stringContaining('还有未完成的打印任务'),
+      }),
+    )
+    const busy = interaction.dialog.request.value
+    if (!busy) {
+      throw new Error('Missing print queue notice')
+    }
+    interaction.dialog.complete(busy.id, true)
+    expect(interaction.dialog.request.value).toBeUndefined()
+    expect(desktop.updates.install).toHaveBeenCalledExactlyOnceWith(ready.id)
+    expect(desktop.updates.dismiss).not.toHaveBeenCalled()
+    expect(workspace.updateState.value).toEqual(ready)
+  })
+
+  it('withdraws the automatic install prompt when the verified package becomes unavailable', async () => {
+    const { desktop, interaction, updateChanged } = await createFixture()
     vi.mocked(desktop.updates.state).mockResolvedValue({
       canInstall: true,
       id: 'ready',
       phase: 'ready',
       version: '1.2.3',
     })
-    vi.mocked(desktop.updates.install).mockResolvedValue('started')
-    const later = workspace.openUpdate()
+    updateChanged?.()
     await vi.waitFor(() =>
-      expect(interaction.dialog.request.value).toMatchObject({
-        kind: 'update-ready',
-      }),
+      expect(interaction.dialog.request.value?.kind).toBe('update-ready'),
     )
-    clickButton(document.body, '稍后')
-    await later
-    expect(desktop.updates.install).not.toHaveBeenCalled()
-    expect(desktop.updates.dismiss).not.toHaveBeenCalled()
 
-    const confirm = workspace.openUpdate()
+    vi.mocked(desktop.updates.state).mockResolvedValue({ phase: 'idle' })
+    updateChanged?.()
     await vi.waitFor(() =>
-      expect(interaction.dialog.request.value).toMatchObject({
-        kind: 'update-ready',
-      }),
+      expect(interaction.dialog.request.value).toBeUndefined(),
     )
-    clickButton(document.body, '退出并安装')
-    await confirm
-    expect(desktop.updates.install).toHaveBeenCalledExactlyOnceWith('ready')
+    expect(desktop.updates.install).not.toHaveBeenCalled()
   })
 
   it('lets a development client discard a verified package without offering installation', async () => {
-    const { desktop, interaction, workspace } = await createFixture()
+    const { desktop, interaction, updateChanged, workspace } =
+      await createFixture()
     vi.mocked(desktop.updates.state).mockResolvedValue({
       canInstall: false,
       id: 'test-package',
       phase: 'ready',
       version: '1.2.3',
     })
+    updateChanged?.()
+    await vi.waitFor(() =>
+      expect(workspace.updateState.value?.phase).toBe('ready'),
+    )
+    expect(interaction.dialog.request.value).toBeUndefined()
+
     const dialog = workspace.openUpdate()
     await vi.waitFor(() =>
       expect(interaction.dialog.request.value).toMatchObject({

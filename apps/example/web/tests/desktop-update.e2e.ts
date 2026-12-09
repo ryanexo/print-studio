@@ -136,9 +136,11 @@ test('site delivers signed files after pairing and leaves installation to Deskto
   await expect(send).toBeDisabled()
   await pairDesktop(page)
   await send.click()
-  await expect(
-    page.getByRole('status').filter({ hasText: '客户端已校验升级包' }),
-  ).toContainText('退出并安装')
+  const ready = page
+    .getByRole('status')
+    .filter({ hasText: '客户端已校验升级包' })
+  await expect(ready).toContainText('退出并安装')
+  await expect(ready).toContainText('更新待安装')
   expect(received).toEqual(installer)
   expect(finished).toBe(true)
 })

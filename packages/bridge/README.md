@@ -225,7 +225,7 @@ const result = await client.updates.upload(offer, installerFile, {
 })
 ```
 
-`offer` 是清单文件解析出的 `{ manifest, signature }` 对象，`installerFile` 是 `Blob` 或 `File`。`ready` 表示 Desktop 已验证内容，用户仍须从 Desktop「软件升级」确认安装。`current` 表示目标版本不比本机新，`declined` 表示未在 Desktop 获得接收批准，`incompatible` 表示已协商端点无法接收该次提议。旧版或未启用升级的 Desktop 返回 `METHOD_NOT_FOUND`；断线后应重新发起上传，不会断点续传。
+`offer` 是清单文件解析出的 `{ manifest, signature }` 对象，`installerFile` 是 `Blob` 或 `File`。`ready` 表示 Desktop 已验证内容，用户仍须在 Desktop 弹出的确认框中同意安装。`current` 表示目标版本不比本机新，`declined` 表示未在 Desktop 获得接收批准，`incompatible` 表示已协商端点无法接收该次提议。旧版或未启用升级的 Desktop 返回 `METHOD_NOT_FOUND`；断线后应重新发起上传，不会断点续传。
 
 ## Print Studio 集成
 

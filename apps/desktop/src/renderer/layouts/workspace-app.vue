@@ -55,7 +55,8 @@ const interaction = useInteraction()
 const { dialog, message } = interaction
 const dialogRequest = dialog.request
 const workspace = useDesktopWorkspace(window.desktop, interaction)
-const { error, run, section, serviceIssue, serviceStatus } = workspace
+const { error, run, section, serviceIssue, serviceStatus, updateState } =
+  workspace
 const workspaceHeading = ref<HTMLElement>()
 const sidebar = ref<InstanceType<typeof WorkspaceSidebar>>()
 const isMac = /Mac|iPhone|iPad/.test(navigator.platform)
@@ -202,6 +203,23 @@ useKeyboardShortcuts(
                 <client-icon class="size-4" name="tools" />
               </template>
               {{ trans('client.menu.devtools') }}
+            </t-button>
+            <t-button
+              v-if="updateState?.phase === 'ready' && updateState.canInstall"
+              class="mx-client-gutter-s shrink-0 rounded-client-control-sm! bg-accent-subtle! px-client-gutter-s! text-brand-ink! transition-colors! hover:bg-accent-soft! focus-visible:bg-accent-soft! active:bg-accent-soft! motion-safe:animate-client-reveal motion-reduce:transition-none!"
+              :class="{
+                '[animation-play-state:paused]!':
+                  Boolean(dialogRequest) || commandPaletteOpen,
+              }"
+              size="small"
+              theme="primary"
+              variant="outline"
+              @click="executeCommand('update')"
+            >
+              <template #icon>
+                <client-icon class="size-3.5 shrink-0" name="update" />
+              </template>
+              {{ trans('client.update.pending') }}
             </t-button>
             <t-button
               class="workspace-service-status shrink-0"

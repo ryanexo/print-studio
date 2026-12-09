@@ -206,6 +206,70 @@ test('edits a lightweight grid and preserves merged content through undo', async
   expect(errors).toEqual([])
 })
 
+test('centers the editor border and input line in data cells', async ({
+  page,
+}) => {
+  await page.goto('/tests/standalone.html')
+  await page.waitForFunction(() => Boolean(window.__designer))
+  await page.evaluate(() => {
+    const store = window.__designer.store()
+    const node = store.element.add('table')
+    if (!node) {
+      throw new Error('Missing table')
+    }
+    store.element.updateProps(node.id, {
+      cellOverrides: {
+        '0:0': { background: '#f0f5ff', vAlign: 'top' },
+        '0:1': { fontSize: 24, vAlign: 'bottom' },
+      },
+      columns: [
+        { title: 'Name', width: 1 },
+        { title: 'Value', width: 1 },
+      ],
+      fontSize: 10,
+      merges: [{ col: 0, colspan: 1, row: 0, rowspan: 2 }],
+      rows: [
+        ['', ''],
+        ['', 'Next row'],
+      ],
+    })
+    store.selection.set([node.id])
+    store.ui.openDialog('element')
+  })
+  await page.getByRole('button', { exact: true, name: '表格结构' }).click()
+  const grid = page.getByRole('grid', { name: '表格网格' })
+  for (const name of ['A1', 'B1']) {
+    const cell = grid.getByRole('gridcell', { exact: true, name })
+    await cell.dblclick()
+    const editor = cell.getByRole('textbox', { name: '单元格内容' })
+    await expect(editor).toBeFocused()
+    await expect(editor).toHaveAttribute('data-empty', 'true')
+    const offsets = await cell.evaluate((element) => {
+      const field = element.querySelector('[data-component="variable-text"]')
+      const textbox = field?.querySelector('[role="textbox"]')
+      if (!field || !textbox) {
+        throw new Error('Missing data cell editor')
+      }
+      const cellBox = element.getBoundingClientRect()
+      const fieldBox = field.getBoundingClientRect()
+      const textboxBox = textbox.getBoundingClientRect()
+      const style = getComputedStyle(textbox)
+      const lineCenter =
+        textboxBox.top +
+        parseFloat(style.paddingTop) +
+        parseFloat(style.lineHeight) / 2
+      const fieldCenter = fieldBox.top + fieldBox.height / 2
+      return {
+        border: fieldCenter - (cellBox.top + cellBox.height / 2),
+        line: lineCenter - fieldCenter,
+      }
+    })
+    expect(Math.abs(offsets.border)).toBeLessThan(1)
+    expect(Math.abs(offsets.line)).toBeLessThan(1)
+    await page.keyboard.press('Escape')
+  }
+})
+
 test('applies and clears an independent static cell style in the live preview', async ({
   page,
 }) => {

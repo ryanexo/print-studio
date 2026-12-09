@@ -9,6 +9,7 @@ import type { WorkspaceFeedback, WorkspaceMessages } from './interaction'
 import { trans } from '../../locales/runtime'
 import { useHostDialog } from './use-host-dialog'
 
+/** 可在工作区查看或安装的已验证升级包。 */
 type ReadyUpdate = Extract<DesktopUpdateState, { phase: 'ready' }>
 
 /** 订阅升级状态，使用工作区的对话框队列取得本地确认。 */
@@ -31,6 +32,10 @@ export function useWorkspaceUpdate({
   let pending: Promise<DesktopUpdateState | undefined> | undefined
   let disposed = false
   let menuOpen = false
+  let verifiedDialog:
+    | undefined
+    | { completion: Promise<void>; dialogId: string; updateId: string }
+  let progressDialogId: string | undefined
 
   /** 只采用最新刷新结果；进度通知不清除工作区其他业务的错误。 */
   function refresh(): Promise<DesktopUpdateState | undefined> {
@@ -60,6 +65,10 @@ export function useWorkspaceUpdate({
   onBeforeUnmount(() => {
     disposed = true
     off()
+    dismissVerifiedPackage()
+    if (progressDialogId) {
+      dialog.dismiss(progressDialogId)
+    }
   })
   useHostDialog({
     complete: (result, offer) => updates.decide(offer.id, result === true),
@@ -84,28 +93,70 @@ export function useWorkspaceUpdate({
   watch(
     () => (state.value?.phase === 'ready' ? state.value.id : undefined),
     (id) => {
-      if (id && state.value?.phase === 'ready') {
-        const { canInstall, version } = state.value
-        const key = canInstall ? 'readyHint' : 'verifiedOnly'
-        void message
-          .info(trans(`client.update.${key}`, { version }))
-          .catch(feedback.reportError)
+      if (verifiedDialog && verifiedDialog.updateId !== id) {
+        dismissVerifiedPackage()
       }
+      const current = state.value
+      if (!id || current?.phase !== 'ready') {
+        return
+      }
+      if (current.canInstall) {
+        void showVerifiedPackage(current)
+        return
+      }
+      void message
+        .info(trans('client.update.verifiedOnly', { version: current.version }))
+        .catch(feedback.reportError)
     },
   )
 
-  /** 展示已验证的包，仅在支持安装且用户确认时发起安装。 */
-  async function showVerifiedPackage({
-    canInstall,
-    id,
-    version,
-  }: ReadyUpdate): Promise<void> {
+  /** 自动提示和设置入口共用同一安装确认，避免重复排队。 */
+  function showVerifiedPackage(update: ReadyUpdate): Promise<void> {
+    if (verifiedDialog?.updateId === update.id) {
+      return verifiedDialog.completion
+    }
+
+    dismissVerifiedPackage()
+    const dialogId = uuidv7()
+    const completion = confirmVerifiedPackage(update, dialogId)
+      .catch(feedback.reportError)
+      .finally(() => {
+        if (verifiedDialog?.dialogId === dialogId) {
+          verifiedDialog = undefined
+        }
+      })
+    verifiedDialog = { completion, dialogId, updateId: update.id }
+    return completion
+  }
+
+  /** 撤回已失效的安装确认，同时禁止迟到的确认事件发起安装。 */
+  function dismissVerifiedPackage(): void {
+    if (!verifiedDialog) {
+      return
+    }
+    const { dialogId } = verifiedDialog
+    verifiedDialog = undefined
+    dialog.dismiss(dialogId)
+  }
+
+  /** 仅在该包仍可用且用户明确确认时发起安装。 */
+  async function confirmVerifiedPackage(
+    { canInstall, id, version }: ReadyUpdate,
+    dialogId: string,
+  ): Promise<void> {
     const decision = await dialog.open({
       canInstall,
-      id,
+      id: dialogId,
       kind: 'update-ready',
       version,
     })
+    if (
+      verifiedDialog?.dialogId !== dialogId ||
+      state.value?.phase !== 'ready' ||
+      state.value.id !== id
+    ) {
+      return
+    }
     if (canInstall && decision === true) {
       const result = await updates.install(id)
       if (result !== 'started') {
@@ -122,6 +173,7 @@ export function useWorkspaceUpdate({
   /** 传输结束时撤回仅用于查看进度的弹层。 */
   async function showProgress(): Promise<void> {
     const id = uuidv7()
+    progressDialogId = id
     const stop = watch(
       () => state.value?.phase,
       (phase) => {
@@ -134,6 +186,7 @@ export function useWorkspaceUpdate({
       await dialog.open({ id, kind: 'update-receiving' })
     } finally {
       stop()
+      progressDialogId = undefined
     }
   }
 
@@ -145,7 +198,7 @@ export function useWorkspaceUpdate({
     menuOpen = true
     try {
       const current = await refresh()
-      if (!current || current.phase === 'offered') {
+      if (disposed || !current || current.phase === 'offered') {
         return
       }
       if (current.phase === 'ready') {

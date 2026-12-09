@@ -10,6 +10,8 @@ import { createHash, generateKeyPairSync, sign } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
+import type { DesktopUpdateState } from '../src/shared/update'
+
 import { serveBrowserClient } from './browser-client-site'
 import { test } from './desktop-fixture'
 
@@ -121,6 +123,9 @@ test('verifies and stages a signed browser update without allowing installation'
       version: nextVersion,
     })
     if (ready.phase !== 'ready') throw new Error('Missing verified update')
+    await expect(
+      workspace.getByRole('button', { name: '更新待安装' }),
+    ).toHaveCount(0)
 
     const userData = await desktop.app.evaluate(({ app }) =>
       app.getPath('userData'),
@@ -143,4 +148,85 @@ test('verifies and stages a signed browser update without allowing installation'
   } finally {
     await site.close()
   }
+})
+
+test('keeps an installable update next to the service status after deferral', async ({
+  desktop: { app },
+}) => {
+  const workspace = await app.firstWindow()
+  const chrome = await app.browserWindow(workspace)
+  const service = workspace.getByRole('button', { name: '本地服务运行中' })
+  const pending = workspace
+    .locator('header')
+    .filter({ has: service })
+    .getByRole('button', { exact: true, name: '更新待安装' })
+  const confirm = workspace.getByRole('dialog', { name: '软件升级' })
+  await workspace.emulateMedia({ reducedMotion: 'no-preference' })
+  await expect(service).toBeVisible()
+  await expect(pending).toHaveCount(0)
+
+  // 仅模拟正式安装版的状态快照，不启动安装器。
+  const publishUpdate = (state: DesktopUpdateState) =>
+    app.evaluate(({ BrowserWindow, ipcMain }, state) => {
+      ipcMain.removeHandler('update:state')
+      ipcMain.handle('update:state', () => state)
+      BrowserWindow.getAllWindows()[0].webContents.send('update:changed')
+    }, state)
+  await workspace.evaluate(() => window.desktop.setTheme('light'))
+  await expect(workspace.locator('html')).toHaveAttribute('theme-mode', 'light')
+  await publishUpdate({
+    canInstall: true,
+    id: 'ready-update',
+    phase: 'ready',
+    version: nextVersion,
+  })
+  await expect(confirm).toContainText(nextVersion)
+  await expect(
+    workspace.locator('header button').filter({ hasText: '更新待安装' }),
+  ).toHaveCSS('animation-play-state', 'paused')
+  const later = confirm.getByRole('button', { name: '稍后' })
+  await later.click()
+  await expect(pending).toBeVisible()
+  const { smallRadius, spacing } = await pending.evaluate((button) => {
+    const style = getComputedStyle(button)
+    return {
+      smallRadius: style.getPropertyValue('--td-radius-small'),
+      spacing: style.getPropertyValue('--td-comp-margin-s'),
+    }
+  })
+  await expect(pending).toHaveCSS('border-top-left-radius', smallRadius)
+  await expect(pending).toHaveCSS('margin-left', spacing)
+  await expect(pending).toHaveCSS('margin-right', spacing)
+  await expect(pending).toHaveCSS('padding-left', spacing)
+  await expect(pending).toHaveCSS('padding-right', spacing)
+  await expect(pending).toHaveCSS('animation-name', 'client-reveal')
+  await expect(pending).toHaveCSS('animation-play-state', 'running')
+  await pending.click()
+  await expect(confirm).toBeVisible()
+  await later.click()
+
+  await workspace.evaluate(() => window.desktop.setTheme('dark'))
+  await expect(workspace.locator('html')).toHaveAttribute('theme-mode', 'dark')
+  await workspace.emulateMedia({ reducedMotion: 'reduce' })
+  await expect(pending).toHaveCSS('animation-name', 'none')
+  await expect(pending).toHaveCSS('transition-property', 'none')
+  const [width, height] = await chrome.evaluate((view) => {
+    const [width, height] = view.getMinimumSize()
+    view.setSize(width, height)
+    return [width, height]
+  })
+  await workspace.waitForFunction(
+    ({ height, width }) => innerWidth === width && innerHeight === height,
+    { height, width },
+  )
+  await expect(pending).toBeInViewport()
+  await expect(service).toBeInViewport()
+  await pending.focus()
+  await pending.press('Enter')
+  await expect(confirm).toBeVisible()
+  await later.click()
+  await expect(pending).toBeFocused()
+
+  await publishUpdate({ phase: 'idle' })
+  await expect(pending).toHaveCount(0)
 })
