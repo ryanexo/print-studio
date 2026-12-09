@@ -55,7 +55,7 @@
   },
   "update": {
     "approve": "接收安装包",
-    "busy": "还有未完成的打印任务。处理完成后，请返回「设置 → 关于 → 软件升级」安装。",
+    "busy": "还有未完成的打印任务。处理完成后，请点击标题栏的「更新待安装」重试。",
     "close": "关闭",
     "disabled": "此客户端未启用离线升级，请从部署方获取安装包。",
     "discard": "放弃更新",
@@ -66,8 +66,8 @@
     "launchFailed": "无法启动已验证的安装包。请重新打开客户端后再试。",
     "launchFailedTitle": "软件升级失败",
     "offer": "网页 {origin} 提供了版本 {version}（{size} MiB）。是否接收安装包？接收完成后仍须确认安装。",
+    "pending": "更新待安装",
     "ready": "版本 {version} 已验证，可以安装。客户端将退出，随后打开 Windows 安装程序。",
-    "readyHint": "版本 {version} 已验证，可从「设置 → 关于 → 软件升级」安装。",
     "receiving": "正在接收版本 {version} 的安装包（{percent}%）。",
     "unavailable": "此安装包已不可用。请在网页重新发起升级。",
     "verifiedOnly": "版本 {version} 已验证并暂存。开发验证模式仅校验安装包。"

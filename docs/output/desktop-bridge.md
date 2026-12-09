@@ -173,7 +173,7 @@ try {
 
 ## 离线软件升级
 
-部署方将签名清单和完整安装包提供给网页。网页使用已配对的客户端调用 `client.updates.upload(offer, installerFile)`，在 Desktop 用户确认后传输安装包。网页取得 `ready` 后，可引导用户在 Desktop「设置 → 关于 → 软件升级」确认安装；网页不负责退出或重启 Desktop。支持已预置部署方公钥的 Windows x64 NSIS 安装版。详见[离线软件升级 API](/api/bridge#离线软件升级)。
+部署方将签名清单和完整安装包提供给网页。网页使用已配对的客户端调用 `client.updates.upload(offer, installerFile)`，在 Desktop 用户确认后传输安装包。网页取得 `ready` 后，可引导用户在 Desktop 弹出的确认框中安装；若选择稍后，可点击标题栏的「更新待安装」重新打开。网页不负责退出或重启 Desktop。支持已预置部署方公钥的 Windows x64 NSIS 安装版。详见[离线软件升级 API](/api/bridge#离线软件升级)。
 
 ## 与 Print Studio 集成
 

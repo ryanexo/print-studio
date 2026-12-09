@@ -978,7 +978,7 @@ onBeforeUnmount(commitHeaderText)
                         <td
                           v-if="!bodyMap.covered.has(`${rowIndex}:${colIndex}`)"
                           data-component="table-structure__body-cell"
-                          class="cursor-cell"
+                          class="relative cursor-cell leading-tight"
                           :style="bodyCellStyle(rowIndex, colIndex)"
                           :class="bem('table-structure__body-cell')"
                           :colspan="
@@ -1015,7 +1015,9 @@ onBeforeUnmount(commitHeaderText)
                             editBodyCell(headerCount + rowIndex, colIndex)
                           "
                         >
-                          <div data-component="table-structure__cell-content">
+                          <div
+                            class="min-h-(--table-preview-content-min-height) content-center"
+                          >
                             <div
                               data-component="table-structure__cell-preview"
                               :data-editing="
@@ -1032,27 +1034,29 @@ onBeforeUnmount(commitHeaderText)
                                 {{ row[colIndex] || '\u00a0' }}
                               </template>
                             </div>
-                            <div
-                              v-if="
-                                inlineEditing &&
-                                bodyCell?.row === rowIndex &&
-                                bodyCell?.col === colIndex
+                          </div>
+                          <div
+                            v-if="
+                              inlineEditing &&
+                              bodyCell?.row === rowIndex &&
+                              bodyCell?.col === colIndex
+                            "
+                            data-component="table-structure__cell-editor"
+                            class="pointer-events-none absolute inset-0 flex items-center [padding:inherit]"
+                            @pointerdown.stop
+                            @click.stop
+                            @dblclick.stop
+                          >
+                            <variable-text-field
+                              :ref="setInlineEditor"
+                              v-model="activeText"
+                              class="pointer-events-auto flex min-h-(--table-preview-editor-height) items-center"
+                              :aria-label="
+                                trans('designer.fieldTable.cellContent')
                               "
-                              data-component="table-structure__cell-editor"
-                              @pointerdown.stop
-                              @click.stop
-                              @dblclick.stop
-                            >
-                              <variable-text-field
-                                :ref="setInlineEditor"
-                                v-model="activeText"
-                                :aria-label="
-                                  trans('designer.fieldTable.cellContent')
-                                "
-                                @commit="commitText"
-                                @leave="resetEditing"
-                              />
-                            </div>
+                              @commit="commitText"
+                              @leave="resetEditing"
+                            />
                           </div>
                         </td>
                       </template>
@@ -1256,17 +1260,10 @@ onBeforeUnmount(commitHeaderText)
 }
 
 [data-component='table-structure__body-cell'] {
-  line-height: 1.25;
-}
-
-[data-component='table-structure__cell-content'] {
-  --table-preview-cell-editor-height: max(
+  --table-preview-content-min-height: max(
     var(--table-preview-editor-height),
-    calc(1.25em + 10px)
+    calc(1lh + 2 * (var(--spacing) + var(--table-preview-border-width)))
   );
-  position: relative;
-  min-height: var(--table-preview-cell-editor-height);
-  align-content: center;
 }
 
 [data-component='table-structure__cell-preview'] {
@@ -1286,7 +1283,7 @@ onBeforeUnmount(commitHeaderText)
   white-space: inherit;
 }
 
-[data-component='table-structure__cell-content']
+[data-component='table-structure__body-cell']
   :deep([data-component='variable-text__chip']) {
   font: inherit;
   white-space: inherit;
@@ -1297,16 +1294,9 @@ onBeforeUnmount(commitHeaderText)
   color: inherit;
 }
 
-[data-component='table-structure__cell-editor'] {
-  position: absolute;
-  inset-inline: 0;
-  top: 50%;
-  transform: translateY(-50%);
-}
-
 [data-component='table-structure__cell-editor']
   :deep([data-component='variable-text__editor']) {
-  height: calc(var(--table-preview-cell-editor-height) - 2px);
+  min-height: 0;
   color: inherit;
   font: inherit;
   text-align: start;

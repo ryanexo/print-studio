@@ -10,11 +10,6 @@
   --radius-desktop: 6px;
 }
 
-@theme inline {
-  --radius-client-control: var(--td-radius-medium);
-  --radius-client-panel: var(--td-radius-large);
-}
-
 html,
 body,
 #app {
