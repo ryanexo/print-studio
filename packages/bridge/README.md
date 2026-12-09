@@ -21,7 +21,7 @@
 
 ### 前置准备
 
-在运行网页的电脑上启动 **Print Studio 桌面客户端**（默认监听 `ws://127.0.0.1:17890/v1`）。首次连接时按桌面提示确认授权；若桌面启用了配对码模式，在桌面「网页配对」中生成一次性 6 位配对码。
+在运行网页的电脑上启动 **Print Studio 桌面客户端**（默认监听 `ws://127.0.0.1:17890/v1`）。首次发起配对时按桌面提示确认授权；若桌面启用了配对码模式，在桌面「网页配对」中生成一次性 6 位配对码。
 
 ### 安装
 
@@ -43,16 +43,27 @@ export const client = createPrintClient({
   account: '订单工作台',
 })
 
-// 注册配对中间件：当桌面要求 6 位配对码时由业务页面引导用户输入
-client.use('authorization.required', async () => {
-  const code = window.prompt('请输入桌面客户端生成的六位配对码')
-  if (code === null) {
-    throw new PrintClientError('REQUEST_CANCELLED', '用户取消了配对')
+// 仅由用户的授权操作调用；页面初始化时只调用 client.connect()。
+async function authorizeDesktop() {
+  try {
+    await client.pair()
+  } catch (error) {
+    if (
+      !(error instanceof PrintClientError) ||
+      error.code !== 'PAIRING_CODE_REQUIRED'
+    ) {
+      throw error
+    }
+    const code = window.prompt('请输入桌面客户端生成的六位配对码')
+    if (code === null) {
+      throw new PrintClientError('REQUEST_CANCELLED', '用户取消了配对')
+    }
+    await client.pair(code.trim())
   }
-  await client.pair(code)
-})
+}
 
-await client.connect()
+// 用户点击打印按钮并同意在需要时授权
+if ((await client.connect()) !== 'ready') await authorizeDesktop()
 const job = await client.printHTML('<h1>订单 #1001</h1>')
 const result = await client.jobs.wait(job.id)
 console.log('终态:', result.status, result.error)
@@ -181,7 +192,7 @@ offState()
 const { pairingMode } = await client.getDesktopInfo(['pairingMode'])
 ```
 
-`approval` 表示用户发起 `client.connect()` 后在桌面确认；`code` 表示先输入六位配对码并调用 `client.pair(code)`，随后仍需在桌面确认。查询使用独立临时连接，不影响正式会话，也不会弹出授权框。旧宿主未提供查询能力时返回 `METHOD_NOT_FOUND`；未开放的字段会省略，可回退到处理 `PAIRING_CODE_REQUIRED` 的配对流程。
+`approval` 表示用户发起 `client.pair()` 后在桌面确认；`code` 表示先输入六位配对码并调用 `client.pair(code)`，随后仍需在桌面确认。查询使用独立临时连接，不影响正式会话，也不会弹出授权框。旧宿主未提供查询能力时返回 `METHOD_NOT_FOUND`；未开放的字段会省略，可回退到处理 `PAIRING_CODE_REQUIRED` 的配对流程。
 
 ### 6. 幂等键与提交异常恢复
 
@@ -254,7 +265,8 @@ await studio.plugins.use(
   }),
 )
 
-await client.connect()
+// 用户主动申请授权（配对码模式需传入六位码）
+await client.pair()
 const job = await studio.print(
   { orderNo: '1001' },
   {
@@ -287,14 +299,13 @@ console.log(job.id)
 | 成员 | 签名 / 类型 | 说明 |
 | --- | --- | --- |
 | `state` | `PrintClientState` | `'disconnected' \| 'connecting' \| 'authorization-required' \| 'ready' \| 'reconnecting'` |
-| `connect` | `(): Promise<void>` | 建立连接并完成授权（业务方法也会按需自动调用） |
+| `connect` | `(): Promise<'ready' \| 'authorization-required'>` | 建立正式连接，仅尝试已有凭据；连接或协议失败时抛错 |
 | `test` | `(options?: { signal?: AbortSignal; timeoutMs?: number }): Promise<void>` | 独立临时连接探测协议与 `print` v1 扩展兼容性，默认超时 `10000` ms |
 | `getDesktopInfo` | `(keys, options?) => Promise<Partial<DesktopInfo>>` | 认证前批量读取指定的公开字段，返回类型按请求的键收窄；支持 `signal` 与 `timeoutMs` |
-| `pair` | `(code: string): Promise<void>` | 使用 6 位数字配对码完成授权（超时 `120000` ms）；已就绪直接返回 |
-| `on` | `(event, listener): () => void` | 订阅 `'state.changed'` 或 `'authorization.required'`；不等待且异常隔离，返回注销函数 |
-| `use` | `(stage, middleware): () => void` | 注册可等待的 `'authorization.required'` 串行中间件，返回注销函数 |
+| `pair` | `(code?: string): Promise<void>` | 显式发起授权；可提供六位配对码（超时 `120000` ms）；已就绪直接返回 |
+| `on` | `(event, listener): () => void` | 订阅 `'state.changed'`；不等待且异常隔离，返回注销函数 |
 | `disconnect` | `(): void` | 断开当前会话并中止尚在编码中的提交；后续调用仍可重新连接 |
-| `dispose` | `(): void` | 断开并永久释放实例，清空监听与中间件；释放后不可再用 |
+| `dispose` | `(): void` | 断开并永久释放实例，清空监听；释放后不可再用 |
 | `print` | `(input: PrintInput): Promise<PrintJob>` | 提交模板、HTML 或 PDF 任务（提交请求超时 `120000` ms） |
 | `printHTML` | `(html: string, options?: SubmitOptions): Promise<PrintJob>` | 提交 HTML 任务 |
 | `printPDF` | `(pdf: Blob \| ArrayBuffer \| Uint8Array, options?: SubmitOptions): Promise<PrintJob>` | 提交 PDF 任务 |
@@ -360,9 +371,9 @@ console.log(job.id)
 ### 连接、配对与自动重连语义
 
 - **凭据持久化**：默认按网页来源（`localStorage` 隔离）、`url` 与 `account` 存储令牌；`storage: null` 或存储不可用时退回实例内存。认证返回 `AUTHENTICATION_FAILED` 时自动清除本地失效凭据并进入 `'authorization-required'`。
-- **配对串行与并发**：同一实例上的配对请求串行执行。相同配对码并发调用 `pair(code)` 会复用同一请求；不同配对码并发调用时后者返回 `PAIRING_IN_PROGRESS`。
-- **`on` 与 `use` 差异**：`on('authorization.required', fn)` 仅发通知、不阻塞流程；`use('authorization.required', mw)` 按注册顺序 `await` 执行，并发业务调用共享并等待同一批授权中间件完成。
-- **自动重连边界**：自动重连只复用已有凭据恢复会话，不触发配对审批或授权中间件，也绝不重发业务请求；无有效凭据时保持 `'authorization-required'`，等待显式 `connect()`、`pair()` 或业务调用发起授权。
+- **配对串行与并发**：同一实例上的配对请求串行执行。同参数（包括不传码）并发调用 `pair(code?)` 会复用同一请求；不同参数并发调用时后者返回 `PAIRING_IN_PROGRESS`。
+- **自动重连边界**：自动重连只复用已有凭据恢复会话，不发起配对，也不重发业务请求。无有效凭据时保持 `'authorization-required'`。
+- **业务调用**：按需建连，但无有效凭据时返回 `AUTHENTICATION_REQUIRED`。旧版依赖 `connect()` 或业务调用自动申请授权的页面，应改为由用户显式调用 `pair()`。
 
 ### 宿主端契约与服务注册
 

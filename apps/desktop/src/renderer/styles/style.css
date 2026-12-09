@@ -57,12 +57,6 @@ body,
   flex: none;
 }
 
-.client-dialog-card .t-dialog__footer [role='group'] {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-}
-
 .client-sidebar {
   background: var(--color-panel);
 }

@@ -104,7 +104,7 @@ async function selectPackage(page: Page, manifest = JSON.stringify(offer)) {
 
 async function pairDesktop(page: Page) {
   await page.getByPlaceholder('六位配对码').fill('123456')
-  await page.getByRole('button', { exact: true, name: '配对' }).click()
+  await page.getByRole('button', { exact: true, name: '授权客户端' }).click()
   await expect(page.getByText('连接状态：已连接并授权')).toBeVisible()
 }
 

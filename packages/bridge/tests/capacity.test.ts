@@ -133,7 +133,7 @@ describe('Bridge capacity boundaries', () => {
           { length: DEFAULT_SERVER_LIMITS.maxConnections },
           () => fixture.client(),
         )
-        for (const client of clients) await client.connect()
+        for (const client of clients) await client.pair()
         expect(fixture.server.connectionCount).toBe(100)
         const extra = fixture.client()
         await expect(extra.connect()).rejects.toMatchObject({ code: 'CLOSED' })
@@ -190,7 +190,7 @@ describe('Bridge capacity boundaries', () => {
     })
     try {
       const client = fixture.client()
-      await client.connect()
+      await client.pair()
       const call = (index: number) =>
         index % 2 === 0 ? client.jobs.get('job') : client.jobs.list()
       const first = Promise.all(
@@ -222,7 +222,7 @@ describe('Bridge capacity boundaries', () => {
       })
       try {
         const clients = Array.from({ length: 16 }, () => fixture.client())
-        await Promise.all(clients.map((client) => client.connect()))
+        await Promise.all(clients.map((client) => client.pair()))
         const work = Promise.all(
           clients.flatMap((client) =>
             Array.from({ length: 16 }, () => client.jobs.get('job')),
@@ -416,7 +416,7 @@ it.skipIf(!process.env.BRIDGE_SOAK)(
       const clients = Array.from({ length: connections }, () =>
         fixture.client(),
       )
-      await Promise.all(clients.map((client) => client.connect()))
+      await Promise.all(clients.map((client) => client.pair()))
       const start = performance.now()
       const results = await Promise.all(
         clients.map(async (client) => {
@@ -457,7 +457,7 @@ it.skipIf(!process.env.BRIDGE_SOAK)(
     const fixture = await host({ websocket: true })
     try {
       const clients = Array.from({ length: 100 }, () => fixture.client())
-      for (const client of clients) await client.connect()
+      for (const client of clients) await client.pair()
       const calls = [
         (client: PrintClient) => client.jobs.get('job'),
         (client: PrintClient) => client.jobs.list(),

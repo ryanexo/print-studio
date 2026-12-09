@@ -13,9 +13,9 @@
 
 | 场景 | 现有入口或选型 |
 | --- | --- |
-| 成组操作 | 同一上下文的相关操作使用共享 `ButtonGroup`；仅在同一行排列不代表成组。 |
+| 成组操作 | 同一上下文的相关操作使用桌面 `ButtonGroup`；仅在同一行排列不代表成组。 |
 | 独立操作 | 直接使用 TDesign `<t-button>`。 |
-| 内容分组、标题、提示、状态、表单 | `ClientCard`（共享 `Surface`）、`ClientHeading`、`ClientHint`、`ClientBadge`；适用 Schema 驱动时用 `ClientForm`，无法表达时使用对应的 TDesign 表单能力。 |
+| 内容分组、标题、提示、状态、表单 | `ClientCard`（共享 `Surface`）、`ClientHeading`、`ClientHint`、`ClientBadge`；表单使用桌面端的 TDesign 控件并关联对应标签。 |
 | 工作区布局 | [WorkspacePageLayout](../src/renderer/layouts/workspace-page-layout.vue)：默认宽内容，`compact` 限制内容宽度，`split` 提供响应式双栏。`compact` 不代表降低控件密度或强制单列。 |
 | 标题栏、通用图标 | 复用 [WindowTitlebar](../src/renderer/components/window-titlebar.vue) 和 [ClientIcon](../src/renderer/components/client-icon.vue)，不另造窗口控件或混用图标风格。 |
 | 结构化数据、筛选与分类 | TDesign `Table`、`Pagination`、`Input`、`Select`；互斥选项用 `RadioGroup`，同层内容切换用 `Tabs`。 |

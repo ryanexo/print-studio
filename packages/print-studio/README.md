@@ -193,6 +193,8 @@ const studio = createDesigner()
 const client = createPrintClient({ account: '订单工作台' })
 
 await studio.plugins.use(createPrintPlugin({ client }))
+// 用户主动申请授权；配对码模式需传入六位码
+await client.pair()
 const job = await studio.print({ orderNo: '1001' }, { target: 'desktop' })
 console.log(job.id)
 ```

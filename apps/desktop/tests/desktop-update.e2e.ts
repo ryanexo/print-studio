@@ -74,7 +74,7 @@ test('verifies and stages a signed browser update without allowing installation'
     await page.waitForFunction(() => Boolean(window.updateTestClient))
     await page.evaluate(() => {
       const client = window.updateTestClient
-      window.updateTestConnect = client.connect().then(() => client.state)
+      window.updateTestConnect = client.pair().then(() => client.state)
     })
     const pairing = workspace.getByRole('dialog', {
       name: '允许此网页平台连接打印客户端？',

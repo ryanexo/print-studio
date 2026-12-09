@@ -1,0 +1,8 @@
+{
+  "authorize": "授权客户端",
+  "authorizeHint": "请点击「授权客户端」；如有配对码，可先输入。",
+  "approvalPending": "请在桌面客户端确认网页来源并授权。",
+  "codeRequired": "请在桌面客户端的“网页配对”中生成六位配对码，输入后再授权。",
+  "pairingCode": "配对码",
+  "pairingPlaceholder": "六位配对码（如需）"
+}

@@ -11,6 +11,7 @@ import { trans } from '../locales/runtime'
 
 /** 等待显示或完成的工作区弹层。 */
 interface PendingDialog {
+  presented: boolean
   request: DesktopDialogRequest
   resolve: (result: DesktopDialogResult) => void
 }
@@ -20,6 +21,15 @@ export function createDialogManager() {
   const pending: PendingDialog[] = []
   const active = shallowRef<PendingDialog>()
   const request = computed(() => active.value?.request)
+  const presented = computed(() => active.value?.presented === true)
+
+  /** 仅在当前对话框面板挂载成功后启用模态交互。 */
+  function present(id: string): void {
+    const entry = active.value
+    if (entry?.request.id === id && !entry.presented) {
+      active.value = { ...entry, presented: true }
+    }
+  }
 
   /** 只完成当前显示的请求，忽略已撤回弹层发出的事件。 */
   function complete(id: string, result: DesktopDialogResult): void {
@@ -42,7 +52,7 @@ export function createDialogManager() {
       throw new Error('Duplicate dialog ID')
     }
     return new Promise((resolve) => {
-      const entry = { request: value, resolve }
+      const entry = { presented: false, request: value, resolve }
       if (active.value) {
         pending.push(entry)
       } else {
@@ -91,6 +101,8 @@ export function createDialogManager() {
       }
     },
     complete,
+    present,
+    presented,
     request,
   }
 }

@@ -113,7 +113,7 @@ describe('desktop web SDK', () => {
         pairingMode: 'approval',
       })
       expect(snapshots).toEqual([])
-      await client.connect()
+      await client.pair()
       expect(snapshots).toEqual([
         { connections: 0, trusts: 1 },
         { connections: 1, trusts: 1 },
@@ -195,7 +195,7 @@ describe('desktop web SDK', () => {
       url: server.info().url,
     })
     try {
-      await client.connect()
+      await client.pair()
       const request = {
         document: { pages: [{}] },
         idempotencyKey: 'fallback',
@@ -287,7 +287,7 @@ describe('desktop web SDK', () => {
       url: server.info().url,
     })
     try {
-      await client.connect()
+      await client.pair()
       await expect(
         client.print({
           document: { pages: [{}] },
@@ -351,7 +351,8 @@ describe('desktop web SDK', () => {
       expect(client.state).toBe('disconnected')
       expect(approve).not.toHaveBeenCalled()
       expect(server.info().pairing).toBeNull()
-      await expect(client.connect()).rejects.toMatchObject({
+      await expect(client.connect()).resolves.toBe('authorization-required')
+      await expect(client.pair()).rejects.toMatchObject({
         code: 'PAIRING_CODE_REQUIRED',
       })
       expect(client.state).toBe('authorization-required')
@@ -449,7 +450,7 @@ describe('desktop web SDK', () => {
           denied.once('error', reject)
         }),
       ).rejects.toThrow('403')
-      await Promise.all([client.connect(), client.connect()])
+      await Promise.all([client.pair(), client.pair()])
       expect(approve).toHaveBeenCalledTimes(1)
       expect(client.state).toBe('ready')
       expect(await client.printers.list()).toMatchObject([{ id: 'printer' }])
@@ -462,6 +463,7 @@ describe('desktop web SDK', () => {
       expect(
         await client.jobs.wait(job.id, { intervalMs: 5, timeoutMs: 1000 }),
       ).toMatchObject({ status: 'submitted' })
+      await stranger.pair()
       await expect(stranger.jobs.get(job.id)).rejects.toMatchObject({
         code: 'JOB_NOT_FOUND',
       })

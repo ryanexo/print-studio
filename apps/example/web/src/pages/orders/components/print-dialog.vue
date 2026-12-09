@@ -5,6 +5,7 @@ import { useRouter } from 'vue-router'
 
 import type { TemplateRecord } from '@/api'
 
+import DesktopAuthorization from '@/pages/printing/desktop-authorization.vue'
 import { CoreRouteNameEnum } from '@/router/constants/route-enum'
 
 import { useBrowserPrinting } from '../composables/use-browser-printing'
@@ -158,18 +159,6 @@ function manageTemplates(): void {
             >
               连接客户端
             </t-button>
-            <t-button
-              v-else-if="
-                state === 'authorization-required' &&
-                connectionHint &&
-                !connecting
-              "
-              size="small"
-              variant="outline"
-              @click="connect"
-            >
-              重试授权
-            </t-button>
           </t-space>
         </div>
         <p class="m-0 flex items-center gap-2 text-xs text-t-secondary">
@@ -187,7 +176,7 @@ function manageTemplates(): void {
           v-else-if="state === 'connecting'"
           class="m-0 text-xs text-t-secondary"
         >
-          请在桌面客户端确认网页来源并授权。
+          正在连接桌面客户端。
         </p>
         <p
           v-else-if="state === 'reconnecting'"
@@ -195,34 +184,17 @@ function manageTemplates(): void {
         >
           正在重新连接，请确认桌面客户端已启动；连接前无法打印。
         </p>
-        <p
+        <desktop-authorization
           v-else-if="state === 'authorization-required'"
-          class="m-0 text-xs text-t-secondary"
-        >
-          {{
-            connectionHint ||
-            '请在桌面客户端确认授权；启用配对码时，请生成六位码后输入。'
-          }}
-        </p>
+          v-model="pairingCode"
+          :disabled="connecting || desktopBusy"
+          :hint="connectionHint"
+          :ready-to-authorize="canPair"
+          @authorize="pair"
+        />
         <p v-else class="m-0 text-xs text-t-secondary">
           已授权，可获取打印机或提交打印任务。
         </p>
-        <div
-          class="grid grid-cols-[3.5rem_minmax(0,1fr)_auto] items-center gap-3"
-        >
-          <span class="text-xs text-t-secondary">配对码</span>
-          <t-input
-            v-model="pairingCode"
-            maxlength="6"
-            placeholder="六位配对码"
-            :disabled="
-              state !== 'authorization-required' || connecting || desktopBusy
-            "
-          />
-          <t-button variant="outline" :disabled="!canPair" @click="pair">
-            配对
-          </t-button>
-        </div>
         <div
           class="grid grid-cols-[3.5rem_minmax(0,1fr)_auto] items-center gap-3"
         >

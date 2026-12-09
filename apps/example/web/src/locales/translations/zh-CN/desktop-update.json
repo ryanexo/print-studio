@@ -4,11 +4,7 @@
   "connection": {
     "label": "连接状态：{state}",
     "retry": "重试连接",
-    "confirmSource": "请在桌面客户端核对网页来源并授权。",
-    "reconnectHint": "正在尝试连接，请确认桌面客户端已启动。",
-    "pair": "配对",
-    "pairingCode": "配对码",
-    "pairingPlaceholder": "六位配对码"
+    "reconnectHint": "正在尝试连接，请确认桌面客户端已启动。"
   },
   "manifest": "签名清单（.exe.update.json）",
   "installer": "完整安装包（.exe）",

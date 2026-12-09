@@ -217,10 +217,12 @@ test('client actions require availability and authorization and send all details
     const dialog = await openOrder(page)
     await dialog.locator('.t-select').first().click()
     await page.getByText('生产合同', { exact: true }).last().click()
-    await dialog.getByRole('button', { name: '连接客户端' }).click()
     await expect(dialog.getByText('连接状态：等待授权')).toBeVisible()
+    await dialog.getByRole('button', { name: '授权客户端' }).click()
     await expect(
-      dialog.getByText('请在桌面客户端的“网页配对”中生成六位配对码并输入。'),
+      dialog.getByText(
+        '请在桌面客户端的“网页配对”中生成六位配对码，输入后再授权。',
+      ),
     ).toBeVisible()
     await expect(
       dialog.getByRole('button', { name: '客户端预览打印' }),
@@ -232,10 +234,12 @@ test('client actions require availability and authorization and send all details
       dialog.getByRole('button', { name: '客户端静默打印' }),
     ).toBeDisabled()
     await expect(
-      dialog.getByRole('button', { exact: true, name: '配对' }),
+      dialog.getByRole('button', { exact: true, name: '授权客户端' }),
     ).toBeDisabled()
     await dialog.getByPlaceholder('六位配对码').fill('123456')
-    await dialog.getByRole('button', { exact: true, name: '配对' }).click()
+    await dialog
+      .getByRole('button', { exact: true, name: '授权客户端' })
+      .click()
     await expect(dialog.getByText('连接状态：已连接并授权')).toBeVisible()
     await dialog.getByRole('button', { name: '客户端预览打印' }).click()
     await expect(dialog.getByText('任务 1：submitted')).toBeVisible()
@@ -256,12 +260,13 @@ test('client actions require availability and authorization and send all details
   }
 })
 
-test('requires manual connection until a session is established, then reconnects after a drop', async ({
+test('reopens during pending approval and restores authorization after reconnect or reload', async ({
   page,
 }) => {
   let available = false
   let approvals = 0
   let attempts = 0
+  const firstApproval = Promise.withResolvers<void>()
   let dropConnection: (() => void) | undefined
   const server = new Server({
     authenticate: async () => {
@@ -279,8 +284,9 @@ test('requires manual connection until a session is established, then reconnects
     warnings: [],
   } as const
   registerPrintClient(server, {
-    'pairing.pair': () => {
+    'pairing.pair': async () => {
       approvals++
+      if (approvals === 1) await firstApproval.promise
       return { token: 'test-token' }
     },
     'print.jobs.cancel': () => {
@@ -338,17 +344,28 @@ test('requires manual connection until a session is established, then reconnects
   try {
     const dialog = await openOrder(page)
     const connect = dialog.getByRole('button', { name: '连接客户端' })
-    await expect(dialog.getByText('连接状态：未连接')).toBeVisible()
-    expect(attempts).toBe(0)
-    await connect.click()
     await expect.poll(() => attempts).toBe(1)
     await expect(dialog.getByText('连接状态：未连接')).toBeVisible()
     await expect(connect).toBeEnabled()
 
     available = true
     await connect.click()
+    await expect(dialog.getByText('连接状态：等待授权')).toBeVisible()
+    expect(approvals).toBe(0)
+    await dialog.getByRole('button', { name: '授权客户端' }).click()
+    await expect.poll(() => approvals).toBe(1)
+    await dialog.locator('.t-dialog__close').click()
+    await expect(dialog).toBeHidden()
+    await page
+      .locator('tbody tr')
+      .first()
+      .getByRole('button', { exact: true, name: '打印' })
+      .click()
+    await expect(dialog.getByText('连接状态：等待授权')).toBeVisible()
+    firstApproval.resolve()
+    await dialog.getByRole('button', { name: '授权客户端' }).click()
     await expect(dialog.getByText('连接状态：已连接并授权')).toBeVisible()
-    expect(approvals).toBe(1)
+    expect(approvals).toBe(2)
     await expect(
       dialog.getByRole('button', { name: '获取打印机' }),
     ).toBeEnabled()
@@ -358,8 +375,14 @@ test('requires manual connection until a session is established, then reconnects
     await expect(dialog.getByText('连接状态：重新连接中')).toBeVisible()
     available = true
     await expect(dialog.getByText('连接状态：已连接并授权')).toBeVisible()
-    expect(approvals).toBe(1)
+    expect(approvals).toBe(2)
+
+    await page.reload()
+    const reopened = await openOrder(page)
+    await expect(reopened.getByText('连接状态：已连接并授权')).toBeVisible()
+    expect(approvals).toBe(2)
   } finally {
+    firstApproval.resolve()
     server.close()
   }
 })
@@ -369,7 +392,6 @@ test('unavailable client cannot connect or print', async ({ page }) => {
     void socket.close()
   })
   const dialog = await openOrder(page)
-  await dialog.getByRole('button', { name: '连接客户端' }).click()
   await expect(dialog.getByText('连接状态：未连接')).toBeVisible()
   await expect(
     dialog.getByRole('button', { name: '客户端静默打印' }),
@@ -383,7 +405,6 @@ test('an open WebSocket without the print protocol cannot enable printing', asyn
     socket.onMessage(() => socket.send('{}'))
   })
   const dialog = await openOrder(page)
-  await dialog.getByRole('button', { name: '连接客户端' }).click()
   await expect(dialog.getByText('连接状态：未连接')).toBeVisible({
     timeout: 15000,
   })

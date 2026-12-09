@@ -1,12 +1,31 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createApp, h, nextTick } from 'vue'
+import { createApp, h, nextTick, ref } from 'vue'
 
+import type { PairingApproval } from '../shared/contracts'
+
+import DialogApp from '../renderer/dialogs/dialog-app.vue'
 import { createDialogManager } from '../renderer/dialogs/dialog-manager'
 import ListenerDialog from '../renderer/dialogs/listener-dialog.vue'
 import NoticeDialog from '../renderer/dialogs/notice-dialog.vue'
 import PromptDialog from '../renderer/dialogs/prompt-dialog.vue'
 import { desktopI18n } from '../renderer/locales/runtime'
+
+vi.mock('../renderer/dialogs/pairing-approval-dialog.vue', () => {
+  return {
+    default: {
+      props: ['request'],
+      setup(props: { request: PairingApproval }) {
+        return () => {
+          if (props.request.account === 'render error') {
+            throw new Error('Dialog render failed')
+          }
+          return null
+        }
+      },
+    },
+  }
+})
 
 describe('desktop dialog controls', () => {
   afterEach(() => document.body.replaceChildren())
@@ -28,8 +47,12 @@ describe('desktop dialog controls', () => {
     })
     app.use(desktopI18n).mount(container)
     await nextTick()
-    document.querySelector<HTMLButtonElement>('#dialog-confirm')?.click()
-    document.querySelector<HTMLButtonElement>('#dialog-cancel')?.click()
+    document
+      .querySelector<HTMLButtonElement>('[data-action-id="dialog-confirm"]')
+      ?.click()
+    document
+      .querySelector<HTMLButtonElement>('[data-action-id="dialog-cancel"]')
+      ?.click()
     await nextTick()
     expect(confirm).toHaveBeenCalledOnce()
     expect(close).toHaveBeenCalledOnce()
@@ -38,7 +61,7 @@ describe('desktop dialog controls', () => {
     app.unmount()
   })
 
-  it('reports invalid listener fields and restores their original values', async () => {
+  it('retains invalid listener drafts and focuses the first invalid field on submit', async () => {
     const confirm = vi.fn()
     const container = document.createElement('div')
     document.body.append(container)
@@ -55,8 +78,9 @@ describe('desktop dialog controls', () => {
       const [host, port] = document.querySelectorAll<HTMLInputElement>(
         '[role="dialog"] input',
       )
-      const button =
-        document.querySelector<HTMLButtonElement>('#dialog-confirm')
+      const button = document.querySelector<HTMLButtonElement>(
+        '[data-action-id="dialog-confirm"]',
+      )
       for (const [input, value] of [
         [host, '中文'],
         [port, '12e3'],
@@ -67,18 +91,20 @@ describe('desktop dialog controls', () => {
       await nextTick()
       host.dispatchEvent(new FocusEvent('blur'))
       port.dispatchEvent(new FocusEvent('blur'))
-      await vi.waitFor(() =>
+      await nextTick()
+      expect(host.value).toBe('中文')
+      expect(port.value).toBe('12e3')
+      for (const input of [host, port]) {
+        expect(input.getAttribute('aria-invalid')).toBe('true')
+        const errorId = input.getAttribute('aria-describedby') ?? ''
         expect(
-          document.querySelector('.t-message.t-is-error:last-child')
-            ?.textContent,
-        ).toContain('端口必须是 1–65535 之间的整数'),
-      )
+          document.getElementById(errorId)?.textContent?.trim(),
+        ).toBeTruthy()
+      }
+      port.focus()
+      button?.click()
+      await vi.waitFor(() => expect(document.activeElement).toBe(host))
       expect(confirm).not.toHaveBeenCalled()
-      expect(host.value).toBe('127.0.0.1')
-      expect(port.value).toBe('17890')
-      expect(
-        document.querySelector('[role="dialog"]')?.textContent,
-      ).not.toContain('端口必须是 1–65535 之间的整数')
       for (const [input, value] of [
         [host, '::1'],
         [port, '17891'],
@@ -105,13 +131,15 @@ describe('desktop dialog controls', () => {
     })
     app.use(desktopI18n).mount(container)
     await nextTick()
-    document.querySelector<HTMLButtonElement>('#dialog-confirm')?.click()
+    document
+      .querySelector<HTMLButtonElement>('[data-action-id="dialog-confirm"]')
+      ?.click()
     await nextTick()
     expect(confirm).toHaveBeenCalledWith('')
     app.unmount()
   })
 
-  it('confirms the text entered through the shared form', async () => {
+  it('confirms the text entered through the prompt input', async () => {
     const confirm = vi.fn()
     const container = document.createElement('div')
     document.body.append(container)
@@ -129,7 +157,9 @@ describe('desktop dialog controls', () => {
     input.value = '测试内容'
     input.dispatchEvent(new Event('input', { bubbles: true }))
     await nextTick()
-    document.querySelector<HTMLButtonElement>('#dialog-confirm')?.click()
+    document
+      .querySelector<HTMLButtonElement>('[data-action-id="dialog-confirm"]')
+      ?.click()
     await nextTick()
     expect(confirm).toHaveBeenCalledWith('测试内容')
     app.unmount()
@@ -137,6 +167,77 @@ describe('desktop dialog controls', () => {
 })
 
 describe('desktop dialog queue', () => {
+  it.each([
+    ['render error', 'Dialog render failed'],
+    ['missing panel', 'Workspace dialog did not mount'],
+  ])(
+    'cancels an unpresented request (%s) and advances the queue',
+    async (account, error) => {
+      const dialog = createDialogManager()
+      const onFailed = vi.fn()
+      const onPresented = vi.fn(dialog.present)
+      const workspace = {
+        printers: ref([]),
+        printersStatus: ref('ready' as const),
+        refreshPrinters: vi.fn(async () => []),
+        run: vi.fn(async () => {}),
+        updateState: ref(undefined),
+      }
+      const container = document.createElement('div')
+      document.body.append(container)
+      const app = createApp({
+        render: () => {
+          const request = dialog.request.value
+          return (
+            request &&
+            h(DialogApp, {
+              key: request.id,
+              onComplete: dialog.complete,
+              onFailed,
+              onPresented,
+              request,
+              workspace,
+            })
+          )
+        },
+      })
+      app.use(desktopI18n).mount(container)
+      try {
+        const failed = dialog.open({
+          id: 'approval',
+          kind: 'pairing',
+          request: {
+            account,
+            id: 'host-request',
+            origin: 'https://example.test',
+          },
+        })
+        const next = dialog.open({
+          id: 'next',
+          kind: 'notice',
+          message: '',
+          title: 'Next dialog',
+        })
+        expect(dialog.presented.value).toBe(false)
+        await expect(failed).resolves.toBeNull()
+        expect(onFailed).toHaveBeenCalledExactlyOnceWith(new Error(error))
+        await vi.waitFor(() => expect(dialog.presented.value).toBe(true))
+        expect(onPresented).toHaveBeenCalledExactlyOnceWith('next')
+        expect(container.querySelectorAll('[role="dialog"]')).toHaveLength(1)
+        container
+          .querySelector<HTMLButtonElement>('[data-action-id="dialog-confirm"]')
+          ?.click()
+        await expect(next).resolves.toBe(true)
+        expect(dialog.presented.value).toBe(false)
+        await nextTick()
+        expect(container.querySelector('[role="dialog"]')).toBeNull()
+      } finally {
+        app.unmount()
+        container.remove()
+      }
+    },
+  )
+
   it('shows dialogs in order and ignores results for other requests', async () => {
     const dialog = createDialogManager()
     const first = dialog.open({
@@ -147,11 +248,16 @@ describe('desktop dialog queue', () => {
     })
     const second = dialog.prompt({ title: 'Second' })
     dialog.complete('other', true)
+    dialog.present('other')
     expect(dialog.request.value?.id).toBe('first')
+    expect(dialog.presented.value).toBe(false)
+    dialog.present('first')
+    expect(dialog.presented.value).toBe(true)
 
     dialog.complete('first', true)
     await expect(first).resolves.toBe(true)
     expect(dialog.request.value?.kind).toBe('prompt')
+    expect(dialog.presented.value).toBe(false)
     const activeRequest = dialog.request.value
     if (!activeRequest) {
       throw new Error('Second dialog is missing')

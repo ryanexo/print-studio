@@ -115,7 +115,8 @@ export async function silentPrintOrder(
   })
 
   try {
-    await client.connect()
+    // 用户主动申请授权；配对码模式需传入六位码
+    await client.pair()
     const job = await printer.print(template, input, {
       target: 'desktop',
       options: { mode: 'silent' },

@@ -163,11 +163,8 @@ async function generateCode(): Promise<void> {
                   href,
                   id: 'pairing-connection-settings',
                   onClick: navigate,
-                  slots: {
-                    icon: () => [
-                      h(ClientIcon, { class: 'size-4', name: 'settings' }),
-                    ],
-                  },
+                  icon: () =>
+                    h(ClientIcon, { class: 'size-4', name: 'settings' }),
                   tag: 'a',
                   text: trans('client.configuration.connectionTitle'),
                   theme: 'default',
@@ -178,11 +175,8 @@ async function generateCode(): Promise<void> {
                   id: 'pairing-reconnect',
                   loading: serviceStatus === 'loading',
                   onClick: () => run(reconnectService),
-                  slots: {
-                    icon: () => [
-                      h(ClientIcon, { class: 'size-4', name: 'refresh' }),
-                    ],
-                  },
+                  icon: () =>
+                    h(ClientIcon, { class: 'size-4', name: 'refresh' }),
                   text: trans('client.menu.reconnect'),
                   theme: 'default',
                   variant: 'outline',

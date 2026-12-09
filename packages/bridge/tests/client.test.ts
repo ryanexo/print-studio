@@ -119,7 +119,7 @@ describe('print client SDK', () => {
       expect(states).toEqual([])
       expect(pairing).not.toHaveBeenCalled()
       expect(env.server.connectionCount).toBe(0)
-      await env.client.connect()
+      await env.client.pair()
       expect(pairing).toHaveBeenCalledTimes(1)
       const before = states.slice()
       await env.client.test()
@@ -158,7 +158,7 @@ describe('print client SDK', () => {
       expect(env.client.state).toBe('disconnected')
       expect(env.server.connectionCount).toBe(0)
 
-      await env.client.connect()
+      await env.client.pair()
       await expect(env.client.getDesktopInfo(['pairingMode'])).resolves.toEqual(
         {
           pairingMode: 'code',
@@ -373,6 +373,7 @@ describe('print client SDK', () => {
     const fixture = setup()
     const { client, submit } = fixture
     try {
+      await fixture.client.pair()
       await expect(
         client.printHTML('<p>订单</p>', { idempotencyKey: 'html' }),
       ).resolves.toMatchObject({ id: job.id })
@@ -405,7 +406,7 @@ describe('print client SDK', () => {
   it('bounds waits and aborts polling without canceling the desktop task', async () => {
     const fixture = setup()
     try {
-      await fixture.client.connect()
+      await fixture.client.pair()
       await expect(
         fixture.client.jobs.wait(job.id, { timeoutMs: 20 }),
       ).rejects.toMatchObject({ code: 'REQUEST_TIMEOUT' })
@@ -427,6 +428,7 @@ describe('print client SDK', () => {
       },
     })
     try {
+      await fixture.client.pair()
       await expect(
         fixture.client.printHTML('<p>text</p>'),
       ).rejects.toMatchObject({
@@ -443,6 +445,7 @@ describe('print client SDK', () => {
       'print.jobs.get': () => ({ ...job, id: '', warnings: [] }),
     })
     try {
+      await fixture.client.pair()
       await expect(fixture.client.jobs.get(job.id)).rejects.toMatchObject({
         code: 'INTERNAL_ERROR',
       })
@@ -501,6 +504,7 @@ describe('print client SDK', () => {
       },
     })
     try {
+      await fixture.client.pair()
       await expect(fixture.client.jobs.get(job.id)).rejects.toMatchObject({
         cause: expect.objectContaining({ code: 'FUTURE_DESKTOP_ERROR' }),
         code: 'INTERNAL_ERROR',
@@ -528,6 +532,7 @@ describe('print client SDK', () => {
       },
     })
     try {
+      await fixture.client.pair()
       await expect(
         fixture.client.printHTML('test', { idempotencyKey: 'cancelled' }),
       ).rejects.toMatchObject({
@@ -614,7 +619,8 @@ describe('print client SDK', () => {
     })
     try {
       const { client } = fixture
-      await expect(client.connect()).rejects.toMatchObject({
+      await expect(client.connect()).resolves.toBe('authorization-required')
+      await expect(client.pair()).rejects.toMatchObject({
         code: 'PAIRING_CODE_REQUIRED',
       })
       expect(client.state).toBe('authorization-required')
@@ -644,180 +650,71 @@ describe('print client extensions', () => {
     return { token: 'secret' }
   }
 
-  it('normalizes custom SDK errors from middleware with unrecognized codes', async () => {
-    const fixture = setup({ 'pairing.pair': requireCode })
-    const cause = new PrintClientError(
-      'CUSTOM_DIALOG_ERROR' as PrintClientErrorCode,
-      'Dialog failed',
-    )
-    fixture.client.use('authorization.required', () => {
-      throw cause
-    })
+  it('silently restores a saved authorization in a new client', async () => {
+    const values = new Map<string, string>()
+    const storage = {
+      getItem: (key: string) => values.get(key) ?? null,
+      removeItem: (key: string) => values.delete(key),
+      setItem: (key: string, value: string) => values.set(key, value),
+    }
+    const approve = vi.fn(() => ({ token: 'secret' }))
+    const first = setup({ 'pairing.pair': approve }, { storage })
     try {
-      await expect(fixture.client.connect()).rejects.toMatchObject({
-        cause,
-        code: 'INTERNAL_ERROR',
-        message: 'Dialog failed',
-      })
+      await first.client.pair()
     } finally {
-      fixture.close()
+      first.close()
+    }
+    const fresh = setup({ 'pairing.pair': approve }, { storage })
+    try {
+      await expect(fresh.client.connect()).resolves.toBe('ready')
+      await expect(fresh.client.printers.list()).resolves.toEqual([])
+      expect(fresh.opens).toBe(1)
+      fresh.setValid(false)
+      fresh.client.disconnect()
+      await expect(fresh.client.connect()).resolves.toBe(
+        'authorization-required',
+      )
+      expect(values.size).toBe(0)
+      expect(approve).toHaveBeenCalledOnce()
+    } finally {
+      fresh.close()
     }
   })
 
-  it('preserves a non-Error middleware rejection as the cause', async () => {
-    const fixture = setup({ 'pairing.pair': requireCode })
-    fixture.client.use('authorization.required', () =>
-      Promise.reject('dialog unavailable'),
-    )
-    try {
-      await expect(fixture.client.connect()).rejects.toMatchObject({
-        cause: 'dialog unavailable',
-        code: 'INTERNAL_ERROR',
-        message: 'Unexpected print client error',
-      })
-    } finally {
-      fixture.close()
-    }
-  })
-
-  it('wraps unexpected middleware failures and preserves known cancellations', async () => {
-    const fixture = setup({ 'pairing.pair': requireCode })
-    const cause = new Error('dialog failed')
-    const remove = fixture.client.use('authorization.required', () => {
-      throw cause
-    })
-    try {
-      await expect(fixture.client.connect()).rejects.toMatchObject({
-        cause,
-        code: 'INTERNAL_ERROR',
-        name: 'PrintClientError',
-      })
-      remove()
-      const cancelled = new PrintClientError('REQUEST_CANCELLED', 'Cancelled')
-      fixture.client.use('authorization.required', () => {
-        throw cancelled
-      })
-      await expect(fixture.client.connect()).rejects.toBe(cancelled)
-    } finally {
-      fixture.close()
-    }
-  })
-
-  it('shares middleware across calls and waits for both manual pair and middleware completion', async () => {
-    const handled = vi.fn(requireCode)
-    const fixture = setup({ 'pairing.pair': handled })
+  it('does not request authorization from connect or business calls', async () => {
+    const approve = vi.fn(requireCode)
+    const fixture = setup({ 'pairing.pair': approve })
     const { client } = fixture
-    const entered = Promise.withResolvers<void>()
-    const allowPair = Promise.withResolvers<void>()
-    const paired = Promise.withResolvers<void>()
-    const finish = Promise.withResolvers<void>()
-    const event = vi.fn()
-    const last = vi.fn()
-    const removed = vi.fn()
-    const ready = vi.fn()
-    const first = vi.fn(async () => {
-      entered.resolve()
-      await allowPair.promise
-      await expect(client.pair('000000')).rejects.toMatchObject({
-        code: 'PAIRING_INVALID',
+    try {
+      await expect(client.printers.list()).rejects.toMatchObject({
+        code: 'AUTHENTICATION_REQUIRED',
       })
-      await client.pair('135790')
-      paired.resolve()
-      await finish.promise
-    })
-    client.on('authorization.required', event)
-    client.use('authorization.required', first)
-    client.use('authorization.required', removed)()
-    client.use('authorization.required', last)
-    try {
-      const connecting = client.connect().then(ready)
-      const printing = client.printHTML('<p>Test</p>')
-      await entered.promise
-      const context = {
-        error: expect.objectContaining({ code: 'PAIRING_CODE_REQUIRED' }),
-      }
-      expect(event).toHaveBeenCalledExactlyOnceWith(context)
-      expect(first).toHaveBeenCalledExactlyOnceWith(context)
+      await expect(client.connect()).resolves.toBe('authorization-required')
+      await expect(client.printHTML('<p>Test</p>')).rejects.toMatchObject({
+        code: 'AUTHENTICATION_REQUIRED',
+      })
+      expect(approve).not.toHaveBeenCalled()
       expect(fixture.submit).not.toHaveBeenCalled()
-
-      allowPair.resolve()
-      await paired.promise
-      const late = client.printHTML('<p>Later</p>')
-      await Promise.resolve()
-      expect(ready).not.toHaveBeenCalled()
-      expect(last).not.toHaveBeenCalled()
-      expect(fixture.submit).not.toHaveBeenCalled()
-
-      finish.resolve()
-      await Promise.all([connecting, printing, late])
-      expect(first).toHaveBeenCalledOnce()
-      expect(last).toHaveBeenCalledOnce()
-      expect(removed).not.toHaveBeenCalled()
-      expect(handled.mock.calls.map(([request]) => request.code)).toEqual([
-        undefined,
-        '000000',
-        '135790',
-      ])
-      expect(fixture.submit).toHaveBeenCalledTimes(2)
+      expect(fixture.opens).toBe(1)
     } finally {
       fixture.close()
     }
   })
 
-  it('keeps requests behind middleware when explicit pairing starts during implicit authorization', async () => {
-    const implicit = Promise.withResolvers<void>()
-    const allowCodeRequired = Promise.withResolvers<void>()
-    const middleware = Promise.withResolvers<void>()
-    const fixture = setup({
-      async 'pairing.pair'(request) {
-        if (request.code === undefined) {
-          implicit.resolve()
-          await allowCodeRequired.promise
-        }
-        return requireCode(request)
-      },
-    })
-    const { client } = fixture
-    const submit = vi.fn()
-    client.use('authorization.required', () => middleware.promise)
-    try {
-      const connecting = client.connect()
-      await implicit.promise
-      const pairing = client.pair('135790')
-      const printing = client.printHTML('<p>Test</p>').then(submit)
-      // 让业务调用在隐式请求未结束时进入授权流程。
-      await new Promise((resolve) => setTimeout(resolve, 0))
-      allowCodeRequired.resolve()
-      await pairing
-      await new Promise((resolve) => setTimeout(resolve, 0))
-      expect(fixture.submit).not.toHaveBeenCalled()
-      middleware.resolve()
-      await Promise.all([connecting, printing])
-      expect(submit).toHaveBeenCalledOnce()
-    } finally {
-      allowCodeRequired.resolve()
-      middleware.resolve()
-      fixture.close()
-    }
-  })
-
-  it('does not await event listeners and unsubscribes state listeners', async () => {
-    const fixture = setup({ 'pairing.pair': requireCode })
+  it('does not await state listeners and supports unsubscribe', async () => {
+    const fixture = setup()
     const { client } = fixture
     const rejected = Promise.withResolvers<void>()
     const log = vi.spyOn(console, 'error').mockImplementation(() => {})
     const removed = vi.fn()
     const states = vi.fn()
-    const second = vi.fn()
     client.on('state.changed', removed)()
+    client.on('state.changed', (state) => {
+      if (state === 'authorization-required') return rejected.promise
+    })
     client.on('state.changed', states)
-    client.on('authorization.required', () => rejected.promise)
-    client.on('authorization.required', second)
     try {
-      await expect(client.connect()).rejects.toMatchObject({
-        code: 'PAIRING_CODE_REQUIRED',
-      })
-      expect(second).toHaveBeenCalledOnce()
+      await expect(client.connect()).resolves.toBe('authorization-required')
       expect(states.mock.calls).toEqual([
         ['connecting'],
         ['authorization-required'],
@@ -827,7 +724,7 @@ describe('print client extensions', () => {
       rejected.reject(error)
       await Promise.resolve()
       expect(log).toHaveBeenCalledWith(error)
-      await client.pair('135790')
+      await client.pair()
       expect(states).toHaveBeenLastCalledWith('ready')
     } finally {
       fixture.close()
@@ -835,61 +732,6 @@ describe('print client extensions', () => {
     }
   })
 
-  it('requires actual authorization and propagates cancellation before submitting', async () => {
-    const fixture = setup({ 'pairing.pair': requireCode })
-    const { client } = fixture
-    try {
-      const remove = client.use('authorization.required', () => {})
-      await expect(client.connect()).rejects.toMatchObject({
-        code: 'PAIRING_CODE_REQUIRED',
-      })
-      remove()
-      client.use('authorization.required', () => {
-        throw new PrintClientError('REQUEST_CANCELLED', 'Pairing cancelled')
-      })
-      await expect(client.printHTML('<p>Test</p>')).rejects.toMatchObject({
-        code: 'REQUEST_CANCELLED',
-      })
-      expect(fixture.submit).not.toHaveBeenCalled()
-    } finally {
-      fixture.close()
-    }
-  })
-
-  it.each(['disconnect', 'dispose', 'transport loss'] as const)(
-    'stops a middleware wait on %s even if the middleware has not resolved',
-    async (close) => {
-      const fixture = setup({ 'pairing.pair': requireCode })
-      const { client } = fixture
-      const entered = Promise.withResolvers<void>()
-      const finish = Promise.withResolvers<void>()
-      const later = vi.fn()
-      client.use('authorization.required', () => {
-        entered.resolve()
-        return finish.promise
-      })
-      client.use('authorization.required', later)
-      try {
-        const output = expect(
-          client.printHTML('<p>Test</p>'),
-        ).rejects.toMatchObject({ code: 'CLOSED' })
-        await entered.promise
-        if (close === 'transport loss') fixture.pair.disconnect()
-        else client[close]()
-        await output
-        finish.resolve()
-        await finish.promise
-        expect(later).not.toHaveBeenCalled()
-        expect(fixture.submit).not.toHaveBeenCalled()
-      } finally {
-        fixture.close()
-        finish.resolve()
-      }
-    },
-  )
-})
-
-describe('print session recovery', () => {
   it('does not reconnect to submit when PDF encoding completes after disconnect', async () => {
     const fixture = setup()
     const bytes = Promise.withResolvers<ArrayBuffer>()
@@ -912,62 +754,35 @@ describe('print session recovery', () => {
     }
   })
 
-  it('delivers the explicit code after the pending implicit attempt fails', async () => {
+  it('shares matching pair calls and rejects competing codes', async () => {
     const entered = Promise.withResolvers<void>()
     const release = Promise.withResolvers<void>()
-    const handled = vi.fn<PrintClientHandlers['pairing.pair']>(
-      async ({ code }) => {
-        if (!code) {
-          entered.resolve()
-          await release.promise
-          throw new ProtocolError('PAIRING_CODE_REQUIRED')
-        }
-        expect(code).toBe('135790')
-        return { token: 'secret' }
-      },
-    )
+    const handled = vi.fn<PrintClientHandlers['pairing.pair']>(async () => {
+      entered.resolve()
+      await release.promise
+      return { token: 'secret' }
+    })
     const fixture = setup({ 'pairing.pair': handled })
     const { client } = fixture
     try {
-      const connect = expect(client.connect()).rejects.toMatchObject({
-        code: 'PAIRING_CODE_REQUIRED',
-      })
+      const connecting = client.connect()
+      const pair = client.pair()
       await entered.promise
-      const pair = client.pair('135790')
-      const sameCode = client.pair('135790')
-      await expect(client.pair('123456')).rejects.toMatchObject({
+      await expect(connecting).resolves.toBe('authorization-required')
+      const samePair = client.pair()
+      await expect(client.pair('135790')).rejects.toMatchObject({
         code: 'PAIRING_IN_PROGRESS',
       })
-      expect(handled).toHaveBeenCalledTimes(1)
+      await expect(client.printers.list()).rejects.toMatchObject({
+        code: 'AUTHENTICATION_REQUIRED',
+      })
       release.resolve()
-      await Promise.all([connect, pair, sameCode])
-      expect(handled.mock.calls.map(([request]) => request.code)).toEqual([
-        undefined,
-        '135790',
-      ])
+      await Promise.all([pair, samePair])
+      expect(handled).toHaveBeenCalledOnce()
       expect(client.state).toBe('ready')
       expect(fixture.opens).toBe(1)
     } finally {
       release.resolve()
-      fixture.close()
-    }
-  })
-
-  it('prioritizes explicit pairing during the shared handshake', async () => {
-    const handled = vi.fn<PrintClientHandlers['pairing.pair']>(({ code }) => {
-      expect(code).toBe('135790')
-      return { token: 'secret' }
-    })
-    const fixture = setup({ 'pairing.pair': handled })
-    try {
-      await Promise.all([
-        fixture.client.connect(),
-        fixture.client.pair('135790'),
-        fixture.client.printers.list(),
-      ])
-      expect(handled).toHaveBeenCalledOnce()
-      expect(fixture.opens).toBe(1)
-    } finally {
       fixture.close()
     }
   })
@@ -995,7 +810,7 @@ describe('print session recovery', () => {
     const approval = vi.fn(() => ({ token: 'secret' }))
     const fixture = setup({ 'pairing.pair': approval })
     try {
-      await fixture.client.connect()
+      await fixture.client.pair()
       fixture.setAvailable(false)
       fixture.pair.disconnect()
       expect(fixture.client.state).toBe('reconnecting')
@@ -1030,7 +845,7 @@ describe('print session recovery', () => {
     }
     const fixture = setup({ 'pairing.pair': approval }, { storage })
     try {
-      await fixture.client.connect()
+      await fixture.client.pair()
       fixture.setValid(false)
       fixture.pair.disconnect()
       await vi.advanceTimersByTimeAsync(1000)

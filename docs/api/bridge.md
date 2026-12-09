@@ -30,15 +30,16 @@ const client: PrintClient = createPrintClient({
 
 ## PrintClient 实例成员
 
+从 Bridge 2.x 升级：`connect()` 不再触发授权，`use()` 和 `authorization.required` 事件已移除。改用 `connect()` 的返回值或 `state.changed` 判断是否需要授权，再由用户操作调用 `pair(code?)`。
+
 <ApiParams
   label="成员"
   :rows="[
     { name: 'state', type: 'PrintClientState', description: '当前连接状态（5 态之一）' },
-    { name: 'connect()', type: '() => Promise<void>', description: '按需建立连接并完成授权；并发调用共享同一授权等待批次' },
+    { name: 'connect()', type: &quot;() => Promise<'ready' | 'authorization-required'>&quot;, description: '建立正式连接，仅尝试已有凭据；连接或协议失败时抛错' },
     { name: 'test(options?)', type: '(options?: PrintClientTestOptions) => Promise<void>', description: '通过独立临时连接探测协议与 print v1 扩展兼容性，默认总超时 10000ms，不触发授权' },
-    { name: 'pair(code)', type: '(code: string) => Promise<void>', description: '校验六位数字配对码并向桌面提交配对请求' },
-    { name: 'on(event, listener)', type: '(event, listener) => () => void', description: &quot;订阅 'state.changed' 或 'authorization.required'（同步通知，不等待 Promise），返回注销函数&quot; },
-    { name: 'use(stage, middleware)', type: '(stage, middleware) => () => void', description: &quot;注册 'authorization.required' 异步中间件，挂起当前授权批次直到完成 pair()&quot; },
+    { name: 'pair(code?)', type: '(code?: string) => Promise<void>', description: '显式申请授权；可传六位配对码，需配对码但未传时返回 PAIRING_CODE_REQUIRED' },
+    { name: 'on(event, listener)', type: '(event, listener) => () => void', description: &quot;订阅 'state.changed'（同步通知，不等待 Promise），返回注销函数&quot; },
     { name: 'disconnect()', type: '() => void', description: '主动断开连接并停止自动重连，后续可再次 connect()' },
     { name: 'dispose()', type: '() => void', description: '断开连接并永久释放实例，释放后不可再用' },
     { name: 'print(input)', type: '(input: PrintInput) => Promise<PrintJob>', description: '提交模板（document + input）、HTML 或 PDF 任务' },
@@ -51,6 +52,8 @@ const client: PrintClient = createPrintClient({
     { name: 'jobs.wait(id, options?)', type: '(id: string, options?: { intervalMs?: number; timeoutMs?: number; signal?: AbortSignal }) => Promise<PrintJob>', description: '轮询至终态（默认 500ms 间隔、60000ms 超时）；超时或中止不会取消桌面任务' },
   ]"
 />
+
+业务方法按需建立连接，但无有效凭据时返回 `AUTHENTICATION_REQUIRED`；只有 `pair()` 会申请新授权。刷新页面时可用 `connect()` 恢复已有授权，未授权时等待用户操作。
 
 ## Desktop 公开信息
 

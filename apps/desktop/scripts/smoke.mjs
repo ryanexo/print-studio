@@ -2023,15 +2023,17 @@ try {
   await address.fill('127.0.0.999')
   await portInput.fill('65536')
   await portInput.press('Tab')
-  await messages
+  await listenerDialog
     .getByText('请输入有效的 IPv4 或 IPv6 地址；不支持通配地址。')
     .waitFor()
-  await messages.getByText('端口必须是 1–65535 之间的整数').waitFor()
+  await listenerDialog.getByText('端口必须是 1–65535 之间的整数').waitFor()
+  await confirmListener.click()
   if (
-    (await address.inputValue()) !== '127.0.0.1' ||
-    (await portInput.inputValue()) !== String(port)
+    (await address.inputValue()) !== '127.0.0.999' ||
+    (await portInput.inputValue()) !== '65536' ||
+    !(await address.evaluate((element) => document.activeElement === element))
   ) {
-    throw new Error('Invalid listener endpoint was not restored on blur')
+    throw new Error('Invalid listener endpoint was not retained and focused')
   }
   const candidate = createServer()
   await new Promise((resolve, reject) => {
@@ -2689,7 +2691,7 @@ try {
     if (!desktop) throw new Error('Workspace window not found')
     desktop.minimize()
   }, mainWindowId)
-  const pairingRequest = webClient.connect()
+  const pairingRequest = webClient.pair()
   const approval = window.getByRole('dialog', {
     name: '允许此网页平台连接打印客户端？',
   })

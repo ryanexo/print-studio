@@ -1,9 +1,8 @@
 <script setup lang="ts">
-import type { ActionProps } from '@printstack/print-studio/ui'
-
 import { computed, ref } from 'vue'
 
 import type { WindowCloseChoice } from '../../shared/preferences'
+import type { ButtonAction } from '../components'
 
 import { trans } from '../locales/runtime'
 import ClientDialog from './client-dialog.vue'
@@ -16,7 +15,7 @@ const emit = defineEmits<{
   ]
 }>()
 const rememberClose = ref(false)
-const actions = computed<ActionProps[]>(() => {
+const actions = computed<ButtonAction[]>(() => {
   if (!props.canHide) {
     return []
   }
