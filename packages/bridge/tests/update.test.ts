@@ -15,26 +15,30 @@ import {
 
 const id = 'a'.repeat(32)
 
-function fixture(size: number, register: boolean, withCheck = true) {
+function fixture(
+  size: number,
+  { register = true, withCheck = true, withPrint = true } = {},
+) {
   const server = new Server({
     authenticate: (value) => {
       expect(value).toEqual({ token: 'token' })
       return { id: 'tester' }
     },
   })
-  server.registerExtension(printClientContract, {
-    'print.jobs.cancel': () => {
-      throw new Error('Not used')
-    },
-    'print.jobs.get': () => {
-      throw new Error('Not used')
-    },
-    'print.jobs.list': () => [],
-    'print.jobs.submit': () => {
-      throw new Error('Not used')
-    },
-    'print.printers.list': () => [],
-  })
+  if (withPrint)
+    server.registerExtension(printClientContract, {
+      'print.jobs.cancel': () => {
+        throw new Error('Not used')
+      },
+      'print.jobs.get': () => {
+        throw new Error('Not used')
+      },
+      'print.jobs.list': () => [],
+      'print.jobs.submit': () => {
+        throw new Error('Not used')
+      },
+      'print.printers.list': () => [],
+    })
   server.registerExtension(pairingContract, {
     'pairing.pair': () => ({ token: 'token' }),
   })
@@ -93,8 +97,32 @@ function fixture(size: number, register: boolean, withCheck = true) {
 }
 
 describe('optional offline update extension', () => {
+  it('authenticates and uploads on an update-only host without a print extension', async () => {
+    const f = fixture(1, { withCheck: false, withPrint: false })
+    try {
+      expect(f.client.capabilities.updateUpload).toBe(false)
+      await f.client.pair()
+      expect(f.client.capabilities).toEqual({
+        print: false,
+        updateCheck: false,
+        updateUpload: true,
+      })
+      await expect(
+        f.client.updates.upload(f.offer, new Blob(['x'])),
+      ).resolves.toEqual({ status: 'ready' })
+      await expect(f.client.printers.list()).rejects.toMatchObject({
+        code: 'METHOD_NOT_FOUND',
+      })
+      f.client.disconnect()
+      expect(f.client.capabilities.updateUpload).toBe(false)
+    } finally {
+      f.client.dispose()
+      f.server.close()
+    }
+  })
+
   it('checks an authenticated client version without making an update offer', async () => {
-    const f = fixture(1, true)
+    const f = fixture(1)
     try {
       await f.client.pair()
       await expect(f.client.updates.check(f.offer)).resolves.toEqual({
@@ -111,7 +139,7 @@ describe('optional offline update extension', () => {
   })
 
   it('can still upload when the host does not implement version checks', async () => {
-    const f = fixture(1, true, false)
+    const f = fixture(1, { withCheck: false })
     try {
       await f.client.pair()
       await expect(f.client.updates.check(f.offer)).rejects.toMatchObject({
@@ -131,7 +159,7 @@ describe('optional offline update extension', () => {
 
   it('uploads sequenced chunks over the paired session and reports verified readiness', async () => {
     const data = new Uint8Array(UPDATE_CHUNK_BYTES + 7).fill(173)
-    const f = fixture(data.length, true)
+    const f = fixture(data.length)
     try {
       await f.client.pair()
       const onProgress = vi.fn()
@@ -155,7 +183,7 @@ describe('optional offline update extension', () => {
   })
 
   it('does not upload on an unnegotiated endpoint or break printing', async () => {
-    const f = fixture(1, false)
+    const f = fixture(1, { register: false })
     try {
       await f.client.pair()
       await expect(f.client.updates.check(f.offer)).rejects.toMatchObject({
@@ -172,7 +200,7 @@ describe('optional offline update extension', () => {
   })
 
   it('rejects anonymous offers, invalid transfer IDs and oversized chunks with no handler effects', async () => {
-    const f = fixture(1, true)
+    const f = fixture(1)
     const unauthenticated = new Client({
       extensions: [desktopUpdateContract],
       open: f.open,
@@ -204,7 +232,7 @@ describe('optional offline update extension', () => {
   })
 
   it('does not connect or propose an already cancelled upload', async () => {
-    const f = fixture(1, true)
+    const f = fixture(1)
     try {
       await expect(
         f.client.updates.upload(f.offer, new Blob(['x']), {
@@ -221,7 +249,7 @@ describe('optional offline update extension', () => {
 
   it('cancels a partial upload without finishing it', async () => {
     const data = new Uint8Array(UPDATE_CHUNK_BYTES + 1)
-    const f = fixture(data.length, true)
+    const f = fixture(data.length)
     const controller = new AbortController()
     try {
       await f.client.pair()

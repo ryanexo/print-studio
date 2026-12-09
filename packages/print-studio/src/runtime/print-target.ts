@@ -20,8 +20,15 @@ export type BrowserPrintResult = { warnings: string[] }
 /** 省略目标时提供浏览器打印选项，由浏览器或实例的默认目标接收。 */
 export type DefaultPrintOptions = BrowserOutputOptions & { target?: never }
 
+/** 目标标识与所有目标共用的调用控制选项。 */
+type TargetRoute<T extends string = string> = {
+  /** 分派前由路由检查，分派后由目标处理。 */
+  signal?: AbortSignal
+  target: T
+}
+
 /** 运行时路由使用的选项；目标专属参数由各目标接收。 */
-export type PrintRouteOptions = DefaultPrintOptions | { target: string }
+export type PrintRouteOptions = DefaultPrintOptions | TargetRoute
 
 /** 传给打印目标的模板与数据快照。 */
 export interface PrintTargetRequest {
@@ -30,10 +37,7 @@ export interface PrintTargetRequest {
   /** 注入模板的打印数据深拷贝快照。 */
   input: Record<string, unknown>
   /** 本次调用的打印选项，包含已解析的 `target` 标识。 */
-  options: {
-    /** 已确定的目标打印标识。 */
-    target: string
-  } & Record<string, unknown>
+  options: Record<string, unknown> & TargetRoute
 }
 
 /** 按单次调用选项或实例默认配置调用的打印目标。 */
@@ -50,7 +54,7 @@ export interface PrintTarget<Result = unknown> {
 export type PrintTargetOptions<T extends PrintTargetId> =
   T extends PrintTargetId
     ? PrintTargetTypes[T] extends { options: infer Options }
-      ? Options & { target: T }
+      ? Options & TargetRoute<T>
       : never
     : never
 
@@ -104,6 +108,7 @@ export async function routePrint(
   options: PrintRouteOptions | undefined,
   browser: (options?: BrowserOutputOptions) => Promise<BrowserPrintResult>,
 ): Promise<unknown> {
+  options?.signal?.throwIfAborted()
   const id = options?.target
   const target =
     id === undefined

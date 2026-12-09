@@ -119,7 +119,7 @@ try {
 
 - **帧格式**：协议版本固定为 `1`，全部为 JSON 文本帧：请求 `{ id, method, params }`、响应 `{ id, ok, result | error }`、事件 `{ event, params }`、控制帧 `ctl`（`ping`、`pong`、`cancel-req`）。请求 ID 在单连接内不得重复。
 - **超时与重试**：请求超时、取消或断线**不代表宿主未执行**；宿主可通过 `ProtocolError` 的 `retryable` / `retryAfterMs` 给出重试建议，业务侧不得在结果未知时盲目重放非幂等操作。
-- **重连不重放请求**：`autoReconnect` 仅重新握手与认证，不自动重发业务请求；事件不持久化，断线期间可能丢失。
+- **重连不重放请求**：`autoReconnect` 仅重新握手与认证，不自动重发业务请求；在退避期间可用 `connect({ respectBackoff: true })` 等待下一次尝试；事件不持久化，断线期间可能丢失。
 - **来源白名单与授权撤销**：Node 适配器默认拒绝所有未在 `allowedOrigins` 列出的来源（含缺失 `Origin` 头）；Origin 校验不能替代认证。撤销授权主体时调用 `server.disconnectPrincipal(principalId)` 立即断开该主体的所有活跃会话。
 - **有界资源预算**：单条消息默认上限 `5 MiB`，单连接发送缓冲默认上限 `10 MiB`（自定义 `TextTransport` 必须同步实现 `bufferedBytes()`）；单方法与全局在途请求满载时返回 `SERVER_BUSY`，但不阻塞握手与认证。
 - 完整选项默认值与全部导出索引见 [通信协议 API](/api/protocol)。

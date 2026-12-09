@@ -6,7 +6,8 @@ export function createCredentialStore({
   url,
 }: PrintClientOptions) {
   const key = `@printstack/bridge:${JSON.stringify([url, account])}`
-  let token = fromStorage((store) => store.getItem(key)) ?? undefined
+  // undefined 表示尚未读取，null 表示本实例没有凭据。
+  let token: null | string | undefined
 
   function fromStorage<T>(
     operation: (store: StorageAccess) => T,
@@ -20,12 +21,20 @@ export function createCredentialStore({
   }
 
   return {
-    clear() {
-      token = undefined
-      fromStorage((store) => store.removeItem(key))
+    clear(rejected: string) {
+      if (token === rejected) {
+        token = null
+      }
+      fromStorage((store) => {
+        if (store.getItem(key) === rejected) {
+          store.removeItem(key)
+        }
+      })
     },
     read() {
-      token ??= fromStorage((store) => store.getItem(key)) ?? undefined
+      if (token === undefined) {
+        token = fromStorage((store) => store.getItem(key)) ?? null
+      }
       return token
     },
     write(value: string) {

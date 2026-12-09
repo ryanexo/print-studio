@@ -135,7 +135,7 @@ describe('print client SDK', () => {
   it('reads desktop information before authentication without starting the print session', async () => {
     const pairing = vi.fn(() => ({ token: 'secret' }))
     const storage = {
-      getItem: vi.fn(() => 'secret'),
+      getItem: vi.fn(() => null),
       removeItem: vi.fn(),
       setItem: vi.fn(),
     }
@@ -145,7 +145,7 @@ describe('print client SDK', () => {
     try {
       const stateChanged = vi.fn()
       env.client.on('state.changed', stateChanged)
-      storage.getItem.mockClear()
+      expect(storage.getItem).not.toHaveBeenCalled()
       const info = await env.client.getDesktopInfo(['pairingMode'])
       expectTypeOf(info.pairingMode).toEqualTypeOf<
         'approval' | 'code' | undefined
@@ -158,16 +158,101 @@ describe('print client SDK', () => {
       expect(env.client.state).toBe('disconnected')
       expect(env.server.connectionCount).toBe(0)
 
+      expect(env.opens).toBe(1)
+      await expect(env.client.connect()).resolves.toBe('authorization-required')
+      await expect(env.client.getDesktopInfo(['pairingMode'])).resolves.toEqual(
+        { pairingMode: 'code' },
+      )
+      expect(env.opens).toBe(2)
       await env.client.pair()
       await expect(env.client.getDesktopInfo(['pairingMode'])).resolves.toEqual(
         {
           pairingMode: 'code',
         },
       )
+      expect(env.opens).toBe(2)
       expect(env.client.state).toBe('ready')
       expect(env.server.connectionCount).toBe(1)
     } finally {
       env.close()
+    }
+  })
+
+  it('never replaces a borrowed connection on a missing method, timeout or cancellation', async () => {
+    const missing = setup()
+    const env = setup()
+    const entered = Promise.withResolvers<void>()
+    const aborted = vi.fn()
+    env.server.registerExtension(desktopInfoContract, {
+      'desktop-info.get': (_params, { signal }) =>
+        new Promise((resolve) => {
+          entered.resolve()
+          signal.addEventListener(
+            'abort',
+            () => {
+              aborted()
+              resolve({})
+            },
+            { once: true },
+          )
+        }),
+    })
+    try {
+      await missing.client.pair()
+      await expect(
+        missing.client.getDesktopInfo(['pairingMode']),
+      ).rejects.toMatchObject({ code: 'METHOD_NOT_FOUND' })
+      expect(missing.opens).toBe(1)
+      await env.client.pair()
+      const controller = new AbortController()
+      const query = env.client.getDesktopInfo(['pairingMode'], {
+        signal: controller.signal,
+      })
+      await entered.promise
+      controller.abort()
+      await expect(query).rejects.toMatchObject({ code: 'REQUEST_CANCELLED' })
+      await expect(
+        env.client.getDesktopInfo(['pairingMode'], { timeoutMs: 10 }),
+      ).rejects.toMatchObject({ code: 'REQUEST_TIMEOUT' })
+      await expect(
+        env.client.getDesktopInfo(['pairingMode'], { timeoutMs: 0 }),
+      ).rejects.toMatchObject({ code: 'INVALID_PARAMS' })
+      await expect(env.client.printers.list()).resolves.toEqual([])
+      expect(aborted).toHaveBeenCalledTimes(2)
+      expect(env.opens).toBe(1)
+    } finally {
+      env.close()
+      missing.close()
+    }
+  })
+
+  it('gives a temporary connection and its info request separate timeout budgets', async () => {
+    vi.useFakeTimers()
+    const later = () => new Promise<void>((resolve) => setTimeout(resolve, 70))
+    const server = new Server({ allowUnauthenticated: true })
+    server.registerExtension(desktopInfoContract, {
+      'desktop-info.get': async () => {
+        await later()
+        return { pairingMode: 'code' }
+      },
+    })
+    const client = createPrintClient({
+      async open() {
+        await later()
+        const link = createLoopbackPair()
+        server.acceptConnection(link.server)
+        return link.client
+      },
+    })
+    try {
+      const read = client.getDesktopInfo(['pairingMode'], { timeoutMs: 100 })
+      await vi.advanceTimersByTimeAsync(140)
+      await expect(read).resolves.toEqual({ pairingMode: 'code' })
+      expect(server.connectionCount).toBe(0)
+    } finally {
+      client.dispose()
+      server.close()
+      vi.useRealTimers()
     }
   })
 
@@ -481,6 +566,7 @@ describe('print client SDK', () => {
         message: 'socket unavailable',
         name: 'PrintClientError',
       })
+      client.disconnect()
       await expect(
         client.printHTML('test', { idempotencyKey: 'retry' }),
       ).rejects.toMatchObject({
@@ -497,10 +583,20 @@ describe('print client SDK', () => {
   it('normalizes unknown server codes while preserving the original error', async () => {
     const fixture = setup({
       'print.jobs.get'() {
-        throw new ProtocolError('FUTURE_DESKTOP_ERROR', 'Desktop detail')
+        throw new ProtocolError(
+          'FUTURE_DESKTOP_ERROR',
+          'Desktop detail',
+          250,
+          true,
+        )
       },
       'print.jobs.submit'() {
-        throw new ProtocolError('FUTURE_DESKTOP_ERROR', 'Desktop detail')
+        throw new ProtocolError(
+          'FUTURE_DESKTOP_ERROR',
+          'Desktop detail',
+          250,
+          true,
+        )
       },
     })
     try {
@@ -516,6 +612,9 @@ describe('print client SDK', () => {
         code: 'INTERNAL_ERROR',
         idempotencyKey: 'future',
         name: 'PrintClientError',
+        protocolCode: 'FUTURE_DESKTOP_ERROR',
+        retryable: true,
+        retryAfterMs: 250,
       })
     } finally {
       fixture.close()
@@ -754,6 +853,203 @@ describe('print client extensions', () => {
     }
   })
 
+  it('aborts a slow PDF read without waiting for bytes or opening a transport', async () => {
+    const f = setup()
+    const data = Promise.withResolvers<ArrayBuffer>()
+    const pdf = new Blob(['x'])
+    const read = vi.spyOn(pdf, 'arrayBuffer').mockReturnValue(data.promise)
+    const controller = new AbortController()
+    try {
+      const pending = f.client.printPDF(pdf, {
+        idempotencyKey: 'pdf',
+        signal: controller.signal,
+      })
+      expect(read).toHaveBeenCalledOnce()
+      controller.abort()
+      await expect(pending).rejects.toMatchObject({
+        code: 'REQUEST_CANCELLED',
+        idempotencyKey: 'pdf',
+      })
+      expect(f.opens).toBe(0)
+    } finally {
+      data.resolve(new ArrayBuffer(1))
+      f.close()
+    }
+  })
+
+  it('cancels only the in-flight submission and preserves its recovery key', async () => {
+    const entered = Promise.withResolvers<void>()
+    const stopped = Promise.withResolvers<void>()
+    const f = setup({
+      'print.jobs.submit': (_input, { signal }) =>
+        new Promise((resolve) => {
+          entered.resolve()
+          signal.addEventListener(
+            'abort',
+            () => {
+              stopped.resolve()
+              resolve({ ...job, warnings: [] })
+            },
+            { once: true },
+          )
+        }),
+    })
+    try {
+      await f.client.pair()
+      const controller = new AbortController()
+      const submission = f.client.printHTML('order', {
+        idempotencyKey: 'order-1',
+        signal: controller.signal,
+      })
+      await entered.promise
+      controller.abort()
+      await expect(submission).rejects.toMatchObject({
+        code: 'REQUEST_CANCELLED',
+        idempotencyKey: 'order-1',
+      })
+      await stopped.promise
+      await expect(f.client.printers.list()).resolves.toEqual([])
+      expect(f.opens).toBe(1)
+    } finally {
+      f.close()
+    }
+  })
+
+  it('snapshots print settings before awaiting PDF blob bytes', async () => {
+    const f = setup()
+    try {
+      await f.client.pair()
+      const pdf = new Blob(['x'])
+      const bytes = Promise.withResolvers<ArrayBuffer>()
+      vi.spyOn(pdf, 'arrayBuffer').mockReturnValue(bytes.promise)
+      const options = { pageRanges: [{ from: 1, to: 1 }] }
+      const pending = f.client.printPDF(pdf, { options })
+      options.pageRanges[0].to = 5
+      bytes.resolve(new Uint8Array([1]).buffer)
+      await pending
+      expect(f.submit.mock.calls[0][0].options?.pageRanges).toEqual([
+        { from: 1, to: 1 },
+      ])
+    } finally {
+      f.close()
+    }
+  })
+
+  it('takes the template snapshot before connecting and does not send signal on the wire', async () => {
+    const f = setup()
+    try {
+      await f.client.pair()
+      const input = { name: 'before' }
+      const pending = f.client.print({
+        document: { pages: [{}] },
+        input,
+        signal: new AbortController().signal,
+      })
+      input.name = 'after'
+      await pending
+      const [submitted] = f.submit.mock.calls[0]
+      expect(submitted.input).toEqual({ name: 'before' })
+      expect(submitted).not.toHaveProperty('signal')
+    } finally {
+      f.close()
+    }
+  })
+
+  it('rejects an incompatible background handshake before announcing authorization', async () => {
+    vi.useFakeTimers()
+    const host = setup()
+    const incompatible = new Server({ authenticate: () => ({ id: 'unused' }) })
+    let target = host.server
+    let link = createLoopbackPair()
+    const client = createPrintClient({
+      async open() {
+        link = createLoopbackPair()
+        target.acceptConnection(link.server)
+        return link.client
+      },
+      storage: null,
+    })
+    try {
+      await client.pair()
+      const changed = vi.fn()
+      client.on('state.changed', changed)
+      target = incompatible
+      link.disconnect()
+      await vi.advanceTimersByTimeAsync(2000)
+      expect(client.state).toBe('disconnected')
+      expect(changed).not.toHaveBeenCalledWith('authorization-required')
+      await expect(client.connect()).rejects.toMatchObject({
+        code: 'PROTOCOL_MISMATCH',
+      })
+    } finally {
+      client.dispose()
+      incompatible.close()
+      host.close()
+      vi.useRealTimers()
+    }
+  })
+
+  it('does not delete a replacement credential or silently change the active principal', async () => {
+    let saved: null | string = 'old'
+    let valid = 'old'
+    const storage = {
+      getItem: () => saved,
+      removeItem: () => {
+        saved = null
+      },
+      setItem: (_key: string, token: string) => {
+        saved = token
+      },
+    }
+    const host = new Server({
+      authenticate(credentials) {
+        if ((credentials as { token: string }).token !== valid)
+          throw new ProtocolError('AUTHENTICATION_FAILED')
+        return { id: valid }
+      },
+    })
+    host.registerExtension(printClientContract, {
+      'print.jobs.cancel': () => job,
+      'print.jobs.get': () => job,
+      'print.jobs.list': () => [],
+      'print.jobs.submit': () => job,
+      'print.printers.list': () => [],
+    })
+    host.registerExtension(pairingContract, {
+      'pairing.pair': () => ({ token: valid }),
+    })
+    const options = {
+      async open() {
+        const link = createLoopbackPair()
+        host.acceptConnection(link.server)
+        return link.client
+      },
+      storage,
+    }
+    const first = createPrintClient(options)
+    const other = createPrintClient(options)
+    const fresh = createPrintClient(options)
+    try {
+      await expect(first.connect()).resolves.toBe('ready')
+      first.disconnect()
+      valid = 'new'
+      await other.pair()
+      expect(saved).toBe('new')
+      await expect(first.printers.list()).rejects.toMatchObject({
+        code: 'AUTHENTICATION_REQUIRED',
+      })
+      expect(saved).toBe('new')
+      first.disconnect()
+      await expect(first.connect()).resolves.toBe('authorization-required')
+      await expect(fresh.connect()).resolves.toBe('ready')
+    } finally {
+      first.dispose()
+      other.dispose()
+      fresh.dispose()
+      host.close()
+    }
+  })
+
   it('shares matching pair calls and rejects competing codes', async () => {
     const entered = Promise.withResolvers<void>()
     const release = Promise.withResolvers<void>()
@@ -814,11 +1110,14 @@ describe('print client extensions', () => {
       fixture.setAvailable(false)
       fixture.pair.disconnect()
       expect(fixture.client.state).toBe('reconnecting')
-      await expect(fixture.client.printers.list()).rejects.toMatchObject({
-        code: 'CONNECT_FAILED',
-        message: 'Test service unavailable',
-      })
+      const waiting = expect(
+        fixture.client.printers.list(),
+      ).rejects.toMatchObject({ code: 'CONNECT_FAILED' })
+      expect(fixture.opens).toBe(1)
+      await vi.advanceTimersByTimeAsync(1000)
+      await waiting
       expect(fixture.client.state).toBe('reconnecting')
+      expect(fixture.opens).toBe(2)
       fixture.setAvailable(true)
       await vi.advanceTimersByTimeAsync(2000)
       expect(fixture.client.state).toBe('ready')
@@ -838,10 +1137,15 @@ describe('print client extensions', () => {
   it('clears rejected credentials without prompting on reconnect', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
     const approval = vi.fn(() => ({ token: 'secret' }))
+    let saved: null | string = null
     const storage = {
-      getItem: vi.fn(() => null),
-      removeItem: vi.fn(),
-      setItem: vi.fn(),
+      getItem: () => saved,
+      removeItem: vi.fn(() => {
+        saved = null
+      }),
+      setItem: (_key: string, value: string) => {
+        saved = value
+      },
     }
     const fixture = setup({ 'pairing.pair': approval }, { storage })
     try {

@@ -92,7 +92,7 @@ export async function printOrderHtml(
 ```
 
 - 在按钮提交期间禁用按钮防重复点击；应用或页面退出时调用 `client.dispose()`。
-- 需要在认证前决定显示哪种配对界面时，调用 `const { pairingMode } = await client.getDesktopInfo(['pairingMode'])`。`approval` 显示确认授权入口（用户点击后调用 `client.pair()`）；`code` 先显示六位配对码输入框，提交后调用 `client.pair(code)`，然后在桌面确认。查询不会弹出授权框。查询失败或未返回该字段时，可以继续使用原有授权流程处理 `PAIRING_CODE_REQUIRED`，不要默认视为 `approval`。
+- 需要在认证前决定显示哪种配对界面时，调用 `const { pairingMode } = await client.getDesktopInfo(['pairingMode'])`。`approval` 显示确认授权入口（用户点击后调用 `client.pair()`）；`code` 先显示六位配对码输入框，提交后调用 `client.pair(code)`，然后在桌面确认。已有可用会话时直接复用，尚未就绪时才使用临时连接；查询不会弹出授权框。查询失败或未返回该字段时，可以继续使用原有授权流程处理 `PAIRING_CODE_REQUIRED`，不要默认视为 `approval`。
 - 需要仅探测桌面服务是否可达和契约版本是否兼容（不触发授权弹窗、不改变正式连接状态）时，调用 `await client.test({ timeoutMs: 10000 })`。
 
 ## 连接、授权与状态事件
@@ -102,6 +102,8 @@ export async function printOrderHtml(
 - **凭据存储与自动重连**：授权凭据按「网页来源 + 服务地址 + 账号」存入 `localStorage`（传入 `storage: null` 时仅存内存）。自动重连只使用已有凭据，不弹窗也不重发业务打印请求。
 
 ## 提交打印与追踪任务状态
+
+提交选项可传 `signal`。发送之前中止不会创建任务；发送之后中止只表示停止等待，不等同于调用 `jobs.cancel()`。
 
 `client.print()` 支持提交 **Print Studio 模板（`document` + `input`）**、**HTML 字符串** 或 **PDF（`Blob` / `ArrayBuffer` / `Uint8Array`）** 三者之一；`printHTML()` 与 `printPDF()` 是对应便捷方法。
 
@@ -150,7 +152,7 @@ Bridge 客户端同步与异步错误统一为 `PrintClientError`，请按 `erro
 | 阶段 | 典型错误码 | 处理建议 |
 | --- | --- | --- |
 | 授权前 | `PAIRING_CODE_REQUIRED` / `PAIRING_INVALID` | 引导用户输入最新六位配对码并调用 `client.pair(code)` |
-| 提交中 | `CLOSED` / `REQUEST_TIMEOUT` / `INTERNAL_ERROR` | 桌面可能已接收；保存 `error.idempotencyKey`、原始内容和参数，核查授权主体与任务状态后再决定恢复 |
+| 提交中 | `REQUEST_CANCELLED` / `CLOSED` / `REQUEST_TIMEOUT` / `INTERNAL_ERROR` | 桌面可能已接收；保存 `error.idempotencyKey`、原始内容和参数，核查授权主体与任务状态后再决定恢复 |
 | 等待中 | `REQUEST_TIMEOUT` / `REQUEST_CANCELLED` | 保留 `job.id`，不要重新提交；恢复连接后继续 `jobs.get()` 或 `jobs.wait()` |
 
 ```ts

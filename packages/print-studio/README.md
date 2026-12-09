@@ -199,6 +199,7 @@ const job = await studio.print({ orderNo: '1001' }, { target: 'desktop' })
 console.log(job.id)
 ```
 
+- 打印目标共用 `signal` 选项。路由会在分派前检查取消状态，分派后由目标处理信号。
 - `desktop` 类型由 `@printstack/bridge/studio` 声明。未设置默认插件目标时，省略 `target` 调起浏览器打印。
 - 桌面端首次连接时需在桌面确认来源或完成配对；页面卸载时调用 `client.dispose()`。
 - 无界面打印器可使用 `createPrinter({ printTargets: [createPrintTarget({ client })] })`。

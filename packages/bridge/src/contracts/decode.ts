@@ -54,3 +54,8 @@ export function array<T>(value: unknown, parse: (item: unknown) => T): T[] {
 export function empty(value: unknown): Record<string, never> {
   return Object.keys(record(value)).length === 0 ? {} : invalid()
 }
+
+export function nonBlank(value: unknown, max: number): string {
+  const result = text(value, 1, max)
+  return result.trim() ? result : invalid()
+}

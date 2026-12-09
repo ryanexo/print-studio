@@ -8,15 +8,25 @@ export type PrintClientState =
   | 'ready'
   | 'reconnecting'
 
+/** 已就绪会话协商到的业务能力；未就绪时各项均为 false。 */
+export interface PrintClientCapabilities {
+  /** 可提交打印任务。 */
+  readonly print: boolean
+  /** 可在上传前查询升级。 */
+  readonly updateCheck: boolean
+  /** 可提议、上传、完成或取消一次升级传输。 */
+  readonly updateUpload: boolean
+}
+
 /** `on` 支持的本地事件及其负载。 */
 export interface PrintClientEvents {
   'state.changed': PrintClientState
 }
 
-/** 一次性连接测试的取消信号与总超时。 */
+/** 公开查询或连接探测的取消信号与阶段超时。 */
 export interface PrintClientTestOptions {
   signal?: AbortSignal
-  /** 打开传输与完成握手的总超时，默认 10000 毫秒。 */
+  /** 建连（含握手）和查询请求各自的时限，默认 10000 毫秒。 */
   timeoutMs?: number
 }
 

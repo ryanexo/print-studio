@@ -93,6 +93,8 @@ export interface SessionPreparation {
   extensionVersions: Readonly<Record<string, number>>
   /** 准备期间建连失败或关闭时中止。 */
   signal: AbortSignal
+  /** 本次握手协商到的方法与事件快照。 */
+  supportedMembers: Client['supportedMembers']
 }
 
 /**
@@ -143,6 +145,12 @@ export class Client {
   private negotiatedMessageLimit: number
   private readonly options: Readonly<ClientOptions>
   private reconnectTimer?: CancelableTimer
+  // 延迟期间按需创建；多个调用只等待同一次尝试，不跨失败重放。
+  private reconnectWait?: {
+    cancel: () => void
+    pending: Promise<void>
+    start: (attempt: Promise<void>) => void
+  }
   private requests?: RequestChannel
   private readonly stateListeners = new Set<(state: ClientState) => void>()
   private stateRevision = 0
@@ -197,6 +205,8 @@ export class Client {
   close(): void {
     this.manualClose = true
     this.backoff.reset()
+    this.reconnectWait?.cancel()
+    this.reconnectWait = undefined
     this.reconnectTimer?.cancel()
     this.reconnectTimer = undefined
     if (this.connectionState === 'closed') return
@@ -209,6 +219,7 @@ export class Client {
    * 已就绪时直接兑现；进行中时返回同一 Promise；断线后可再次调用
    * （自动重连内部也会调用）。
    *
+   * @param options - `respectBackoff` 为 true 时加入已安排的下一次重连，而非提前尝试。
    * @returns 会话就绪时兑现。
    * @throws {@link ProtocolError}（`PROTOCOL_MISMATCH` 等），当协商结果与本地契约不一致时。
    * @throws {@link ClientError}（`CLOSED` / `REQUEST_TIMEOUT`），当建连被关闭或超过总时限时。
@@ -218,9 +229,12 @@ export class Client {
    * const result = await client.request('demo.echo', { value: 1 })
    * ```
    */
-  connect(): Promise<void> {
+  connect(options: { respectBackoff?: boolean } = {}): Promise<void> {
     if (this.connectionState === 'ready') return Promise.resolve()
     if (this.connectPromise) return this.connectPromise
+    if (options.respectBackoff && this.reconnectTimer) {
+      return this.waitForReconnect()
+    }
     this.reconnectTimer?.cancel()
     this.reconnectTimer = undefined
     this.manualClose = false
@@ -241,7 +255,16 @@ export class Client {
         this.establishSession(connectionGeneration, controller.signal),
       )
       .catch((error) => {
-        this.disconnect(connectionGeneration)
+        // 仅当前建立过程的明确终止错误可停止重连；迟到的失败不能关闭新一代。
+        if (
+          connectionGeneration === this.connectionGeneration &&
+          error instanceof ProtocolError &&
+          error.retryable === false
+        ) {
+          this.close()
+        } else {
+          this.disconnect(connectionGeneration)
+        }
         if (timedOut)
           throw new ClientError('REQUEST_TIMEOUT', 'Connection timed out')
         throw error
@@ -254,6 +277,8 @@ export class Client {
         this.connectPromise = undefined
       })
     this.connectPromise = operation
+    this.reconnectWait?.start(operation)
+    this.reconnectWait = undefined
     if (this.connectionState !== 'reconnecting') this.setState('connecting')
     return operation
   }
@@ -546,6 +571,7 @@ export class Client {
           },
           extensionVersions: this.extensionVersions,
           signal,
+          supportedMembers: this.supportedMembers,
         }),
       )
     } finally {
@@ -633,6 +659,7 @@ export class Client {
       },
     )
   }
+
   private sendText(connectionGeneration: number, text: string): void {
     this.assertCurrentConnection(connectionGeneration)
     const transport = this.transport
@@ -659,5 +686,17 @@ export class Client {
         this.diagnose('state listener failed', error)
       }
     }
+  }
+  private waitForReconnect(): Promise<void> {
+    if (!this.reconnectWait) {
+      let start!: (attempt: Promise<void>) => void
+      let cancel!: () => void
+      const pending = new Promise<void>((resolve, reject) => {
+        start = resolve
+        cancel = () => reject(new ClientError('CLOSED', 'Reconnect cancelled'))
+      })
+      this.reconnectWait = { cancel, pending, start }
+    }
+    return this.reconnectWait.pending
   }
 }

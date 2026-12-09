@@ -2,19 +2,23 @@ import type {
   Decoder,
   MemberAccess,
   MethodContract,
+  PayloadCodec,
 } from '@printstack/protocol'
 
 import { jsonPayload } from '@printstack/protocol'
 
 export function method<P, R>(
-  params: Decoder<P>,
+  params: Decoder<P> | PayloadCodec<P>,
   result: Decoder<R>,
   access: MemberAccess = 'authenticated',
 ): MethodContract<P, R> {
   return Object.freeze({
     access,
-    params: Object.freeze(jsonPayload(params)),
-    result: Object.freeze(jsonPayload(result)),
+    params:
+      typeof params === 'function'
+        ? jsonPayload(params)
+        : Object.freeze(params),
+    result: jsonPayload(result),
   })
 }
 

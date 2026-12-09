@@ -35,6 +35,7 @@ const client: PrintClient = createPrintClient({
 <ApiParams
   label="成员"
   :rows="[
+    { name: 'capabilities', type: 'PrintClientCapabilities', description: 'print、updateCheck、updateUpload 分别表示已协商提交打印、查询升级、完整上传功能；未就绪时均为 false，不表示已授权' },
     { name: 'state', type: 'PrintClientState', description: '当前连接状态（5 态之一）' },
     { name: 'connect()', type: &quot;() => Promise<'ready' | 'authorization-required'>&quot;, description: '建立正式连接，仅尝试已有凭据；连接或协议失败时抛错' },
     { name: 'test(options?)', type: '(options?: PrintClientTestOptions) => Promise<void>', description: '通过独立临时连接探测协议与 print v1 扩展兼容性，默认总超时 10000ms，不触发授权' },
@@ -53,11 +54,11 @@ const client: PrintClient = createPrintClient({
   ]"
 />
 
-业务方法按需建立连接，但无有效凭据时返回 `AUTHENTICATION_REQUIRED`；只有 `pair()` 会申请新授权。刷新页面时可用 `connect()` 恢复已有授权，未授权时等待用户操作。
+正式会话需要至少一个已协商的打印或升级方法；均未协商时以 `PROTOCOL_MISMATCH` 断开并停止自动重连。业务方法按需建立连接，退避期间共享下一次重连尝试（显式 `connect()` 可立即重试），但无有效凭据时返回 `AUTHENTICATION_REQUIRED`；只有 `pair()` 会申请新授权。刷新页面时可用 `connect()` 恢复已有授权。当前实例的凭据被拒后，重连不会改用其他实例写入的令牌，需由用户重新授权。
 
 ## Desktop 公开信息
 
-`client.getDesktopInfo<K extends DesktopInfoKey>(keys: readonly K[], options?: PrintClientTestOptions): Promise<Partial<Pick<DesktopInfo, K>>>` 通过独立临时连接查询公开信息。支持 `options.signal`；`options.timeoutMs` 分别限制建连（含握手）和查询请求，默认各 10000 毫秒。不会认证、配对或变更正式会话状态。
+`client.getDesktopInfo<K extends DesktopInfoKey>(keys: readonly K[], options?: PrintClientTestOptions): Promise<Partial<Pick<DesktopInfo, K>>>` 查询公开信息。优先复用已就绪的正式连接（包括等待授权的连接）；没有就绪连接时才打开并释放临时连接。复用时查询失败不会另建连接重试，取消查询不会关闭正式连接。支持 `options.signal`；`options.timeoutMs` 分别限制建连（含握手）和查询请求，默认各 10000 毫秒。查询本身不发起认证或配对。
 
 `desktopInfoContract` 是独立的 `desktop-info` v1 扩展。`desktop-info.get` 使用 `negotiated` 访问级，接收 `{ keys }`，每次可传 1–32 个不重复的字段名（1–64 个 ASCII 字母或数字，以小写字母开头）。结果仅包含已请求且已开放的字段；未知或未注册的字段省略，扩展未协商时返回 `METHOD_NOT_FOUND`。
 
@@ -78,6 +79,7 @@ const client: PrintClient = createPrintClient({
 <ApiParams
   label="SubmitOptions"
   :rows="[
+    { name: 'signal', type: 'AbortSignal', description: '取消本次调用，不发送到宿主；发送前中止不会提交，发送后中止不保证撤回任务' },
     { name: 'copies', type: 'number', default: '1', description: '打印份数（正整数，桌面默认上限 100）' },
     { name: 'printerId', type: 'string', description: '目标打印机 ID（取自 printers.list()）；省略时由桌面决定' },
     { name: 'idempotencyKey', type: 'string', description: '幂等键（1–128 字符）；省略时自动生成' },
@@ -122,7 +124,7 @@ const client: PrintClient = createPrintClient({
 | `createPrintPlugin` | `(options: PrintPluginOptions) => PluginDefinition` | 为 `Designer` 注册 `desktop` 打印目标（支持 `defaultTarget: 'desktop'`） |
 | `createPrintTarget` | `(options: PrintPluginOptions) => PrintTarget` | 为 `createPrinter({ printTargets })` 注册 `desktop` 打印目标 |
 
-导入 `@printstack/bridge/studio` 会自动通过模块声明合并为 `@printstack/print-studio` 的 `PrintTargetTypes` 注入 `desktop: { options: DesktopPrintOptions; result: PrintJob }`。
+`PrintPluginOptions.client` 只要求实现 `PrintClient` 的 `print()`。导入 `@printstack/bridge/studio` 会自动通过模块声明合并为 `@printstack/print-studio` 的 `PrintTargetTypes` 注入 `desktop: { options: DesktopPrintOptions; result: PrintJob }`。
 
 ## 宿主注册 registerPrintClient()
 
@@ -130,7 +132,7 @@ const client: PrintClient = createPrintClient({
 
 ## 错误码参考
 
-客户端同步与异步失败均抛出 `PrintClientError`（运行时全集导出为 `PRINT_CLIENT_ERROR_CODES`），提交失败在生成幂等键后附带 `error.idempotencyKey`：
+客户端同步与异步失败均抛出 `PrintClientError`（运行时全集导出为 `PRINT_CLIENT_ERROR_CODES`），提交失败在生成幂等键后附带 `error.idempotencyKey`。底层协议错误另提供 `error.protocolCode`；协议携带的 `retryable`、`retryAfterMs` 作为同名可选属性保留。未知协议码仍分类为 `INTERNAL_ERROR`。
 
 | 错误码 | 说明与建议动作 |
 | --- | --- |

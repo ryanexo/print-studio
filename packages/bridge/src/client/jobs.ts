@@ -1,8 +1,7 @@
-import { ProtocolError } from '@printstack/protocol'
-
 import type { PrintJob } from '../contracts'
 
 import { isTerminalStatus } from '../contracts'
+import { cancellation } from './cancellation'
 import { failure, PrintClientError } from './error'
 
 const maxTimerDelayMs = 2 ** 31 - 1
@@ -77,14 +76,7 @@ export async function waitForJob(
       await delay(intervalMs, signal)
     }
   } catch (error) {
-    if (signal?.aborted) {
-      throw failure(
-        signal.reason instanceof PrintClientError
-          ? signal.reason
-          : new ProtocolError('REQUEST_CANCELLED'),
-      )
-    }
-    throw failure(error)
+    throw failure(signal?.aborted ? cancellation(signal) : error)
   } finally {
     clearTimeout(timer)
   }

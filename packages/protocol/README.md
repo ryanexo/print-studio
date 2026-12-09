@@ -225,7 +225,7 @@ server.close()
 | `open` | `TransportOpener` | **必填** | 每次建连调用，返回新的 `TextTransport` |
 | `extensions` | `readonly ExtensionContract[]` | `[]` | 客户端声明的扩展契约集合 |
 | `credentials` | `() => Promise<unknown> \| unknown` | `undefined` | 建连或重连时获取认证凭据 |
-| `prepareSession` | `(session: SessionPreparation) => Promise<void> \| void` | `undefined` | 握手完成后的会话准备钩子，可在进入 `ready` 前调用 `session.authenticate()` |
+| `prepareSession` | `(session: SessionPreparation) => Promise<void> \| void` | `undefined` | 握手完成后的会话准备钩子，可用 `session.supportedMembers` 检查本次协商的方法和事件，并在进入 `ready` 前调用 `session.authenticate()` |
 | `autoReconnect` | `boolean` | `false` | 断线后是否指数退避重连；重连仅恢复会话，不重发业务请求 |
 | `connectTimeoutMs` | `number` | `10000` | 单次建连（含握手与准备）总超时（毫秒） |
 | `requestTimeoutMs` | `number` | `15000` | 默认单次 `request()` 超时（毫秒） |
@@ -241,6 +241,7 @@ server.close()
 **`Client` 常用成员：**
 
 - `state`：`'idle' | 'connecting' | 'ready' | 'reconnecting' | 'closed'`
+- `connect({ respectBackoff: true })`：若正处于自动重连退避，等待已安排的下一次尝试及其结果；`close()` 会拒绝等待。省略选项时可立即重试。握手或会话准备明确返回 `retryable: false` 的协议错误时停止自动重连，后续仍可重新 `connect()`。
 - `connect()`：建连、握手、按需认证并执行 `prepareSession`；超出 `connectTimeoutMs` 以 `ClientError('REQUEST_TIMEOUT')` 失败。
 - `authenticate(credentials)`：在已就绪会话上提交凭据完成认证。
 - `request<T>(method, params, options?)`：发起 RPC，支持 `{ signal?: AbortSignal; timeoutMs?: number }`；取消或超时会发送 `cancel-req` 控制帧。

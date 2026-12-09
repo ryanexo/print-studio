@@ -51,6 +51,8 @@ import type { Printer, PrinterOptions } from '@printstack/print-studio'
 
 ## 扩展打印目标类型声明（PrintTargetTypes）
 
+插件目标接受通用 `signal` 选项。若调用时已中止，路由不会分派给目标；分派后的取消语义由目标实现。
+
 未配置 `printTargets` 时，省略 `target` 的 `printer.print()` 返回类型直接推导为 `Promise<{ warnings: string[] }>`。自定义打印目标提供方可通过 TypeScript 模块声明合并扩展目标 ID、选项与返回值类型：
 
 ```ts

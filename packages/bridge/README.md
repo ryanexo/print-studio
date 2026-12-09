@@ -31,7 +31,7 @@ npm install @printstack/bridge
 pnpm add @printstack/bridge
 ```
 
-Bridge 2 的 npm 入口仅支持 ESM，不再提供 CommonJS 入口。
+npm 入口仅支持 ESM。
 
 ### 最小可运行示例
 
@@ -192,7 +192,7 @@ offState()
 const { pairingMode } = await client.getDesktopInfo(['pairingMode'])
 ```
 
-`approval` 表示用户发起 `client.pair()` 后在桌面确认；`code` 表示先输入六位配对码并调用 `client.pair(code)`，随后仍需在桌面确认。查询使用独立临时连接，不影响正式会话，也不会弹出授权框。旧宿主未提供查询能力时返回 `METHOD_NOT_FOUND`；未开放的字段会省略，可回退到处理 `PAIRING_CODE_REQUIRED` 的配对流程。
+`approval` 表示用户发起 `client.pair()` 后在桌面确认；`code` 表示先输入六位配对码并调用 `client.pair(code)`，随后仍需在桌面确认。优先复用已就绪的正式连接（包括等待授权的连接）；没有就绪连接时才打开并释放临时连接。复用时查询失败不会另建连接重试，取消查询不会关闭正式连接。查询不会触发配对。旧宿主未提供查询能力时返回 `METHOD_NOT_FOUND`；未开放的字段会省略，可回退到处理 `PAIRING_CODE_REQUIRED` 的配对流程。
 
 ### 6. 幂等键与提交异常恢复
 
@@ -290,7 +290,7 @@ console.log(job.id)
 | `account` | `string` | `'Web Print'` | 授权账号名（1–128 字符，非纯空白，不含控制字符），参与凭据存储键计算 |
 | `url` | `string` | `'ws://127.0.0.1:17890/v1'` | 桌面客户端 WebSocket 地址 |
 | `storage` | `Pick<Storage, 'getItem' \| 'setItem' \| 'removeItem'> \| null` | `localStorage` | 自定义凭据存储；传 `null` 或 `localStorage` 不可用时仅在实例内存保存 |
-| `open` | `TransportOpener` | 内置 WebSocket 打开器 | 自定义协议传输连接器；须为每次调用（含 `test()` 和 `getDesktopInfo()`）提供独立 `TextTransport`（需实现 `bufferedBytes()`） |
+| `open` | `TransportOpener` | 内置 WebSocket 打开器 | 自定义协议传输连接器；须为每次打开传输提供独立 `TextTransport`（需实现 `bufferedBytes()`） |
 | `maxSendBufferBytes` | `number` | `10485760`（10 MiB） | 每连接本地发送缓冲上限，超限时由协议运行时关闭连接 |
 | `timers` | `Timers` | 内置时钟 | 可注入时钟，便于测试控制超时与重连 |
 
@@ -298,6 +298,7 @@ console.log(job.id)
 
 | 成员 | 签名 / 类型 | 说明 |
 | --- | --- | --- |
+| `capabilities` | 只读能力快照 | `print`（提交任务）、`updateCheck`（查询升级）、`updateUpload`（完整上传流程）；按当前会话协商，未就绪时均为 `false`，不表示已授权 |
 | `state` | `PrintClientState` | `'disconnected' \| 'connecting' \| 'authorization-required' \| 'ready' \| 'reconnecting'` |
 | `connect` | `(): Promise<'ready' \| 'authorization-required'>` | 建立正式连接，仅尝试已有凭据；连接或协议失败时抛错 |
 | `test` | `(options?: { signal?: AbortSignal; timeoutMs?: number }): Promise<void>` | 独立临时连接探测协议与 `print` v1 扩展兼容性，默认超时 `10000` ms |
@@ -321,6 +322,7 @@ console.log(job.id)
 
 | 字段 | 类型 | 默认值 | 说明 |
 | --- | --- | --- | --- |
+| `signal` | `AbortSignal` | `undefined` | 发送前中止不会提交；发送后中止等待不保证撤回任务，保留幂等键核查结果 |
 | `copies` | `number` | `1` | 打印份数（正整数；宿主默认上限 `DEFAULT_PRINT_LIMITS.maxCopies = 100`） |
 | `printerId` | `string` | `undefined` | `printers.list()` 返回的设备 `id`；省略时由桌面决定 |
 | `idempotencyKey` | `string` | 自动生成 | 1–128 字符幂等键 |
@@ -364,15 +366,15 @@ console.log(job.id)
 - **认证与配对**：`AUTHENTICATION_REQUIRED`、`AUTHENTICATION_FAILED`、`ALREADY_AUTHENTICATED`、`PAIRING_CODE_REQUIRED`、`PAIRING_INVALID`、`PAIRING_IN_PROGRESS`
 - **打印与任务**：`INVALID_PARAMS`、`INVALID_REQUEST`、`METHOD_NOT_FOUND`、`IDEMPOTENCY_CONFLICT`、`PRINTER_UNAVAILABLE`、`PRINTER_SELECTION_CANCELLED`、`QUEUE_FULL`、`JOB_NOT_FOUND`、`JOB_NOT_CANCELLABLE`、`INTERNAL_ERROR`
 
-原始错误保存在 `error.cause`；`on()` 监听器自身抛出的异常仅输出到控制台，不会导致客户端方法失败。
+协议错误可读取 `error.protocolCode`（含未知扩展码）以及协议提供的 `retryable`、`retryAfterMs`；这些提示不改变打印幂等要求。原始错误保存在 `error.cause`；`on()` 监听器自身抛出的异常仅输出到控制台，不会导致客户端方法失败。
 
 ## 进阶说明
 
 ### 连接、配对与自动重连语义
 
-- **凭据持久化**：默认按网页来源（`localStorage` 隔离）、`url` 与 `account` 存储令牌；`storage: null` 或存储不可用时退回实例内存。认证返回 `AUTHENTICATION_FAILED` 时自动清除本地失效凭据并进入 `'authorization-required'`。
+- **凭据持久化**：默认按网页来源（`localStorage` 隔离）、`url` 与 `account` 存储令牌；`storage: null` 或存储不可用时退回实例内存。认证返回 `AUTHENTICATION_FAILED` 时仅清理本次被拒绝的凭据；该实例不会在重连时改用其他实例写入的令牌，而是进入 `'authorization-required'`。
 - **配对串行与并发**：同一实例上的配对请求串行执行。同参数（包括不传码）并发调用 `pair(code?)` 会复用同一请求；不同参数并发调用时后者返回 `PAIRING_IN_PROGRESS`。
-- **自动重连边界**：自动重连只复用已有凭据恢复会话，不发起配对，也不重发业务请求。无有效凭据时保持 `'authorization-required'`。
+- **自动重连边界**：退避期间，业务调用等待下一次尝试；显式 `connect()` 可以立即重试。自动重连只复用已有凭据恢复会话，不发起配对，也不重发业务请求。无有效凭据时保持 `'authorization-required'`。
 - **业务调用**：按需建连，但无有效凭据时返回 `AUTHENTICATION_REQUIRED`。旧版依赖 `connect()` 或业务调用自动申请授权的页面，应改为由用户显式调用 `pair()`。
 
 ### 宿主端契约与服务注册
@@ -401,5 +403,7 @@ const handlers: PrintClientHandlers = {
 
 registerPrintClient(server, handlers)
 ```
+
+正式会话须协商到至少一个打印或升级方法，否则断开并停止自动重连；仅提供升级的宿主不必注册打印扩展。`test()` 仍专门探测打印扩展。
 
 可另用 `registerDesktopInfo(server, { pairingMode: () => mode })` 注册 `desktop-info.get`。同一 RPC 可按键读取多个字段，每次最多 32 个；新增字段只需为共享契约增加值校验器，并由宿主显式注册读取器，无需增加 RPC。
