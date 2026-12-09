@@ -32,6 +32,12 @@ export type DesktopUpdateOfferResult =
   | { status: 'accepted'; transferId: string }
   | { status: 'current' | 'declined' | 'incompatible' }
 
+/** 已连接的桌面客户端版本与已验签候选的升级判断。 */
+export interface DesktopUpdateCheckResult {
+  available: boolean
+  version: string
+}
+
 /** 解析版本 1 更新清单；调用方仍须对原始文本验签。 */
 export function decodeDesktopUpdateManifest(
   manifest: string,
@@ -128,6 +134,13 @@ export const desktopUpdateContract = Object.freeze({
       return { offset: integer(record(value).offset, 1, MAX_UPDATE_BYTES) }
     }),
     'update.cancel': method(transfer, empty),
+    'update.check': method(offer, (value): DesktopUpdateCheckResult => {
+      const { available, version } = record(value)
+      if (typeof available !== 'boolean') {
+        return invalid()
+      }
+      return { available, version: text(version, 1, 128) }
+    }),
     'update.finish': method(transfer, empty),
     'update.offer': method(offer, offerResult),
   }),

@@ -27,7 +27,7 @@ const {
   pairingCode,
   state,
   stateLabel,
-} = useDesktopConnection(ref(true))
+} = useDesktopConnection(ref(true), { connectOnOpen: true })
 const manifestFile = shallowRef<File>()
 const installer = shallowRef<File>()
 const progress = ref<number>()

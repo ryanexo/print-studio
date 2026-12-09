@@ -268,8 +268,8 @@ export function createDesktopWindow(
     }
   }
 
-  /** 显示工作区，并可将其提升到普通窗口的最前方。 */
-  function focus(bringToFront = false): void {
+  /** 显示工作区，并可提示用户处理待确认的请求。 */
+  function focus(attention = false): void {
     const window = mainWindow
     if (!window || window.isDestroyed()) {
       return
@@ -277,16 +277,7 @@ export function createDesktopWindow(
 
     developerToolsWindow?.hide()
 
-    if (window.isMinimized()) {
-      window.restore()
-    }
-
-    window.show()
-
-    if (bringToFront) {
-      window.moveTop()
-    }
-    window.focus()
+    windows.present('main', attention)
   }
 
   /** 使用主窗口打开系统选择器，取消时返回 null。 */
@@ -309,7 +300,7 @@ export function createDesktopWindow(
       session.defaultSession.webRequest.onBeforeRequest(null)
     },
     focus: () => focus(),
-    focusForApproval: () => focus(true),
+    focusForAttention: () => focus(true),
     get: () => mainWindow,
     isAvailable: () => Boolean(mainWindow && !mainWindow.isDestroyed()),
     isCloseConfirmed: () => closeConfirmed,

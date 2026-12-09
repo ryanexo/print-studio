@@ -92,6 +92,7 @@ export function createPrintClient(options: PrintClientOptions = {}) {
     connect: session.connect,
     disconnect: session.disconnect,
     dispose: session.dispose,
+    getDesktopInfo: session.getDesktopInfo,
     jobs: {
       cancel: (id: string) => session.request('print.jobs.cancel', { id }),
       get: (id: string) => getJob(id),

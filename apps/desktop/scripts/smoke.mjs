@@ -2364,7 +2364,7 @@ try {
     printLayout.barHeight !== 48 ||
     printLayout.asideRight > printLayout.previewLeft ||
     printLayout.footerBottom > printLayout.height ||
-    printLayout.drag !== 'no-drag'
+    printLayout.drag !== 'drag'
   ) {
     throw new Error(
       `Invalid minimum print window layout: ${JSON.stringify(printLayout)}`,
@@ -2378,8 +2378,8 @@ try {
         )
         ?.isMovable(),
     )
-    if (movable !== false) {
-      throw new Error('Native print window must not be movable')
+    if (movable !== true) {
+      throw new Error('Native print window must be movable')
     }
   }
   await managedPrint.setViewportSize(printViewport)

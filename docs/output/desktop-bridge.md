@@ -81,6 +81,7 @@ export async function printOrderHtml(
 ```
 
 - 在按钮提交期间禁用按钮防重复点击；应用或页面退出时调用 `client.dispose()`。
+- 需要在认证前决定显示哪种配对界面时，调用 `const { pairingMode } = await client.getDesktopInfo(['pairingMode'])`。`approval` 显示确认授权入口（用户点击后调用 `client.connect()`）；`code` 先显示六位配对码输入框，提交后调用 `client.pair(code)`，然后在桌面确认。查询不会弹出授权框。查询失败或未返回该字段时，可以继续使用原有授权流程处理 `PAIRING_CODE_REQUIRED`，不要默认视为 `approval`。
 - 需要仅探测桌面服务是否可达和契约版本是否兼容（不触发授权弹窗、不改变正式连接状态）时，调用 `await client.test({ timeoutMs: 10000 })`。
 
 ## 连接、事件与授权中间件
@@ -173,7 +174,7 @@ try {
 
 ## 离线软件升级
 
-部署方将签名清单和完整安装包提供给网页。网页使用已配对的客户端调用 `client.updates.upload(offer, installerFile)`，在 Desktop 用户确认后传输安装包。网页取得 `ready` 后，可引导用户在 Desktop 弹出的确认框中安装；若选择稍后，可点击标题栏的「更新待安装」重新打开。网页不负责退出或重启 Desktop。支持已预置部署方公钥的 Windows x64 NSIS 安装版。详见[离线软件升级 API](/api/bridge#离线软件升级)。
+部署方将签名清单和完整安装包提供给网页。网页可先通过已配对的客户端调用 `client.updates.check(offer)` 取得客户端版本并判断是否需要下载。调用 `client.updates.upload(offer, installerFile)`，在 Desktop 用户确认后传输安装包。网页取得 `ready` 后，可引导用户在 Desktop 弹出的确认框中安装；若选择稍后，可点击标题栏的「更新待安装」重新打开。网页不负责退出或重启 Desktop。支持已预置部署方公钥的 Windows x64 NSIS 安装版。详见[离线软件升级 API](/api/bridge#离线软件升级)。
 
 ## 与 Print Studio 集成
 

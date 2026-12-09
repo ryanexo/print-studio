@@ -136,6 +136,24 @@ async function finish(
 }
 
 describe('desktop offline update', () => {
+  it('checks signed releases without requesting approval or staging an installer', async () => {
+    const f = await fixture()
+    const check = f.endpoint.handlers['update.check']
+    expect(check(offer('1.2.4'), context())).toEqual({
+      available: true,
+      version: '1.2.3',
+    })
+    expect(check(offer('1.2.3'), context())).toEqual({
+      available: false,
+      version: '1.2.3',
+    })
+    expect(() =>
+      check(offer('1.2.4', anotherKey.privateKey), context()),
+    ).toThrow(expect.objectContaining({ code: 'INVALID_PARAMS' }))
+    expect(f.update.state()).toEqual({ phase: 'idle' })
+    await f.update.close()
+  })
+
   it('rejects an untrusted signer and ignores signed older or equal versions before local approval', async () => {
     const f = await fixture()
     await expect(

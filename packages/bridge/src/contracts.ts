@@ -23,6 +23,8 @@ import {
 } from './contracts/print'
 
 export { isRecord } from './contracts/decode'
+export { desktopInfoContract } from './contracts/desktop-info'
+export type { DesktopInfo, DesktopInfoKey } from './contracts/desktop-info'
 export * from './contracts/limits'
 export { decodeCredential, pairingContract } from './contracts/pairing'
 export * from './contracts/print'

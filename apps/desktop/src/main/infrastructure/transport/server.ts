@@ -5,6 +5,7 @@ import {
   decodeCredential,
   parsePrintPayload,
   PRINT_CLIENT_PATH,
+  registerDesktopInfo,
   registerDesktopUpdate,
   registerPrintClient,
 } from '@printstack/bridge'
@@ -63,7 +64,7 @@ export async function createConnectionServer(options: {
   update?: {
     close(): Promise<void>
     disconnect(session: string): void
-    handlers: DesktopUpdateHandlers
+    handlers: Required<DesktopUpdateHandlers>
   }
 }) {
   const config = parseConnectionConfig(options.config)
@@ -151,6 +152,7 @@ export async function createConnectionServer(options: {
     return selected
   }
 
+  registerDesktopInfo(protocol, { pairingMode: () => config.pairingMode })
   registerPrintClient(protocol, {
     async 'pairing.pair'({ account, code }, { session, signal }) {
       if (session.principal) {
@@ -275,6 +277,7 @@ export async function createConnectionServer(options: {
     registerDesktopUpdate(protocol, {
       'update.append': authorized(handlers['update.append']),
       'update.cancel': authorized(handlers['update.cancel']),
+      'update.check': authorized(handlers['update.check']),
       'update.finish': authorized(handlers['update.finish']),
       'update.offer': authorized(handlers['update.offer']),
     })

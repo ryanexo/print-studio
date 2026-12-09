@@ -14,22 +14,18 @@ vi.mock('electron', () => {
 })
 
 describe('desktop window activation', () => {
-  it('restores and raises the workspace for an approval without keeping it always on top', async () => {
-    const calls: string[] = []
+  it('requests attention only when an available workspace needs user input', async () => {
+    const present = vi.fn()
     const window = {
-      focus: vi.fn(() => calls.push('focus')),
       isDestroyed: vi.fn(() => false),
-      isMinimized: vi.fn(() => true),
       loadURL: vi.fn(async () => {}),
-      moveTop: vi.fn(() => calls.push('moveTop')),
       on: vi.fn(),
-      restore: vi.fn(() => calls.push('restore')),
-      show: vi.fn(() => calls.push('show')),
       webContents: { on: vi.fn() },
     }
     const windows = {
       create: () => window,
       getBuiltinPageUrl: () => 'file:///workspace.html',
+      present,
     } as unknown as ReturnType<typeof createWindowManager>
     const desktop = createDesktopWindow(
       '.',
@@ -39,12 +35,16 @@ describe('desktop window activation', () => {
     )
     await desktop.open()
 
-    desktop.focusForApproval()
+    desktop.focus()
+    desktop.focusForAttention()
 
-    expect(calls).toEqual(['restore', 'show', 'moveTop', 'focus'])
+    expect(present.mock.calls).toEqual([
+      ['main', false],
+      ['main', true],
+    ])
     window.isDestroyed.mockReturnValue(true)
-    desktop.focusForApproval()
-    expect(calls).toHaveLength(4)
+    desktop.focusForAttention()
+    expect(present).toHaveBeenCalledTimes(2)
     desktop.dispose()
   })
 })

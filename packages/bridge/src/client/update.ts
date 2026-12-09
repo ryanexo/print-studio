@@ -1,6 +1,7 @@
 import { ProtocolError } from '@printstack/protocol'
 
 import type {
+  DesktopUpdateCheckResult,
   desktopUpdateContract,
   DesktopUpdateOffer,
   DesktopUpdateOfferResult,
@@ -33,6 +34,21 @@ export function createUpdateClient(
   session: Pick<ReturnType<typeof createPrintSession>, 'openSession'>,
 ) {
   return {
+    async check(
+      offer: DesktopUpdateOffer,
+      options: Pick<DesktopUpdateUploadOptions, 'signal'> = {},
+    ): Promise<DesktopUpdateCheckResult> {
+      try {
+        const connection = await session.openSession<UpdateMethod>(
+          options.signal,
+        )
+        return await connection.request('update.check', offer, {
+          signal: options.signal,
+        })
+      } catch (error) {
+        throw failure(error)
+      }
+    },
     async upload(
       offer: DesktopUpdateOffer,
       installer: Blob,

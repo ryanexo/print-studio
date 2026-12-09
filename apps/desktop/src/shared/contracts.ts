@@ -1,4 +1,5 @@
 import type {
+  DesktopInfo,
   PrinterInfo,
   PrintJob,
   PrintRequest,
@@ -99,7 +100,7 @@ export interface PairingCodeInfo {
 }
 
 /** 网页首次连接的授权方式。 */
-export type PairingMode = 'approval' | 'code'
+export type PairingMode = DesktopInfo['pairingMode']
 
 /** 桌面客户端监听与来源限制。 */
 export interface ConnectionConfig extends ListenerAddress {

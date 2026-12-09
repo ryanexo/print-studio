@@ -16,15 +16,25 @@ const stateLabels: Record<PrintClientState, string> = {
 }
 
 /** 为示例中的桌面操作维护相同账号的连接与配对流程。 */
-export function useDesktopConnection(visible: Readonly<Ref<boolean>>) {
+export function useDesktopConnection(
+  visible: Readonly<Ref<boolean>>,
+  { connectOnOpen = false } = {},
+) {
   const busy = ref(false)
   const pairingCode = ref('')
   const client = createPrintClient({ account: '生产订单工作台' })
   const state = ref(client.state)
   const connecting = ref(false)
   const connectionHint = ref('')
+  let hasConnected = false
   const offState = client.on('state.changed', (value) => {
-    state.value = value
+    if (value === 'ready' || value === 'authorization-required') {
+      hasConnected = true
+    }
+    // Protocol may schedule a retry even if the initial handshake failed.
+    if (value !== 'reconnecting' || hasConnected) {
+      state.value = value
+    }
   })
   const canPair = computed(
     () =>
@@ -63,7 +73,7 @@ export function useDesktopConnection(visible: Readonly<Ref<boolean>>) {
   }
 
   async function connect() {
-    if (disposed || connecting.value) {
+    if (disposed || !visible.value || connecting.value || busy.value) {
       return
     }
     const revision = dialogRevision
@@ -75,6 +85,9 @@ export function useDesktopConnection(visible: Readonly<Ref<boolean>>) {
       if (revision !== dialogRevision) {
         return
       }
+      if (!hasConnected && client.state === 'reconnecting') {
+        client.disconnect()
+      }
       if (
         error instanceof PrintClientError &&
         error.code === 'PAIRING_CODE_REQUIRED'
@@ -85,9 +98,8 @@ export function useDesktopConnection(visible: Readonly<Ref<boolean>>) {
         connectionHint.value = errorMessage(error)
       }
     } finally {
-      connecting.value = false
-      if (visible.value && revision !== dialogRevision) {
-        void connect()
+      if (revision === dialogRevision) {
+        connecting.value = false
       }
     }
   }
@@ -106,13 +118,18 @@ export function useDesktopConnection(visible: Readonly<Ref<boolean>>) {
     (open) => {
       dialogRevision++
       if (!open) {
+        hasConnected = false
+        connecting.value = false
+        connectionHint.value = ''
         pairingCode.value = ''
         client.disconnect()
         return
       }
-      void connect()
+      if (connectOnOpen) {
+        void connect()
+      }
     },
-    { immediate: true },
+    { flush: 'sync', immediate: true },
   )
   watch(state, (next, previous) => {
     if (

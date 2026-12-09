@@ -98,7 +98,7 @@ export function registerPrintingServices(
     ['desktop', 'printerSettings'],
     ({ desktop, printerSettings }) =>
       createPrinterSelection({
-        activate: desktop.focus,
+        activate: desktop.focusForAttention,
         listPrinters: () => printerSettings.listPrinters(true),
         publish(request) {
           desktop.publish('printers:selection', request)
@@ -110,7 +110,7 @@ export function registerPrintingServices(
     ['desktop'],
     ({ desktop }) => {
       const approval = createPairingApproval({
-        activate: desktop.focusForApproval,
+        activate: desktop.focusForAttention,
         publish(request) {
           desktop.publish('pairing:approval', request)
         },

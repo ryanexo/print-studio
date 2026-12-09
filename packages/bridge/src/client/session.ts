@@ -2,6 +2,7 @@ import type { Client, ClientState } from '@printstack/protocol'
 
 import { createWebSocketOpener, ProtocolError } from '@printstack/protocol'
 
+import type { DesktopInfo, DesktopInfoKey } from '../contracts'
 import type { MethodParams, MethodResult } from '../contracts/method'
 import type {
   PrintClientEvents,
@@ -20,7 +21,7 @@ import { isPairingCode } from '../contracts/pairing'
 import { createCredentialStore } from './credentials'
 import { failure, PrintClientError } from './error'
 import { createClientExtensions } from './extensions'
-import { testPrintConnection } from './probe'
+import { readDesktopInfo, testPrintConnection } from './probe'
 import { createProtocolClient, wrapOpener } from './protocol-client'
 
 type Methods = typeof desktopUpdateContract.methods &
@@ -328,6 +329,23 @@ export function createPrintSession(
         disconnect()
         unsubscribe()
         extensions.clear()
+      } catch (error) {
+        throw failure(error)
+      }
+    },
+    /** 查询公开信息，不读取凭据或触发授权流程。 */
+    async getDesktopInfo<K extends DesktopInfoKey>(
+      keys: readonly K[],
+      probeOptions: PrintClientTestOptions = {},
+    ): Promise<Partial<Pick<DesktopInfo, K>>> {
+      try {
+        assertActive()
+        return await readDesktopInfo(
+          options,
+          disposal.signal,
+          probeOptions,
+          keys,
+        )
       } catch (error) {
         throw failure(error)
       }
