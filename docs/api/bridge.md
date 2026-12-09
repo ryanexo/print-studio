@@ -52,13 +52,23 @@ const client: PrintClient = createPrintClient({
   ]"
 />
 
+## Desktop 公开信息
+
+`client.getDesktopInfo<K extends DesktopInfoKey>(keys: readonly K[], options?: PrintClientTestOptions): Promise<Partial<Pick<DesktopInfo, K>>>` 通过独立临时连接查询公开信息。支持 `options.signal`；`options.timeoutMs` 分别限制建连（含握手）和查询请求，默认各 10000 毫秒。不会认证、配对或变更正式会话状态。
+
+`desktopInfoContract` 是独立的 `desktop-info` v1 扩展。`desktop-info.get` 使用 `negotiated` 访问级，接收 `{ keys }`，每次可传 1–32 个不重复的字段名（1–64 个 ASCII 字母或数字，以小写字母开头）。结果仅包含已请求且已开放的字段；未知或未注册的字段省略，扩展未协商时返回 `METHOD_NOT_FOUND`。
+
+宿主用 `registerDesktopInfo(server, { pairingMode: () => mode })` 注册公开字段读取器。新增字段需在共享契约中定义并校验其值，并由宿主显式注册读取器。当前 Desktop 仅开放 `pairingMode: 'approval' | 'code'`。
+
 ## 离线软件升级
+
+`client.updates.check(offer: DesktopUpdateOffer, options?: { signal?: AbortSignal })` 通过已配对连接查询 `{ version: string; available: boolean }`。桌面端验证清单签名，返回用于升级比较的本机版本及目标是否较新；不会占用暂存槽或请求本机接收。旧宿主未协商此能力时返回 `METHOD_NOT_FOUND`。
 
 `client.updates.upload(offer: DesktopUpdateOffer, installer: Blob, options?: DesktopUpdateUploadOptions)` 复用已配对连接。`offer` 为 `{ manifest: string, signature: string }`：`manifest` 是签名覆盖的原始 UTF-8 JSON（不应重新序列化），`signature` 是 Ed25519 签名的 Base64 文本。版本 1 清单包含 `schema: 1`、`product: 'org.printstack.studio.client'`、`platform: 'win32'`、`arch: 'x64'`、稳定版 `version`、`size`（字节数）和 `sha512`（小写十六进制）。
 
 `options.signal` 可取消上传；`options.onProgress(receivedBytes, totalBytes)` 在分块得到确认后调用。返回 `{ status: 'ready' | 'current' | 'declined' | 'incompatible' }`；`ready` 只表示包已校验，不代表已安装。未协商扩展返回 `METHOD_NOT_FOUND`，清单、签名或安装包无效返回 `INVALID_PARAMS`，另一个升级占用暂存槽时返回 `SERVER_BUSY`。断线后不能使用旧传输标识。
 
-宿主可用 `registerDesktopUpdate(server, handlers)` 独立注册 `desktopUpdateContract`。`update.offer` 等待本地批准并发放会话绑定的 `transferId`；`update.append` 接收 `{ bytes, offset, transferId }` 并返回下一偏移；`update.finish` 校验完整包；`update.cancel` 清理未完成传输。扩展不提供远程安装或重启方法。
+宿主可用 `registerDesktopUpdate(server, handlers)` 独立注册 `desktopUpdateContract`。可选的 `update.check` 用于验签和版本比较；`update.offer` 等待本地批准并发放会话绑定的 `transferId`；`update.append` 接收 `{ bytes, offset, transferId }` 并返回下一偏移；`update.finish` 校验完整包；`update.cancel` 清理未完成传输。扩展不提供远程安装或重启方法。
 
 ## 提交参数 SubmitOptions 与 PrintSettings
 

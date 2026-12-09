@@ -175,6 +175,14 @@ offState()
 
 `test()` 成功仅表示探测时刻协议与 `print` v1 扩展兼容，不代表当前已授权或能够出纸；连接失败、超时、取消和扩展不兼容分别抛出 `CONNECT_FAILED`、`REQUEST_TIMEOUT`、`REQUEST_CANCELLED` 和 `PROTOCOL_MISMATCH`。
 
+需要先展示配对界面时，可在认证前读取 Desktop 的公开字段：
+
+```ts
+const { pairingMode } = await client.getDesktopInfo(['pairingMode'])
+```
+
+`approval` 表示用户发起 `client.connect()` 后在桌面确认；`code` 表示先输入六位配对码并调用 `client.pair(code)`，随后仍需在桌面确认。查询使用独立临时连接，不影响正式会话，也不会弹出授权框。旧宿主未提供查询能力时返回 `METHOD_NOT_FOUND`；未开放的字段会省略，可回退到处理 `PAIRING_CODE_REQUIRED` 的配对流程。
+
 ### 6. 幂等键与提交异常恢复
 
 调用 `print` / `printHTML` / `printPDF` 时，SDK 默认生成 32 位十六进制 `idempotencyKey`。若因超时、断线或内部错误导致结果未知，桌面端可能已经接收该任务：**仅在确认同一授权主体仍有效且业务允许重试时**，才使用 `error.idempotencyKey` 以**完全相同的内容和参数**重试，不要更换新键重发同一次打印。
@@ -225,6 +233,8 @@ const result = await client.updates.upload(offer, installerFile, {
 })
 ```
 
+如需在下载安装包前确认是否可升级，先调用 `await client.updates.check(offer, { signal })`。它返回 `{ version, available }`：`version` 是已连接客户端用于升级比较的版本，`available` 表示签名清单的目标版本较新。检查不会弹出接收确认或上传安装包；旧宿主仅支持上传、不支持检查时返回 `METHOD_NOT_FOUND`，仍可由 `upload` 交给桌面端比较版本。
+
 `offer` 是清单文件解析出的 `{ manifest, signature }` 对象，`installerFile` 是 `Blob` 或 `File`。`ready` 表示 Desktop 已验证内容，用户仍须在 Desktop 弹出的确认框中同意安装。`current` 表示目标版本不比本机新，`declined` 表示未在 Desktop 获得接收批准，`incompatible` 表示已协商端点无法接收该次提议。旧版或未启用升级的 Desktop 返回 `METHOD_NOT_FOUND`；断线后应重新发起上传，不会断点续传。
 
 ## Print Studio 集成
@@ -268,7 +278,7 @@ console.log(job.id)
 | `account` | `string` | `'Web Print'` | 授权账号名（1–128 字符，非纯空白，不含控制字符），参与凭据存储键计算 |
 | `url` | `string` | `'ws://127.0.0.1:17890/v1'` | 桌面客户端 WebSocket 地址 |
 | `storage` | `Pick<Storage, 'getItem' \| 'setItem' \| 'removeItem'> \| null` | `localStorage` | 自定义凭据存储；传 `null` 或 `localStorage` 不可用时仅在实例内存保存 |
-| `open` | `TransportOpener` | 内置 WebSocket 打开器 | 自定义协议传输连接器；须为每次调用（含 `test()`）提供独立 `TextTransport`（需实现 `bufferedBytes()`） |
+| `open` | `TransportOpener` | 内置 WebSocket 打开器 | 自定义协议传输连接器；须为每次调用（含 `test()` 和 `getDesktopInfo()`）提供独立 `TextTransport`（需实现 `bufferedBytes()`） |
 | `maxSendBufferBytes` | `number` | `10485760`（10 MiB） | 每连接本地发送缓冲上限，超限时由协议运行时关闭连接 |
 | `timers` | `Timers` | 内置时钟 | 可注入时钟，便于测试控制超时与重连 |
 
@@ -279,6 +289,7 @@ console.log(job.id)
 | `state` | `PrintClientState` | `'disconnected' \| 'connecting' \| 'authorization-required' \| 'ready' \| 'reconnecting'` |
 | `connect` | `(): Promise<void>` | 建立连接并完成授权（业务方法也会按需自动调用） |
 | `test` | `(options?: { signal?: AbortSignal; timeoutMs?: number }): Promise<void>` | 独立临时连接探测协议与 `print` v1 扩展兼容性，默认超时 `10000` ms |
+| `getDesktopInfo` | `(keys, options?) => Promise<Partial<DesktopInfo>>` | 认证前批量读取指定的公开字段，返回类型按请求的键收窄；支持 `signal` 与 `timeoutMs` |
 | `pair` | `(code: string): Promise<void>` | 使用 6 位数字配对码完成授权（超时 `120000` ms）；已就绪直接返回 |
 | `on` | `(event, listener): () => void` | 订阅 `'state.changed'` 或 `'authorization.required'`；不等待且异常隔离，返回注销函数 |
 | `use` | `(stage, middleware): () => void` | 注册可等待的 `'authorization.required'` 串行中间件，返回注销函数 |
@@ -379,3 +390,5 @@ const handlers: PrintClientHandlers = {
 
 registerPrintClient(server, handlers)
 ```
+
+可另用 `registerDesktopInfo(server, { pairingMode: () => mode })` 注册 `desktop-info.get`。同一 RPC 可按键读取多个字段，每次最多 32 个；新增字段只需为共享契约增加值校验器，并由宿主显式注册读取器，无需增加 RPC。

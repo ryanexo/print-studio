@@ -62,6 +62,11 @@ const printerOptions = computed(() =>
     return { label: printer.displayName, value: printer.id }
   }),
 )
+const connectionDot = computed(() => {
+  if (state.value === 'ready') return 'bg-success'
+  if (state.value === 'disconnected') return 'bg-t-muted'
+  return 'bg-warning'
+})
 
 function current() {
   if (!selected.value || !props.input || !hasContent.value) {
@@ -93,11 +98,11 @@ function manageTemplates(): void {
     :footer="false"
     width="640px"
   >
-    <div class="print-dialog">
+    <div class="grid gap-3">
       <slot name="input" />
 
-      <section class="print-dialog__block">
-        <h4 class="print-dialog__title">网页打印</h4>
+      <section class="grid gap-3">
+        <h4 class="m-0 text-base font-semibold text-t-base">网页打印</h4>
         <t-form label-align="top">
           <t-form-item label="打印模板">
             <t-select
@@ -108,11 +113,14 @@ function manageTemplates(): void {
             />
           </t-form-item>
         </t-form>
-        <p v-if="!templatesLoading && !templates.length" class="hint">
+        <p
+          v-if="!templatesLoading && !templates.length"
+          class="m-0 text-xs text-t-secondary"
+        >
           暂无模板，
           <t-link theme="primary" @click="manageTemplates">前往模板管理</t-link>
         </p>
-        <p v-else-if="selected && !hasContent" class="hint hint--warning">
+        <p v-else-if="selected && !hasContent" class="m-0 text-xs text-warning">
           模板没有可打印内容，请先在模板管理中设计。
         </p>
         <t-space break-line>
@@ -131,16 +139,27 @@ function manageTemplates(): void {
 
       <t-divider />
 
-      <section class="print-dialog__block">
-        <div class="print-dialog__client-heading">
-          <h4 class="print-dialog__title">桌面客户端</h4>
-          <t-space :size="8">
+      <section class="grid gap-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h4 class="m-0 text-base font-semibold text-t-base">桌面客户端</h4>
+          <t-space :size="8" break-line>
             <t-button size="small" variant="outline" @click="openDownloadPage">
               <template #icon><download-icon /></template>
               下载客户端
             </t-button>
             <t-button
-              v-if="
+              v-if="state === 'disconnected' || state === 'connecting'"
+              size="small"
+              theme="primary"
+              variant="outline"
+              :loading="connecting"
+              :disabled="desktopBusy"
+              @click="connect"
+            >
+              连接客户端
+            </t-button>
+            <t-button
+              v-else-if="
                 state === 'authorization-required' &&
                 connectionHint &&
                 !connecting
@@ -153,31 +172,45 @@ function manageTemplates(): void {
             </t-button>
           </t-space>
         </div>
-        <p class="print-dialog__status">
+        <p class="m-0 flex items-center gap-2 text-xs text-t-secondary">
           <span
-            class="print-dialog__status-dot"
-            :class="`print-dialog__status-dot--${state}`"
+            class="size-2 rounded-full"
+            :class="connectionDot"
+            aria-hidden="true"
           ></span>
           <span>连接状态：{{ stateLabel }}</span>
         </p>
-        <p v-if="state === 'disconnected'" class="hint">
-          {{ connectionHint || '客户端未连接，请检查桌面客户端。' }}
+        <p v-if="state === 'disconnected'" class="m-0 text-xs text-t-secondary">
+          {{ connectionHint || '请启动桌面客户端，然后点击「连接客户端」。' }}
         </p>
-        <p v-else-if="state === 'connecting'" class="hint">
+        <p
+          v-else-if="state === 'connecting'"
+          class="m-0 text-xs text-t-secondary"
+        >
           请在桌面客户端确认网页来源并授权。
         </p>
-        <p v-else-if="state === 'reconnecting'" class="hint">
-          正在尝试连接，请确认桌面客户端已启动；连接前无法打印。
+        <p
+          v-else-if="state === 'reconnecting'"
+          class="m-0 text-xs text-t-secondary"
+        >
+          正在重新连接，请确认桌面客户端已启动；连接前无法打印。
         </p>
-        <p v-else-if="state === 'authorization-required'" class="hint">
+        <p
+          v-else-if="state === 'authorization-required'"
+          class="m-0 text-xs text-t-secondary"
+        >
           {{
             connectionHint ||
             '请在桌面客户端确认授权；启用配对码时，请生成六位码后输入。'
           }}
         </p>
-        <p v-else class="hint">已授权，可获取打印机或提交打印任务。</p>
-        <div class="print-dialog__field">
-          <span class="print-dialog__field-label">配对码</span>
+        <p v-else class="m-0 text-xs text-t-secondary">
+          已授权，可获取打印机或提交打印任务。
+        </p>
+        <div
+          class="grid grid-cols-[3.5rem_minmax(0,1fr)_auto] items-center gap-3"
+        >
+          <span class="text-xs text-t-secondary">配对码</span>
           <t-input
             v-model="pairingCode"
             maxlength="6"
@@ -190,8 +223,10 @@ function manageTemplates(): void {
             配对
           </t-button>
         </div>
-        <div class="print-dialog__field">
-          <span class="print-dialog__field-label">打印机</span>
+        <div
+          class="grid grid-cols-[3.5rem_minmax(0,1fr)_auto] items-center gap-3"
+        >
+          <span class="text-xs text-t-secondary">打印机</span>
           <t-select
             v-model="printerId"
             clearable
@@ -207,7 +242,7 @@ function manageTemplates(): void {
             获取打印机
           </t-button>
         </div>
-        <p v-if="state !== 'ready'" class="hint">
+        <p v-if="state !== 'ready'" class="m-0 text-xs text-t-secondary">
           客户端打印需要先连接并完成授权。
         </p>
         <t-space break-line>
@@ -222,87 +257,8 @@ function manageTemplates(): void {
             客户端静默打印
           </t-button>
         </t-space>
-        <p v-if="lastJob" class="hint hint--job">{{ lastJob }}</p>
+        <p v-if="lastJob" class="m-0 text-xs text-t-base">{{ lastJob }}</p>
       </section>
     </div>
   </t-dialog>
 </template>
-
-<style scoped>
-.print-dialog {
-  display: grid;
-  gap: var(--td-comp-margin-s);
-}
-
-.print-dialog__block {
-  display: grid;
-  gap: var(--td-comp-margin-s);
-}
-
-.print-dialog__title {
-  margin: 0;
-  color: var(--td-text-color-primary);
-  font-size: var(--td-font-size-title-medium);
-  font-weight: 600;
-}
-
-.print-dialog__client-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.print-dialog__status {
-  display: flex;
-  align-items: center;
-  gap: var(--td-comp-margin-xs);
-  margin: 0;
-  color: var(--td-text-color-secondary);
-  font-size: var(--td-font-size-body-small);
-}
-
-.print-dialog__status-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--td-gray-color-5);
-}
-
-.print-dialog__status-dot--ready {
-  background: var(--td-success-color);
-}
-
-.print-dialog__status-dot--connecting,
-.print-dialog__status-dot--reconnecting,
-.print-dialog__status-dot--authorization-required {
-  background: var(--td-warning-color);
-}
-
-.print-dialog__field {
-  display: grid;
-  grid-template-columns: 56px 1fr auto;
-  align-items: center;
-  gap: var(--td-comp-margin-s);
-}
-
-.print-dialog__field-label {
-  color: var(--td-text-color-secondary);
-  font-size: var(--td-font-size-body-small);
-}
-
-.hint,
-.hint--warning,
-.hint--job {
-  color: var(--td-text-color-secondary);
-  font-size: var(--td-font-size-body-small);
-  margin: 0;
-}
-
-.hint--warning {
-  color: var(--td-warning-color);
-}
-
-.hint--job {
-  color: var(--td-text-color-primary);
-}
-</style>

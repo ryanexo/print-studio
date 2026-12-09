@@ -54,24 +54,27 @@ Windows 安装器输出为 `apps/desktop/release/Print Studio Desktop v<版本>.
 
 ## 软件升级（离线）
 
-支持已安装的 Windows x64 NSIS 版本。已配对网页提供完整安装包及签名清单，Desktop 不访问更新服务器。收到提议后，在 Desktop 确认接收；校验成功后，Desktop 弹出安装确认，可选择「退出并安装」或「稍后」。选择「稍后」或因有未完成打印任务无法安装时，可点击标题栏连接状态旁的「更新待安装」重新打开安装确认，也可从「设置 → 关于 → 软件升级」进入。退出客户端会丢弃未安装的暂存包。便携版和未预置升级公钥的安装版仍使用人工升级；开发版仅支持下文的验证模式。
+支持已安装的 Windows x64 NSIS 版本。已配对网页提供完整安装包及签名清单，Desktop 不访问更新服务器。网页可先通过 `update.check` 核对签名和客户端版本，此检查不会弹出确认。收到提议后，在 Desktop 确认接收；校验成功后，Desktop 弹出安装确认，可选择「退出并安装」或「稍后」。选择「稍后」或因有未完成打印任务无法安装时，可点击标题栏连接状态旁的「更新待安装」重新打开安装确认，也可从「设置 → 关于 → 软件升级」进入。退出客户端会丢弃未安装的暂存包。便携版和未预置升级公钥的安装版仍使用人工升级；开发版仅支持下文的验证模式。
 
 ### 准备部署包
 
-1. 为部署生成并妥善保管一对 Ed25519 密钥。`PRINT_STUDIO_UPDATE_PUBLIC_KEY` 为公钥的 SPKI DER Base64 文本；在构建引导安装包和后续更新包时设置同一公钥。先人工安装含此公钥的版本；旧版不能通过网页获得信任公钥。
-2. 发布稳定版时，在构建后的 Windows x64 完整 NSIS 安装器旁生成签名清单。以下命令在仓库根目录运行，`<版本>` 与桌面 `package.json` 一致：
+1. 在 Windows 上，将 `apps/desktop/package.json` 的 `version` 改为尚未发布的三段稳定版本。使用专用于发布的 Ed25519 密钥，从仓库根目录运行：
 
-   ```text
-   node apps/desktop/scripts/sign-update.mjs "apps/desktop/release/Print Studio Desktop v<版本>.exe" "<私钥.pem>"
+   ```sh
+   pnpm desktop:publish-update --private-key "C:/keys/desktop-update" --destination "D:/site/public/desktop"
    ```
 
-3. 将 `.exe` 与同名 `.exe.update.json` 一起提供给 Web 部署。可在部署时导入，无需公共下载地址；不要把签名私钥交给 Web 或 Desktop。
+   命令从 Ed25519 私钥派生构建公钥，打包 Windows x64 NSIS 完整安装器，再用私钥签发 `.exe.update.json`。私钥支持 PKCS#8 PEM 或未加密的 OpenSSH 格式；同名 `.pub` 存在时会核对密钥，也可用 `--public-key <OpenSSH 公钥路径>` 显式指定。后续版本必须复用同一对密钥；首次需要手动安装内置该公钥的版本。
 
-现有桌面发布工作流可以生成清单：设置仓库变量 `PRINT_STUDIO_UPDATE_PUBLIC_KEY` 和仓库密钥 `PRINT_STUDIO_UPDATE_PRIVATE_KEY`（Ed25519 PEM），稳定版发布时会附带 `.exe.update.json`。两者不匹配则停止发布；未设置公钥时仍发布手动安装包。配置仓库发布不影响已安装客户端的离线运行。
+2. 命令先将版本化的 `.exe` 和 `.exe.update.json` 放入目标目录，再更新固定入口 `update.json`。它不覆盖同版本产物；已有入口时，新版本必须更高且使用同一签名密钥。目标目录不允许并行发布。若进程被强制终止，确认没有发布进程后再移除残留的 `.update-publish.lock`。命令不执行网站部署；如果逐文件上传，先确保新版 EXE 可访问，再替换 `update.json`。不要把签名私钥交给 Web 或 Desktop。
+
+只构建安装包时，使用 `pnpm desktop:build --public-key "C:/path/to/update.pub"`。`--public-key` 接受文件路径或 `--public-key="<公钥内容>"`，支持 OpenSSH 公钥、SPKI PEM 和 SPKI DER Base64 文本。省略参数时使用 `PRINT_STUDIO_UPDATE_PUBLIC_KEY`；未配置或显式传 `--public-key=` 时不内置公钥。单独签发已有安装包可使用 `node apps/desktop/scripts/sign-update.mjs <安装器路径> <私钥路径>`，并将 `PRINT_STUDIO_UPDATE_PUBLIC_KEY` 设为与安装包内置公钥匹配的 SPKI DER Base64 文本。
+
+现有桌面发布工作流可以生成清单：设置仓库变量 `PRINT_STUDIO_UPDATE_PUBLIC_KEY`（SPKI DER Base64）和仓库密钥 `PRINT_STUDIO_UPDATE_PRIVATE_KEY`（Ed25519 PEM），稳定版发布时会附带 `.exe.update.json`。两者不匹配则停止发布；未设置公钥时仍发布手动安装包。配置仓库发布不影响已安装客户端的离线运行。
 
 ### 开发验证
 
-在 `pnpm desktop:dev` 启动前同时设置 `PRINT_STUDIO_E2E_UPDATE_VERSION`（如 `1.0.0`）和 `PRINT_STUDIO_E2E_UPDATE_PUBLIC_KEY`（测试 Ed25519 公钥的 SPKI DER Base64）。版本号只用于升级比较，不改变客户端显示版本。用对应测试私钥签名的包可通过 example 的「客户端离线升级」验证配对、确认接收和验签到暂存；开发版的「软件升级」仅展示校验结果并允许放弃暂存包，不提供安装操作。正式打包版本忽略这两个变量。
+在 `pnpm desktop:dev` 启动前同时设置 `PRINT_STUDIO_E2E_UPDATE_VERSION`（如 `1.0.0`）和 `PRINT_STUDIO_E2E_UPDATE_PUBLIC_KEY`（测试 Ed25519 公钥的 SPKI DER Base64）。版本号用于升级比较和网页的版本检查响应，不改变客户端显示版本。用对应测试私钥签名的包可通过 example 的「客户端离线升级」验证配对、确认接收和验签到暂存；开发版的「软件升级」仅展示校验结果并允许放弃暂存包，不提供安装操作。正式打包版本忽略这两个变量。
 
 自动化验证：先运行 `pnpm bridge:build` 和 `pnpm --filter @printstack/desktop build:app`，再运行 `pnpm --filter @printstack/desktop e2e desktop-update.e2e.ts`。测试自动生成签名密钥，使用隔离的客户端配置，不执行安装。实际安装验收请在隔离的 Windows x64 环境中安装较低版本，再通过同一公钥签名的较高版本完成升级，重启后在「关于」核对版本。
 
@@ -92,7 +95,7 @@ pnpm desktop
 
 1. 在「打印机管理」确认系统打印机，必要时设置客户端默认打印机。
 2. 在「工作台 → 最近任务」点击「快速打印」，选择模板 JSON 文件并输入数据 JSON 对象；没有数据时输入 `{}`。
-3. 点击「下一步」，在打印窗口确认预览、打印机和参数后提交。
+3. 点击「下一步」，在打印窗口确认预览、打印机和参数后提交。可拖动标题栏移动打印窗口。
 4. 在「进行中任务」或「任务历史」查看状态和详情。
 
 模板由 Print Studio 设计器创建。任务显示「已提交」表示系统队列已接收，不能证明已经出纸；结果未知时，请先检查系统队列和设备，再决定是否重试。
@@ -100,8 +103,10 @@ pnpm desktop
 ### 连接业务网页
 
 1. 保持客户端运行，默认服务地址为 `ws://127.0.0.1:17890/v1`，可在「设置 → 连接设置」修改。
-2. 网页使用 `@printstack/bridge` 连接客户端。首次连接时，客户端会显示并置前工作区，在客户端确认网页来源并授权；启用配对码后，先在客户端生成一次性配对码，由网页提交。
+2. 网页使用 `@printstack/bridge` 连接客户端。首次连接时，客户端会显示工作区，在客户端确认网页来源并授权。Windows 不允许切换焦点时，工作区会短暂置顶。启用配对码后，先在客户端生成一次性配对码，由网页提交。
 3. 在「网页配对」查看或撤销授权；撤销后网页需要重新配对。
+
+集成方可在授权前调用 `client.getDesktopInfo(['pairingMode'])` 选择配对界面。该查询仅返回当前配对方式（`approval` 或 `code`），不会触发授权确认，也不返回配对码。
 
 接入代码见下方的[网页接入](#网页接入)。
 
@@ -165,7 +170,7 @@ const result = await client.jobs.wait(job.id, { timeoutMs: 60_000 })
 console.log('打印任务状态', result.status, result.error)
 ```
 
-提交模板、HTML 或 PDF 分别使用 `client.print({ document, input })`、`client.printHTML(html)` 和 `client.printPDF(pdf)`，均可指定 `copies`、`printerId` 与 `options`（纸张、方向、单双面、灰度、页码范围、缩放，以及 `preview` / `silent` 模式）。显式连接和业务方法都会使用已注册的配对中间件。`printHTML()` 返回已接收的任务快照，`jobs.wait()` 等待终态；二者均不保证实际出纸，等待超时也不会取消任务。静默打印不显示预览；未指定打印机且配置的目标不可用时，桌面端会要求选择设备。页面不再使用客户端时调用 `client.dispose()`。
+提交模板、HTML 或 PDF 分别使用 `client.print({ document, input })`、`client.printHTML(html)` 和 `client.printPDF(pdf)`，均可指定 `copies`、`printerId` 与 `options`（纸张、方向、单双面、灰度、页码范围、缩放，以及 `preview` / `silent` 模式）。显式连接和业务方法都会使用已注册的配对中间件。`printHTML()` 返回已接收的任务快照，`jobs.wait()` 等待终态；二者均不保证实际出纸，等待超时也不会取消任务。Windows 不允许切换焦点时，打印预览或打印机选择窗口会短暂置顶。静默打印不显示预览；未指定打印机且配置的目标不可用时，桌面端仍会要求选择设备。页面不再使用客户端时调用 `client.dispose()`。
 
 配对码 120 秒内有效，使用一次后失效；桌面拒绝授权或撤销授权后需要重新授权，启用配对码模式时还需输入有效的配对码。提交过程中撤销授权可能使本次提交结果未知，重新配对后不能仅凭旧幂等键判断可以安全重试，应先确认桌面任务记录或业务状态。打印模板由 Print Studio 设计器创建，设计器也可以通过 `createPrintPlugin` 直接注册桌面打印目标，见 [Bridge SDK 的 Print Studio 集成](../../packages/bridge/README.md)。
 
@@ -180,7 +185,8 @@ console.log('打印任务状态', result.status, result.error)
 | 命令 | 用途 |
 | --- | --- |
 | `pnpm desktop` 或 `pnpm desktop:dev` | 构建依赖和客户端，启动开发环境 |
-| `pnpm desktop:build` | 构建依赖并生成当前平台发行包 |
+| `pnpm desktop:build [--public-key <路径或内容>]` | 构建依赖并生成当前平台发行包，可选内置升级公钥 |
+| `pnpm desktop:publish-update --private-key <路径> --destination <目录>` | 构建 Windows x64 离线升级包、签发清单并写入站点静态目录 |
 | `pnpm desktop:start` | 启动已构建的客户端 |
 | `pnpm desktop:smoke` | 构建并执行 Electron 冒烟检查 |
 | `pnpm --filter @printstack/desktop e2e` | 对已构建的客户端运行 Playwright 端到端测试，可指定测试文件 |

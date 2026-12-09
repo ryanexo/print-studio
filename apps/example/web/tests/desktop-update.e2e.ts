@@ -119,6 +119,7 @@ test('site delivers signed files after pairing and leaves installation to Deskto
       return { offset: offset + received.length }
     },
     'update.cancel': () => ({}),
+    'update.check': () => ({ available: true, version: '1.0.0' }),
     'update.finish': () => {
       finished = true
       return {}
@@ -170,6 +171,7 @@ test('cancels waiting for desktop approval', async ({ page }) => {
       throw new Error('Upload must wait for approval')
     },
     'update.cancel': () => ({}),
+    'update.check': () => ({ available: true, version: '1.0.0' }),
     'update.finish': () => {
       throw new Error('Upload must wait for approval')
     },

@@ -52,6 +52,8 @@ const windowPresets: Record<WindowType, Partial<NativeWindowOptions>> = {
   tool: { height: 700, show: false, width: 1000 },
 }
 
+const attentionTopmostMs = 1_500
+
 interface WindowEntry {
   data?: Record<string, unknown>
   id: string
@@ -65,8 +67,38 @@ interface WindowEntry {
 export function createWindowManager(root: string, developmentOrigin?: string) {
   const entries = new Map<string, WindowEntry>()
   const opening = new Map<string, Promise<WindowState>>()
+  const attentionTimers = new WeakMap<BrowserWindow, NodeJS.Timeout>()
   const uiDirectory = resolve(root, 'dist', 'ui')
   let disposed = false
+
+  /** 释放本管理器设置的临时置顶，不改变窗口本身的置顶配置。 */
+  function clearAttention(window: BrowserWindow): void {
+    const timer = attentionTimers.get(window)
+    if (!timer) {
+      return
+    }
+    clearTimeout(timer)
+    attentionTimers.delete(window)
+    if (!window.isDestroyed()) {
+      window.setAlwaysOnTop(false)
+    }
+  }
+
+  /** Windows 拒绝切换焦点时，短暂提升窗口层级而不持续抢占焦点。 */
+  function raiseForAttention(window: BrowserWindow): void {
+    const timer = attentionTimers.get(window)
+    if (timer) {
+      clearTimeout(timer)
+    } else if (!window.isAlwaysOnTop()) {
+      window.setAlwaysOnTop(true)
+    } else {
+      return
+    }
+    attentionTimers.set(
+      window,
+      setTimeout(() => clearAttention(window), attentionTopmostMs).unref(),
+    )
+  }
 
   /** 解析内置页面的固定入口，供加载和 IPC 校验共用。 */
   function getBuiltinPageUrl(role: 'print-preview' | 'workspace'): string {
@@ -239,7 +271,10 @@ export function createWindowManager(root: string, developmentOrigin?: string) {
     } else if (developmentOrigin && options.role === 'workspace') {
       window.webContents.on('will-redirect', (event) => event.preventDefault())
     }
+    window.on('hide', () => clearAttention(window))
+    window.on('minimize', () => clearAttention(window))
     window.on('closed', () => {
+      clearAttention(window)
       if (entries.get(options.id)?.window === window) {
         entries.delete(options.id)
       }
@@ -395,6 +430,21 @@ export function createWindowManager(root: string, developmentOrigin?: string) {
         }
       } else if (action !== 'minimize' && action !== 'maximize') {
         throw new Error('Invalid window action')
+      }
+    },
+    /** 恢复、显示并聚焦窗口；等待用户确认的窗口可请求额外置前。 */
+    present(id: string, attention = false): void {
+      const window = requireWindow(id)
+      if (window.isMinimized()) {
+        window.restore()
+      }
+      window.show()
+      if (attention) {
+        window.moveTop()
+      }
+      window.focus()
+      if (attention && process.platform === 'win32' && !window.isFocused()) {
+        raiseForAttention(window)
       }
     },
     send(sourceId: string, targetId: string, data: unknown): void {

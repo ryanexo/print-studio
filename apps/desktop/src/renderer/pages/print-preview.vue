@@ -241,7 +241,6 @@ onBeforeUnmount(() => {
     class="grid h-dvh min-h-0 grid-rows-[auto_minmax(0,1fr)_auto] bg-app text-ink"
   >
     <window-titlebar
-      :draggable="false"
       :mac="isMac"
       :maximized="maximized"
       @close="windowAction('close')"

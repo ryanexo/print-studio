@@ -41,7 +41,7 @@ export function registerUpdateService(
         },
         currentVersion: update?.currentVersion ?? environment.version,
         log,
-        onOffer: desktop.focusForApproval,
+        onOffer: desktop.focusForAttention,
         publish: () => desktop.publish('update:changed', undefined),
         requestInstall:
           update?.mode === 'install' && requestUpdate

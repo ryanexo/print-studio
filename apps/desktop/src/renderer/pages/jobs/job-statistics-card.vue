@@ -36,8 +36,10 @@ const segments = computed(() => results.value.filter(({ count }) => count > 0))
     role="region"
   >
     <div class="grid gap-3 px-client-inset-x-l py-3">
-      <dl class="m-0 flex flex-wrap items-end justify-between gap-x-5 gap-y-2">
-        <div class="flex flex-wrap items-baseline gap-x-2">
+      <dl
+        class="m-0 flex flex-wrap items-center justify-between gap-x-5 gap-y-2"
+      >
+        <div class="flex flex-wrap items-center gap-x-2">
           <dt class="font-medium text-ink">{{ label('statistics.total') }}</dt>
           <dd
             class="m-0 text-client-title-lg font-semibold text-ink tabular-nums"
@@ -47,7 +49,7 @@ const segments = computed(() => results.value.filter(({ count }) => count > 0))
         </div>
         <div
           v-if="statistics.averageDurationMs !== undefined"
-          class="flex flex-wrap items-baseline gap-x-2"
+          class="flex flex-wrap items-center gap-x-2"
         >
           <dt class="text-client-body-sm text-ink-muted">
             {{ label('statistics.averageDuration') }}
@@ -82,7 +84,7 @@ const segments = computed(() => results.value.filter(({ count }) => count > 0))
           <div
             v-for="result in results"
             :key="result.key"
-            class="flex flex-wrap items-baseline gap-x-2"
+            class="flex flex-wrap items-center gap-x-2"
           >
             <dt class="flex items-center gap-1.5 text-ink-dim">
               <span

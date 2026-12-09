@@ -97,7 +97,6 @@ export const windowRoles: Record<
   'print-preview': {
     file: 'windows/print-preview.html',
     frame: false,
-    movable: false,
     preload: 'preview',
     type: 'tool',
   },

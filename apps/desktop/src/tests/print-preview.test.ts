@@ -34,6 +34,8 @@ vi.mock('electron', () => {
         this.emit('maximize')
       })
       readonly minimize = vi.fn()
+      readonly moveTop = vi.fn()
+      readonly setAlwaysOnTop = vi.fn()
       readonly show = vi.fn()
       readonly unmaximize = vi.fn(() => {
         this.maximized = false
@@ -58,6 +60,10 @@ vi.mock('electron', () => {
 
       getSize() {
         return [1000, 700]
+      }
+
+      isAlwaysOnTop() {
+        return false
       }
 
       isDestroyed() {
@@ -195,6 +201,24 @@ describe('print preview interaction', () => {
     mocks.options.length = 0
   })
 
+  it('raises the queued print preview after its page has loaded, not the workspace', async () => {
+    let finishLoad: (() => void) | undefined
+    mocks.load.mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          finishLoad = resolve
+        }),
+    )
+    const { controller, ipc, outcome, window, windows } = await fixture()
+    expect(window.moveTop).not.toHaveBeenCalled()
+    finishLoad?.()
+    await vi.waitFor(() => expect(window.moveTop).toHaveBeenCalledOnce())
+    expect(windows.getNative('main')?.moveTop).not.toHaveBeenCalled()
+    controller.abort()
+    await expect(outcome).rejects.toThrow(PrintCanceledError)
+    ipc.dispose()
+  })
+
   it('authorizes only the active preview main frame and clears its session after confirmation', async () => {
     const { ipc, outcome, window, windows } = await fixture()
     const { webContents } = window
@@ -213,6 +237,7 @@ describe('print preview interaction', () => {
     expect(mocks.options.at(-1)).toMatchObject({
       frame: false,
       modal: true,
+      movable: true,
       parent: windows.getNative('main'),
     })
     await invoke('preview:confirm', webContents)

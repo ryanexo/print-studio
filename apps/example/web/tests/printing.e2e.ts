@@ -217,6 +217,7 @@ test('client actions require availability and authorization and send all details
     const dialog = await openOrder(page)
     await dialog.locator('.t-select').first().click()
     await page.getByText('生产合同', { exact: true }).last().click()
+    await dialog.getByRole('button', { name: '连接客户端' }).click()
     await expect(dialog.getByText('连接状态：等待授权')).toBeVisible()
     await expect(
       dialog.getByText('请在桌面客户端的“网页配对”中生成六位配对码并输入。'),
@@ -255,11 +256,13 @@ test('client actions require availability and authorization and send all details
   }
 })
 
-test('connects when the client starts later and approves without a pairing code', async ({
+test('requires manual connection until a session is established, then reconnects after a drop', async ({
   page,
 }) => {
   let available = false
   let approvals = 0
+  let attempts = 0
+  let dropConnection: (() => void) | undefined
   const server = new Server({
     authenticate: async () => {
       return { id: 'test' }
@@ -293,10 +296,12 @@ test('connects when the client starts later and approves without a pairing code'
     'print.printers.list': () => [],
   })
   await page.routeWebSocket('ws://127.0.0.1:17890/v1', (socket) => {
+    attempts++
     if (!available) {
       void socket.close()
       return
     }
+    dropConnection = () => void socket.close()
     let listener: TransportListener | undefined
     let closed = false
     socket.onMessage((message) => {
@@ -332,13 +337,28 @@ test('connects when the client starts later and approves without a pairing code'
   })
   try {
     const dialog = await openOrder(page)
-    await expect(dialog.getByText('连接状态：重新连接中')).toBeVisible()
+    const connect = dialog.getByRole('button', { name: '连接客户端' })
+    await expect(dialog.getByText('连接状态：未连接')).toBeVisible()
+    expect(attempts).toBe(0)
+    await connect.click()
+    await expect.poll(() => attempts).toBe(1)
+    await expect(dialog.getByText('连接状态：未连接')).toBeVisible()
+    await expect(connect).toBeEnabled()
+
     available = true
+    await connect.click()
     await expect(dialog.getByText('连接状态：已连接并授权')).toBeVisible()
     expect(approvals).toBe(1)
     await expect(
       dialog.getByRole('button', { name: '获取打印机' }),
     ).toBeEnabled()
+
+    available = false
+    dropConnection?.()
+    await expect(dialog.getByText('连接状态：重新连接中')).toBeVisible()
+    available = true
+    await expect(dialog.getByText('连接状态：已连接并授权')).toBeVisible()
+    expect(approvals).toBe(1)
   } finally {
     server.close()
   }
@@ -349,9 +369,8 @@ test('unavailable client cannot connect or print', async ({ page }) => {
     void socket.close()
   })
   const dialog = await openOrder(page)
-  await expect(
-    dialog.getByText('正在尝试连接，请确认桌面客户端已启动；连接前无法打印。'),
-  ).toBeVisible()
+  await dialog.getByRole('button', { name: '连接客户端' }).click()
+  await expect(dialog.getByText('连接状态：未连接')).toBeVisible()
   await expect(
     dialog.getByRole('button', { name: '客户端静默打印' }),
   ).toBeDisabled()
@@ -364,9 +383,10 @@ test('an open WebSocket without the print protocol cannot enable printing', asyn
     socket.onMessage(() => socket.send('{}'))
   })
   const dialog = await openOrder(page)
-  await expect(
-    dialog.getByText('正在尝试连接，请确认桌面客户端已启动；连接前无法打印。'),
-  ).toBeVisible({ timeout: 15000 })
+  await dialog.getByRole('button', { name: '连接客户端' }).click()
+  await expect(dialog.getByText('连接状态：未连接')).toBeVisible({
+    timeout: 15000,
+  })
   await expect(
     dialog.getByRole('button', { name: '客户端静默打印' }),
   ).toBeDisabled()

@@ -109,6 +109,10 @@ describe('desktop web SDK', () => {
       url: server.info().url,
     })
     try {
+      await expect(client.getDesktopInfo(['pairingMode'])).resolves.toEqual({
+        pairingMode: 'approval',
+      })
+      expect(snapshots).toEqual([])
       await client.connect()
       expect(snapshots).toEqual([
         { connections: 0, trusts: 1 },
@@ -341,6 +345,11 @@ describe('desktop web SDK', () => {
       url: server.info().url,
     })
     try {
+      await expect(client.getDesktopInfo(['pairingMode'])).resolves.toEqual({
+        pairingMode: 'code',
+      })
+      expect(client.state).toBe('disconnected')
+      expect(approve).not.toHaveBeenCalled()
       expect(server.info().pairing).toBeNull()
       await expect(client.connect()).rejects.toMatchObject({
         code: 'PAIRING_CODE_REQUIRED',

@@ -99,11 +99,10 @@ export function createPrintPreview<
     ReturnType<typeof createWindowManager>,
     | 'create'
     | 'destroy'
-    | 'focus'
     | 'getBuiltinPageUrl'
     | 'getNative'
     | 'getPrintPreviewSender'
-    | 'show'
+    | 'present'
   >,
 ) {
   const sessions = new Map<string, PreviewSession<Prepared>>()
@@ -251,8 +250,7 @@ export function createPrintPreview<
       if (!windows.getNative(parentId)) {
         throw new Error('Print parent window is unavailable')
       }
-      windows.show(parentId)
-      windows.focus(parentId)
+      windows.present(parentId)
       return await action()
     } finally {
       release?.()
@@ -261,6 +259,7 @@ export function createPrintPreview<
 
   /** 打开一个绑定到父窗口的打印会话。 */
   async function show<T>(options: {
+    attention?: boolean
     confirm(reviewed: ReviewedPrint<Prepared>): Promise<T> | T
     parentId: string
     prepared?: Prepared
@@ -337,8 +336,7 @@ export function createPrintPreview<
         const loading = Promise.resolve().then(async () => {
           await window.loadURL(url)
           if (!options.signal?.aborted && windows.getNative(id)) {
-            windows.show(id)
-            windows.focus(id)
+            windows.present(id, options.attention)
           }
         })
         return await Promise.race([decision, loading.then(() => decision)])
@@ -359,6 +357,7 @@ export function createPrintPreview<
     signal: AbortSignal,
   ): Promise<ReviewedPrint<Prepared>> {
     const result = await show({
+      attention: true,
       confirm: (reviewed) => reviewed,
       parentId: 'main',
       prepared,

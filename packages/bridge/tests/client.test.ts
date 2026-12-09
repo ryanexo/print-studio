@@ -1,6 +1,11 @@
 import type { ClientError, ProtocolErrorCode } from '@printstack/protocol'
 
-import { createLoopbackPair, ProtocolError, Server } from '@printstack/protocol'
+import {
+  Client,
+  createLoopbackPair,
+  ProtocolError,
+  Server,
+} from '@printstack/protocol'
 import { describe, expect, expectTypeOf, it, vi } from 'vitest'
 
 import type {
@@ -12,11 +17,13 @@ import type {
 import {
   createPrintClient,
   DEFAULT_URL,
+  desktopInfoContract,
   MAX_DIRECT_BYTES,
   pairingContract,
   PRINT_CLIENT_ERROR_CODES,
   printClientContract,
   PrintClientError,
+  registerDesktopInfo,
   registerPrintClient,
 } from '../src/index'
 
@@ -122,6 +129,118 @@ describe('print client SDK', () => {
       await expect(env.client.printers.list()).resolves.toEqual([])
     } finally {
       env.close()
+    }
+  })
+
+  it('reads desktop information before authentication without starting the print session', async () => {
+    const pairing = vi.fn(() => ({ token: 'secret' }))
+    const storage = {
+      getItem: vi.fn(() => 'secret'),
+      removeItem: vi.fn(),
+      setItem: vi.fn(),
+    }
+    const env = setup({ 'pairing.pair': pairing }, { storage })
+    const pairingMode = vi.fn(() => 'code' as const)
+    registerDesktopInfo(env.server, { pairingMode })
+    try {
+      const stateChanged = vi.fn()
+      env.client.on('state.changed', stateChanged)
+      storage.getItem.mockClear()
+      const info = await env.client.getDesktopInfo(['pairingMode'])
+      expectTypeOf(info.pairingMode).toEqualTypeOf<
+        'approval' | 'code' | undefined
+      >()
+      expect(info).toEqual({ pairingMode: 'code' })
+      expect(pairing).not.toHaveBeenCalled()
+      expect(storage.getItem).not.toHaveBeenCalled()
+      expect(storage.setItem).not.toHaveBeenCalled()
+      expect(stateChanged).not.toHaveBeenCalled()
+      expect(env.client.state).toBe('disconnected')
+      expect(env.server.connectionCount).toBe(0)
+
+      await env.client.connect()
+      await expect(env.client.getDesktopInfo(['pairingMode'])).resolves.toEqual(
+        {
+          pairingMode: 'code',
+        },
+      )
+      expect(env.client.state).toBe('ready')
+      expect(env.server.connectionCount).toBe(1)
+    } finally {
+      env.close()
+    }
+  })
+
+  it('only runs registered readers for requested keys and bounds each batch', async () => {
+    const env = setup()
+    const pairingMode = vi.fn(() => 'approval' as const)
+    const privateField = vi.fn(() => 'secret')
+    const readers = { pairingMode, privateField }
+    registerDesktopInfo(env.server, readers)
+    const protocol = new Client({
+      extensions: [desktopInfoContract],
+      async open() {
+        const transport = createLoopbackPair()
+        env.server.acceptConnection(transport.server)
+        return transport.client
+      },
+    })
+    const get = (keys: string[]) =>
+      protocol.request('desktop-info.get', { keys })
+    try {
+      await protocol.connect()
+      await expect(get(['privateField', 'constructor'])).resolves.toEqual({})
+      expect(pairingMode).not.toHaveBeenCalled()
+      await expect(get(['pairingMode', 'privateField'])).resolves.toEqual({
+        pairingMode: 'approval',
+      })
+      expect(pairingMode).toHaveBeenCalledOnce()
+      expect(privateField).not.toHaveBeenCalled()
+      for (const keys of [
+        [],
+        ['pairingMode', 'pairingMode'],
+        ['x'.repeat(65)],
+        Array.from({ length: 33 }, (_, index) => `key${index}`),
+      ]) {
+        await expect(get(keys)).rejects.toMatchObject({
+          code: 'INVALID_PARAMS',
+        })
+      }
+      expect(pairingMode).toHaveBeenCalledOnce()
+    } finally {
+      protocol.close()
+      env.close()
+    }
+  })
+
+  it('validates known result fields and ignores unknown fields', () => {
+    const { result } = desktopInfoContract.methods['desktop-info.get']
+    expect(result.decode({ futureField: true, pairingMode: 'code' })).toEqual({
+      pairingMode: 'code',
+    })
+    expect(() => result.decode({ pairingMode: 'unspecified' })).toThrowError(
+      ProtocolError,
+    )
+  })
+
+  it('distinguishes missing information from unavailable query support', async () => {
+    const unsupported = setup()
+    const supported = setup()
+    registerDesktopInfo(supported.server, {})
+    try {
+      await expect(
+        unsupported.client.getDesktopInfo(['pairingMode']),
+      ).rejects.toMatchObject({
+        code: 'METHOD_NOT_FOUND',
+      })
+      await expect(
+        supported.client.getDesktopInfo(['pairingMode']),
+      ).resolves.toEqual({})
+      expect(unsupported.server.connectionCount).toBe(0)
+      expect(supported.server.connectionCount).toBe(0)
+    } finally {
+      supported.close()
+      unsupported.close()
     }
   })
 

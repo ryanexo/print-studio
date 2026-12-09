@@ -1,3 +1,4 @@
+import { EventEmitter } from 'node:events'
 import { describe, expect, it, vi } from 'vitest'
 
 import { createWindowManager } from '../main/interaction/window-manager'
@@ -18,13 +19,25 @@ const mocks = vi.hoisted(() => {
 
 vi.mock('electron', () => {
   return {
-    BrowserWindow: class {
+    BrowserWindow: class extends EventEmitter {
       close = vi.fn()
       private cancelLoad?: (error: Error) => void
-      destroy = vi.fn(() => this.cancelLoad?.(new Error('Window destroyed')))
+      destroy = vi.fn(() => {
+        this.cancelLoad?.(new Error('Window destroyed'))
+        this.emit('closed')
+      })
+      focus = vi.fn()
+      isAlwaysOnTop = vi.fn(() => false)
+      isFocused = vi.fn(() => false)
+      isMinimized = vi.fn(() => true)
+      moveTop = vi.fn()
+      restore = vi.fn()
+      setAlwaysOnTop = vi.fn()
+      show = vi.fn()
       webContents = { on() {}, send: vi.fn(), setWindowOpenHandler() {} }
 
       constructor(options: { title?: string }) {
+        super()
         mocks.windows.set(options.title ?? '', this)
       }
 
@@ -37,13 +50,88 @@ vi.mock('electron', () => {
           this.cancelLoad = reject
         })
       }
-
-      on() {}
     },
   }
 })
 
+/** 模拟前台切换失败的 Windows 窗口。 */
+function windowsAttentionFixture() {
+  const platform = process.platform
+  Object.defineProperty(process, 'platform', { value: 'win32' })
+  vi.useFakeTimers()
+  const windows = createWindowManager('.')
+  const window = windows.create({ id: 'main', role: 'workspace' })
+  return {
+    restore() {
+      Object.defineProperty(process, 'platform', { value: platform })
+      vi.useRealTimers()
+    },
+    window,
+    windows,
+  }
+}
+
 describe('window manager', () => {
+  it('temporarily sets a background Windows window on top when focus is denied', () => {
+    const { restore, window, windows } = windowsAttentionFixture()
+    try {
+      windows.present('main', true)
+
+      expect(window.restore).toHaveBeenCalledBefore(vi.mocked(window.show))
+      expect(window.show).toHaveBeenCalledBefore(vi.mocked(window.moveTop))
+      expect(window.moveTop).toHaveBeenCalledBefore(vi.mocked(window.focus))
+      expect(window.setAlwaysOnTop).toHaveBeenCalledExactlyOnceWith(true)
+
+      vi.runAllTimers()
+      expect(vi.mocked(window.setAlwaysOnTop).mock.calls).toEqual([
+        [true],
+        [false],
+      ])
+    } finally {
+      restore()
+    }
+  })
+
+  it.each(['hide', 'minimize', 'closed'] as const)(
+    'cleans up the attention timer on %s',
+    (event) => {
+      const { restore, window, windows } = windowsAttentionFixture()
+      try {
+        windows.present('main', true)
+        if (event === 'closed') {
+          window.destroy()
+          expect(window.setAlwaysOnTop).toHaveBeenCalledExactlyOnceWith(true)
+        } else {
+          window.emit(event)
+          expect(window.setAlwaysOnTop).toHaveBeenLastCalledWith(false)
+        }
+        expect(vi.getTimerCount()).toBe(0)
+      } finally {
+        restore()
+      }
+    },
+  )
+
+  it('does not change the topmost state for ordinary activations, successful focus or already pinned windows', () => {
+    const { restore, window, windows } = windowsAttentionFixture()
+    try {
+      windows.present('main')
+      expect(window.moveTop).not.toHaveBeenCalled()
+      expect(window.setAlwaysOnTop).not.toHaveBeenCalled()
+
+      vi.mocked(window.isFocused).mockReturnValueOnce(true)
+      windows.present('main', true)
+      expect(window.setAlwaysOnTop).not.toHaveBeenCalled()
+
+      vi.mocked(window.isAlwaysOnTop).mockReturnValueOnce(true)
+      windows.present('main', true)
+      expect(window.setAlwaysOnTop).not.toHaveBeenCalled()
+      expect(vi.getTimerCount()).toBe(0)
+    } finally {
+      restore()
+    }
+  })
+
   it('limits bulk closing to windows selected by the caller', () => {
     const windows = createWindowManager('.')
     windows.create({ id: 'main', role: 'workspace', title: 'main' })

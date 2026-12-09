@@ -17,6 +17,8 @@ import type {
   DesktopUpdateState,
 } from '../../shared/update'
 
+type UpdateHandlers = Required<DesktopUpdateHandlers>
+
 const idleMs = 30_000
 const maxTransferMs = 15 * 60_000
 
@@ -214,20 +216,45 @@ export function createDesktopUpdate(options: DesktopUpdateOptions) {
     })
   }
 
+  /** 验证签名时保留签名覆盖的原始清单文本。 */
+  function verifyManifest({
+    manifest,
+    signature,
+  }: Parameters<UpdateHandlers['update.check']>[0]) {
+    const decoded = decodeDesktopUpdateManifest(manifest)
+    if (!options.verifyOffer?.(manifest, signature)) {
+      throw new ProtocolError('INVALID_PARAMS', 'Invalid update signature')
+    }
+    return decoded
+  }
+
+  /** 仅检查版本，不请求本地批准，也不占用传输槽。 */
+  function check(
+    params: Parameters<UpdateHandlers['update.check']>[0],
+    { session, signal }: Parameters<UpdateHandlers['update.check']>[1],
+  ) {
+    if (!session.origin || closed) {
+      throw new ProtocolError('METHOD_NOT_FOUND')
+    }
+    signal.throwIfAborted()
+    const manifest = verifyManifest(params)
+    return {
+      available: isNewer(manifest.version, options.currentVersion),
+      version: options.currentVersion,
+    }
+  }
+
   /** 在验证清单之后才请求本地批准，且只允许一个待批准候选。 */
   async function offer(
     scope: symbol,
-    params: Parameters<DesktopUpdateHandlers['update.offer']>[0],
-    { session, signal }: Parameters<DesktopUpdateHandlers['update.offer']>[1],
+    params: Parameters<UpdateHandlers['update.offer']>[0],
+    { session, signal }: Parameters<UpdateHandlers['update.offer']>[1],
   ): Promise<DesktopUpdateOfferResult> {
     if (closed || !options.verifyOffer || !session.origin) {
       return { status: 'incompatible' }
     }
     signal.throwIfAborted()
-    const manifest = decodeDesktopUpdateManifest(params.manifest)
-    if (!options.verifyOffer(params.manifest, params.signature)) {
-      throw new ProtocolError('INVALID_PARAMS', 'Invalid update signature')
-    }
+    const manifest = verifyManifest(params)
     if (!isNewer(manifest.version, options.currentVersion)) {
       return { status: 'current' }
     }
@@ -275,8 +302,8 @@ export function createDesktopUpdate(options: DesktopUpdateOptions) {
       bytes,
       offset,
       transferId,
-    }: Parameters<DesktopUpdateHandlers['update.append']>[0],
-    { session, signal }: Parameters<DesktopUpdateHandlers['update.append']>[1],
+    }: Parameters<UpdateHandlers['update.append']>[0],
+    { session, signal }: Parameters<UpdateHandlers['update.append']>[1],
   ): Promise<{ offset: number }> {
     const { entry, file } = receiving(scope, session.id, transferId)
     const block = Buffer.from(bytes, 'base64')
@@ -303,8 +330,8 @@ export function createDesktopUpdate(options: DesktopUpdateOptions) {
   /** 只有当前上传会话可撤回未完成的传输。 */
   async function cancel(
     scope: symbol,
-    { transferId }: Parameters<DesktopUpdateHandlers['update.cancel']>[0],
-    { session }: Parameters<DesktopUpdateHandlers['update.cancel']>[1],
+    { transferId }: Parameters<UpdateHandlers['update.cancel']>[0],
+    { session }: Parameters<UpdateHandlers['update.cancel']>[1],
   ): Promise<Record<string, never>> {
     const { entry } = receiving(scope, session.id, transferId)
     await discard(entry)
@@ -314,8 +341,8 @@ export function createDesktopUpdate(options: DesktopUpdateOptions) {
   /** 全部字节已落盘且摘要匹配后，才允许本地发起安装。 */
   async function finish(
     scope: symbol,
-    { transferId }: Parameters<DesktopUpdateHandlers['update.finish']>[0],
-    { session, signal }: Parameters<DesktopUpdateHandlers['update.finish']>[1],
+    { transferId }: Parameters<UpdateHandlers['update.finish']>[0],
+    { session, signal }: Parameters<UpdateHandlers['update.finish']>[1],
   ): Promise<Record<string, never>> {
     const { entry, file } = receiving(scope, session.id, transferId)
     if (entry.received !== entry.manifest.size) {
@@ -349,9 +376,15 @@ export function createDesktopUpdate(options: DesktopUpdateOptions) {
       }
       const scope = Symbol()
       let listening = true
-      const handlers: DesktopUpdateHandlers = {
+      const handlers: UpdateHandlers = {
         'update.append': (params, context) => append(scope, params, context),
         'update.cancel': (params, context) => cancel(scope, params, context),
+        'update.check': (params, context) => {
+          if (!listening) {
+            throw new ProtocolError('METHOD_NOT_FOUND')
+          }
+          return check(params, context)
+        },
         'update.finish': (params, context) => finish(scope, params, context),
         'update.offer': (params, context) =>
           listening
