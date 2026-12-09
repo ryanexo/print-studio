@@ -82,7 +82,7 @@ createDesigner() ── mount() ──▶ 可视化设计器视图（按需加�
 
 - `createDesigner()`：由调用方负责在不再使用时调用 `dispose()`。
 - `attachDesigner()`：同步返回 `{ ready, studio, unmount }`；未传入外部 `studio` 时，调用 `unmount()` 会一并销毁内部实例。
-- `useDesigner()`：在 Vue 组件作用域销毁时自动 `dispose()`（若复用祖先上下文则不销毁借用的上下文）。
+- `useDesigner()`：在宿主 Vue 组件中通过 `onScopeDispose(() => studio.dispose())` 释放实例；借用的编辑器上下文由原始创建方释放。
 - `createPrinter()`：纯输出实例用完需在 `finally` 中调用 `dispose()`。
 
 ## 句柄与只读快照约定

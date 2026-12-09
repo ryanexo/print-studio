@@ -1,6 +1,6 @@
 # Vue 3 组件集成
 
-`@printstack/print-studio/vue` 为 Vue 3 项目提供组合式函数 `useDesigner()` 与可视化组件 `<PrintDesigner>`，使设计器实例的生命周期自动跟随组件树管理，并支持父组件与设计器共用同一实例进行业务联动。
+`@printstack/print-studio/vue` 为 Vue 3 项目提供组合式函数 `useDesigner()` 与可视化组件 `<PrintDesigner>`，支持父组件与设计器共用同一实例进行业务联动。
 
 ::: tip 非 Vue 宿主提示
 React、Angular 或原生 TypeScript 项目无需使用本子入口，直接通过主入口 `createDesigner()` + `studio.mount({ el })`（或 `attachDesigner()`）挂载即可，见 [快速开始](/getting-started/quick-start)。
@@ -12,7 +12,7 @@ React、Angular 或原生 TypeScript 项目无需使用本子入口，直接通�
 
 ```vue
 <script setup lang="ts">
-import { ref } from 'vue'
+import { onScopeDispose, ref } from 'vue'
 import { PrintDesigner, useDesigner } from '@printstack/print-studio/vue'
 import type { PrintDocument } from '@printstack/print-studio'
 
@@ -38,6 +38,7 @@ const studio = useDesigner({
     }
   },
 })
+onScopeDispose(() => studio.dispose())
 
 async function handleSave(): Promise<void> {
   await studio.document.save()
@@ -80,7 +81,8 @@ async function handlePreview(): Promise<void> {
 
 注意事项：
 
-- **自动清理**：仅当本次调用**新建了上下文**时，才会在当前 Vue 作用域销毁时自动调用 `dispose()`；借用或复用的上下文由原始创建方释放。
+- **实例清理**：npm ESM 产物内置独立的 Vue 运行时。宿主组件中调用 `useDesigner()` 后，请用宿主的 `onScopeDispose(() => studio.dispose())` 释放返回的实例。借用的编辑器上下文仍由原始创建方释放。
+- **同步宿主状态**：宿主的 `watch()` 不跟踪设计器内部响应式状态的变化。使用 `@dirty-change` 或 [`studio.state.subscribe()`](/guide/advanced/events-and-commands) 同步到宿主状态。
 - **跨组件共享实例**：Vue 依赖注入只能从祖先流向后代，兄弟组件分别调用 `useDesigner()` 会创建各自独立的实例。需要在同一页面联动外部工具栏与画布时，应将同一个 `studio` 显式传给 `<PrintDesigner :studio="studio" />`。
 - **跨路由复用实例**：若需要在路由切换期间保持模板状态不销毁，请在业务模块（如 Pinia store）中用 `createDesigner()` 创建实例并自行管理 `dispose()`，再传入 `<PrintDesigner :studio="studio" />`。
 

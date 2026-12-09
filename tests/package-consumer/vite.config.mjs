@@ -15,7 +15,7 @@ export default defineConfig({
     {
       generateBundle(_options, bundle) {
         assert.ok(
-          Object.values(bundle).some((entry) => {
+          !Object.values(bundle).some((entry) => {
             return (
               entry.type === 'chunk' &&
               Object.keys(entry.modules).some((id) => {
@@ -23,7 +23,7 @@ export default defineConfig({
               })
             )
           }),
-          'The packed printer must let the host bundle pdf-lib from its package',
+          'The packed printer must not load pdf-lib from the host dependency graph',
         )
       },
       name: 'verify-pdf-dependency',

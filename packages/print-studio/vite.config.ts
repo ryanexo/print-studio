@@ -7,13 +7,7 @@ import {
 } from '@printstack/vite-plugins'
 import { defineConfig, mergeConfig } from 'vite'
 
-const externalPackages = [
-  'pdf-lib',
-  'pinia',
-  'tdesign-icons-vue-next',
-  'vue',
-  'vue-i18n',
-] as const
+const externalPackages = [] as const
 
 /** 判断依赖及其子路径是否应由宿主解析。 */
 function isLibExternal(id: string): boolean {

@@ -20,7 +20,7 @@
 - `createDesigner()`、`createPrinter()` 与 `createPrintClient()` 实例使用完毕必须调用 `dispose()`，纯代码流程务必放在 `try / finally` 中。
 - `await print()` 返回（浏览器打印对话框已调起）后即可安全 `dispose()`；`preview()` 窗口仍在展示期间不要提前销毁实例，关闭时调用 `previewHandle.close()`。
 - `events.on()`、`state.subscribe()`、`errors.addRule()` 与 `client.on()` 均返回解绑函数，应在组件或模块销毁时一并清理。
-- Vue 页面内局部实例优先用 `useDesigner()` 自动清理；跨路由复用的设计器实例在业务模块中用 `createDesigner()` 创建并由模块负责销毁。
+- Vue 页面内用 `useDesigner()` 创建的实例，通过宿主的 `onScopeDispose(() => studio.dispose())` 清理；跨路由复用的设计器实例在业务模块中用 `createDesigner()` 创建并由模块负责销毁。
 
 ## 统一错误处理与告警检查
 

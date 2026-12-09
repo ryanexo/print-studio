@@ -71,7 +71,7 @@ Vue / React / Angular 集成、保存流程与桌面打印连接的问题。
 
 **问题现象**：切换路由再回来，设计器被重置。
 
-**可能原因**：`useDesigner()` 实例随组件卸载销毁。
+**可能原因**：原实例随组件卸载被释放，或重新进入路由时创建了新实例。
 
 **解决方案**：需要跨路由保活时，在业务模块（如 Pinia store）中用 `createDesigner()` 创建并自行管理 `dispose()`，再传给 `<PrintDesigner :studio="studio" />`。
 

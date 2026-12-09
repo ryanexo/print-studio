@@ -29,7 +29,7 @@ function useDesigner(options?: UseDesignerOptions): Designer
   ]"
 />
 
-- 当本次调用新建了实例时，返回对象在当前 Vue 作用域卸载时自动调用 `dispose()`；复用上下文时由原始创建方负责清理。
+- npm ESM 产物中的 `useDesigner()` 不会在宿主 Vue 作用域卸载时自动释放实例。请在宿主中注册 `onScopeDispose(() => studio.dispose())`；借用的编辑器上下文仍由原始创建方释放。
 
 ## PrintDesigner 组件
 
