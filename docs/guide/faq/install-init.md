@@ -37,7 +37,7 @@
 
 **解决方案**：
 
-- Vue 3 页面内随组件销毁的实例优先用 `useDesigner()`，离开页面自动 `dispose()`。
+- Vue 3 页面内可用 `useDesigner()`，并通过宿主的 `onScopeDispose(() => studio.dispose())` 随组件释放实例。
 - 非 Vue 项目（React / Angular / 原生 TS）或需要跨路由保活的业务模块使用 `createDesigner()`，由持有方显式调用 `dispose()`。
 - 已有保存好的模板 JSON 且不需要编辑界面时，使用[纯输出运行时](/output/headless-printer)（`createPrinter()`）。
 
@@ -88,7 +88,7 @@
 
 **问题现象**：调用实例方法时报已销毁。
 
-**可能原因**：`useDesigner()` 创建的实例随 Vue 组件卸载自动释放，却被缓存到全局长期调用。
+**可能原因**：实例已被创建方释放，却被缓存到全局长期调用。
 
 **解决方案**：跨路由复用改用 `createDesigner()`；切换文档后重新查询页面与元素句柄（旧句柄失效）。
 

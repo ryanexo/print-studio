@@ -92,10 +92,11 @@ export function PrintDesigner() {
 
 ```vue
 <script setup lang="ts">
+import { onScopeDispose } from 'vue'
 import { PrintDesigner, useDesigner } from '@printstack/print-studio/vue'
 
-// useDesigner 在当前组件作用域卸载时自动调用 studio.dispose()
 const studio = useDesigner()
+onScopeDispose(() => studio.dispose())
 </script>
 
 <template>
