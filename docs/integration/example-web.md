@@ -35,12 +35,17 @@ pnpm --filter @printstack/example-web dev
 3. 点击「客户端预览打印」，在 Desktop 窗口核对内容并确认。需要测试跳过预览的流程时，另选「客户端静默打印」。
 4. 在 Desktop 的「进行中任务」或「任务历史」核对任务。任务「已提交」只表示操作系统的打印队列已接收，不等于设备已出纸。
 
+## 交付客户端离线升级包
+
+打开侧栏「客户端离线升级」，等待连接并完成授权，再选择配套的 `.exe.update.json` 签名清单和 Windows x64 NSIS 完整安装包，点击「发送升级包」。在 Desktop 确认接收；网页提示校验完成后，在 Desktop「设置 → 关于 → 软件升级」选择「退出并安装」。示例后端不接收这些文件。此流程需要预置了匹配公钥的安装版客户端。
+
 ## 在自己的项目中复用这条链路
 
-[Vue 3、React 和 Angular 教程](./frameworks)使用同一个示例后端，可以逐步替换成你的业务 API。对照工作台源码时，从 `apps/example/web/src/pages/` 下这三处开始：
+[Vue 3、React 和 Angular 教程](./frameworks)使用同一个示例后端，可以逐步替换成你的业务 API。对照工作台源码时，可从 `apps/example/web/src/pages/` 下这些文件开始：
 
 | 要移植的动作 | 对应文件 |
 | --- | --- |
 | 从服务端打开模板并写回保存结果 | `printing/composables/use-template-designer.ts`、`printing/template-page.vue` |
 | 用所选订单的全部明细预览或网页打印 | `orders/components/order-print-dialog.vue`、`orders/composables/use-browser-printing.ts` |
-| 授权网页来源、选择打印机并提交任务 | `orders/composables/use-desktop-printing.ts` |
+| 授权网页来源、选择打印机并提交任务 | `printing/composables/use-desktop-connection.ts`、`orders/composables/use-desktop-printing.ts` |
+| 通过 Bridge 发送离线升级包 | `printing/desktop-update-page.vue` |

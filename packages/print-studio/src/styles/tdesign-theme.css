@@ -543,6 +543,18 @@ html:root:not([theme-mode='light'])
   z-index: 2;
 }
 
+:root[theme-mode='light'] .t-radio-group.t-radio-group--filled {
+  background-color: var(--td-bg-color-secondarycomponent);
+  border-color: var(--td-bg-color-secondarycomponent);
+}
+
+:root[theme-mode='light']
+  .t-radio-group.t-radio-group--filled:not(.t-radio-group--primary-filled)
+  .t-radio-button.t-is-checked:not(.t-is-disabled)
+  ~ .t-radio-group__bg-block {
+  background-color: var(--td-bg-color-container);
+}
+
 :root:not([theme-mode='light'])
   .t-radio-group--filled
   .t-radio-button.t-is-checked:not(.t-is-disabled) {

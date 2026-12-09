@@ -1751,7 +1751,7 @@ test('keeps the variable formatter anchored and focused during canvas zoom', asy
   })
   const text = page.locator(`[data-element-id="${id}"]`)
   await text.dblclick()
-  const chip = text.getByRole('textbox').getByText('quantity · 精度')
+  const chip = text.getByRole('textbox').getByText('quantity · 小数位与分组')
   await chip.click()
   const formatter = page.getByRole('dialog').filter({ hasText: '字段路径' })
   const digits = formatter.getByRole('textbox', { name: '小数位数' })

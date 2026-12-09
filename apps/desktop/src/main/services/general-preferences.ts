@@ -20,10 +20,13 @@ export function createGeneralPreferences(options: {
     closeBehavior(): CloseBehavior
     jobRetentionDays(): number
     logging(): LoggingPreferences | undefined
-    setCloseBehavior(value: CloseBehavior): void
     setJobRetentionDays(value: number): void
     setLogging(value: LoggingPreferences): void
-    setTrayEnabled(value: boolean): void
+    setWindowPreferences(
+      change: Partial<
+        Pick<GeneralPreferences, 'closeBehavior' | 'trayEnabled'>
+      >,
+    ): void
     trayEnabled(): boolean
   }
   tray: { enabled(): boolean; setEnabled(value: boolean): void }
@@ -64,6 +67,30 @@ export function createGeneralPreferences(options: {
     }
   }
 
+  /** 应用托盘变更并保存窗口偏好；保存失败时恢复原托盘状态。 */
+  function updateWindowPreferences(
+    change: Parameters<typeof store.setWindowPreferences>[0],
+  ): void {
+    const previous = tray.enabled()
+    const next = change.trayEnabled
+    const trayChanged = next !== undefined && next !== previous
+    if (trayChanged) {
+      tray.setEnabled(next)
+    }
+    try {
+      store.setWindowPreferences(change)
+    } catch (error) {
+      if (trayChanged) {
+        try {
+          tray.setEnabled(previous)
+        } catch (rollbackError) {
+          onError('恢复托盘状态失败', rollbackError)
+        }
+      }
+      throw error
+    }
+  }
+
   return {
     current,
     /** 校验 IPC 变更并应用到对应宿主能力。 */
@@ -83,7 +110,15 @@ export function createGeneralPreferences(options: {
           updateLogging({ ...previous, enabled: value })
         }
       } else if (kind === 'closeBehavior' && isCloseBehavior(value)) {
-        store.setCloseBehavior(value)
+        updateWindowPreferences({ closeBehavior: value })
+      } else if (
+        kind === 'rememberWindowClose' &&
+        (value === 'exit' || value === 'hide')
+      ) {
+        updateWindowPreferences({
+          closeBehavior: 'direct',
+          trayEnabled: value === 'hide',
+        })
       } else if (kind === 'jobRetentionDays' && isRetentionDays(value)) {
         store.setJobRetentionDays(value)
         options.onJobRetentionChanged()
@@ -100,19 +135,8 @@ export function createGeneralPreferences(options: {
         }
         updateLogging({ ...previous, directory: value })
       } else if (kind === 'trayEnabled' && typeof value === 'boolean') {
-        const previous = tray.enabled()
-        if (value !== previous) {
-          tray.setEnabled(value)
-          try {
-            store.setTrayEnabled(value)
-          } catch (error) {
-            try {
-              tray.setEnabled(previous)
-            } catch (rollbackError) {
-              onError('恢复托盘状态失败', rollbackError)
-            }
-            throw error
-          }
+        if (value !== tray.enabled()) {
+          updateWindowPreferences({ trayEnabled: value })
         }
       } else if (kind === 'launchAtLogin' && typeof value === 'boolean') {
         login.set(value)

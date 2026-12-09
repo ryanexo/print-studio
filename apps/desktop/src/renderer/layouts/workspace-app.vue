@@ -64,6 +64,7 @@ const { maximized, shell, windowAction } = useWorkspaceWindow({
   cancelDialogs: dialog.cancelAll,
   dialog,
   run,
+  saveGeneralSettings: workspace.saveGeneralSettings,
   window: interaction.window,
 })
 const {

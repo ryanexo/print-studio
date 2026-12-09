@@ -5,6 +5,7 @@ import type {
   InteractionDialogApi,
   InteractionWindowApi,
 } from '../../../shared/interaction'
+import type { GeneralPreferenceChange } from '../../../shared/preferences'
 import type { WorkspaceFeedback } from './interaction'
 
 /** 同步原生窗口状态，并在卸载时释放窗口事件。 */
@@ -12,12 +13,13 @@ export function useWorkspaceWindow(options: {
   cancelDialogs: () => void
   dialog: Pick<InteractionDialogApi, 'open'>
   run: WorkspaceFeedback['run']
+  saveGeneralSettings: (change: GeneralPreferenceChange) => Promise<void>
   window: Pick<
     InteractionWindowApi,
     'action' | 'getShellState' | 'onCloseRequested' | 'onHidden' | 'onState'
   >
 }) {
-  const { cancelDialogs, dialog, run, window } = options
+  const { cancelDialogs, dialog, run, saveGeneralSettings, window } = options
   const maximized = ref(false)
   const shell = ref({ developer: false, version: '' })
   let offWindowState: (() => void) | undefined
@@ -37,10 +39,28 @@ export function useWorkspaceWindow(options: {
         id: crypto.randomUUID(),
         kind: 'close-workspace',
       })
-      if (!disposed && result === true) {
-        await window.action('confirm-close')
-      } else if (!disposed && canHide && result === 'hide') {
-        await window.action('hide-to-tray')
+      if (
+        disposed ||
+        !result ||
+        typeof result !== 'object' ||
+        !('closeChoice' in result)
+      ) {
+        return
+      }
+      const { closeChoice, remember } = result
+      if (closeChoice === 'hide' && !canHide) {
+        return
+      }
+      if (remember) {
+        await saveGeneralSettings({
+          kind: 'rememberWindowClose',
+          value: closeChoice,
+        })
+      }
+      if (!disposed) {
+        await window.action(
+          closeChoice === 'hide' ? 'hide-to-tray' : 'confirm-close',
+        )
       }
     } finally {
       confirmingClose = false

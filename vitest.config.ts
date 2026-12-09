@@ -77,7 +77,13 @@ export default mergeConfig(
       ],
     },
     test: {
-      exclude: [...configDefaults.exclude, '**/dist/**', '**/.turbo/**'],
+      exclude: [
+        ...configDefaults.exclude,
+        '**/dist/**',
+        '**/.turbo/**',
+        // npm 发布工作流通过 node --test 单独运行此套件。
+        'scripts/publish-packages.test.mjs',
+      ],
       setupFiles: ['./tests/vitest.setup.ts'],
     },
   }),

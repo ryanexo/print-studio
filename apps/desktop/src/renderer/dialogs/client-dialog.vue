@@ -2,7 +2,7 @@
 import type { ActionProps } from '@printstack/print-studio/ui'
 
 import { Dialog } from 'tdesign-vue-next'
-import { nextTick, onMounted, useTemplateRef } from 'vue'
+import { computed, nextTick, onMounted, useTemplateRef } from 'vue'
 
 import { ButtonGroup } from '../components'
 import { trans } from '../locales/runtime'
@@ -11,6 +11,7 @@ import { trans } from '../locales/runtime'
 const props = withDefaults(
   defineProps<{
     actions?: ActionProps[]
+    actionsAfterCancel?: boolean
     cancelDisabled?: boolean
     cancelLabel?: string
     confirmDisabled?: boolean
@@ -36,6 +37,28 @@ const emit = defineEmits<{
   confirm: []
 }>()
 const heading = useTemplateRef<HTMLElement>('heading')
+const footerActions = computed<ActionProps[]>(() => {
+  const cancelAction: ActionProps = {
+    disabled: props.cancelDisabled,
+    id: 'dialog-cancel',
+    text: props.cancelLabel,
+    theme: 'default',
+    variant: 'outline',
+    visible: Boolean(props.cancelLabel),
+  }
+  const confirmAction: ActionProps = {
+    disabled: props.confirmDisabled,
+    id: 'dialog-confirm',
+    loading: props.confirmLoading,
+    text: props.confirmLabel || trans('client.workspace.confirm'),
+    theme: props.confirmTheme,
+  }
+  const { actions, actionsAfterCancel } = props
+  if (actionsAfterCancel) {
+    return [cancelAction, ...actions, confirmAction]
+  }
+  return [...actions, cancelAction, confirmAction]
+})
 
 /** 将底部按钮映射为对话框操作。 */
 function handleAction(action: { id: number | string }): void {
@@ -103,27 +126,7 @@ onMounted(() => {
     </template>
     <slot />
     <template #footer>
-      <button-group
-        :actions="[
-          ...actions,
-          {
-            disabled: cancelDisabled,
-            id: 'dialog-cancel',
-            text: cancelLabel,
-            theme: 'default',
-            variant: 'outline',
-            visible: Boolean(cancelLabel),
-          },
-          {
-            disabled: confirmDisabled,
-            id: 'dialog-confirm',
-            loading: confirmLoading,
-            text: confirmLabel || trans('client.workspace.confirm'),
-            theme: confirmTheme,
-          },
-        ]"
-        @click="handleAction"
-      />
+      <button-group :actions="footerActions" @click="handleAction" />
     </template>
   </Dialog>
 </template>

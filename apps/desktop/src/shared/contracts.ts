@@ -16,6 +16,7 @@ import type {
   PrinterSettingsChange,
   PrintPreferences,
   ResetDataRequest,
+  WindowCloseChoice,
 } from './preferences'
 import type { DesktopUpdateInstallResult, DesktopUpdateState } from './update'
 
@@ -184,11 +185,11 @@ export type DesktopDialogRequest =
       title: string
     }
   | { canHide: boolean; id: string; kind: 'close-workspace' }
+  | { canInstall: boolean; id: string; kind: 'update-ready'; version: string }
   | { id: string; kind: 'clear-job-history' }
   | { id: string; kind: 'pairing'; request: PairingApproval }
   | { id: string; kind: 'printer'; request: PrinterSelection }
   | { id: string; kind: 'reset-data' }
-  | { id: string; kind: 'update-ready'; version: string }
   | { id: string; kind: 'update-receiving' }
   | {
       id: string
@@ -215,6 +216,7 @@ export type DesktopDialogResult =
   | ResetDataRequest
   | string
   | true
+  | { closeChoice: WindowCloseChoice; remember: boolean }
   | { copies: number; printerName: string }
 
 /** 窗口和文本编辑操作。 */

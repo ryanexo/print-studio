@@ -4,6 +4,8 @@ packages:
   - packages/*
   - docs
 
+engineStrict: true
+
 allowBuilds:
   better-sqlite3: false
   core-js: false

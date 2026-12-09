@@ -192,6 +192,67 @@ describe('desktop preferences', () => {
 })
 
 describe('general preferences', () => {
+  it('remembers the close choice in one write and restores the tray if saving fails', () => {
+    const failure = new Error('write failed')
+    const save = vi.fn()
+    let trayEnabled = true
+    const general = createGeneralPreferences({
+      logging: createDiagnosticLog(),
+      login: { current: () => null, set: vi.fn() },
+      onError: vi.fn(),
+      onJobRetentionChanged: vi.fn(),
+      store: createPreferenceService({
+        onError: vi.fn(),
+        publish: vi.fn(),
+        store: { load: () => undefined, save },
+      }),
+      tray: {
+        enabled: () => trayEnabled,
+        setEnabled: (value) => {
+          trayEnabled = value
+        },
+      },
+    })
+    expect(() =>
+      general.set({ kind: 'rememberWindowClose', value: true }),
+    ).toThrow()
+    expect(save).not.toHaveBeenCalled()
+    save.mockImplementationOnce(() => {
+      throw failure
+    })
+    expect(() =>
+      general.set({ kind: 'rememberWindowClose', value: 'exit' }),
+    ).toThrow(failure)
+    expect(general.current()).toMatchObject({
+      closeBehavior: 'ask',
+      trayEnabled: true,
+    })
+
+    save.mockClear()
+    expect(
+      general.set({ kind: 'rememberWindowClose', value: 'exit' }),
+    ).toMatchObject({
+      closeBehavior: 'direct',
+      trayEnabled: false,
+    })
+    expect(save).toHaveBeenCalledExactlyOnceWith({
+      closeBehavior: 'direct',
+      trayEnabled: false,
+    })
+
+    save.mockClear()
+    expect(
+      general.set({ kind: 'rememberWindowClose', value: 'hide' }),
+    ).toMatchObject({
+      closeBehavior: 'direct',
+      trayEnabled: true,
+    })
+    expect(save).toHaveBeenCalledExactlyOnceWith({
+      closeBehavior: 'direct',
+      trayEnabled: true,
+    })
+  })
+
   it('applies system and disk settings and restores log and tray preferences', async () => {
     const directory = mkdtempSync(join(tmpdir(), 'desktop-preferences-'))
     directories.push(directory)

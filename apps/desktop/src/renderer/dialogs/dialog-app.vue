@@ -7,9 +7,8 @@ import type {
 } from '../../shared/contracts'
 import type { useDesktopWorkspace } from '../composables/use-desktop-workspace'
 
-import { trans } from '../locales/runtime'
 import ClearJobHistoryDialog from './clear-job-history-dialog.vue'
-import ClientDialog from './client-dialog.vue'
+import CloseWorkspaceDialog from './close-workspace-dialog.vue'
 import JobReprintDialog from './job-reprint-dialog.vue'
 import ListenerDialog from './listener-dialog.vue'
 import NoticeDialog from './notice-dialog.vue'
@@ -58,37 +57,11 @@ function complete(result: DesktopDialogResult): void {
     :update-state="workspace.updateState.value"
     @complete="complete"
   />
-  <client-dialog
+  <close-workspace-dialog
     v-else-if="request.kind === 'close-workspace'"
-    :title="trans('client.configuration.closeTitle')"
-    :cancel-label="trans('client.selection.cancel')"
-    :confirm-label="trans('client.configuration.closeExit')"
-    :actions="
-      request.canHide
-        ? [
-            {
-              id: 'tray',
-              text: trans('client.configuration.closeHide'),
-              theme: 'default',
-              variant: 'outline',
-            },
-          ]
-        : []
-    "
-    @action="complete('hide')"
-    @cancel="complete(null)"
-    @confirm="complete(true)"
-  >
-    <p>
-      {{
-        trans(
-          request.canHide
-            ? 'client.configuration.closeWithTrayHint'
-            : 'client.configuration.closeExitHint',
-        )
-      }}
-    </p>
-  </client-dialog>
+    :can-hide="request.canHide"
+    @complete="complete"
+  />
   <clear-job-history-dialog
     v-else-if="request.kind === 'clear-job-history'"
     @cancel="complete(null)"

@@ -30,6 +30,10 @@ import DesignerField from '../forms/designer-field.vue'
 import ValidatedNumberField from '../forms/validated-number-field.vue'
 import HintText from '../ui/hint-text.vue'
 import Icon from '../ui/icon.vue'
+import {
+  getEditableFormatterName,
+  getVariableFormatterGroup,
+} from './variable-formatter-groups'
 
 const bem = useClassPrefix()
 
@@ -52,8 +56,20 @@ const { onVisibleChange, popupProps } = usePopupLayer({}, 'popup')
 const formatterOptions = computed(() => {
   const options = bindingFormatterRegistry
     .listForType(props.field?.type)
-    .map((definition) => {
-      return { label: definition.label(), value: definition.name }
+    .flatMap((definition) => {
+      const group = getVariableFormatterGroup(
+        definition.name,
+        props.field?.type,
+      )
+      if (group && group.name !== definition.name) {
+        return []
+      }
+      return [
+        {
+          label: group?.label?.() ?? definition.label(),
+          value: definition.name,
+        },
+      ]
     })
   return [
     {
@@ -72,10 +88,31 @@ const isIncompatible = computed(() => {
   const name = props.variable.formatter
   return Boolean(name) && !isFormatterCompatible(name ?? '', props.field?.type)
 })
+const formatterGroup = computed(() => {
+  return getVariableFormatterGroup(
+    props.variable.formatter ?? NO_FORMATTER,
+    props.field?.type,
+  )
+})
 const selectedFormatter = computed(() => {
   return isIncompatible.value
     ? undefined
-    : (props.variable.formatter ?? NO_FORMATTER)
+    : (formatterGroup.value?.name ?? props.variable.formatter ?? NO_FORMATTER)
+})
+const variantOptions = computed(() => {
+  const variants = formatterGroup.value?.variants
+  return (variants?.names ?? []).flatMap((name) => {
+    const definition = bindingFormatterRegistry.get(name)
+    if (
+      !definition ||
+      getVariableFormatterGroup(name, props.field?.type) !==
+        formatterGroup.value
+    ) {
+      return []
+    }
+    const label = variants?.labels?.[name]?.() ?? definition.label()
+    return [{ label, value: name }]
+  })
 })
 const paramValues = computed(() => {
   const definition = currentDefinition.value
@@ -135,6 +172,9 @@ const sourceName = computed(() => {
 
 function selectFormatter(value: unknown): void {
   const name = String(value ?? NO_FORMATTER)
+  if (name === selectedFormatter.value) {
+    return
+  }
   const definition = bindingFormatterRegistry.get(name)
   if (!name || !definition) {
     emit('update:variable', { args: [], path: props.variable.path })
@@ -146,6 +186,25 @@ function selectFormatter(value: unknown): void {
     formatter: name,
     path: props.variable.path,
   })
+}
+
+function selectVariant(value: unknown): void {
+  const option = variantOptions.value.find((variant) => variant.value === value)
+  if (!option || option.value === props.variable.formatter) {
+    return
+  }
+  const definition = bindingFormatterRegistry.get(option.value)
+  if (!definition) {
+    return
+  }
+  const name = definition.name
+  const options = decimalDisplay.value
+  // 同一类别下的货币和会计共用符号、小数位与分组设置。
+  const args =
+    options && isDecimalDisplayFormat(name)
+      ? createDecimalDisplayArgs(name, options, paramValues.value[0])
+      : createDefaultFormatterArgs(definition)
+  emit('update:variable', { args, formatter: name, path: props.variable.path })
 }
 
 function updateParam(index: number, value: unknown): void {
@@ -164,7 +223,10 @@ function updateParam(index: number, value: unknown): void {
 }
 
 function updateDecimalDisplay(options: DecimalDisplayOptions): void {
-  const name = currentDefinition.value?.name
+  const name = getEditableFormatterName(
+    props.variable.formatter ?? NO_FORMATTER,
+    props.field?.type,
+  )
   if (name && isDecimalDisplayFormat(name)) {
     emit('update:variable', {
       args: createDecimalDisplayArgs(name, options, paramValues.value[0]),
@@ -275,6 +337,25 @@ watch(
             :aria-label="trans('designer.variableText.formatterLabel')"
             @popup-visible-change="onVisibleChange"
             @change="selectFormatter"
+          />
+        </designer-field>
+        <designer-field
+          v-if="
+            formatterGroup?.variants &&
+            !isIncompatible &&
+            variantOptions.length > 1
+          "
+          :label="formatterGroup.variants.label()"
+          stacked
+        >
+          <t-select
+            data-control-width="long"
+            :model-value="variable.formatter"
+            :options="variantOptions"
+            :popup-props="popupProps"
+            :aria-label="formatterGroup.variants.label()"
+            @popup-visible-change="onVisibleChange"
+            @change="selectVariant"
           />
         </designer-field>
         <template v-if="currentDefinition && !isIncompatible">

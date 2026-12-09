@@ -16,6 +16,16 @@ const routes: RouteRecordRaw[] = [
     name: CoreRouteNameEnum.Templates,
     path: CoreRoutePathEnum.Templates,
   },
+  {
+    component: () => import('@/pages/printing/desktop-update-page.vue'),
+    meta: {
+      icon: 'download',
+      sequence: 4,
+      title: '客户端离线升级',
+    },
+    name: CoreRouteNameEnum.DesktopUpdate,
+    path: CoreRoutePathEnum.DesktopUpdate,
+  },
 ]
 
 export default routes

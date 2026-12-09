@@ -12,6 +12,7 @@ import {
 } from '../../../core/binding-formatters'
 import { i18n } from '../../../locales/runtime'
 import { useEditorContext } from '../../context/editor-context'
+import { getEditableFormatterName } from './variable-formatter-groups'
 
 export function useVariableTextBindings(
   getRelativeTo: () => string | undefined,
@@ -42,7 +43,9 @@ export function useVariableTextBindings(
     void i18n.global.locale.value
     const field = resolveField(variable.path)
     const formatter = variable.formatter
-      ? bindingFormatterRegistry.get(variable.formatter)
+      ? bindingFormatterRegistry.get(
+          getEditableFormatterName(variable.formatter, field?.type),
+        )
       : undefined
     const labels = [field?.label ?? variable.path]
     if (variable.formatter) {

@@ -58,7 +58,7 @@ await studio.mount({ el: '#print-designer' })
 
 ## 本地开发
 
-推荐使用 Node.js 24 和 `pnpm@12.6.0`。在仓库根目录执行：
+需要 Node.js 24 和 `pnpm@12.6.0`。在仓库根目录执行：
 
 ```bash
 pnpm install

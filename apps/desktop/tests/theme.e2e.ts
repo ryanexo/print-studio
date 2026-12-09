@@ -163,7 +163,7 @@ test('applies desktop themes across application windows', async ({
     light: `:root[theme-mode='light'] {
       --light-bg-base: #d8e2ed;
       --light-bg-surface: #f5f7fa;
-      --light-bg-control: #a1b2c3;
+      --light-bg-control-strong: #a1b2c3;
       --light-bg-active: #c0d0e0;
       --light-text-primary: #203040;
       --light-primary: #456789;
@@ -205,6 +205,11 @@ test('applies desktop themes across application windows', async ({
     expect(customColors.components.defaultGroup[0]).toBe(
       mode === 'light' ? 'rgb(161, 178, 195)' : 'rgb(54, 72, 90)',
     )
+    if (mode === 'light') {
+      expect(customColors.components.defaultSlider[0]).toBe(
+        'rgb(245, 247, 250)',
+      )
+    }
     expect(customColors.colors['--color-warning-surface']).toBe(
       mode === 'light' ? 'rgb(243, 218, 188)' : 'rgb(91, 58, 40)',
     )

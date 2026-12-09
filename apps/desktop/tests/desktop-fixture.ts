@@ -22,21 +22,32 @@ export const test = base.extend<{
     port: number
     restart(): Promise<ElectronApplication>
   }
+  desktopDevelopmentEnv: Record<string, string> | undefined
 }>({
-  // oxlint-disable-next-line no-empty-pattern -- Playwright 通过解构参数识别 fixture 依赖。
-  desktop: async ({}, use) => {
+  desktop: async ({ desktopDevelopmentEnv }, use) => {
     await using profile = await mkdtempDisposable(
       join(tmpdir(), 'print-studio-e2e-'),
     )
     const port = await selectSmokePort()
     await prepareSmokeProfile(profile.path, port)
-    const executable = process.env.PRINT_STUDIO_E2E_EXECUTABLE
+    const executable = desktopDevelopmentEnv
+      ? undefined
+      : process.env.PRINT_STUDIO_E2E_EXECUTABLE
     const args = [`--user-data-dir=${profile.path}`]
     if (!executable) args.unshift('.')
+    const env = desktopDevelopmentEnv && {
+      ...Object.fromEntries(
+        Object.entries(process.env).filter(
+          (entry): entry is [string, string] => entry[1] !== undefined,
+        ),
+      ),
+      ...desktopDevelopmentEnv,
+    }
     const launch = () =>
       electron.launch({
         args,
         cwd: desktopDirectory,
+        env,
         executablePath: executable ?? (desktopRequire('electron') as string),
       })
     let app = await launch()
@@ -67,4 +78,5 @@ export const test = base.extend<{
       await close()
     }
   },
+  desktopDevelopmentEnv: [undefined, { option: true }],
 })
