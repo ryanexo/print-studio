@@ -24,7 +24,7 @@ import type {
 import type { createJobQueue } from '../../core/queue'
 import type { TrustRecord, TrustStore } from '../storage/trust'
 
-import { parseOrigin } from '../../../shared/connection-validation'
+import { isHttpWebOrigin } from '../../../shared/connection-validation'
 import { parseConnectionConfig } from '../../core/config'
 import { previewPrinter } from '../../core/printers'
 import { digestRequest, PrintQueueError } from '../../core/queue'
@@ -79,7 +79,6 @@ export async function createConnectionServer(options: {
     config.port +
     PRINT_CLIENT_PATH
   const authority = new URL(url).host
-  const allowedOrigins = new Set(config.allowedOrigins)
   const report = (error: unknown) => {
     options.log?.('通信错误：' + String(error))
     console.error(error)
@@ -294,14 +293,7 @@ export async function createConnectionServer(options: {
     response.end()
   })
   const listener = createWebSocketServer(protocol, {
-    allowedOrigins(origin) {
-      try {
-        const normalized = parseOrigin(origin)
-        return allowedOrigins.size === 0 || allowedOrigins.has(normalized)
-      } catch {
-        return false
-      }
-    },
+    allowedOrigins: isHttpWebOrigin,
     authority,
     httpServer: http,
     path: PRINT_CLIENT_PATH,

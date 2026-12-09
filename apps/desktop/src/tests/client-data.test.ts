@@ -75,6 +75,11 @@ it('imports portable data once and resets only the active profile', () => {
     expect(existing.preferences.load()).toEqual({ theme: 'dark' })
     existing.close()
     writeFileSync(join(userData, 'preferences.json'), '{"theme":"dark"}')
+    mkdirSync(join(userData, 'tls', 'generated-test'), { recursive: true })
+    writeFileSync(
+      join(userData, 'tls', 'generated-test', 'server-key.pem'),
+      'key',
+    )
     const log = createDiagnosticLog(external)
     log.record('to delete')
     const exported = join(external, 'export.log')
@@ -84,6 +89,7 @@ it('imports portable data once and resets only the active profile', () => {
     migratePortableData(userData, exe)
     expect(existsSync(join(userData, 'settings.sqlite'))).toBe(false)
     expect(existsSync(join(userData, 'preferences.json'))).toBe(false)
+    expect(existsSync(join(userData, 'tls'))).toBe(false)
     expect(existsSync(join(portable, 'settings.sqlite'))).toBe(true)
     expect(existsSync(unrelated)).toBe(true)
     expect(existsSync(exported)).toBe(true)

@@ -181,7 +181,6 @@ describe('client runtime cleanup', () => {
       await writeFile(
         join(userData, 'connection.json'),
         JSON.stringify({
-          allowedOrigins: [],
           certificatePath: '',
           host: '127.0.0.1',
           keyPath: '',
@@ -248,7 +247,6 @@ describe('client runtime cleanup', () => {
       await writeFile(
         join(userData, 'connection.json'),
         JSON.stringify({
-          allowedOrigins: [],
           certificatePath: '',
           host: '127.0.0.1',
           keyPath: '',

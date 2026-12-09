@@ -9,6 +9,7 @@ import {
 } from '../main/core/config'
 import { probeListenerBinding } from '../main/infrastructure/transport/probe'
 import { manageConnection } from '../main/services/connection'
+import { isHttpWebOrigin } from '../shared/connection-validation'
 
 function createListener(config: ConnectionConfig) {
   return {
@@ -33,6 +34,81 @@ const initial = DEFAULT_CONNECTION_CONFIG
 const updated = { ...initial, port: initial.port + 1 }
 
 describe('desktop connection configuration', () => {
+  test.each([
+    'https://app.example.com',
+    'http://localhost:5173',
+    'http://app.example.com',
+  ])('accepts the HTTP(S) web origin %s', (origin) => {
+    expect(isHttpWebOrigin(origin)).toBe(true)
+  })
+
+  test.each(['null', 'file:///tmp/index.html', 'https://app.example.com/path'])(
+    'rejects the invalid web origin %s',
+    (origin) => {
+      expect(isHttpWebOrigin(origin)).toBe(false)
+    },
+  )
+
+  test('applies generated files together and discards failed replacements', async () => {
+    const discard = vi.fn(async () => {})
+    const files = {
+      certificatePath: 'server.pem',
+      discard,
+      keyPath: 'server-key.pem',
+      rootCertificatePath: 'root.crt',
+    }
+    const configStore = { load: () => initial, save: vi.fn() }
+    const create = vi.fn(async (config: ConnectionConfig) =>
+      createListener(config),
+    )
+    const generateTlsFiles = vi.fn(async () => files)
+    const connection = await manageConnection({
+      configStore,
+      create,
+      generateTlsFiles,
+      log: vi.fn(),
+    })
+    try {
+      const { discard: _discard, ...paths } = files
+      const expected = { ...initial, ...paths }
+      const first = connection.generateTlsCertificate()
+      expect(() => connection.reconnect()).toThrow('正在切换')
+      await expect(first).resolves.toMatchObject({ config: expected })
+      expect(generateTlsFiles).toHaveBeenCalledWith(initial.host)
+      expect(configStore.save).toHaveBeenCalledWith(expected)
+      expect(discard).not.toHaveBeenCalled()
+
+      generateTlsFiles.mockResolvedValueOnce({
+        ...files,
+        certificatePath: 'next.pem',
+      })
+      const unreadable = createListener(expected)
+      vi.spyOn(unreadable, 'info').mockImplementation(() => {
+        throw new Error('Cannot read listener snapshot')
+      })
+      create.mockResolvedValueOnce(unreadable)
+      await expect(connection.generateTlsCertificate()).rejects.toThrow(
+        'Cannot read listener snapshot',
+      )
+      expect(unreadable.close).toHaveBeenCalledOnce()
+      expect(configStore.save).toHaveBeenCalledTimes(1)
+      expect(discard).toHaveBeenCalledOnce()
+      expect(connection.info().config).toEqual(expected)
+
+      const forged = { ...expected, rootCertificatePath: 'other.crt' }
+      await expect(connection.configure(forged)).resolves.toMatchObject({
+        config: expected,
+      })
+      const manual = await connection.configure({
+        ...forged,
+        keyPath: 'manual.pem',
+      })
+      expect(manual.config).not.toHaveProperty('rootCertificatePath')
+    } finally {
+      await connection.close()
+    }
+  })
+
   test('probes only the active configuration and reports a failed probe', async () => {
     const probe = vi
       .fn<(_config: ConnectionConfig) => Promise<void>>()

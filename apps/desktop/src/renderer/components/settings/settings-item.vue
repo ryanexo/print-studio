@@ -15,6 +15,7 @@ const props = defineProps<{
 }>()
 defineSlots<{
   default?: (props: { descriptionIds?: string; labelId: string }) => VNode[]
+  'label-actions'?: () => VNode[]
 }>()
 
 const sectionLayout = inject(settingsLayoutKey, undefined)
@@ -43,8 +44,15 @@ const descriptionIds = computed(() => {
     "
   >
     <div class="min-w-0">
-      <label v-if="controlId" :id="labelId" :for="controlId">{{ label }}</label>
-      <span v-else :id="labelId">{{ label }}</span>
+      <div
+        :class="$slots['label-actions'] && 'flex flex-wrap items-center gap-1'"
+      >
+        <label v-if="controlId" :id="labelId" :for="controlId">
+          {{ label }}
+        </label>
+        <span v-else :id="labelId">{{ label }}</span>
+        <slot name="label-actions" />
+      </div>
       <p v-if="error" :id="errorId" class="mt-1 mb-0 text-xs text-danger">
         {{ error }}
       </p>

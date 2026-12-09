@@ -105,6 +105,7 @@ export interface DesktopIpcRequests {
   'printers:set-settings': Request<PrinterSettingsChange, PrinterSettings>
   'printers:settings': Request<undefined, PrinterSettings>
   'server:configure': Request<ConnectionConfig, null | ServerInfo>
+  'server:generate-tls-certificate': Request<undefined, null | ServerInfo>
   'server:info': Request<undefined, ServerAddressInUse | ServerInfo>
   'server:reconnect': Request<undefined, ServerInfo>
   'server:select-tls-file': Request<undefined, null | string>

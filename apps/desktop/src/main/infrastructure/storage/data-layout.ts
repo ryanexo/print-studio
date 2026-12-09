@@ -4,6 +4,7 @@ export const storageNames = {
   jobs: 'print-jobs.sqlite',
   portableImport: '.portable-data-imported',
   settings: 'settings.sqlite',
+  tls: 'tls',
   trust: 'trust.sqlite',
 } as const
 

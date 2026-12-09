@@ -2,7 +2,7 @@
   "name": "@printstack/desktop",
   "private": true,
   "type": "module",
-  "version": "1.4.1",
+  "version": "1.5.0",
   "description": "Print Studio desktop design and printing client",
   "author": "Print Studio contributors",
   "main": "dist/main.cjs",
@@ -57,6 +57,7 @@
     }
   },
   "dependencies": {
+    "@peculiar/x509": "^3.1.0",
     "@printstack/bridge": "workspace:*",
     "@printstack/print-studio": "workspace:*",
     "@printstack/protocol": "workspace:*",
@@ -67,6 +68,7 @@
     "pdf-lib": "^1.17.1",
     "pdfjs-dist": "6.2.108",
     "pinia": "^4.1.0",
+    "reflect-metadata": "^0.2.2",
     "tdesign-vue-next": "^1.20.11",
     "uuid": "^14.0.3",
     "vue": "^3.5.46",
