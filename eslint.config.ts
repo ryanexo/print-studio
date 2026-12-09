@@ -242,6 +242,32 @@ export default defineConfig(
   },
 
   {
+    files: ['apps/desktop/src/renderer/**/*.{ts,tsx,mts,js,jsx,mjs,vue}'],
+    name: 'desktop/print-studio-runtime-boundary',
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: [
+                '@printstack/print-studio/ui',
+                '@printstack/print-studio/vue',
+                '@printstack/print-studio/ui/**',
+                '@printstack/print-studio/vue/**',
+                '**/packages/print-studio/src',
+                '**/packages/print-studio/src/**',
+              ],
+              message:
+                'Use desktop UI components or a standalone Print Studio mount API; do not mix Vue runtimes.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+
+  {
     files: ['packages/print-studio/src/designer/interactions/**/*.ts'],
     rules: {
       'no-restricted-imports': [

@@ -26,9 +26,7 @@ export type {
 export { PRINT_CLIENT_ERROR_CODES, PrintClientError } from './error'
 export type { PrintClientErrorCode } from './error'
 export type {
-  PrintClientAuthorizationRequired,
   PrintClientEvents,
-  PrintClientMiddlewareStages,
   PrintClientOptions,
   PrintClientState,
   PrintClientTestOptions,
@@ -118,7 +116,6 @@ export function createPrintClient(options: PrintClientOptions = {}) {
     },
     test: session.test,
     updates: createUpdateClient(session),
-    use: session.use,
   }
 }
 

@@ -43,9 +43,7 @@ async function readManifest(dir) {
 async function installConsumer(dir) {
   await cp(join(root, 'tests/package-consumer'), dir, { recursive: true })
   const typeFixture = join(dir, 'consumer.ts')
-  await Promise.all(
-    [cp(typeFixture, join(dir, 'consumer.mts'))],
-  )
+  await cp(typeFixture, join(dir, 'consumer.mts'))
 
   const dependencies = {}
   const manifests = new Map()

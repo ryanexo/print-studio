@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { ButtonGroup } from '@printstack/print-studio/ui'
 import { computed, useId } from 'vue'
 
+import { ButtonGroup } from '..'
 import { trans } from '../../locales/runtime'
 import { vInputAttributes } from '../control-accessibility'
 import { previewPageLabel, resolvePreviewPage } from './preview-pages'
@@ -29,7 +29,7 @@ const nextActions = computed(() => [
   pageAction('lastPage', props.pages, props.page >= props.pages),
 ])
 
-/** 用共享按钮组描述分页动作，目标页始终按最新页数校验。 */
+/** 用桌面按钮组描述分页动作，目标页始终按最新页数校验。 */
 function pageAction(key: string, page: number, disabled: boolean) {
   return {
     disabled,

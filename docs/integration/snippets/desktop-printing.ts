@@ -4,9 +4,10 @@ import type { PrintDocument } from '@printstack/print-studio'
 export function createDesktopPrinting() {
   const client = createPrintClient({ account: '生产订单打印教程' })
 
-  async function connect() {
+  async function authorize() {
+    if ((await client.connect()) === 'ready') return true
     try {
-      await client.connect()
+      await client.pair()
     } catch (error) {
       if (
         !(error instanceof PrintClientError) ||
@@ -31,7 +32,7 @@ export function createDesktopPrinting() {
       report: (message: string) => void,
       signal: AbortSignal,
     ) {
-      if (!(await connect())) return '已取消配对；未提交打印任务'
+      if (!(await authorize())) return '已取消配对；未提交打印任务'
       const printers = await client.printers.list()
       if (!printers.length)
         throw new Error('未找到打印机，请在 Desktop 中检查打印机管理')

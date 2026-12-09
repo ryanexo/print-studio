@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import type { SelectValue } from 'tdesign-vue-next'
+
 import { computed, h, nextTick, ref, useTemplateRef, watch } from 'vue'
 
 import type {
@@ -6,7 +8,6 @@ import type {
   ButtonGroupClickContext,
 } from '../../../components/button-group'
 import type { PreviewDialogOptions } from '../../../designer-types'
-import type { SelectValue } from 'tdesign-vue-next'
 import type { PrintPreviewSource } from './print-preview-source'
 
 import { BaseDialog } from '../../../components/base-dialog'

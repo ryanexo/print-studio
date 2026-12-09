@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import type { ActionProps } from '@printstack/print-studio/ui'
-
 import { Dialog } from 'tdesign-vue-next'
 import { computed, nextTick, onMounted, useTemplateRef } from 'vue'
+
+import type { ButtonAction } from '../components'
 
 import { ButtonGroup } from '../components'
 import { trans } from '../locales/runtime'
@@ -10,7 +10,7 @@ import { trans } from '../locales/runtime'
 /** 工作区弹层共用的 TDesign 模态容器与操作区。 */
 const props = withDefaults(
   defineProps<{
-    actions?: ActionProps[]
+    actions?: ButtonAction[]
     actionsAfterCancel?: boolean
     cancelDisabled?: boolean
     cancelLabel?: string
@@ -37,8 +37,8 @@ const emit = defineEmits<{
   confirm: []
 }>()
 const heading = useTemplateRef<HTMLElement>('heading')
-const footerActions = computed<ActionProps[]>(() => {
-  const cancelAction: ActionProps = {
+const footerActions = computed<ButtonAction[]>(() => {
+  const cancelAction: ButtonAction = {
     disabled: props.cancelDisabled,
     id: 'dialog-cancel',
     text: props.cancelLabel,
@@ -46,7 +46,7 @@ const footerActions = computed<ActionProps[]>(() => {
     variant: 'outline',
     visible: Boolean(props.cancelLabel),
   }
-  const confirmAction: ActionProps = {
+  const confirmAction: ButtonAction = {
     disabled: props.confirmDisabled,
     id: 'dialog-confirm',
     loading: props.confirmLoading,
@@ -98,7 +98,7 @@ onMounted(() => {
 
 <template>
   <Dialog
-    attach="body"
+    attach=""
     :aria-label="title"
     aria-modal="true"
     class="client-dialog"
@@ -126,7 +126,11 @@ onMounted(() => {
     </template>
     <slot />
     <template #footer>
-      <button-group :actions="footerActions" @click="handleAction" />
+      <button-group
+        class="justify-end"
+        :actions="footerActions"
+        @click="handleAction"
+      />
     </template>
   </Dialog>
 </template>

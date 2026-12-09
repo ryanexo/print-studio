@@ -28,7 +28,7 @@ HTML 和 PDF 预览都在内容下方提供翻页操作；模板和 HTML 还可�
 
 ![打印机管理](../../docs/public/images/desktop-printers.png)
 
-**网页接入**：业务网页通过本地 WebSocket 连接客户端，首次连接需要确认网页来源并授权，也可以启用一次性配对码，授权可随时撤销。
+**网页接入**：业务网页通过本地 WebSocket 连接客户端，首次配对需要确认网页来源并授权，也可以启用一次性配对码，授权可随时撤销。
 
 ![网页配对](../../docs/public/images/desktop-pairing.png)
 
@@ -103,7 +103,7 @@ pnpm desktop
 ### 连接业务网页
 
 1. 保持客户端运行，默认服务地址为 `ws://127.0.0.1:17890/v1`，可在「设置 → 连接设置」修改。
-2. 网页使用 `@printstack/bridge` 连接客户端。首次连接时，客户端会显示工作区，在客户端确认网页来源并授权。Windows 不允许切换焦点时，工作区会短暂置顶。启用配对码后，先在客户端生成一次性配对码，由网页提交。
+2. 网页使用 `@printstack/bridge` 连接客户端。网页发起授权时，客户端会显示工作区供操作员核对网页来源并确认。如果授权对话框无法显示，本次请求会被拒绝；请从网页重试。Windows 不允许切换焦点时，工作区会短暂置顶。启用配对码后，先在客户端生成一次性配对码，由网页提交。
 3. 在「网页配对」查看或撤销授权；撤销后网页需要重新配对。
 
 集成方可在授权前调用 `client.getDesktopInfo(['pairingMode'])` 选择配对界面。该查询仅返回当前配对方式（`approval` 或 `code`），不会触发授权确认，也不返回配对码。
@@ -122,7 +122,7 @@ pnpm desktop
 
 ### 连接与授权
 
-默认使用本机回环地址。端口被占用时，可在「设置 → 连接设置」更换端口，或释放端口后重新连接。更改监听地址或端口后，网页也需要使用相同的 WebSocket 地址。
+默认使用本机回环地址。端口被占用时，可在「设置 → 连接设置」更换端口，或释放端口后重新连接。编辑时无效的地址或端口会在对应字段旁提示，修正后才能测试或确认。更改监听地址或端口后，网页也需要使用相同的 WebSocket 地址。
 
 监听非本机地址前必须启用 TLS，证书需要覆盖连接地址并受到浏览器信任。允许的网页来源为 HTTPS，或本机回环地址的 HTTP；来源列表为空时，符合规则的网页仍需经过人工授权。更改连接配置会重启服务并断开现有连接。
 
@@ -159,18 +159,19 @@ pnpm desktop
 pnpm add @printstack/bridge
 ```
 
-先按[桌面打印桥接教程](https://print-studio-docs.github.io/output/desktop-bridge)创建 `print-client.ts` 并注册配对中间件，然后提交第一单 HTML 打印：
+先按[桌面打印桥接教程](https://print-studio-docs.github.io/output/desktop-bridge)创建 `print-client.ts` 并在用户主动操作时完成配对，然后提交第一单 HTML 打印：
 
 ```ts
 import { client } from './print-client'
 
-await client.connect()
+// 已完成配对后，页面刷新可使用 connect() 静默恢复。
+if ((await client.connect()) !== 'ready') throw new Error('请先授权桌面客户端')
 const job = await client.printHTML('<h1>订单示例</h1><p>打印内容</p>')
 const result = await client.jobs.wait(job.id, { timeoutMs: 60_000 })
 console.log('打印任务状态', result.status, result.error)
 ```
 
-提交模板、HTML 或 PDF 分别使用 `client.print({ document, input })`、`client.printHTML(html)` 和 `client.printPDF(pdf)`，均可指定 `copies`、`printerId` 与 `options`（纸张、方向、单双面、灰度、页码范围、缩放，以及 `preview` / `silent` 模式）。显式连接和业务方法都会使用已注册的配对中间件。`printHTML()` 返回已接收的任务快照，`jobs.wait()` 等待终态；二者均不保证实际出纸，等待超时也不会取消任务。Windows 不允许切换焦点时，打印预览或打印机选择窗口会短暂置顶。静默打印不显示预览；未指定打印机且配置的目标不可用时，桌面端仍会要求选择设备。页面不再使用客户端时调用 `client.dispose()`。
+提交模板、HTML 或 PDF 分别使用 `client.print({ document, input })`、`client.printHTML(html)` 和 `client.printPDF(pdf)`，均可指定 `copies`、`printerId` 与 `options`（纸张、方向、单双面、灰度、页码范围、缩放，以及 `preview` / `silent` 模式）。连接和业务方法只复用已有凭据；只有显式调用 `client.pair()` 或 `client.pair(code)` 会申请新授权。`printHTML()` 返回已接收的任务快照，`jobs.wait()` 等待终态；二者均不保证实际出纸，等待超时也不会取消任务。Windows 不允许切换焦点时，打印预览或打印机选择窗口会短暂置顶。静默打印不显示预览；未指定打印机且配置的目标不可用时，桌面端仍会要求选择设备。页面不再使用客户端时调用 `client.dispose()`。
 
 配对码 120 秒内有效，使用一次后失效；桌面拒绝授权或撤销授权后需要重新授权，启用配对码模式时还需输入有效的配对码。提交过程中撤销授权可能使本次提交结果未知，重新配对后不能仅凭旧幂等键判断可以安全重试，应先确认桌面任务记录或业务状态。打印模板由 Print Studio 设计器创建，设计器也可以通过 `createPrintPlugin` 直接注册桌面打印目标，见 [Bridge SDK 的 Print Studio 集成](../../packages/bridge/README.md)。
 

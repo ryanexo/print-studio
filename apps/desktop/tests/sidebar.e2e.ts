@@ -103,7 +103,7 @@ test('blocks an open background popup during pairing approval', async ({
   if (!bounds) throw new Error('Sidebar menu must be visible')
 
   await withPairingClient(port, async (client) => {
-    const paired = client.connect().then(
+    const paired = client.pair().then(
       () => ({ state: client.state }),
       (error: unknown) => ({ error }),
     )

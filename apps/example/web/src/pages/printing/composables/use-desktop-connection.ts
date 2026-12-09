@@ -6,6 +6,7 @@ import { MessagePlugin } from 'tdesign-vue-next'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 
 import { extractErrorMessage as errorMessage } from '@/core/errors'
+import { trans } from '@/locales'
 
 const stateLabels: Record<PrintClientState, string> = {
   'authorization-required': '等待授权',
@@ -16,16 +17,27 @@ const stateLabels: Record<PrintClientState, string> = {
 }
 
 /** 为示例中的桌面操作维护相同账号的连接与配对流程。 */
-export function useDesktopConnection(
-  visible: Readonly<Ref<boolean>>,
-  { connectOnOpen = false } = {},
-) {
+export function useDesktopConnection(visible: Readonly<Ref<boolean>>) {
   const busy = ref(false)
   const pairingCode = ref('')
+  const needsPairingCode = ref(false)
   const client = createPrintClient({ account: '生产订单工作台' })
   const state = ref(client.state)
   const connecting = ref(false)
-  const connectionHint = ref('')
+  const connectError = ref('')
+  const authorizing = ref(false)
+  const connectionHint = computed(() => {
+    if (state.value !== 'authorization-required') {
+      return connectError.value
+    }
+    if (authorizing.value) {
+      return trans('desktop-connection.approvalPending')
+    }
+    if (needsPairingCode.value) {
+      return trans('desktop-connection.codeRequired')
+    }
+    return trans('desktop-connection.authorizeHint')
+  })
   let hasConnected = false
   const offState = client.on('state.changed', (value) => {
     if (value === 'ready' || value === 'authorization-required') {
@@ -39,7 +51,8 @@ export function useDesktopConnection(
   const canPair = computed(
     () =>
       state.value === 'authorization-required' &&
-      /^\d{6}$/.test(pairingCode.value) &&
+      (/^\d{6}$/.test(pairingCode.value) ||
+        (!needsPairingCode.value && pairingCode.value === '')) &&
       !connecting.value &&
       !busy.value,
   )
@@ -63,12 +76,14 @@ export function useDesktopConnection(
         error instanceof PrintClientError &&
         error.code === 'PAIRING_CODE_REQUIRED'
       ) {
-        void MessagePlugin.warning('客户端要求配对码，请输入六位配对码后配对')
+        needsPairingCode.value = true
       } else {
         void MessagePlugin.error(errorMessage(error))
       }
     } finally {
-      busy.value = false
+      if (revision === dialogRevision) {
+        busy.value = false
+      }
     }
   }
 
@@ -78,7 +93,7 @@ export function useDesktopConnection(
     }
     const revision = dialogRevision
     connecting.value = true
-    connectionHint.value = ''
+    connectError.value = ''
     try {
       await client.connect()
     } catch (error) {
@@ -88,14 +103,8 @@ export function useDesktopConnection(
       if (!hasConnected && client.state === 'reconnecting') {
         client.disconnect()
       }
-      if (
-        error instanceof PrintClientError &&
-        error.code === 'PAIRING_CODE_REQUIRED'
-      ) {
-        connectionHint.value =
-          '请在桌面客户端的“网页配对”中生成六位配对码并输入。'
-      } else if (client.state !== 'reconnecting') {
-        connectionHint.value = errorMessage(error)
+      if (client.state !== 'reconnecting') {
+        connectError.value = errorMessage(error)
       }
     } finally {
       if (revision === dialogRevision) {
@@ -107,9 +116,21 @@ export function useDesktopConnection(
     if (!canPair.value) {
       return
     }
+    const revision = dialogRevision
     await run(async () => {
-      await client.pair(pairingCode.value)
+      authorizing.value = true
+      try {
+        await client.pair(pairingCode.value || undefined)
+      } finally {
+        if (revision === dialogRevision) {
+          authorizing.value = false
+        }
+      }
+      if (revision !== dialogRevision) {
+        return
+      }
       pairingCode.value = ''
+      needsPairingCode.value = false
       void MessagePlugin.success('配对成功')
     })
   }
@@ -120,26 +141,18 @@ export function useDesktopConnection(
       if (!open) {
         hasConnected = false
         connecting.value = false
-        connectionHint.value = ''
+        busy.value = false
+        authorizing.value = false
+        connectError.value = ''
         pairingCode.value = ''
+        needsPairingCode.value = false
         client.disconnect()
         return
       }
-      if (connectOnOpen) {
-        void connect()
-      }
+      void connect()
     },
     { flush: 'sync', immediate: true },
   )
-  watch(state, (next, previous) => {
-    if (
-      visible.value &&
-      previous === 'reconnecting' &&
-      next === 'authorization-required'
-    ) {
-      void connect()
-    }
-  })
   onBeforeUnmount(() => {
     disposed = true
     dialogRevision++

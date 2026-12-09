@@ -53,7 +53,7 @@ function pageVariant(section: string): 'compact' | 'split' | undefined {
 }
 const interaction = useInteraction()
 const { dialog, message } = interaction
-const dialogRequest = dialog.request
+const { presented: dialogPresented, request: dialogRequest } = dialog
 const workspace = useDesktopWorkspace(window.desktop, interaction)
 const { error, run, section, serviceIssue, serviceStatus, updateState } =
   workspace
@@ -118,6 +118,12 @@ function toggleSidebar(): void {
   sidebar.value?.toggleSidebar()
 }
 
+/** 报告弹层失败；队列已按取消结算，用户可以重试。 */
+function reportDialogFailure(cause: unknown): void {
+  console.error('Workspace dialog failed', cause)
+  message.setError(trans('client.workspace.dialogFailed'))
+}
+
 /** 显示连接服务状态及已知的端口冲突。 */
 function serviceLabel(): string {
   if (serviceIssue.value === 'address-in-use') {
@@ -148,20 +154,18 @@ useKeyboardShortcuts(
       shortcut: 'Escape',
     },
   ],
-  { enabled: () => !commandPaletteOpen.value && !dialogRequest.value },
+  { enabled: () => !commandPaletteOpen.value && !dialogPresented.value },
 )
 </script>
 
 <template>
   <main
-    :inert="Boolean(dialogRequest)"
+    :inert="dialogPresented"
     class="relative isolate flex h-full w-full flex-col overflow-hidden bg-app"
     @contextmenu="openContextMenu"
     @pointerdown="handlePointerdown"
   >
-    <workspace-background
-      :blocked="Boolean(dialogRequest) || commandPaletteOpen"
-    >
+    <workspace-background :blocked="dialogPresented || commandPaletteOpen">
       <workspace-sidebar
         ref="sidebar"
         :section="section"
@@ -209,7 +213,7 @@ useKeyboardShortcuts(
               class="mx-client-gutter-s shrink-0 rounded-client-control-sm! bg-accent-subtle! px-client-gutter-s! text-brand-ink! transition-colors! hover:bg-accent-soft! focus-visible:bg-accent-soft! active:bg-accent-soft! motion-safe:animate-client-reveal motion-reduce:transition-none!"
               :class="{
                 '[animation-play-state:paused]!':
-                  Boolean(dialogRequest) || commandPaletteOpen,
+                  dialogPresented || commandPaletteOpen,
               }"
               size="small"
               theme="primary"
@@ -303,5 +307,7 @@ useKeyboardShortcuts(
     :request="dialogRequest"
     :workspace="workspace"
     @complete="dialog.complete"
+    @failed="reportDialogFailure"
+    @presented="dialog.present"
   />
 </template>

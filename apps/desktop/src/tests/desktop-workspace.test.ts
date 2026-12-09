@@ -1611,7 +1611,10 @@ describe('desktop workspace', () => {
       '[data-job-batch-toolbar]',
     )
     const danger = findControl<HTMLElement>(toolbar, '[data-job-batch-danger]')
-    const remove = findControl<HTMLButtonElement>(danger, '#job-batch-remove')
+    const remove = findControl<HTMLButtonElement>(
+      danger,
+      '[data-action-id="job-batch-remove"]',
+    )
     expect(toolbar.textContent).not.toContain('取消任务')
     expect(danger.textContent).toContain('删除后无法恢复')
     expect(remove.classList.contains('t-button--theme-danger')).toBe(true)

@@ -49,6 +49,7 @@ it('routes the Studio command and headless printer without rendering a desktop t
     printTargets: [createPrintTarget({ client })],
   })
   try {
+    await client.pair()
     await expect(studio.print({}, { target: 'desktop' })).rejects.toThrow(
       'not registered',
     )

@@ -6,7 +6,6 @@ import type { DesktopInfo, DesktopInfoKey } from '../contracts'
 import type { MethodParams, MethodResult } from '../contracts/method'
 import type {
   PrintClientEvents,
-  PrintClientMiddlewareStages,
   PrintClientOptions,
   PrintClientState,
   PrintClientTestOptions,
@@ -20,7 +19,7 @@ import {
 import { isPairingCode } from '../contracts/pairing'
 import { createCredentialStore } from './credentials'
 import { failure, PrintClientError } from './error'
-import { createClientExtensions } from './extensions'
+import { createClientEvents } from './events'
 import { readDesktopInfo, testPrintConnection } from './probe'
 import { createProtocolClient, wrapOpener } from './protocol-client'
 
@@ -30,17 +29,16 @@ type Methods = typeof desktopUpdateContract.methods &
 type RequestOptions = NonNullable<Parameters<Client['request']>[2]>
 const pairingTimeoutMs = 120_000
 
-/** 可取消地等待共享授权或用户交互，保留原 Promise 的结果处理。 */
-function waitForAuthorization<T>(
+/** 允许调用方取消等待，而不关闭其他操作共享的连接。 */
+function waitForConnection<T>(
   pending: Promise<T>,
   signal?: AbortSignal,
-  abortReason: () => unknown = () => new ProtocolError('REQUEST_CANCELLED'),
 ): Promise<T> {
   if (!signal) {
     return pending
   }
   return new Promise((resolve, reject) => {
-    const abort = () => reject(abortReason())
+    const abort = () => reject(new ProtocolError('REQUEST_CANCELLED'))
     if (signal.aborted) {
       abort()
     } else {
@@ -63,15 +61,13 @@ export function createPrintSession(
   options: PrintClientOptions & { account: string; url: string },
 ) {
   const credentials = createCredentialStore(options)
-  const extensions = createClientExtensions()
+  const events = createClientEvents()
   let authorized = false
   let disposed = false
   let lifetime = new AbortController()
   const disposal = new AbortController()
   let session = new AbortController()
-  let implicit: Promise<void> | undefined
-  let authorization: Promise<void> | undefined
-  let explicit: undefined | { code: string; pending: Promise<void> }
+  let pairing: undefined | { code?: string; pending: Promise<void> }
   let announced: PrintClientState = 'disconnected'
   const protocol = createProtocolClient({
     autoReconnect: true,
@@ -126,17 +122,12 @@ export function createPrintSession(
       return
     }
     announced = next
-    extensions.emit('state.changed', next, () => state() === next)
+    events.emit('state.changed', next, () => state() === next)
   }
 
   function connectionChanged(next: ClientState): void {
     if (next !== 'ready') {
       authorized = false
-      implicit = undefined
-      authorization = undefined
-      if (next !== 'connecting') {
-        explicit = undefined
-      }
       session.abort(new PrintClientError('CLOSED', 'Print session closed'))
       session = new AbortController()
     }
@@ -199,60 +190,12 @@ export function createPrintSession(
     signal.throwIfAborted()
   }
 
-  async function handleAuthorizationFailure(
-    error: unknown,
-    signal: AbortSignal,
-  ) {
-    if (
-      !(error instanceof ProtocolError) ||
-      error.code !== 'PAIRING_CODE_REQUIRED'
-    ) {
-      throw error
-    }
-    signal.throwIfAborted()
-    const context = Object.freeze({ error: failure(error) })
-    extensions.emit('authorization.required', context, () => !signal.aborted)
-    signal.throwIfAborted()
-
-    const pending = extensions.run('authorization.required', context, signal)
-    if (!pending) {
-      throw error
-    }
-    await waitForAuthorization(pending, signal, () => signal.reason)
-    signal.throwIfAborted()
-    if (!authorized) {
-      throw error
-    }
-  }
-
-  function startAuthorization(signal: AbortSignal): Promise<void> {
-    // 显式 pair 只等待协议尝试，不等待允许调用 pair 的中间件。
-    implicit = pairSession(signal).finally(() => {
-      if (session.signal === signal) {
-        implicit = undefined
-      }
-    })
-    const pending = implicit
-      .catch((error: unknown) => handleAuthorizationFailure(error, signal))
-      .finally(() => {
-        if (authorization === pending) {
-          authorization = undefined
-        }
-      })
-    authorization = pending
-    return pending
-  }
-
-  async function authorize(): Promise<AbortSignal> {
+  async function requireAuthorization(): Promise<AbortSignal> {
     const signal = await open()
     signal.throwIfAborted()
-    if (authorization) {
-      // 显式配对只完成协议认证，不能跳过共享授权流程中的中间件。
-      await authorization
-    } else if (!authorized) {
-      await (explicit?.pending ?? startAuthorization(signal))
+    if (!authorized) {
+      throw new ProtocolError('AUTHENTICATION_REQUIRED')
     }
-    signal.throwIfAborted()
     return signal
   }
 
@@ -262,16 +205,16 @@ export function createPrintSession(
     }
   }
 
-  async function pair(code: string): Promise<void> {
-    if (!isPairingCode(code)) {
+  async function pair(code?: string): Promise<void> {
+    if (code !== undefined && !isPairingCode(code)) {
       throw new PrintClientError(
         'PAIRING_INVALID',
         'Pairing code must be 6 digits',
       )
     }
-    if (explicit) {
-      if (explicit.code === code) {
-        return explicit.pending
+    if (pairing) {
+      if (pairing.code === code) {
+        return pairing.pending
       }
       throw new PrintClientError(
         'PAIRING_IN_PROGRESS',
@@ -283,20 +226,17 @@ export function createPrintSession(
       .then(async () => {
         lifetimeSignal.throwIfAborted()
         const signal = await open()
-        if (implicit) {
-          await implicit.catch(() => undefined)
-        }
         signal.throwIfAborted()
         if (!authorized) {
           await pairSession(signal, code)
         }
       })
       .finally(() => {
-        if (explicit?.pending === pending) {
-          explicit = undefined
+        if (pairing?.pending === pending) {
+          pairing = undefined
         }
       })
-    explicit = { code, pending }
+    pairing = { code, pending }
     return pending
   }
 
@@ -306,7 +246,7 @@ export function createPrintSession(
         new PrintClientError('CLOSED', 'Print client disconnected'),
       )
       lifetime = new AbortController()
-      explicit = undefined
+      pairing = undefined
       protocol.close()
     } catch (error) {
       throw failure(error)
@@ -314,9 +254,12 @@ export function createPrintSession(
   }
 
   return {
-    async connect(): Promise<void> {
+    /** 建立正式连接，仅尝试已有凭据，不发起配对。 */
+    async connect(): Promise<'authorization-required' | 'ready'> {
       try {
-        await authorize()
+        const signal = await open()
+        signal.throwIfAborted()
+        return authorized ? 'ready' : 'authorization-required'
       } catch (error) {
         throw failure(error)
       }
@@ -328,7 +271,7 @@ export function createPrintSession(
         disposal.abort()
         disconnect()
         unsubscribe()
-        extensions.clear()
+        events.clear()
       } catch (error) {
         throw failure(error)
       }
@@ -356,7 +299,7 @@ export function createPrintSession(
     ): () => void {
       try {
         assertActive()
-        return extensions.on(event, listener)
+        return events.on(event, listener)
       } catch (error) {
         throw failure(error)
       }
@@ -374,7 +317,7 @@ export function createPrintSession(
       if (signal?.aborted) {
         throw new ProtocolError('REQUEST_CANCELLED')
       }
-      const connection = await waitForAuthorization(authorize(), signal)
+      const connection = await waitForConnection(requireAuthorization(), signal)
       connection.throwIfAborted()
       return {
         request(method, params, options) {
@@ -387,7 +330,8 @@ export function createPrintSession(
         },
       }
     },
-    async pair(code: string): Promise<void> {
+    /** 仅在显式请求时发起桌面授权，可附带六位配对码。 */
+    async pair(code?: string): Promise<void> {
       try {
         await pair(code)
       } catch (error) {
@@ -403,8 +347,8 @@ export function createPrintSession(
         if (requestOptions?.signal?.aborted) {
           throw new ProtocolError('REQUEST_CANCELLED')
         }
-        const signal = await waitForAuthorization(
-          authorize(),
+        const signal = await waitForConnection(
+          requireAuthorization(),
           requestOptions?.signal,
         )
         signal.throwIfAborted()
@@ -423,19 +367,6 @@ export function createPrintSession(
       try {
         assertActive()
         await testPrintConnection(options, disposal.signal, testOptions)
-      } catch (error) {
-        throw failure(error)
-      }
-    },
-    use<K extends keyof PrintClientMiddlewareStages>(
-      stage: K,
-      middleware: (
-        context: PrintClientMiddlewareStages[K],
-      ) => Promise<void> | void,
-    ): () => void {
-      try {
-        assertActive()
-        return extensions.use(stage, middleware)
       } catch (error) {
         throw failure(error)
       }

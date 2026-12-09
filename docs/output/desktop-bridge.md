@@ -14,7 +14,7 @@
 
 ## 前置条件与安装
 
-使用前需在操作员本机运行 Print Studio 桌面客户端并配置可用打印机；首次连接需在桌面端确认网页来源授权（启用配对码模式时需在桌面「网页配对」生成六位一次性配对码）。
+使用前需在操作员本机运行 Print Studio 桌面客户端并配置可用打印机；首次配对需在桌面端确认网页来源授权（启用配对码模式时需在桌面「网页配对」生成六位一次性配对码）。
 
 ::: code-group
 
@@ -38,7 +38,7 @@ yarn add @printstack/bridge
 
 ## 完整接入示例
 
-建议在应用初始化阶段创建单个可复用的 `client` 并注册 `authorization.required` 配对中间件；业务按钮触发打印时自动按需连接并复用已保存凭据。
+建议复用一个 `client`。页面初始化只调用 `connect()`；返回 `authorization-required` 时显示授权入口，不自动配对。下例在用户明确发起打印（并同意在必要时授权）后执行。
 
 ```ts
 // print-client.ts
@@ -49,19 +49,30 @@ export const client = createPrintClient({
   account: '订单工作台',
 })
 
-client.use('authorization.required', async () => {
-  const code = window.prompt('请输入桌面客户端生成的六位配对码')
-  if (code === null) {
-    throw new PrintClientError('REQUEST_CANCELLED', '用户取消了配对')
+// 仅由用户的授权操作调用；页面初始化时只调用 client.connect()。
+async function authorizeDesktop() {
+  try {
+    await client.pair()
+  } catch (error) {
+    if (
+      !(error instanceof PrintClientError) ||
+      error.code !== 'PAIRING_CODE_REQUIRED'
+    ) {
+      throw error
+    }
+    const code = window.prompt('请输入桌面客户端生成的六位配对码')
+    if (code === null) {
+      throw new PrintClientError('REQUEST_CANCELLED', '用户取消了配对')
+    }
+    await client.pair(code.trim())
   }
-  await client.pair(code)
-})
+}
 
 export async function printOrderHtml(
   html: string,
 ): Promise<PrintJob | undefined> {
   try {
-    await client.connect()
+    if ((await client.connect()) !== 'ready') await authorizeDesktop()
     const job = await client.printHTML(html, {
       copies: 1,
       options: { mode: 'preview', paperName: 'A4', orientation: 'portrait' },
@@ -81,13 +92,13 @@ export async function printOrderHtml(
 ```
 
 - 在按钮提交期间禁用按钮防重复点击；应用或页面退出时调用 `client.dispose()`。
-- 需要在认证前决定显示哪种配对界面时，调用 `const { pairingMode } = await client.getDesktopInfo(['pairingMode'])`。`approval` 显示确认授权入口（用户点击后调用 `client.connect()`）；`code` 先显示六位配对码输入框，提交后调用 `client.pair(code)`，然后在桌面确认。查询不会弹出授权框。查询失败或未返回该字段时，可以继续使用原有授权流程处理 `PAIRING_CODE_REQUIRED`，不要默认视为 `approval`。
+- 需要在认证前决定显示哪种配对界面时，调用 `const { pairingMode } = await client.getDesktopInfo(['pairingMode'])`。`approval` 显示确认授权入口（用户点击后调用 `client.pair()`）；`code` 先显示六位配对码输入框，提交后调用 `client.pair(code)`，然后在桌面确认。查询不会弹出授权框。查询失败或未返回该字段时，可以继续使用原有授权流程处理 `PAIRING_CODE_REQUIRED`，不要默认视为 `approval`。
 - 需要仅探测桌面服务是否可达和契约版本是否兼容（不触发授权弹窗、不改变正式连接状态）时，调用 `await client.test({ timeoutMs: 10000 })`。
 
-## 连接、事件与授权中间件
+## 连接、授权与状态事件
 
-- **`client.on(event, listener)`**：监听 `'state.changed'`（负载 `PrintClientState`）或 `'authorization.required'`（负载 `{ error: PrintClientError }`），同步通知，返回注销函数。初始状态请从 `client.state` 读取。
-- **`client.use('authorization.required', middleware)`**：挂起当前连接或业务请求直至中间件内完成 `await client.pair(code)`。不要在中间件内部再等待 `connect()` 或打印查询等同样依赖本批授权的调用。
+- **`client.on(event, listener)`**：监听 `'state.changed'`（负载 `PrintClientState`），同步通知，返回注销函数。初始状态请从 `client.state` 读取。
+- **业务调用**：打印、任务查询等操作可按需建立连接，无有效凭据时返回 `AUTHENTICATION_REQUIRED`，不发起配对。
 - **凭据存储与自动重连**：授权凭据按「网页来源 + 服务地址 + 账号」存入 `localStorage`（传入 `storage: null` 时仅存内存）。自动重连只使用已有凭据，不弹窗也不重发业务打印请求。
 
 ## 提交打印与追踪任务状态
@@ -195,7 +206,8 @@ try {
       defaultTarget: 'desktop',
     }),
   )
-  await client.connect()
+  // 用户主动申请授权；配对码模式需传入六位码
+  await client.pair()
 
   const job = await studio.print(
     { orderNo: 'SO-2026-001' },

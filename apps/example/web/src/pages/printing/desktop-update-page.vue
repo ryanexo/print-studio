@@ -11,6 +11,7 @@ import { extractErrorMessage } from '@/core/errors'
 import { trans } from '@/locales'
 
 import { useDesktopConnection } from './composables/use-desktop-connection'
+import DesktopAuthorization from './desktop-authorization.vue'
 
 const MAX_OFFER_FILE_BYTES = 16 * 1024
 const transfer = shallowRef<AbortController>()
@@ -27,7 +28,7 @@ const {
   pairingCode,
   state,
   stateLabel,
-} = useDesktopConnection(ref(true), { connectOnOpen: true })
+} = useDesktopConnection(ref(true))
 const manifestFile = shallowRef<File>()
 const installer = shallowRef<File>()
 const progress = ref<number>()
@@ -153,7 +154,7 @@ onBeforeUnmount(cancelUpload)
           {{ trans('desktop-update.connection.label', { state: stateLabel }) }}
         </span>
         <t-button
-          v-if="state !== 'ready'"
+          v-if="state === 'disconnected'"
           variant="outline"
           :disabled="connecting || busy"
           @click="connect"
@@ -161,28 +162,20 @@ onBeforeUnmount(cancelUpload)
           {{ trans('desktop-update.connection.retry') }}
         </t-button>
       </div>
-      <p v-if="connectionHint && state !== 'ready'">{{ connectionHint }}</p>
-      <p v-else-if="state === 'connecting'">
-        {{ trans('desktop-update.connection.confirmSource') }}
-      </p>
+      <desktop-authorization
+        v-if="state === 'authorization-required'"
+        v-model="pairingCode"
+        :disabled="connecting || busy"
+        :hint="connectionHint"
+        :ready-to-authorize="canPair"
+        @authorize="pair"
+      />
       <p v-else-if="state === 'reconnecting'">
         {{ trans('desktop-update.connection.reconnectHint') }}
       </p>
-      <div
-        v-if="state === 'authorization-required'"
-        class="flex items-center gap-2"
-      >
-        <t-input
-          v-model="pairingCode"
-          :aria-label="trans('desktop-update.connection.pairingCode')"
-          maxlength="6"
-          :placeholder="trans('desktop-update.connection.pairingPlaceholder')"
-          :disabled="connecting || busy"
-        />
-        <t-button :disabled="!canPair" @click="pair">
-          {{ trans('desktop-update.connection.pair') }}
-        </t-button>
-      </div>
+      <p v-else-if="state === 'disconnected' && connectionHint">
+        {{ connectionHint }}
+      </p>
 
       <label class="flex flex-col gap-2">
         <span>{{ trans('desktop-update.manifest') }}</span>

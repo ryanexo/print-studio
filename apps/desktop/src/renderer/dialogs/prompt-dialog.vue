@@ -1,12 +1,11 @@
 <script setup lang="ts">
-import type { SFormValues } from '@printstack/print-studio/ui'
+import { ref } from 'vue'
 
-import { computed, ref } from 'vue'
-
-import { ClientForm } from '../components'
+import { vInputAttributes } from '../components/control-accessibility'
 import { trans } from '../locales/runtime'
 import ClientDialog from './client-dialog.vue'
 
+/** 采集可为空的单行输入，确认后原样返回。 */
 const props = withDefaults(
   defineProps<{
     cancelLabel?: string
@@ -26,23 +25,9 @@ const props = withDefaults(
 )
 const emit = defineEmits<{ close: []; confirm: [value: string] }>()
 const value = ref(props.defaultValue)
-const schema = computed(() => [
-  {
-    field: 'value',
-    props: {
-      autofocus: true,
-      onEnter: confirm,
-      placeholder: props.placeholder,
-    },
-    type: 'input' as const,
-  },
-])
-
+/** 保留输入原值，空字符串不代表取消。 */
 function confirm(): void {
   emit('confirm', value.value)
-}
-function update(values: SFormValues): void {
-  value.value = String(values.value ?? '')
 }
 </script>
 
@@ -57,10 +42,12 @@ function update(values: SFormValues): void {
     <p v-if="message" class="whitespace-pre-line [overflow-wrap:anywhere]">
       {{ message }}
     </p>
-    <client-form
-      :model-value="{ value }"
-      :schema="schema"
-      @update:model-value="update"
+    <t-input
+      v-model="value"
+      v-input-attributes="{ 'aria-label': title }"
+      autofocus
+      :placeholder="placeholder"
+      @enter="confirm"
     />
   </client-dialog>
 </template>

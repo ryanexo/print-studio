@@ -1,6 +1,7 @@
 {
   "workspace": {
     "navigation": "主菜单",
+    "dialogFailed": "无法显示对话框，请重试",
     "navigationGroup": "工作区",
     "recentCommand": "最近使用",
     "sidebarIssues": "{count} 项异常任务",

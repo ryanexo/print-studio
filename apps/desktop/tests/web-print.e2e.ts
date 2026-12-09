@@ -90,6 +90,34 @@ test('authorizes a browser and recovers print jobs across connection and desktop
     let workspace = await desktop.app.firstWindow()
     if (!systemPrinter)
       await workspace.evaluate(() => window.desktop.listPrinters(true))
+    const pairingPage = workspace.getByRole('button', {
+      exact: true,
+      name: '网页配对',
+    })
+    const connectionSettings = workspace.getByRole('link', { name: '连接设置' })
+    const pairingMode = workspace.getByRole('radiogroup', { name: '授权方式' })
+    await pairingPage.click()
+    await connectionSettings.click()
+    await pairingMode.getByText('配对码', { exact: true }).click()
+    await pairingPage.click()
+    await expect(
+      workspace.getByText('网页需要配对码', { exact: true }),
+    ).toBeVisible()
+    await workspace
+      .getByRole('button', { exact: true, name: '生成配对码' })
+      .click()
+    await expect(workspace.getByRole('timer')).toBeVisible()
+    await connectionSettings.click()
+    await pairingMode.getByText('确认授权', { exact: true }).click()
+    await expect
+      .poll(() =>
+        workspace.evaluate(async () => {
+          const info = await window.desktop.serverInfo()
+          return 'error' in info ? null : info.config.pairingMode
+        }),
+      )
+      .toBe('approval')
+
     await page.goto(site.url)
     await page.addScriptTag({
       content: `import { createPrintClient } from '/bridge.js'; window.printTestClient = createPrintClient({ account: 'Browser E2E', url: 'ws://127.0.0.1:${desktop.port}/v1' });`,
@@ -99,7 +127,7 @@ test('authorizes a browser and recovers print jobs across connection and desktop
 
     const connect = () =>
       page.evaluate(() => {
-        window.printTestConnect = window.printTestClient.connect().then(
+        window.printTestConnect = window.printTestClient.pair().then(
           () => ({ state: window.printTestClient.state }),
           (error: { code?: string }) => ({ code: error.code }),
         )
@@ -107,10 +135,16 @@ test('authorizes a browser and recovers print jobs across connection and desktop
     const approval = () =>
       workspace.getByRole('dialog', { name: '允许此网页平台连接打印客户端？' })
     await connect()
+    await expect(approval()).toContainText(site.url)
+    await expect(workspace.locator('main[inert]')).toBeAttached()
     await approval().getByRole('button', { name: '拒绝' }).click()
     expect((await page.evaluate(() => window.printTestConnect)).code).toBe(
       'AUTHENTICATION_FAILED',
     )
+    await expect(approval()).toBeHidden()
+    await expect(workspace.locator('main[inert]')).toHaveCount(0)
+    await pairingPage.click()
+    await expect(connectionSettings).toBeVisible()
 
     await connect()
     await expect(approval()).toContainText(site.url)
@@ -118,6 +152,8 @@ test('authorizes a browser and recovers print jobs across connection and desktop
     expect(await page.evaluate(() => window.printTestConnect)).toEqual({
       state: 'ready',
     })
+    await expect(approval()).toBeHidden()
+    await expect(workspace.locator('main[inert]')).toHaveCount(0)
     expect(
       (await page.evaluate(() => window.printTestClient.printers.list())).map(
         (printer) => printer.id,
