@@ -93,6 +93,7 @@ if (container instanceof HTMLElement) {
 
 ## print() 路由与执行规则
 
+- `options.signal` 已中止时不会分派到浏览器或插件目标；分派后，信号交由目标处理。
 - 显式传入 `options.target` 时，路由到通过插件 `designer.print.targets` 注册的对应目标；目标未注册直接抛错。
 - 省略 `target` 时：若存在插件注册的默认目标则使用该目标；否则调起隔离隐藏 iframe 执行浏览器打印并返回 `{ warnings }`。
 - 浏览器打印在 `afterprint` 后清理 iframe（60 秒兜底）；resolve 不代表用户点击打印或设备出纸。桌面打印集成见 [桌面桥接接口](./bridge)。

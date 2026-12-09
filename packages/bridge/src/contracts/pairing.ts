@@ -1,4 +1,4 @@
-import { invalid, record, text } from './decode'
+import { invalid, nonBlank, record } from './decode'
 import { method } from './method'
 
 export function isPairingCode(value: unknown): value is string {
@@ -8,8 +8,8 @@ export function isPairingCode(value: unknown): value is string {
 function pairParams(value: unknown) {
   const data = record(value)
   const { code } = data
-  const account = text(data.account, 1, 128)
-  if (!account.trim() || /[\p{Cc}\p{Bidi_Control}]/u.test(account)) {
+  const account = nonBlank(data.account, 128)
+  if (/[\p{Cc}\p{Bidi_Control}]/u.test(account)) {
     invalid()
   }
   if (code !== undefined && !isPairingCode(code)) {
@@ -20,8 +20,7 @@ function pairParams(value: unknown) {
 
 /** 配对结果与会话认证凭据共用的校验器。 */
 export function decodeCredential(value: unknown): { token: string } {
-  const token = text(record(value).token, 1, 256)
-  return token.trim() ? { token } : invalid()
+  return { token: nonBlank(record(value).token, 256) }
 }
 
 /** 桌面宿主授权扩展，独立于打印业务。 */

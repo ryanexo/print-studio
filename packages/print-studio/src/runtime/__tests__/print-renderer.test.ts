@@ -82,6 +82,21 @@ describe('print renderer runtime', () => {
     expect(browser).toHaveBeenCalledOnce()
   })
 
+  it('does not dispatch an aborted call to the browser or a registered target', async () => {
+    const template = fixture()
+    const browser = vi.fn()
+    const print = vi.fn()
+    const reason = new Error('cancelled before dispatch')
+    const signal = AbortSignal.abort(reason)
+    for (const targets of [[], [{ default: true, id: 'plugin', print }]]) {
+      await expect(
+        routePrint(targets, template, {}, { signal }, browser),
+      ).rejects.toBe(reason)
+    }
+    expect(browser).not.toHaveBeenCalled()
+    expect(print).not.toHaveBeenCalled()
+  })
+
   it('round trips a pen template from the designer and renders it without view plugins', async () => {
     const penDocument: PrintDocument = {
       name: 'Pen',

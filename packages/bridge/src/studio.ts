@@ -16,7 +16,7 @@ declare module '@printstack/print-studio' {
 
 /** 共享 SDK 由调用方管理，卸载插件不会关闭它。 */
 export interface PrintPluginOptions {
-  client: PrintClient
+  client: Pick<PrintClient, 'print'>
   defaultTarget?: 'desktop'
 }
 
@@ -36,6 +36,7 @@ export function createPrintTarget({
           options: settings,
           printerId,
           render,
+          signal,
         } = options as DesktopPrintOptions
         if (render !== undefined && render !== 'desktop') {
           throw new PrintClientError(
@@ -50,6 +51,7 @@ export function createPrintTarget({
           input,
           options: settings,
           printerId,
+          signal,
         })
       } catch (error) {
         throw failure(error)

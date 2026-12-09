@@ -1,26 +1,16 @@
-import {
-  DEFAULT_SERVER_LIMITS,
-  PROTOCOL_VERSION,
-  ProtocolError,
-} from '@printstack/protocol'
-
-import type { PrintDocument, PrintSettings } from './contracts/print'
+import { PROTOCOL_VERSION } from '@printstack/protocol'
 
 import {
   array,
   empty,
   integer,
   invalid,
+  nonBlank,
   record,
-  text,
 } from './contracts/decode'
 import { method } from './contracts/method'
-import {
-  decodeJob,
-  decodePrinter,
-  jobStatuses,
-  parsePrintPayload,
-} from './contracts/print'
+import { decodeJob, decodePrinter, jobStatuses } from './contracts/print'
+import { PreparedSubmission } from './contracts/submission'
 
 export { isRecord } from './contracts/decode'
 export { desktopInfoContract } from './contracts/desktop-info'
@@ -28,84 +18,23 @@ export type { DesktopInfo, DesktopInfoKey } from './contracts/desktop-info'
 export * from './contracts/limits'
 export { decodeCredential, pairingContract } from './contracts/pairing'
 export * from './contracts/print'
+export {
+  decodeSubmission,
+  MAX_DIRECT_BYTES,
+  MAX_SUBMIT_BYTES,
+  snapshotSubmission,
+} from './contracts/submission'
+export type {
+  PrintInput,
+  Submission,
+  SubmitOptions,
+} from './contracts/submission'
 export * from './contracts/update'
 
 /** 桌面监听器上的 WebSocket 路径。 */
 export const PRINT_CLIENT_PATH = `/v${PROTOCOL_VERSION}`
 export const DEFAULT_HOST = '127.0.0.1'
 export const DEFAULT_PORT = 17890
-/** 为 RPC 信封保留空间后，可提交的 UTF-8 JSON 字节数。 */
-export const MAX_SUBMIT_BYTES = DEFAULT_SERVER_LIMITS.maxMessageBytes - 1024
-/** 直接内容在 Base64 编码前的字节上限，最终仍受整个请求的预算约束。 */
-export const MAX_DIRECT_BYTES = Math.floor(MAX_SUBMIT_BYTES / 4) * 3
-
-/** 打印机、份数和执行参数。 */
-export interface SubmitOptions {
-  copies?: number
-  idempotencyKey?: string
-  options?: PrintSettings
-  printerId?: string
-}
-
-/** 网页可提交模板、HTML 或 PDF，三者互斥。 */
-export type PrintInput = SubmitOptions &
-  (
-    | {
-        document: PrintDocument
-        html?: never
-        input: Record<string, unknown>
-        pdf?: never
-      }
-    | { document?: never; html: string; input?: never; pdf?: never }
-    | {
-        document?: never
-        html?: never
-        input?: never
-        pdf: ArrayBuffer | Blob | Uint8Array
-      }
-  )
-
-/** 将请求转为可稳定传输的 JSON 快照并检查字节预算。 */
-export function snapshotSubmission(value: unknown): unknown {
-  let json: string
-  try {
-    json = JSON.stringify(value)
-  } catch {
-    return invalid()
-  }
-  if (!json) {
-    invalid()
-  }
-  if (
-    json.length > MAX_SUBMIT_BYTES ||
-    new TextEncoder().encode(json).length > MAX_SUBMIT_BYTES
-  ) {
-    throw new ProtocolError(
-      'MESSAGE_TOO_LARGE',
-      'Print request exceeds the message budget',
-    )
-  }
-  return JSON.parse(json)
-}
-
-/** 解码尚未解析目标设备的网页提交。 */
-export function decodeSubmission(value: unknown) {
-  const data = record(snapshotSubmission(value))
-  return {
-    ...parsePrintPayload(data),
-    ...(data.printerId === undefined
-      ? {}
-      : { printerId: nonBlank(data.printerId, 512) }),
-  }
-}
-
-/** 打印提交参数。 */
-export type Submission = ReturnType<typeof decodeSubmission>
-
-function nonBlank(value: unknown, max: number): string {
-  const result = text(value, 1, max)
-  return result.trim() ? result : invalid()
-}
 
 function jobId(value: unknown) {
   return { id: nonBlank(record(value).id, 128) }
@@ -133,7 +62,7 @@ export const printClientContract = Object.freeze({
     'print.jobs.cancel': method(jobId, decodeJob),
     'print.jobs.get': method(jobId, decodeJob),
     'print.jobs.list': method(listOptions, (value) => array(value, decodeJob)),
-    'print.jobs.submit': method(decodeSubmission, decodeJob),
+    'print.jobs.submit': method(PreparedSubmission.codec, decodeJob),
     'print.printers.list': method(empty, (value) =>
       array(value, (item) => {
         const entry = record(item)

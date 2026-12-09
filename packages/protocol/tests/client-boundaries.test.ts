@@ -886,6 +886,73 @@ describe('transport failures', () => {
 })
 
 describe('reconnect and send window', () => {
+  it('shares a scheduled attempt, permits explicit retry, and rejects waiters on close', async () => {
+    vi.useFakeTimers()
+    const open = vi.fn(async () => {
+      throw new Error('offline')
+    })
+    const client = new Client({
+      autoReconnect: true,
+      open,
+      reconnectDelayMs: 50,
+    })
+    try {
+      await expect(client.connect()).rejects.toThrow('offline')
+      const scheduled = client.connect({ respectBackoff: true })
+      expect(client.connect({ respectBackoff: true })).toBe(scheduled)
+      const failed = expect(scheduled).rejects.toThrow('offline')
+      await vi.advanceTimersByTimeAsync(49)
+      expect(open).toHaveBeenCalledTimes(1)
+      await vi.advanceTimersByTimeAsync(1)
+      await failed
+      expect(open).toHaveBeenCalledTimes(2)
+      const joined = expect(
+        client.connect({ respectBackoff: true }),
+      ).rejects.toThrow('offline')
+      await expect(client.connect()).rejects.toThrow('offline')
+      await joined
+      expect(open).toHaveBeenCalledTimes(3)
+      const closed = expect(
+        client.connect({ respectBackoff: true }),
+      ).rejects.toMatchObject({ code: 'CLOSED' })
+      client.close()
+      await closed
+      expect(vi.getTimerCount()).toBe(0)
+    } finally {
+      client.close()
+    }
+  })
+
+  it('stops automatic retries on an explicitly non-retryable preparation error', async () => {
+    vi.useFakeTimers()
+    const server = new Server({ allowUnauthenticated: true })
+    const open = vi.fn(async () => {
+      const link = createLoopbackPair()
+      server.acceptConnection(link.server)
+      return link.client
+    })
+    const prepareSession = vi
+      .fn()
+      .mockRejectedValueOnce(
+        new ProtocolError('PROTOCOL_MISMATCH', 'unsupported', undefined, false),
+      )
+    const client = new Client({ autoReconnect: true, open, prepareSession })
+    try {
+      await expect(client.connect()).rejects.toMatchObject({
+        code: 'PROTOCOL_MISMATCH',
+        retryable: false,
+      })
+      expect(client.state).toBe('closed')
+      await vi.advanceTimersByTimeAsync(60_000)
+      expect(open).toHaveBeenCalledOnce()
+      await client.connect()
+      expect(client.state).toBe('ready')
+    } finally {
+      client.close()
+      server.close()
+    }
+  })
+
   it('renegotiates the send window after a reconnect', async () => {
     vi.useFakeTimers()
     const helds: Array<ReturnType<typeof deferred<object>>> = []

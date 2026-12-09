@@ -12,7 +12,7 @@
     { name: 'open', type: 'TransportOpener', required: true, description: '传输打开器（浏览器可用 createWebSocketOpener(url)），每次建连调用一次并须响应 AbortSignal' },
     { name: 'extensions', type: 'ExtensionContract[]', description: '本端声明的扩展契约列表，需与服务端版本一致' },
     { name: 'credentials', type: '() => unknown | Promise<unknown>', description: '凭据提供函数；握手成功后自动认证' },
-    { name: 'prepareSession', type: '(ctx) => void | Promise<void>', description: '握手后、就绪前钩子；与 credentials 同时存在时先处理 credentials' },
+    { name: 'prepareSession', type: '(ctx) => void | Promise<void>', description: '握手后、就绪前钩子，可通过 ctx.supportedMembers 检查协商的方法和事件；与 credentials 同时存在时先处理 credentials' },
     { name: 'autoReconnect', type: 'boolean', default: 'false', description: '断线自动重连；仅恢复会话，不自动重发业务请求' },
     { name: 'connectTimeoutMs', type: 'number', default: '10000', description: '打开传输、握手与会话准备总超时（ms），超时抛出 REQUEST_TIMEOUT' },
     { name: 'requestTimeoutMs', type: 'number', default: '15000', description: '单次 request 默认超时（ms），可按调用覆盖' },
@@ -26,7 +26,8 @@
 
 ### Client 主要成员
 
-- 方法：`connect()`、`authenticate(credentials)`、`request(method, params, options?)`、`onEvent(event, listener)`、`subscribeState(listener)`、`close()`。
+- 方法：`connect(options?: { respectBackoff?: boolean })`、`authenticate(credentials)`、`request(method, params, options?)`、`onEvent(event, listener)`、`subscribeState(listener)`、`close()`。
+- `respectBackoff: true` 复用待执行的下一次重连尝试，失败即拒绝；省略选项时可提前重试。建立会话时收到 `retryable: false` 的协议错误会停止自动重连。
 - 状态与协商结果：`state`（`'idle' | 'connecting' | 'ready' | 'reconnecting' | 'closed'`）、`extensionVersions`、`supportedMembers`。
 
 ## 服务端选项 ServerOptions 与默认预算

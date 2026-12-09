@@ -4,6 +4,8 @@ import { createPrintClient } from '@printstack/bridge'
 import { createPrintPlugin } from '@printstack/bridge/studio'
 import { createDesigner, loadBuiltinDocument } from '@printstack/print-studio'
 
+import { createDesktopMenu } from './desktop-menu'
+
 const DOCUMENT_STORAGE_KEY = 'print-studio:document'
 
 /** 使用 Web 应用的存储和启动选项挂载设计器。 */
@@ -38,7 +40,9 @@ export async function createApp(
   }
 
   try {
-    studio.use(createPrintPlugin({ client: connection }))
+    await studio.use(createPrintPlugin({ client: connection }))
+    await studio.use(createDesktopMenu(connection))
+    signal.throwIfAborted()
     return { dispose, ready: studio.mount(options) }
   } catch (error) {
     dispose()

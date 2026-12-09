@@ -43,6 +43,10 @@ function isErrorCode(code: unknown): code is PrintClientErrorCode {
 export class PrintClientError extends Error {
   readonly code: PrintClientErrorCode
 
+  readonly protocolCode?: string
+  readonly retryable?: boolean
+  readonly retryAfterMs?: number
+
   constructor(
     code: PrintClientErrorCode,
     message: string,
@@ -52,6 +56,12 @@ export class PrintClientError extends Error {
     super(message, { cause })
     this.code = code
     this.name = 'PrintClientError'
+    if (cause instanceof ProtocolError || cause instanceof PrintClientError) {
+      this.protocolCode =
+        cause instanceof ProtocolError ? cause.code : cause.protocolCode
+      this.retryAfterMs = cause.retryAfterMs
+      this.retryable = cause.retryable
+    }
   }
 }
 

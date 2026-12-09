@@ -1,9 +1,12 @@
 import { ProtocolError } from '@printstack/protocol'
 
-import type { PrintInput, Submission } from '../contracts'
+import type { PrintInput } from '../contracts'
 
-import { decodeSubmission, MAX_DIRECT_BYTES } from '../contracts'
+import { MAX_DIRECT_BYTES, snapshotSubmission } from '../contracts'
+import { record } from '../contracts/decode'
+import { PreparedSubmission } from '../contracts/submission'
 import { encodeBase64 } from './base64'
+import { checkCancellation } from './cancellation'
 
 function base64(bytes: Uint8Array): string {
   if (bytes.byteLength > MAX_DIRECT_BYTES) {
@@ -15,7 +18,8 @@ function base64(bytes: Uint8Array): string {
 export async function encodeSubmission(
   input: PrintInput,
   key: string,
-): Promise<Submission> {
+  signal: AbortSignal,
+): Promise<PreparedSubmission> {
   if (
     [input.document, input.html, input.pdf].filter(
       (value) => value !== undefined,
@@ -36,7 +40,7 @@ export async function encodeSubmission(
     if (input.html.length > MAX_DIRECT_BYTES) {
       throw new ProtocolError('MESSAGE_TOO_LARGE')
     }
-    return decodeSubmission({
+    return new PreparedSubmission({
       ...options,
       content: {
         data: base64(new TextEncoder().encode(input.html)),
@@ -46,7 +50,7 @@ export async function encodeSubmission(
     })
   }
   if (input.pdf !== undefined) {
-    const pdf = input.pdf
+    let pdf = input.pdf
     if (!(
       pdf instanceof Blob ||
       pdf instanceof ArrayBuffer ||
@@ -54,15 +58,18 @@ export async function encodeSubmission(
     )) {
       throw new ProtocolError('INVALID_PARAMS')
     }
-    if (pdf instanceof Blob && pdf.size > MAX_DIRECT_BYTES) {
-      throw new ProtocolError('MESSAGE_TOO_LARGE')
+    let metadata: Record<string, unknown> = options
+    if (pdf instanceof Blob) {
+      if (pdf.size > MAX_DIRECT_BYTES) {
+        throw new ProtocolError('MESSAGE_TOO_LARGE')
+      }
+      metadata = record(snapshotSubmission(options))
+      pdf = await pdf.arrayBuffer()
+      checkCancellation(signal)
     }
-    const bytes =
-      pdf instanceof Uint8Array
-        ? pdf
-        : new Uint8Array(pdf instanceof Blob ? await pdf.arrayBuffer() : pdf)
-    return decodeSubmission({
-      ...options,
+    const bytes = pdf instanceof Uint8Array ? pdf : new Uint8Array(pdf)
+    return new PreparedSubmission({
+      ...metadata,
       content: { data: base64(bytes), type: 'pdf' },
       input: {},
     })
@@ -70,7 +77,7 @@ export async function encodeSubmission(
   if (input.document === undefined) {
     throw new ProtocolError('INVALID_PARAMS')
   }
-  return decodeSubmission({
+  return new PreparedSubmission({
     ...options,
     document: input.document,
     input: input.input,

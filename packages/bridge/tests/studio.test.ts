@@ -59,6 +59,10 @@ it('routes the Studio command and headless printer without rendering a desktop t
     await expect(studio.print({ value: 1 })).resolves.toMatchObject({
       id: 'desktop-job',
     })
+    await expect(
+      studio.print({}, { signal: AbortSignal.abort() }),
+    ).rejects.toThrow()
+    expect(submit).toHaveBeenCalledOnce()
     const desktopJob = printer.print(
       document,
       { value: 2 },
