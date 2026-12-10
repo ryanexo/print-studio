@@ -1,4 +1,4 @@
-import type { DesignerPlugin } from './types'
+import type { DesignerPlugin } from './internal-plugin'
 /**
  * 右键守卫插件：设计器整体屏蔽浏览器原生右键菜单。
  *

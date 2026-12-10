@@ -16,6 +16,7 @@ import {
 import { installBuiltinCommands } from '../../commands/builtins'
 import { createEditorRuntime } from '../../context/editor-runtime'
 import { elementPreviewsPlugin } from '../../plugins/element-previews'
+import { getElementPreview } from '../../services/element-previews'
 
 registerBuiltinElements()
 
@@ -58,14 +59,17 @@ describe('built-in pen path', () => {
         path.id,
       )
       const previous = context.elements.get(definition.type)
-      const preview = previous?.previewComponent
+      const preview = getElementPreview(context.elements, previous)
       expect(preview).toBeDefined()
       context.store().view.setTool(`element:${definition.type}`)
       context.store().view.setTool('select')
       expect(context.elements.get(definition.type)).toBe(previous)
-      expect(context.elements.get(definition.type)?.previewComponent).toBe(
-        preview,
-      )
+      expect(
+        getElementPreview(
+          context.elements,
+          context.elements.get(definition.type),
+        ),
+      ).toBe(preview)
     } finally {
       context.dispose?.()
     }

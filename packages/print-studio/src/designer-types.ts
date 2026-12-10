@@ -31,9 +31,12 @@ import type {
 } from './core/types'
 import type { CanvasBackgroundId } from './designer/config/canvas-background'
 import type {
-  PluginManager,
+  DesignerPluginFactory,
+  LazyPlugin,
+  PluginInput,
   PluginPolicy,
-} from './designer/plugins/plugin-manager'
+  PluginStatus,
+} from './designer/plugins/types'
 import type { PageLayoutMode, ThemeMode } from './designer/stores/types'
 import type { RemoteTemplateProviderOptions } from './designer/template-library/remote-provider'
 import type {
@@ -627,19 +630,24 @@ export interface Designer {
     update(reference: EntityReference, patch: PagePatch): void
   }
   /** 插件管理：安装、启停、卸载业务插件。 */
-  readonly plugins: Pick<
-    PluginManager,
-    | 'disable'
-    | 'dispose'
-    | 'enable'
-    | 'has'
-    | 'install'
-    | 'list'
-    | 'load'
-    | 'status'
-    | 'uninstall'
-    | 'use'
-  >
+  readonly plugins: {
+    /** 停用、卸载或重新启用已安装的插件。 */
+    disable(id: string): boolean
+    dispose(id: string): boolean
+    enable(id: string): Promise<void> | void
+    /** 查询并列举已安装的插件。 */
+    has(id: string): boolean
+    /** 登记带清单的业务插件，不立即启用。 */
+    install(plugin: LazyPlugin | PluginInput): string
+    list(): string[]
+    /** 加载并启用懒加载插件。 */
+    load(plugin: LazyPlugin): Promise<void>
+    status(id: string): 'missing' | PluginStatus
+    /** 卸载插件，等价于 dispose。 */
+    uninstall(id: string): boolean
+    /** 安装并启用业务插件。 */
+    use: Designer['use']
+  }
   /** 打开打印预览：注入打印数据，返回可关闭的预览句柄。 */
   preview(
     input?: Record<string, unknown>,
@@ -797,7 +805,13 @@ export interface Designer {
   /** 移除已挂载的设计器视图，工作区与文档保留；可重复调用。 */
   unmount(): void
   /** 安装业务插件。 */
-  readonly use: PluginManager['use']
+  readonly use: {
+    (plugin: PluginInput): Promise<void> | void
+    <Options>(
+      factory: DesignerPluginFactory<Options>,
+      options?: Options,
+    ): Promise<void> | void
+  }
   /** 画布视图状态与控制。 */
   readonly view: {
     readonly activeTool: string

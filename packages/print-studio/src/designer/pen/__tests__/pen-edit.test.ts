@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { ElementNode } from '../../../core/types'
-import type { PluginContext } from '../../plugins/plugin-context'
+import type { PluginContext } from '../../plugins/plugin-contract'
 
 import { createElement, createSeedDocument } from '../../../core/document-model'
 import {

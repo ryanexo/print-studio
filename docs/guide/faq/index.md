@@ -6,7 +6,7 @@
 
 | 分类 | 覆盖范围 |
 | --- | --- |
-| [安装与初始化](./install-init) | 安装、样式、模块格式、挂载容器高度、实例选择（`createDesigner` / `useDesigner` / `createPrinter`） |
+| [安装与初始化](./install-init) | 安装、样式、模块格式、挂载容器高度、实例选择（`createDesigner` / `createPrinter`） |
 | [框架集成与业务接入](./integration) | Vue / React / Angular 集成、实例共享与销毁、保存回调、Bridge 与 Desktop 连接 |
 | [模板与数据](./template-data) | 模板加载保存、数据源、绑定表达式、循环区块、跟随块、分页与附页、套打对位 |
 | [输出与打印](./output) | 打印语义、字体与图片、PDF 与浏览器差异、超时、性能、浏览器兼容性 |
@@ -22,7 +22,7 @@
 ## 高频问题速查
 
 - [设计器区域空白或高度为 0](./install-init#设计器区域空白或高度为-0)
-- [应该用 `createDesigner()` 还是 `useDesigner()`？](./install-init#应该用-createdesigner-还是-usedesigner)
+- [应该用 `createDesigner()` 还是 `createPrinter()`？](./install-init#应该用-createdesigner-还是-createprinter)
 - [绑定字段在输出中为空](./template-data#绑定字段在输出中为空或画布仍显示占位标签)
 - [循环区块没有生成内容](./template-data#循环区块没有生成内容)
 - [表格不分页](./template-data#表格不分页或行高被压缩)

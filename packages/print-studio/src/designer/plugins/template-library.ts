@@ -2,7 +2,7 @@ import { cloneDeep } from 'es-toolkit'
 
 import type { PrintDocument } from '../../core/types'
 import type { TemplateLibraryEntry } from '../template-library/types'
-import type { DesignerPlugin } from './types'
+import type { DesignerPlugin } from './internal-plugin'
 
 import { deserializeDocument } from '../../core/document-model'
 import { DesignerException } from '../../core/errors'

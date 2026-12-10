@@ -25,7 +25,7 @@ import { buildToolList } from '../../designer/tools'
 import { registerBuiltinElements } from '../../elements'
 import { createRemoteLocaleLoader } from '../adapters/locale-loaders'
 import * as app from '../index'
-import { defaultMessages, trans } from '../runtime'
+import { defaultMessages, i18n, trans } from '../runtime'
 import { isTranslations, mergeTranslations } from '../utils'
 
 registerBuiltinElements()
@@ -40,14 +40,11 @@ beforeEach(() => {
     onError: undefined,
     storage: undefined,
   })
-  for (const locale of app.i18n.global.availableLocales) {
-    app.i18n.global.setLocaleMessage(locale, {})
+  for (const locale of i18n.global.availableLocales) {
+    i18n.global.setLocaleMessage(locale, {})
   }
-  app.i18n.global.setLocaleMessage(
-    'zh-CN',
-    mergeTranslations([defaultMessages]),
-  )
-  app.i18n.global.locale.value = 'zh-CN'
+  i18n.global.setLocaleMessage('zh-CN', mergeTranslations([defaultMessages]))
+  i18n.global.locale.value = 'zh-CN'
 })
 
 afterEach(() => {
@@ -66,7 +63,7 @@ describe('locale runtime', () => {
         if (typeof message === 'string') {
           expect(fullKey.split('.')).toHaveLength(3)
           expect(
-            app.i18n.global.t(
+            i18n.global.t(
               fullKey,
               Object.fromEntries(
                 [...message.matchAll(/\{([a-z]\w*)\}/g)].map((match) => {
@@ -101,9 +98,7 @@ describe('locale runtime', () => {
       ],
     })
     await app.setLocale('en')
-    expect(app.i18n.global.t('designer.menuBar.brandName')).toBe(
-      'Remote studio',
-    )
+    expect(i18n.global.t('designer.menuBar.brandName')).toBe('Remote studio')
     expect(local.designer.menuBar.brandName).toBe('Local studio')
     expect(mergeTranslations([local, remote])).toEqual(remote)
     expect(isTranslations(JSON.parse('{"__proto__":{"polluted":"yes"}}'))).toBe(
@@ -132,7 +127,7 @@ describe('locale runtime', () => {
     expect(
       loader.mock.calls.filter(([locale]) => locale === 'en'),
     ).toHaveLength(1)
-    expect(app.i18n.global.locale.value).toBe('zh-CN')
+    expect(i18n.global.locale.value).toBe('zh-CN')
     expect(storage.set).toHaveBeenCalledExactlyOnceWith('zh-CN')
   })
 
@@ -149,7 +144,7 @@ describe('locale runtime', () => {
       storage,
     })
     expect(await app.restoreLocale()).toBe(false)
-    expect(app.i18n.global.locale.value).toBe('zh-CN')
+    expect(i18n.global.locale.value).toBe('zh-CN')
     expect(storage.set).toHaveBeenLastCalledWith('zh-CN')
     expect(onError).toHaveBeenCalledOnce()
     expect(await app.setLocale('../invalid')).toBe(false)
@@ -178,7 +173,7 @@ describe('locale runtime', () => {
       const originalNode = createElement('text')
       const originalContent = originalNode.props.text
       expect(menu.value).toMatchObject({ label: '新建文档' })
-      app.i18n.global.setLocaleMessage('en', {
+      i18n.global.setLocaleMessage('en', {
         designer: {
           builtins: {
             alignElementsTitle: 'Align: {alignment}',
@@ -191,7 +186,7 @@ describe('locale runtime', () => {
         },
         elements: { textElement: { textSection: 'Text' } },
       })
-      app.i18n.global.locale.value = 'en'
+      i18n.global.locale.value = 'en'
       await nextTick()
       expect(menu.value).toMatchObject({ label: 'New document' })
       expect(fields.find((field) => field.key === 'width')?.label).toBe('Width')
@@ -293,7 +288,7 @@ describe('locale runtime', () => {
     app.configureAppI18n({ loaders: [loader], onError })
 
     expect(await app.setLocale('en')).toBe(false)
-    expect(app.i18n.global.locale.value).toBe('zh-CN')
+    expect(i18n.global.locale.value).toBe('zh-CN')
     expect(onError).toHaveBeenCalledOnce()
     expect(await app.setLocale('en')).toBe(true)
     expect(loader).toHaveBeenCalledTimes(2)
@@ -364,7 +359,7 @@ describe('locale runtime', () => {
     try {
       const page = ctx.store().page.active
       expect(page).toBeDefined()
-      app.i18n.global.setLocaleMessage(
+      i18n.global.setLocaleMessage(
         'en',
         mergeTranslations([
           defaultMessages,
@@ -379,7 +374,7 @@ describe('locale runtime', () => {
           },
         ]),
       )
-      app.i18n.global.locale.value = 'en'
+      i18n.global.locale.value = 'en'
       await nextTick()
       expect(wrapper.text()).toContain(
         `0 to ${page?.height} mm from the top edge`,
@@ -407,7 +402,7 @@ describe('locale runtime', () => {
     const wrapper = mount(InfoBar)
     try {
       expect(wrapper.text()).toContain('34.0 × 12.0')
-      app.i18n.global.setLocaleMessage(
+      i18n.global.setLocaleMessage(
         'en',
         mergeTranslations([
           defaultMessages,
@@ -422,7 +417,7 @@ describe('locale runtime', () => {
           },
         ]),
       )
-      app.i18n.global.locale.value = 'en'
+      i18n.global.locale.value = 'en'
       await nextTick()
       expect(wrapper.text()).toContain('Height 12.0; width 34.0')
       expect(wrapper.text()).toContain(
@@ -463,7 +458,7 @@ describe('locale runtime', () => {
         .vm.$emit('select', 'data.orders', { name: 'orders', type: 'array' })
       await nextTick()
       expect(wrapper.text()).toContain('「orders」是数组')
-      app.i18n.global.setLocaleMessage(
+      i18n.global.setLocaleMessage(
         'en',
         mergeTranslations([
           defaultMessages,
@@ -478,7 +473,7 @@ describe('locale runtime', () => {
           },
         ]),
       )
-      app.i18n.global.locale.value = 'en'
+      i18n.global.locale.value = 'en'
       await nextTick()
       expect(wrapper.text()).toContain('Choose a scalar, not array: orders')
     } finally {
@@ -495,7 +490,7 @@ describe('locale runtime', () => {
       await vi.waitFor(() =>
         expect(document.body.textContent).toContain('确定'),
       )
-      app.i18n.global.setLocaleMessage('en', {
+      i18n.global.setLocaleMessage('en', {
         components: {
           baseDialog: {
             cancelButton: 'Cancel',
@@ -504,7 +499,7 @@ describe('locale runtime', () => {
           },
         },
       })
-      app.i18n.global.locale.value = 'en'
+      i18n.global.locale.value = 'en'
       await nextTick()
       expect(document.body.textContent).toContain('Confirm')
       expect(document.body.textContent).toContain('Cancel')
@@ -534,10 +529,10 @@ describe('locale runtime', () => {
     })
     try {
       expect(wrapper.text()).toContain('名称')
-      app.i18n.global.setLocaleMessage('en', {
+      i18n.global.setLocaleMessage('en', {
         designer: { pageDialog: { nameLabel: 'Name' } },
       })
-      app.i18n.global.locale.value = 'en'
+      i18n.global.locale.value = 'en'
       await nextTick()
       expect(wrapper.text()).toContain('Name')
     } finally {

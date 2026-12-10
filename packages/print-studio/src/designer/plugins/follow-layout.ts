@@ -1,4 +1,4 @@
-import type { DesignerPlugin } from './types'
+import type { DesignerPlugin } from './internal-plugin'
 
 import { computeFollowLayout } from '../../core/follow-layout'
 

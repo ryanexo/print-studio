@@ -3,10 +3,10 @@ import type { PDFDocument, PDFPage } from 'pdf-lib'
  * 元素注册中心 —— 整个组件最核心的扩展点。
  *
  * 一种"元素"（文本、矩形、条码……）由一份 ElementDefinition 完整描述：
- *  - 设计器侧：默认尺寸、工具栏信息、属性面板 Schema、画布预览组件
+ *  - 设计器侧：默认尺寸、工具栏信息、属性面板 Schema
  *  - 解析器侧：toHtml / toPdf 两个序列化钩子
  *
- * 设计器的工具栏、画布渲染、属性面板，以及 HTML / PDF 解析器全部由注册表
+ * 设计器的工具栏、属性面板，以及 HTML / PDF 解析器全部由注册表
  * 驱动：注册新定义即可获得全部能力，删除定义即从整个系统消失。
  */
 
@@ -282,8 +282,6 @@ export interface ElementDefinition {
   paginate?: (ctx: ElementPaginateContext) => ElementPaginateChunk[] | null
   /** 点驱动能力（见 {@link PointBasedCapability}）；未声明时元素为定界框几何。 */
   pointBased?: PointBasedCapability
-  /** 画布内的设计时预览 Vue 组件。 */
-  previewComponent?: unknown
   /** 设计时静态预览中跳过文档变量解析的 `props` 键名列表。 */
   previewExpressionKeys?: readonly string[]
   /** 分页失败后尝试一次专属恢复；未声明或恢复失败时跳过该元素。 */
@@ -376,12 +374,11 @@ interface ElementRegistration {
 /**
  * 元素定义注册表：按类型注册、查找和替换 {@link ElementDefinition}。
  *
- * 变更（注册、注销、覆盖、预览附着与工具启停）通过 subscribe() 通知；
+ * 变更（注册、注销、覆盖与工具启停）通过 subscribe() 通知；
  * 同类型重复注册默认抛错，作用域内覆盖使用 registerScoped()。
  */
 export class ElementRegistry {
   private listeners = new Set<() => void>()
-  private previews = new WeakMap<ElementRegistration, ElementDefinition>()
   private registrations = new Map<string, ElementRegistration>()
   private toolEnablers = new Map<string, number>()
 
@@ -418,13 +415,9 @@ export class ElementRegistry {
     }
   }
 
-  /** 按类型获取元素定义；存在预览附着时返回预览定义，未注册返回 `undefined`。 */
+  /** 按类型获取元素定义；未注册返回 `undefined`。 */
   get(type: string): ElementDefinition | undefined {
-    const registration = this.registrations.get(type)
-    if (!registration) {
-      return undefined
-    }
-    return this.previews.get(registration) ?? registration.definition
+    return this.registrations.get(type)?.definition
   }
 
   /** 获取当前可创建的定义：定义存在且创建工具已启用，否则返回 `undefined`。 */
@@ -440,7 +433,7 @@ export class ElementRegistry {
   list(): ElementDefinition[] {
     return [...this.registrations.values()]
       .map((registration) => {
-        return this.previews.get(registration) ?? registration.definition
+        return registration.definition
       })
       .sort((a, b) => {
         if (a.order !== b.order) {
@@ -458,30 +451,6 @@ export class ElementRegistry {
   /** 注册元素定义；同类型已注册时抛出重复类型错误。 */
   register(definition: ElementDefinition): void {
     this.addRegistration(definition, false)
-  }
-
-  /** 预览只附着于当前定义，不改变元素注册本身的生命周期。 */
-  registerPreview(type: string, component: unknown): () => void {
-    const registration = this.registrations.get(type)
-    if (!registration || this.get(type)?.previewComponent !== undefined) {
-      return () => {}
-    }
-
-    const definition = cloneElementDefinition(registration.definition, {
-      previewComponent: component,
-    })
-    this.previews.set(registration, definition)
-    this.notify()
-
-    return () => {
-      if (this.previews.get(registration) !== definition) {
-        return
-      }
-      this.previews.delete(registration)
-      if (this.registrations.get(type) === registration) {
-        this.notify()
-      }
-    }
   }
 
   /** 覆盖与恢复各通知一次；提前清理被覆盖的定义时不影响当前定义。 */
@@ -509,7 +478,7 @@ export class ElementRegistry {
     }
   }
 
-  /** 订阅注册表变更（注册、注销、覆盖、预览附着与工具启停）；返回解绑函数。 */
+  /** 订阅注册表变更（注册、注销、覆盖与工具启停）；返回解绑函数。 */
   subscribe(listener: () => void): () => void {
     this.listeners.add(listener)
     return () => {

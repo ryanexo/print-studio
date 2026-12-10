@@ -10,7 +10,6 @@ import {
 
 import type { OutputActions, RunnerLog } from './runner-frame.vue'
 
-import { useKeyboardShortcuts } from '../../../packages/print-studio/src/composables/use-keyboard-shortcuts'
 import { findEditorExample, sceneExamples } from './editor-examples'
 import { createEditorState, ENTRY, isProjectFile } from './project'
 import RunnerFrame from './runner-frame.vue'
@@ -241,7 +240,19 @@ function clearLogs() {
   errorCount.value = 0
 }
 
-useKeyboardShortcuts([{ run: () => void runNow(), shortcut: 'Ctrl+Enter' }])
+function onRunShortcut(event: KeyboardEvent): void {
+  if (
+    event.key === 'Enter' &&
+    (event.ctrlKey || event.metaKey) &&
+    !event.altKey &&
+    !event.shiftKey &&
+    !event.isComposing &&
+    !event.defaultPrevented
+  ) {
+    event.preventDefault()
+    void runNow()
+  }
+}
 
 // 自动运行：文件变更后 1.2s 防抖执行
 watch(
@@ -256,6 +267,7 @@ watch(
 )
 
 onMounted(async () => {
+  window.addEventListener('keydown', onRunShortcut)
   try {
     await store.loadExample(props.exampleId, props.previewOnly)
   } catch (error) {
@@ -269,6 +281,7 @@ onMounted(async () => {
 })
 
 onBeforeUnmount(() => {
+  window.removeEventListener('keydown', onRunShortcut)
   runGeneration += 1
   window.clearTimeout(autoTimer)
 })

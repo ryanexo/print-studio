@@ -1,8 +1,7 @@
 import type { DesignerSettings } from '../core/events'
+import type { DataSource, PageTemplate } from '../core/types'
 import type { Designer, DesignerOptions } from '../designer-types'
-import type { EditorContext } from './context/editor-context'
 import type { PluginInput } from './plugins/types'
-import type { DesignerPresets } from './presets'
 
 /** 设计器启动阶段，按 `modules → designer → workspace → ready` 顺序推进。 */
 export type StartupStage = 'designer' | 'modules' | 'ready' | 'workspace'
@@ -15,6 +14,14 @@ export interface DesignerStartupOptions {
   onStageChange?: (stage: StartupStage) => void
   /** 隐藏内置加载 UI，由宿主自行展示启动进度。 */
   showLoading?: boolean
+}
+
+/** 宿主预置项：启动时可注入的数据源与页面模板。 */
+export interface DesignerPresets {
+  /** 预置数据源列表。 */
+  dataSources?: DataSource[]
+  /** 预置页面模板列表。 */
+  pageTemplates?: PageTemplate[]
 }
 
 /** 设计器视图选项：控制挂载界面的能力与外观。 */
@@ -44,29 +51,6 @@ export interface DesignerViewOptions {
   }
   /** 视图容器的层叠顺序。 */
   zIndex?: number
-}
-
-/** `<PrintDesigner>` 组件的 props：视图选项叠加文档与存储等设计器配置。 */
-export interface PrintDesignerProps
-  extends
-    DesignerViewOptions,
-    Pick<
-      DesignerOptions,
-      | 'defaultPreferences'
-      | 'elements'
-      | 'initialDocument'
-      | 'onSave'
-      | 'parsers'
-      | 'persistPreferences'
-      | 'preferenceStorage'
-      | 'rendering'
-      | 'resources'
-      | 'storage'
-    > {
-  /** 复用已有的编辑器上下文；缺省时组件自建。 */
-  context?: EditorContext
-  /** 复用已有的设计器门面实例；传入后组件挂载该实例的视图。 */
-  studio?: Designer
 }
 
 /** 设计器宿主视图的挂载形态选项。 */

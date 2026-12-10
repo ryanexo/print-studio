@@ -69,8 +69,6 @@ async function installConsumer(dir) {
     toolNames.map((name) => [name, workspace.devDependencies[name]]),
   )
   devDependencies.tailwindcss = studio.dependencies.tailwindcss
-  // Test the published entries with the Vue version used to build them.
-  devDependencies.vue = require('vue/package.json').version
   await writeFile(
     join(dir, 'package.json'),
     JSON.stringify({

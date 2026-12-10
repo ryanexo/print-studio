@@ -83,7 +83,7 @@ studio.dispose()
 
 - **批处理与同步性**：`document:changed`、`selection:changed` 等状态派生事件默认经微任务批处理，可能在同步 API 返回后触发；`state:changed` 为同步通知。
 - **撤销与加载不逐条重放元素事件**：维护完整文档镜像时应监听 `document:changed` 并读取 `studio.document.data`。
-- **与 Vue 组件事件区分**：`<PrintDesigner>` 的 `@ready` / `@dirty-change` / `@error` / `@dispose` 为 Vue 组件事件，不属于 `DesignerEventMap`。实例不提供 `document:saved` 事件，保存与输出后续逻辑应直接 `await` 对应方法。
+- **挂载回调与事件**：用 `await studio.mount()` 等待视图就绪，通过挂载选项 `onDirtyChange` / `onError` 接收文档脏状态和视图异常。实例不提供 `document:saved` 事件；保存与输出后续逻辑应直接 `await` 对应方法。
 - **回调约束**：事件总线不等待异步回调、不隔离回调异常，回调内应保持轻量且只读使用 payload。
 
 ## 命令系统

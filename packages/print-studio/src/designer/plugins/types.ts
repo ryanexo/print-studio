@@ -3,13 +3,11 @@
  *
  * - 业务插件实现 {@link PluginDefinition}：manifest 声明标识、版本与权限，
  *   `setup(ctx)` 接收 {@link PluginContext}，在其中注册能力并返回清理函数。
- * - 内置插件使用 {@link DesignerPlugin}：setup 直接接收编辑器上下文，由宿主装配层安装。
  *
  * 清理函数在插件停用或卸载时按注册逆序执行，保证插件可插拔、可热替换。
  */
 
-import type { EditorContext } from '../context/editor-context'
-import type { PluginContext } from './plugin-context'
+import type { PluginContext } from './plugin-contract'
 
 export type { PluginResources } from '../../runtime/registries'
 
@@ -47,6 +45,12 @@ export type PluginPermission =
   | 'rendering'
   | 'templates'
   | 'ui'
+
+/** 宿主授予业务插件的最大权限。 */
+export interface PluginPolicy {
+  /** 超出权限上限的插件无法安装。 */
+  permissions?: readonly PluginPermission[]
+}
 
 /** 插件清单：声明插件标识、版本、API 版本、权限与依赖。 */
 export interface PluginManifest {
@@ -98,8 +102,8 @@ export type PluginFunction = {
   context: PluginContext,
 ) => PluginDisposer | Promise<PluginDisposer | void> | void)
 
-/** 插件管理器接受的插件输入形态。 */
-export type PluginInput = DesignerPlugin | PluginDefinition | PluginFunction
+/** 宿主可安装的权限受控业务插件。 */
+export type PluginInput = PluginDefinition | PluginFunction
 
 /** 懒加载插件：安装时只登记清单，首次启用时调用 `load` 加载定义。 */
 export interface LazyPlugin {
@@ -146,23 +150,4 @@ export type PluginStatus =
  */
 export function definePlugin(plugin: PluginDefinition): PluginDefinition {
   return plugin
-}
-
-/** 内置插件：setup 直接接收编辑器上下文，由宿主装配层通过 `trustHostPlugin` 登记后安装。 */
-export interface DesignerPlugin {
-  /** 可选描述（调试 / 文档展示） */
-  description?: string
-  /** 全局唯一名称，如 'my-company:autosync'；重复安装同一名称会被跳过 */
-  name: string
-  /**
-   * 安装钩子。可返回清理函数：
-   * ```ts
-   * setup(ctx) {
-   *   const off = ctx.events.on('selection:changed', payload => { ... })
-   *   ctx.commands.register({ id: 'my.cmd', title: '我的命令', run: () => {} })
-   *   return off
-   * }
-   * ```
-   */
-  setup: (ctx: EditorContext) => PluginDisposer | void
 }

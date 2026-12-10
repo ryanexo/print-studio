@@ -28,7 +28,11 @@ try {
 
 看到菜单栏、画布和属性面板即表示挂载成功。在宿主页面或组件卸载时调用 `studio.dispose()`。
 
-Vue 3 项目可改用组件方式接入（`useDesigner` + `<PrintDesigner>`），见 [Vue 3 组件集成](./vue)。
+### 从 2.x 升级
+
+- 原 `/vue` 入口的宿主组件改为在容器就绪时调用 `studio.mount({ el })`，宿主销毁时调用 `studio.dispose()`。Vue、React 和 Angular 的生命周期示例见[多框架接入实战](/integration/frameworks)。
+- 原 `/ui` 入口的控件和快捷键由宿主实现；如需复用配色，可导入 `@printstack/print-studio/theme.css`。
+- 业务插件通过清单和 `PluginContext` 扩展设计器；插件可注册命令、菜单和工具栏按钮，但不能注入 Vue 面板、页签、槽位或元素预览。无内置预览的元素在画布上以轮廓展示，HTML/PDF 输出仍由元素定义控制。详见[插件与扩展](/api/plugins)。
 
 ## 从服务端加载模板并保存
 

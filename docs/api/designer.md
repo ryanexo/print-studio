@@ -4,7 +4,7 @@
   <code>@printstack/print-studio</code> 的核心入口函数：创建 <code>Designer</code> 实例，聚合文档、页面、元素、数据源、布局区块、输出渲染、事件总线、插件系统与视图挂载等全部业务能力。
 </ApiDoc>
 
-Vue 3 项目推荐使用 [`useDesigner()`](./vue)；已有模板只输出不编辑时使用 [纯输出打印器](./printer)。
+各宿主通过 DOM 容器挂载设计器，不需要安装宿主框架插件；已有模板只输出不编辑时使用 [纯输出打印器](./printer)。
 
 ## 签名与最小示例
 
@@ -173,6 +173,10 @@ interface DesignerMountOptions {
 - 两种模式共用启动阶段：`modules`（10%）→ `designer`（60%）→ `workspace`（95%）→ `ready`（100%）；可通过 `startup.onStageChange` 监听进度、`startup.showLoading: false` 隐藏内置加载页、`startup.onRetry` 接管失败重试。
 - `setup({ use })` 中注册的插件在挂载工作区前依次完成安装，并在卸载或启动失败时自动释放。
 - iframe 与独立模式均通过 `onError` 转发工作区窗口的未捕获脚本异常和未处理的 Promise 拒绝。只有消息而无异常对象的事件（包括浏览器的 `ResizeObserver` 循环诊断）以 `Error` 转发，并保留浏览器的默认报告。
+
+### attachDesigner()
+
+`attachDesigner(container, options?)` 同步返回 `{ studio, ready, unmount }`。`ready` 在启动完成时 resolve，启动失败时 reject。未传 `options.studio` 时会创建实例并在 `unmount()` 时释放；传入已有实例时只卸载视图，实例由持有方销毁。
 
 ## 国际化 API
 

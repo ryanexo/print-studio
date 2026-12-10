@@ -5,7 +5,7 @@ import type {
   ErrorRuntime,
 } from '../../components/error-fallback/core'
 import type { EditorContext } from '../context/editor-context'
-import type { DesignerPlugin } from './types'
+import type { DesignerPlugin } from './internal-plugin'
 
 import { createErrorRuntime } from '../../components/error-fallback/core'
 import { isDesignerException } from '../../core/errors'
@@ -18,7 +18,7 @@ const UNEXPECTED_ERROR_KEY = 'designer.errorHandling.unexpectedErrorMessage'
 
 let runtimeSingleton: ErrorRuntime | null = null
 
-/** 全局错误运行时单例（Vue / 浏览器适配器、ErrorBoundary、store 初始化共用） */
+/** 全局错误运行时单例（浏览器适配器、ErrorBoundary、store 初始化共用） */
 export function getErrorRuntime(): ErrorRuntime {
   if (!runtimeSingleton) {
     runtimeSingleton = createErrorRuntime({

@@ -2,23 +2,9 @@
 
 Vue / React / Angular 集成、保存流程与桌面打印连接的问题。
 
-## React 项目里能用 `<PrintDesigner>` 吗？
+## 如何在已有框架应用中嵌入设计器？
 
-**问题现象**：想找 React 组件入口。
-
-**解决方案**：包未提供 React 组件；React 通过主入口 `createDesigner()` + `studio.mount({ el })` 挂载，生命周期用 `useEffect` + 清理函数管理。完整函数组件示例见[多框架接入实战](/integration/frameworks)。
-
-**相关文档**：[多框架接入实战](/integration/frameworks)、[设计器实例 API](/api/designer)
-
-## `useDesigner()` 的 `onSave` 或 `initialDocument` 没有生效
-
-**问题现象**：传了创建选项但行为不符。
-
-**可能原因**：复用了显式 `context` 或祖先注入的上下文——复用上下文时不会重新应用创建选项。
-
-**解决方案**：把 `onSave`、`storage`、`rendering` 等配置写在**创建上下文**的位置；切换文档统一用 `studio.document.load()` / `loadJson()`。
-
-**相关文档**：[Vue 3 组件集成](/integration/vue)
+Print Studio 不提供框架组件。宿主在容器就绪后调用 `studio.mount({ el })`，在页面卸载时释放实例。Vue、React 和 Angular 示例见[多框架接入实战](/integration/frameworks)。
 
 ## 保存后模板没有写回
 
@@ -73,6 +59,6 @@ Vue / React / Angular 集成、保存流程与桌面打印连接的问题。
 
 **可能原因**：原实例随组件卸载被释放，或重新进入路由时创建了新实例。
 
-**解决方案**：需要跨路由保活时，在业务模块（如 Pinia store）中用 `createDesigner()` 创建并自行管理 `dispose()`，再传给 `<PrintDesigner :studio="studio" />`。
+**解决方案**：需要跨路由保活时，在业务模块用 `createDesigner()` 持有实例。离开页面时调用 `unmount()`；重新进入时将同一实例挂载到新容器。业务模块不再需要该实例时调用 `dispose()`。
 
-**相关文档**：[Vue 3 组件集成](/integration/vue#上下文选择与共享规则)
+**相关文档**：[设计器实例 API](/api/designer#生命周期与视图挂载)

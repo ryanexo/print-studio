@@ -13,6 +13,7 @@ import {
   unregisterSFormComponent,
 } from '../../components/s-form'
 import { ZIndexKey } from '../../composables/use-z-index'
+import { ElementRegistry } from '../../core/element-registry'
 import { pointsSpanLength } from '../../core/geometry'
 import { propertyBinding } from '../../core/inspector'
 // @vitest-environment jsdom
@@ -32,6 +33,10 @@ import { getEditorContext } from '../context/editor-context'
 import { bindElementRegistryEvents } from '../events/store-event-bindings'
 import { tdesignFormsPlugin } from '../plugins/tdesign-forms'
 import { importElementFile } from '../services/element-drop'
+import {
+  getElementPreview,
+  registerElementPreview,
+} from '../services/element-previews'
 
 registerBuiltinElements()
 
@@ -301,13 +306,17 @@ describe('designer extension lifecycle', () => {
     const preview = defineComponent({
       render: () => h('div', { class: 'contract-preview' }),
     })
-    const releasePreview = ctx.elements.registerPreview(
-      definition.type,
+    const placeholder = '[data-part="preview-placeholder"]'
+    expect(wrapper.find(placeholder).exists()).toBe(true)
+    const releasePreview = registerElementPreview(
+      ctx.elements,
+      definition,
       preview,
     )
     disposers.push(releasePreview)
     await nextTick()
     expect(wrapper.find('.contract-preview').exists()).toBe(true)
+    expect(wrapper.find(placeholder).exists()).toBe(false)
 
     const releaseReplacement = ctx.elements.registerScoped(
       { ...definition, label: 'Replacement' },
@@ -321,6 +330,33 @@ describe('designer extension lifecycle', () => {
     releasePreview()
     await nextTick()
     expect(wrapper.find('.contract-preview').exists()).toBe(false)
+    expect(wrapper.find(placeholder).exists()).toBe(true)
+  })
+
+  it('isolates previews when two workspaces register the same definition', () => {
+    const first = new ElementRegistry()
+    const second = new ElementRegistry()
+    first.register(rectElement)
+    second.register(rectElement)
+    const firstPreview = defineComponent({ render: () => h('div') })
+    const secondPreview = defineComponent({ render: () => h('span') })
+    const releaseFirst = registerElementPreview(
+      first,
+      rectElement,
+      firstPreview,
+    )
+    const releaseSecond = registerElementPreview(
+      second,
+      rectElement,
+      secondPreview,
+    )
+    disposers.push(releaseFirst, releaseSecond)
+
+    expect(getElementPreview(first, rectElement)).toBe(firstPreview)
+    expect(getElementPreview(second, rectElement)).toBe(secondPreview)
+    releaseFirst()
+    expect(getElementPreview(first, rectElement)).toBeUndefined()
+    expect(getElementPreview(second, rectElement)).toBe(secondPreview)
   })
 
   it('adds and removes tool commands, shortcuts, and toolbar entries after installation', async () => {

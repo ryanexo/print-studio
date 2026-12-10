@@ -1,5 +1,4 @@
-import type { TranslationParameters } from './runtime'
-import type { Translations } from './types'
+import type { TranslationParameters, Translations } from './types'
 
 import { i18n, trans } from './runtime'
 import { isTranslations, isValidLocale, mergeTranslations } from './utils'

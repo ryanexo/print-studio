@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 
-test('keeps element tools and previews scoped to their providers', async ({
+test('keeps element registrations and tools scoped to their providers', async ({
   page,
 }) => {
   await page.goto('/tests/standalone.html')
@@ -73,22 +73,7 @@ test('keeps element tools and previews scoped to their providers', async ({
       }
 
       ctx.plugins.dispose('test:browser-tool-owner')
-      ctx.use({
-        manifest: { ...manifest, id: 'test:browser-element-owner' },
-        setup(api) {
-          api.canvas.registerElement({ ...rectElement, type })
-        },
-      })
-      ctx.use({
-        manifest: { ...manifest, id: 'test:browser-preview-owner' },
-        setup(api) {
-          api.canvas.registerElementPreview(type, {})
-        },
-      })
-      const hadPreview = ctx.elements.get(type)?.previewComponent !== undefined
-      ctx.plugins.dispose('test:browser-element-owner')
       const removed = ctx.elements.get(type) === undefined
-      ctx.plugins.dispose('test:browser-preview-owner')
       await nextFrame()
 
       ctx.use({
@@ -158,14 +143,12 @@ test('keeps element tools and previews scoped to their providers', async ({
             page.elements.some((item) => item.type === type),
           ),
       }
-      return { drag, eventNames, hadPreview, removed, tool }
+      return { drag, eventNames, removed, tool }
     } finally {
       finishDrag?.()
       ctx.plugins.dispose('test:browser-tool-enabler')
       ctx.plugins.dispose('test:browser-tool-owner')
       ctx.plugins.dispose('test:browser-drag-owner')
-      ctx.plugins.dispose('test:browser-preview-owner')
-      ctx.plugins.dispose('test:browser-element-owner')
       ctx.plugins.dispose('test:browser-override')
       off()
       log()
@@ -176,7 +159,6 @@ test('keeps element tools and previews scoped to their providers', async ({
     command: 'Browser override',
     creatable: false,
   })
-  expect(result.hadPreview).toBe(true)
   expect(result.removed).toBe(true)
   expect(result.drag).toEqual({
     active: 'select',

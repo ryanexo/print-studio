@@ -8,7 +8,7 @@
 | --- | --- |
 | 浏览器 | Chrome / Edge / Firefox / Safari 现代版本；系统打印对话框行为由浏览器控制，建议按目标浏览器实际验收 |
 | 模块格式 | npm 包提供 ESM 入口；同时提供 `dist/browser/` 下的浏览器 ESM 与 IIFE 产物 |
-| 宿主框架 | 框架无关；Vue 运行时已打包到 Print Studio 构建产物中，React / Angular / 原生项目无需搭建 Vue 应用 |
+| 宿主框架 | 框架无关；通过 DOM 挂载，不提供框架组件入口 |
 | 移动端 | 可打开文档并输出；建议为可视化设计器提供至少 1024 × 640 CSS 像素的容器。容器更小时，工作区可在设计器内滚动，弹窗仍以可见区域为准 |
 | Node.js / SSR | 模板渲染依赖浏览器 DOM 与 Canvas，不在服务端直接运行；服务端输出需借助无头浏览器承载 |
 | 跨域资源 | 远程图片与自定义字体受浏览器 CORS 和 CSP 策略影响，需使用实际业务资源验证 |
@@ -33,6 +33,8 @@ yarn add @printstack/print-studio
 
 :::
 
+npm ESM 和独立浏览器产物均内置设计器运行时；宿主不需要安装 Vue 或 Pinia。
+
 npm ESM 产物内置 PDF 绘制库 `pdf-lib`，按需加载；独立浏览器产物也内置该依赖。
 
 若需连接本地桌面端执行静默打印，可按需安装桥接包（详见 [桌面打印桥接](/output/desktop-bridge)）：
@@ -49,8 +51,6 @@ pnpm add @printstack/bridge
 | `@printstack/print-studio/core` | 框架无关的文档模型与底层工具 |
 | `@printstack/print-studio/printer` | 不引入编辑器的纯输出子入口 |
 | `@printstack/print-studio/startup` | 为宿主的异步启动任务先显示轻量加载页 |
-| `@printstack/print-studio/vue` | Vue 3 集成：`useDesigner()`、`<PrintDesigner>` 与 `installDesigner()` |
-| `@printstack/print-studio/ui` | 设计器内置 UI 基础件（`SForm`、按钮组等），面向扩展开发者在自定义面板中复用 |
 
 ### 直接使用浏览器产物（无构建工具）
 
@@ -109,7 +109,7 @@ pnpm add @printstack/bridge
 
 ## 核心配置项与默认值
 
-调用 `createDesigner(options)` 或 `useDesigner(options)` 时，常用配置项及默认值如下（完整列表见 [设计器实例 API](/api/designer)）：
+调用 `createDesigner(options)` 或 `attachDesigner(container, options)` 时，常用配置项及默认值如下（完整列表见 [设计器实例 API](/api/designer)）：
 
 | 配置项 | 类型 | 默认值 | 说明 |
 | --- | --- | --- | --- |
@@ -137,7 +137,7 @@ const studio = createDesigner({
 await studio.mount({ el: '#designer' })
 ```
 
-开启 `persistPreferences` 后，用户保存的有效主题优先于 `defaultPreferences.themeMode`。`useDesigner` 和 `attachDesigner` 创建工作区时也接受 `defaultPreferences`。
+开启 `persistPreferences` 后，用户保存的有效主题优先于 `defaultPreferences.themeMode`。`createDesigner` 和 `attachDesigner` 创建工作区时接受 `defaultPreferences`。
 
 ### 草稿与偏好配置示例
 

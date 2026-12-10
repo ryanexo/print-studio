@@ -37,7 +37,6 @@ import PanelDock from './panels/panel-dock.vue'
 import StatusHints from './panels/status-hints.vue'
 import CanvasStage from './stage/canvas-stage.vue'
 import ContextMenu from './ui/context-menu.vue'
-import ExtensionSlot from './ui/extension-slot.vue'
 import FallbackBlock from './ui/fallback-block.vue'
 import ToastHost from './ui/toast-host.vue'
 
@@ -144,7 +143,6 @@ onMounted(() => {
     }"
   >
     <menu-bar v-if="props.menuBar" data-tutorial="menu" :menus="menus" />
-    <extension-slot name="designer.shell.before" />
 
     <div class="flex min-h-0 flex-1 flex-nowrap">
       <tool-bar v-if="props.toolBar" />
@@ -172,7 +170,6 @@ onMounted(() => {
       <status-hints />
     </div>
     <info-bar v-if="props.infoBar" @fit="fitToViewport" />
-    <extension-slot name="designer.shell.after" />
 
     <context-menu />
     <toast-host />

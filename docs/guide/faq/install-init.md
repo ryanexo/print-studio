@@ -31,17 +31,16 @@
 
 **相关文档**：[安装与环境配置](/getting-started/installation)
 
-## 应该用 `createDesigner()` 还是 `useDesigner()`？
+## 应该用 `createDesigner()` 还是 `createPrinter()`？
 
 **问题现象**：不确定实例入口怎么选。
 
 **解决方案**：
 
-- Vue 3 页面内可用 `useDesigner()`，并通过宿主的 `onScopeDispose(() => studio.dispose())` 随组件释放实例。
-- 非 Vue 项目（React / Angular / 原生 TS）或需要跨路由保活的业务模块使用 `createDesigner()`，由持有方显式调用 `dispose()`。
+- 需要显示设计器或编辑文档时用 `createDesigner()`；挂载到 DOM 容器，实例由持有方调用 `dispose()` 释放。
 - 已有保存好的模板 JSON 且不需要编辑界面时，使用[纯输出运行时](/output/headless-printer)（`createPrinter()`）。
 
-**相关文档**：[Vue 3 组件集成](/integration/vue)、[多框架接入实战](/integration/frameworks)
+**相关文档**：[多框架接入实战](/integration/frameworks)
 
 ## 设计器区域空白或高度为 0
 
@@ -53,11 +52,11 @@
 
 1. 检查容器计算高度是否为 0（DevTools 查看 computed height）。
 2. 容器位于 flex / grid 布局中时，确认子项设置了 `min-height: 0`。
-3. 在 `studio.mount({ el, onError })` 或 `<PrintDesigner @error="..." />` 打印启动错误，并移除脚手架样式中对容器宽度的居中限制。
+3. 在 `studio.mount({ el, onError })` 打印启动错误，并移除脚手架样式中对容器宽度的居中限制。
 
 **解决方案**：给挂载容器固定高度（如 `height: 80vh`）并保证宽度为正值。
 
-**相关文档**：[嵌入设计器](/integration/print-studio)、[Vue 3 组件集成](/integration/vue)
+**相关文档**：[嵌入设计器](/integration/print-studio)
 
 ## 挂载报 already mounted 或 `mount()` 被拒绝
 
@@ -78,11 +77,11 @@
 
 **可能原因**：按钮与画布用了**不同实例**；或直接修改了只读快照。
 
-**排查步骤**：确认按钮与 `<PrintDesigner :studio="studio" />` 使用同一个实例；兄弟组件各自调用 `useDesigner()` 会创建独立实例。
+**排查步骤**：确认外部按钮操作的是调用 `studio.mount()` 的同一个实例。
 
 **解决方案**：共享同一个 `studio`；所有变更走句柄或集合方法，不要直接修改 `studio.document.data` 或 `element.data.props` 快照。
 
-**相关文档**：[Vue 3 组件集成](/integration/vue#上下文选择与共享规则)
+**相关文档**：[嵌入设计器](/integration/print-studio)
 
 ## 控制台抛出 disposed 相关错误
 

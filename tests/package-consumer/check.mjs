@@ -1,7 +1,34 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
+import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
 import { runInNewContext } from 'node:vm'
+
+const studioEntry = '@printstack/print-studio'
+const studioSdk = await import(studioEntry)
+for (const entry of ['ui', 'vue']) {
+  assert.throws(() => import.meta.resolve(`${studioEntry}/${entry}`), {
+    code: 'ERR_PACKAGE_PATH_NOT_EXPORTED',
+  })
+}
+for (const name of [
+  'PrintDesigner',
+  'SForm',
+  'ButtonGroup',
+  'useDesigner',
+  'installDesigner',
+  'installVueErrors',
+  'getDesignerContext',
+  'installBuiltinCommands',
+]) {
+  assert.ok(!(name in studioSdk), `Unexpected public export: ${name}`)
+}
+const resolveForStudio = createRequire(import.meta.resolve(studioEntry))
+for (const name of ['vue', 'pinia', 'vue-i18n', 'tdesign-vue-next']) {
+  assert.throws(() => resolveForStudio.resolve(name), {
+    code: 'MODULE_NOT_FOUND',
+  })
+}
 
 const entries = [
   ['@printstack/bridge', 'createPrintClient'],
@@ -9,8 +36,6 @@ const entries = [
   ['@printstack/print-studio', 'createBem'],
   ['@printstack/print-studio', 'createDesigner'],
   ['@printstack/print-studio', 'createPrinter'],
-  ['@printstack/print-studio/ui', 'SForm'],
-  ['@printstack/print-studio/vue', 'useDesigner'],
   ['@printstack/protocol', 'Client'],
   ['@printstack/protocol/node', 'createWebSocketServer'],
 ]

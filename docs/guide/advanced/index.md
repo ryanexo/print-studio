@@ -14,8 +14,8 @@
 | 循环区块、跟随块、补空行和跨页分页 | [页面模板、循环与分页](./layout-and-pagination) |
 | 数据源、循环区块、跟随块、套打的**使用教程与截图** | [核心特色功能](/features/) |
 | 事件、命令和编辑器状态协作 | [事件订阅与命令系统](./events-and-commands) |
-| 在 Vue 3 项目中集成组件和 composable | [Vue 3 组件集成](/integration/vue) |
-| 注册元素、命令、面板、语言包和远程模板库 | [插件与自定义扩展](./plugins-and-extensions) |
+| 在 Vue、React 或 Angular 中接入设计器 | [多框架接入实战](/integration/frameworks) |
+| 注册元素、命令、工具、语言包和远程模板库 | [插件与自定义扩展](./plugins-and-extensions) |
 | 理解模板 JSON 格式与 hiprint 迁移规则 | [hiprint 模板迁移](/integration/hiprint-migration) |
 | 将 hiprint 模板转换为 Print Studio 模板 | [hiprint 在线转换](/integration/hiprint-converter) |
 

@@ -11,7 +11,7 @@ import { hasInjectionContext } from 'vue'
 import type { DesignerEventMap } from '../../core/events'
 import type { RuntimeConfigOptions } from '../../core/runtime-config'
 import type { RegistryOptions } from '../../runtime/registries'
-import type { PluginPolicy } from '../plugins/plugin-manager'
+import type { PluginPolicy } from '../plugins/types'
 import type { EditorStoreOptions } from '../stores/editor-store'
 import type { EditorContext } from './editor-context'
 
@@ -62,8 +62,6 @@ export type EditorRuntimeOptions = {
  * 元素 / 解析器注册表与浏览器输出能力，并组装为 {@link EditorContext}。
  * 领域插件（事件绑定与领域命令）安装完成后执行 `install` 回调；
  * 装配失败时释放已创建的资源并原样抛出错误。
- *
- * `installDesigner()` 与 `createEditorContext()` 均基于本函数封装。
  *
  * @param options - 运行时配置项，见 {@link EditorRuntimeOptions}。
  * @param install - 领域插件安装完成后的附加安装回调（如安装内置插件）。

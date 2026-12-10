@@ -36,9 +36,10 @@ describe('shared translation runtime without a mounted app', () => {
     )
   })
 
-  it('exports the same instance from the application entry', async () => {
-    const app = await import('../index')
-    expect(app.i18n).toBe(i18n)
-    expect(app.trans).toBe(trans)
+  it('reads the same translations through the public API without exporting i18n', async () => {
+    const sdk = await import('../../index')
+    expect(sdk).not.toHaveProperty('i18n')
+    const key = 'core.documentModel.sampleOrderInfoContent'
+    expect(sdk.trans(key)).toBe(trans(key))
   })
 })

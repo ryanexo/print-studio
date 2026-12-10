@@ -15,7 +15,7 @@ Print Studio 把打印模板做成 JSON：可视化设计器负责编辑模板�
 
 | 你要做什么 | 从哪里开始 |
 | --- | --- |
-| 在业务页面嵌入可视化设计器，编辑并保存模板 | [嵌入设计器](/integration/print-studio)、[Vue 3 组件集成](/integration/vue)，或跟做 [多框架接入实战](/integration/frameworks) |
+| 在业务页面嵌入可视化设计器，编辑并保存模板 | [嵌入设计器](/integration/print-studio)，或跟做 [多框架接入实战](/integration/frameworks) |
 | 已有模板 JSON，页面只负责渲染输出 | [纯输出运行时](/output/headless-printer)，不加载设计器 UI |
 | 用户在浏览器里确认后打印 | [浏览器预览与打印](/output/preview-and-print)，无需桌面客户端 |
 | 静默直打、指定打印机、追踪系统队列 | 安装 [Desktop](/integration/desktop)，网页通过 [Bridge](/integration/bridge) 提交任务 |
@@ -58,7 +58,7 @@ await studio.print(input)
 
 ## 文档地图
 
-- **业务接入**：嵌入设计器、Vue 3 组件集成、多框架实战、hiprint 在线转换与模板迁移、Bridge / Desktop 桌面打印。
+- **业务接入**：嵌入设计器、多框架实战、hiprint 在线转换与模板迁移、Bridge / Desktop 桌面打印。
 - **输出与打印**：浏览器打印、HTML / PDF 与批量导出、纯输出运行时、桌面桥接与自定义协议。
 - **[进阶用法](/guide/advanced/)**：模板模型、数据绑定、分页机制、事件命令与插件扩展。
 - **[核心特色功能](/features/)**：数据源、循环区块、跟随块、表格附页、分页布局与套打的使用专题。

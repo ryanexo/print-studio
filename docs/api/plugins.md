@@ -6,6 +6,8 @@
 
 ## 自定义元素 defineElement()
 
+没有内置画布预览的元素在设计器中显示可编辑的轮廓；`toHtml` 和 `toPdf` 控制输出，不用于设计画布。
+
 从 `@printstack/print-studio` 导入 `defineElement(definition)`。常用能力字段如下：
 
 <ApiParams
@@ -56,7 +58,7 @@
 <ApiParams
   label="ctx 成员"
   :rows="[
-    { name: 'canvas', type: 'PluginCanvas', description: 'registerElement / registerElementPreview / registerElementTool / getToolProps / add（需 canvas，写操作另需 document:write）' },
+    { name: 'canvas', type: 'PluginCanvas', description: 'registerElement / registerElementTool / getToolProps / add（需 canvas，写操作另需 document:write）' },
     { name: 'commands', type: '{ execute; get; register; registerScoped }', description: '注册与执行命令（需 commands；调用宿主命令须在 manifest.commands 中声明）' },
     { name: 'data', type: '{ provide(point, id, value) }', description: '向指定数据扩展点提供数据（需 data）' },
     { name: 'document', type: '{ getDocument; getPersistentDocument; load; normalize; suspendPersistence }', description: '读取需 document:read，写入与暂停持久化需 document:write' },
@@ -66,10 +68,8 @@
     { name: 'locales', type: '{ register(resource) }', description: '注册插件命名空间语言包（需 locales，resource.id 须与插件 id 一致）' },
     { name: 'menu / tools', type: '{ add } / { register }', description: '注册菜单命令与工具栏按钮' },
     { name: 'overrides', type: '{ command(definition) }', description: '整条覆盖已有内置命令' },
-    { name: 'panels / tabs', type: '{ register(definition) }', description: '注册停靠面板或页签（需 panels；支持 sectionTitle 与 sizing: content）' },
     { name: 'preferences', type: '{ register(storage) }', description: '注册自定义偏好存储后端（需 preferences）' },
     { name: 'rendering', type: '{ active; runExternal }', description: '接入外部渲染任务进度管理（需 rendering）' },
-    { name: 'slots', type: '{ add(point, id, view) }', description: '向预留 UI 槽位投递视图' },
     { name: 'templateLibrary', type: '{ register(provider) }', description: '注册模板库来源（需 templates）' },
     { name: 'ui / output', type: '{ toast; openExportDialog; ... } / { download }', description: '提示框、导出进度弹窗与文件下载（需 ui）' },
     { name: 'onDispose(fn) / signal / pluginId', type: '生命周期与标识', description: '登记卸载清理函数、监听插件中止 AbortSignal 与读取清单 ID' },

@@ -2,7 +2,7 @@
 
 **框架无关的 Web 打印模板设计与输出工具包** —— 在原生 HTML / JavaScript、React、Vue、Angular 等任意前端项目中嵌入可视化设计器，或脱离设计器直接将模板 JSON 与业务数据渲染为预览、浏览器打印、HTML 或 PDF。
 
-模板以 JSON 保存，业务数据在输出时注入，适用于商品标签、快递面单、订单、出入库单与报表批量打印等场景。**宿主项目不需要使用 Vue**，Vue 组件入口仅为可选的集成方式。
+模板以 JSON 保存，业务数据在输出时注入，适用于商品标签、快递面单、订单、出入库单与报表批量打印等场景。宿主通过 DOM 挂载设计器，无需安装或配置 Vue、Pinia；包不提供可由宿主渲染的组件。
 
 > **[官方文档](https://print-studio-docs.github.io)** · **[桌面客户端下载](https://github.com/ryanexo/print-studio/releases)** · **[在线设计器](https://print-studio-docs.github.io/designer/index.html)** · **[在线演练场](https://print-studio-docs.github.io/playground/index.html)** · **[官方QQ群1128218276](https://qm.qq.com/q/NZeGxPpT6C)**
 
@@ -88,25 +88,7 @@ export function PrintDesigner() {
 }
 ```
 
-### 方式二：Vue 3 集成
-
-```vue
-<script setup lang="ts">
-import { onScopeDispose } from 'vue'
-import { PrintDesigner, useDesigner } from '@printstack/print-studio/vue'
-
-const studio = useDesigner()
-onScopeDispose(() => studio.dispose())
-</script>
-
-<template>
-  <div style="height: 80vh">
-    <PrintDesigner :studio="studio" />
-  </div>
-</template>
-```
-
-### 方式三：不挂载设计器，直接打印与导出 PDF
+### 方式二：不挂载设计器，直接打印与导出 PDF
 
 已有模板时，任何前端项目都可以直接引入主入口的纯输出打印器：
 
@@ -300,20 +282,21 @@ studio.document.load(document)
 - **界面偏好持久化**：默认不持久化；开启 `createDesigner({ persistPreferences: true })` 后默认写入 `localStorage`，也可同时传入 `preferenceStorage` 替换存储介质。
 - **文档草稿存储**：独立于偏好设置，需在 `createDesigner({ storage })` 中单独配置。
 
-### 样式前缀与 UI 复用
+### 样式前缀
 
-- **类名前缀**：默认 `ps`，可通过 `createDesigner({ classPrefix: 'ps2' })`、`studio.mount({ el, classPrefix: 'ps2' })` 或 Vue 组件 `class-prefix` prop 定制（修改需重新挂载视图）。
-- **Vue 宿主复用设计系统**：从 `@printstack/print-studio/ui` 导入 `SForm`、`ButtonGroup`、表单注册接口与 `useKeyboardShortcuts`，配合 `@printstack/print-studio/design-system.css`（无需宿主配置 Tailwind CSS）；若需自定义组件密度，可在 Tailwind CSS 4 入口引入 TDesign 基础样式与 `@printstack/print-studio/theme.css` 复用语义色。表单文案自动跟随 Print Studio 的全局语言设置。
+- **类名前缀**：默认 `ps`，可通过 `createDesigner({ classPrefix: 'ps2' })` 或 `studio.mount({ el, classPrefix: 'ps2' })` 定制（修改需重新挂载视图）。
 
 ### 运行时扩展能力
 
-- **插件**：通过 `definePlugin({ manifest, setup })` 声明所需权限并在 `setup(ctx)` 中注册命令、面板、菜单、工具、打印目标或语言包；第三方不可信脚本可使用 `createSandboxedPlugin()` 在隔离沙箱中运行。
+从 2.x 迁移的宿主和插件请参阅[升级说明](https://print-studio-docs.github.io/integration/print-studio#从-2-x-升级)。
+
+- **插件**：通过 `definePlugin({ manifest, setup })` 声明所需权限并在 `setup(ctx)` 中注册命令、菜单、工具、打印目标或语言包；第三方不可信脚本可使用 `createSandboxedPlugin()` 在隔离沙箱中运行。
 - **自定义元素**：通过 `@printstack/print-studio` 的 `defineElement()` 定义元素模型与 `toHtml` / `toPdf` 渲染逻辑，在初始化或插件 `ctx.canvas.registerElement()` 中注册。
 - **自定义解析器与打印目标**：实现 `DocumentParser` 或 `PrintTarget` 即可扩展新的输出格式与打印通道；打印插件通过 `declare module '@printstack/print-studio'` 向 `PrintTargetTypes` 声明自己的目标类型。
 
 ## 文档导航
 
-- **快速上手与设计器**：[快速开始](https://print-studio-docs.github.io/getting-started/quick-start) · [设计器实例 API](https://print-studio-docs.github.io/api/designer) · [Vue 集成接口](https://print-studio-docs.github.io/api/vue)
+- **快速上手与设计器**：[快速开始](https://print-studio-docs.github.io/getting-started/quick-start) · [设计器实例 API](https://print-studio-docs.github.io/api/designer)
 - **输出与数据绑定**：[纯输出运行时](https://print-studio-docs.github.io/output/headless-printer) · [数据源与动态绑定](https://print-studio-docs.github.io/guide/advanced/data-binding) · [导出与批量输出](https://print-studio-docs.github.io/output/export-and-batch)
 - **扩展与实践**：[插件与自定义扩展](https://print-studio-docs.github.io/guide/advanced/plugins-and-extensions) · [桌面打印桥接](https://print-studio-docs.github.io/output/desktop-bridge) · [业务案例](https://print-studio-docs.github.io/examples/) · [常见问题与排查](https://print-studio-docs.github.io/guide/faq/)
 - **在线体验与社区**：[官方文档](https://print-studio-docs.github.io) · [在线设计器](https://print-studio-docs.github.io/designer/index.html) · [在线演练场](https://print-studio-docs.github.io/playground/index.html) · [官方QQ群1128218276](https://qm.qq.com/q/NZeGxPpT6C)

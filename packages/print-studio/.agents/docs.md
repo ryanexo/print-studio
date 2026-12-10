@@ -68,13 +68,6 @@ Document / Page / Element 数据结构、模板 JSON、解析与校验变更时�
 - `docs/guide/advanced/plugins-and-extensions.md` — 插件与自定义扩展功能说明
 - `docs/api/plugins.md` — 插件与扩展接口 API
 
-## Vue 集成
-
-`@printstack/print-studio/vue` 组件与 composable 变更时：
-
-- `docs/integration/vue.md` — Vue 3 组件集成说明
-- `docs/api/vue.md` — Vue 集成接口与低阶挂载 API
-
 ## 概念、案例与排查
 
 - `docs/getting-started/concepts.md` — 核心概念与数据流变更时复核

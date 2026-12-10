@@ -3,10 +3,34 @@ import type { PrintClient } from '@printstack/bridge'
 
 import { PrintClientError } from '@printstack/bridge'
 import { createPrintPlugin } from '@printstack/bridge/studio'
-import { createDesigner, getDesignerContext } from '@printstack/print-studio'
+import { createDesigner } from '@printstack/print-studio'
 import { expect, it, vi } from 'vitest'
 
 import { createDesktopMenu } from '../src/desktop-menu'
+
+async function commandClient(studio: ReturnType<typeof createDesigner>) {
+  let commands:
+    import('@printstack/print-studio').PluginContext['commands'] | undefined
+  await studio.use({
+    manifest: {
+      apiVersion: '1.0',
+      commands: [
+        'designer-web.desktop.authorize',
+        'designer-web.desktop.print',
+      ],
+      id: 'test:desktop-command-client',
+      permissions: ['commands'],
+      version: '1.0.0',
+    },
+    setup(ctx) {
+      commands = ctx.commands
+    },
+  })
+  if (!commands) {
+    throw new Error('Missing test command client')
+  }
+  return commands
+}
 
 it('keeps printing and authorization separate and supports the code flow', async () => {
   const studio = createDesigner({ storage: false })
@@ -43,7 +67,7 @@ it('keeps printing and authorization separate and supports the code flow', async
         pair,
       }),
     )
-    const commands = getDesignerContext(studio).commands
+    const commands = await commandClient(studio)
     await commands.execute('designer-web.desktop.print')
     expect(pair).not.toHaveBeenCalled()
     expect(print).not.toHaveBeenCalled()
@@ -76,7 +100,7 @@ it('does not authorize or submit to an update-only host', async () => {
         pair,
       }),
     )
-    const commands = getDesignerContext(studio).commands
+    const commands = await commandClient(studio)
     await commands.execute('designer-web.desktop.authorize')
     await commands.execute('designer-web.desktop.print')
     expect(pair).not.toHaveBeenCalled()

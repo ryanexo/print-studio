@@ -250,7 +250,7 @@ const result = await client.updates.upload(offer, installerFile, {
 
 ## Print Studio 集成
 
-使用 `@printstack/bridge/studio` 需要同时安装 `@printstack/print-studio`（`^1.2.0` 或 `^2.0.0`），可将桌面打印接入设计器或无界面打印器：
+使用 `@printstack/bridge/studio` 需要同时安装 `@printstack/print-studio`（`^1.2.0`、`^2.0.0` 或 `^3.0.0`），可将桌面打印接入设计器或无界面打印器：
 
 ```ts
 import { createDesigner } from '@printstack/print-studio'

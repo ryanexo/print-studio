@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
-import type { PluginToolHint } from '../../plugins/plugin-context'
+import type { PluginToolHint } from '../../plugins/plugin-contract'
 
 import { isPointNode } from '../../../core/geometry'
 import { trans } from '../../../locales/runtime'

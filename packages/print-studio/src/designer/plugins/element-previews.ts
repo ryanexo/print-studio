@@ -1,6 +1,7 @@
 import type { Component } from 'vue'
 
-import type { DesignerPlugin } from './types'
+import type { ElementDefinition } from '../../core/element-registry'
+import type { DesignerPlugin } from './internal-plugin'
 
 import { PEN_ELEMENT_TYPE } from '../../elements/definitions/pen-element'
 import BarcodePreview from '../components/previews/barcode-preview.vue'
@@ -12,6 +13,10 @@ import QrcodePreview from '../components/previews/qrcode-preview.vue'
 import RectPreview from '../components/previews/rect-preview.vue'
 import TablePreview from '../components/previews/table-preview.vue'
 import TextPreview from '../components/previews/text-preview.vue'
+import {
+  getElementPreview,
+  registerElementPreview,
+} from '../services/element-previews'
 
 const previews: [string, Component][] = [
   ['barcode', BarcodePreview],
@@ -29,12 +34,28 @@ const previews: [string, Component][] = [
 export const elementPreviewsPlugin: DesignerPlugin = {
   name: 'builtin:element-previews',
   setup(ctx) {
-    const disposers: (() => void)[] = []
+    const bindings = new Map<
+      string,
+      { definition: ElementDefinition; release: () => void }
+    >()
     function sync(): void {
       for (const [type, component] of previews) {
         const definition = ctx.elements.get(type)
-        if (definition && definition.previewComponent === undefined) {
-          disposers.push(ctx.elements.registerPreview(type, component))
+        const binding = bindings.get(type)
+        if (binding?.definition === definition) {
+          continue
+        }
+        if (binding) {
+          binding.release()
+          bindings.delete(type)
+        }
+        if (definition && !getElementPreview(ctx.elements, definition)) {
+          const release = registerElementPreview(
+            ctx.elements,
+            definition,
+            component,
+          )
+          bindings.set(type, { definition, release })
         }
       }
     }
@@ -42,9 +63,10 @@ export const elementPreviewsPlugin: DesignerPlugin = {
     const unsubscribe = ctx.events.on('elements:changed', sync)
     return () => {
       unsubscribe()
-      for (const dispose of disposers.reverse()) {
-        dispose()
+      for (const binding of bindings.values()) {
+        binding.release()
       }
+      bindings.clear()
     }
   },
 }

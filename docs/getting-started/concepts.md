@@ -19,7 +19,7 @@ core（框架无关：文档模型 · 几何 · 数据上下文 · 事件 · 注
 | --- | --- | --- |
 | `core` | 文档模型、页面与元素结构、数据上下文、绑定表达式、元素注册表与错误类型 | 主入口内部实现 |
 | `elements` | 九种内置元素定义（属性归一化、画布与输出渲染、尺寸测量、表格分页） | 主入口实例自动管理 |
-| `designer` | 可视化界面、状态管理、命令与事件系统、插件宿主、挂载入口 | 主入口、`@printstack/print-studio/vue` |
+| `designer` | 可视化界面、状态管理、命令与事件系统、插件宿主、挂载入口 | 主入口 |
 | `parser` | 渲染前文档展开（绑定求值、循环物化、分页）、HTML / PDF 解析器与渲染运行时 | 主入口 |
 
 - `core` 不依赖任何上层模块与 UI 框架。
@@ -82,7 +82,6 @@ createDesigner() ── mount() ──▶ 可视化设计器视图（按需加�
 
 - `createDesigner()`：由调用方负责在不再使用时调用 `dispose()`。
 - `attachDesigner()`：同步返回 `{ ready, studio, unmount }`；未传入外部 `studio` 时，调用 `unmount()` 会一并销毁内部实例。
-- `useDesigner()`：在宿主 Vue 组件中通过 `onScopeDispose(() => studio.dispose())` 释放实例；借用的编辑器上下文由原始创建方释放。
 - `createPrinter()`：纯输出实例用完需在 `finally` 中调用 `dispose()`。
 
 ## 句柄与只读快照约定

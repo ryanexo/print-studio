@@ -20,13 +20,13 @@
 - `createDesigner()`、`createPrinter()` 与 `createPrintClient()` 实例使用完毕必须调用 `dispose()`，纯代码流程务必放在 `try / finally` 中。
 - `await print()` 返回（浏览器打印对话框已调起）后即可安全 `dispose()`；`preview()` 窗口仍在展示期间不要提前销毁实例，关闭时调用 `previewHandle.close()`。
 - `events.on()`、`state.subscribe()`、`errors.addRule()` 与 `client.on()` 均返回解绑函数，应在组件或模块销毁时一并清理。
-- Vue 页面内用 `useDesigner()` 创建的实例，通过宿主的 `onScopeDispose(() => studio.dispose())` 清理；跨路由复用的设计器实例在业务模块中用 `createDesigner()` 创建并由模块负责销毁。
+- 在宿主页面卸载时调用 `studio.dispose()`；跨路由复用时只调用 `studio.unmount()`，最终由持有实例的业务模块销毁。
 
 ## 统一错误处理与告警检查
 
 - **不要忽略 `warnings`**：数据绑定缺失、图片加载超时或格式异常不会中断输出，但全部会写入返回结果的 `warnings` 数组中。
 - **按错误码分支**：领域异常类型为 `DesignerException`（`@printstack/print-studio`），Bridge 异常类型为 `PrintClientError`（`@printstack/bridge`），控制流应依据 `error.code` 而非错误文案。
-- **接入统一错误运行时**：在 Vue 宿主中可使用 `installVueErrors(app, runtime)` 与 `installBrowserErrors(runtime)` 将未捕获异常汇入同一个 `ErrorRuntime`；外部异步失败可调用 `studio.errors.capture(error, context)` 统一上报。
+- **接入统一错误运行时**：可使用 `installBrowserErrors(runtime)` 将浏览器未捕获异常汇入 `ErrorRuntime`；外部异步失败可调用 `studio.errors.capture(error, context)` 统一上报。
 
 ```ts
 import {

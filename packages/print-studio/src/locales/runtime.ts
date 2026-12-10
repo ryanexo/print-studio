@@ -1,6 +1,6 @@
 import { createI18n } from 'vue-i18n'
 
-import type { Translations } from './types'
+import type { TranslationParameters, Translations } from './types'
 
 import app from './translations/zh-CN/app.json'
 import components from './translations/zh-CN/components.json'
@@ -8,12 +8,9 @@ import core from './translations/zh-CN/core.json'
 import designer from './translations/zh-CN/designer.json'
 import elements from './translations/zh-CN/elements.json'
 import parser from './translations/zh-CN/parser.json'
+import { DEFAULT_LOCALE } from './types'
 
-/** trans 插值参数：命名插值的键值对象或位置插值的参数数组。 */
-export type TranslationParameters = Record<string, unknown>
-
-/** 默认语言代码（简体中文）。 */
-export const DEFAULT_LOCALE = 'zh-CN'
+export { DEFAULT_LOCALE } from './types'
 
 /** 内置简体中文基础语言包，按命名空间拆分。 */
 export const defaultMessages = {
@@ -27,7 +24,7 @@ export const defaultMessages = {
 
 /**
  * 全局唯一的 vue-i18n 实例，主包所有译文共享；可独立于 Vue 应用挂载使用。
- * 文案读取统一通过 {@link trans}。
+ * 文案读取统一通过 `trans`。
  */
 export const i18n = createI18n({
   fallbackLocale: DEFAULT_LOCALE,
