@@ -34,6 +34,9 @@ const api: DesktopApi = {
   editJob(id, update) {
     return ipc.invoke('jobs:edit', { id, update })
   },
+  generateTlsCertificate() {
+    return ipc.invoke('server:generate-tls-certificate')
+  },
   getGeneralPreferences() {
     return ipc.invoke('preference:get-general')
   },

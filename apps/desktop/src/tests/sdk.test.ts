@@ -24,10 +24,15 @@ const printerSettings = {
 const origin = 'https://app.example.com'
 const port = 18792
 
-class BrowserSocket extends NodeWebSocket {
-  constructor(url: string | URL) {
-    super(url, { origin })
-  }
+/** 用真实 Node WebSocket 模拟浏览器发送指定 Origin。 */
+function stubBrowserSocket(originHeader = origin): void {
+  const socket = Object.assign(
+    function BrowserSocket(url: string | URL): NodeWebSocket {
+      return new NodeWebSocket(url, { origin: originHeader })
+    },
+    { OPEN: NodeWebSocket.OPEN },
+  )
+  vi.stubGlobal('WebSocket', socket)
 }
 
 function memoryStorage(): Storage {
@@ -52,7 +57,7 @@ afterEach(() => vi.unstubAllGlobals())
 
 describe('desktop web SDK', () => {
   it('routes a missing-default preview submission directly to the print window', async () => {
-    vi.stubGlobal('WebSocket', BrowserSocket)
+    stubBrowserSocket()
     const directory = mkdtempSync(join(tmpdir(), 'print-sdk-selection-'))
     const trust = openTrustStore(join(directory, 'trust.sqlite'))
     const printer = {
@@ -86,7 +91,6 @@ describe('desktop web SDK', () => {
     const server = await createConnectionServer({
       approve: async () => true,
       config: {
-        allowedOrigins: [],
         certificatePath: '',
         host: '127.0.0.1',
         keyPath: '',
@@ -141,7 +145,7 @@ describe('desktop web SDK', () => {
   })
 
   it('offers a one-time device choice when the configured silent target is unavailable', async () => {
-    vi.stubGlobal('WebSocket', BrowserSocket)
+    stubBrowserSocket()
     const directory = mkdtempSync(join(tmpdir(), 'print-sdk-fallback-'))
     const trust = openTrustStore(join(directory, 'trust.sqlite'))
     const printer = {
@@ -172,7 +176,6 @@ describe('desktop web SDK', () => {
     const server = await createConnectionServer({
       approve: async () => true,
       config: {
-        allowedOrigins: [],
         certificatePath: '',
         host: '127.0.0.1',
         keyPath: '',
@@ -243,7 +246,7 @@ describe('desktop web SDK', () => {
   })
 
   it('reports cancelled desktop printer selection as a submission error', async () => {
-    vi.stubGlobal('WebSocket', BrowserSocket)
+    stubBrowserSocket()
     const directory = mkdtempSync(join(tmpdir(), 'print-sdk-cancel-'))
     const trust = openTrustStore(join(directory, 'trust.sqlite'))
     const executor: PrintExecutor = {
@@ -265,7 +268,6 @@ describe('desktop web SDK', () => {
     const server = await createConnectionServer({
       approve: async () => true,
       config: {
-        allowedOrigins: [],
         certificatePath: '',
         host: '127.0.0.1',
         keyPath: '',
@@ -306,7 +308,7 @@ describe('desktop web SDK', () => {
   })
 
   it('requires a one-time pairing code when the listener is in code mode', async () => {
-    vi.stubGlobal('WebSocket', BrowserSocket)
+    stubBrowserSocket()
     const directory = mkdtempSync(join(tmpdir(), 'print-sdk-code-'))
     const trust = openTrustStore(join(directory, 'trust.sqlite'))
     const executor: PrintExecutor = {
@@ -323,7 +325,6 @@ describe('desktop web SDK', () => {
     const server = await createConnectionServer({
       approve,
       config: {
-        allowedOrigins: [origin],
         certificatePath: '',
         host: '127.0.0.1',
         keyPath: '',
@@ -394,7 +395,7 @@ describe('desktop web SDK', () => {
   })
 
   it('restores credentials and submission receipts after restart, enforces owner and origin, and revokes sessions', async () => {
-    vi.stubGlobal('WebSocket', BrowserSocket)
+    stubBrowserSocket()
     const directory = mkdtempSync(join(tmpdir(), 'print-sdk-'))
     const trust = openTrustStore(join(directory, 'trust.sqlite'))
     const submit = vi.fn(async () => {})
@@ -416,7 +417,6 @@ describe('desktop web SDK', () => {
     }
     const queue = createJobQueue(createTestJobStore(), executor)
     const config: ConnectionConfig = {
-      allowedOrigins: [origin],
       certificatePath: '',
       host: '127.0.0.1',
       keyPath: '',
@@ -442,17 +442,54 @@ describe('desktop web SDK', () => {
     const client = createPrintClient({ storage, url })
     const stranger = createPrintClient({ storage: null, url })
     try {
-      await expect(
-        new Promise((_resolve, reject) => {
-          const denied = new NodeWebSocket(url, {
-            origin: 'https://other.example.com',
-          })
-          denied.once('error', reject)
-        }),
-      ).rejects.toThrow('403')
+      for (const origin of [
+        undefined,
+        'null',
+        'https://other.example.com/path',
+      ]) {
+        await expect(
+          new Promise<void>((resolve, reject) => {
+            const denied = new NodeWebSocket(url, { origin })
+            denied.once('open', () => {
+              denied.close()
+              resolve()
+            })
+            denied.once('error', reject)
+          }),
+        ).rejects.toThrow('403')
+      }
       await Promise.all([client.pair(), client.pair()])
       expect(approve).toHaveBeenCalledTimes(1)
       expect(client.state).toBe('ready')
+      const otherStorage = memoryStorage()
+      const key = storage.key(0)
+      const token = key && storage.getItem(key)
+      if (!key || !token) {
+        throw new Error('Missing credential after pairing')
+      }
+      otherStorage.setItem(key, token)
+      stubBrowserSocket('http://app.example.com')
+      const other = createPrintClient({ storage: otherStorage, url })
+      try {
+        await expect(other.connect()).resolves.toBe('authorization-required')
+        expect(approve).toHaveBeenCalledTimes(1)
+        approve.mockResolvedValueOnce(false)
+        await expect(other.pair()).rejects.toMatchObject({
+          code: 'AUTHENTICATION_FAILED',
+        })
+        expect(approve).toHaveBeenLastCalledWith(
+          expect.objectContaining({ origin: 'http://app.example.com' }),
+          expect.any(AbortSignal),
+        )
+        await other.pair()
+        expect(other.state).toBe('ready')
+        expect(server.info().trusts).toContainEqual(
+          expect.objectContaining({ origin: 'http://app.example.com' }),
+        )
+      } finally {
+        other.dispose()
+        stubBrowserSocket()
+      }
       expect(await client.printers.list()).toMatchObject([{ id: 'printer' }])
       const request = {
         document: { pages: [{}] },
@@ -486,8 +523,13 @@ describe('desktop web SDK', () => {
         client.print({ ...request, idempotencyKey: 'two' }),
       ).rejects.toMatchObject({ code: 'PRINTER_UNAVAILABLE' })
       expect(submit).toHaveBeenCalledTimes(1)
-      expect(approve).toHaveBeenCalledTimes(2)
-      const record = server.info().trusts[0]
+      expect(approve).toHaveBeenCalledTimes(4)
+      const record = server
+        .info()
+        .trusts.find((entry) => entry.origin === origin)
+      if (!record) {
+        throw new Error('Missing HTTPS trust after reconnecting')
+      }
       expect(record).not.toHaveProperty('tokenHash')
       server.revoke(record.id)
       await vi.waitFor(() => expect(client.state).toBe('reconnecting'))

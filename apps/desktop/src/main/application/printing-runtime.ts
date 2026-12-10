@@ -20,6 +20,7 @@ import {
   probeListenerBinding,
 } from '../infrastructure/transport/probe'
 import { createConnectionServer } from '../infrastructure/transport/server'
+import { generateTlsCertificate } from '../infrastructure/transport/tls-certificate'
 import { createPrintPreview } from '../interaction/print-preview'
 import { manageConnection } from '../services/connection'
 import { createPairingApproval } from '../services/pairing-approval'
@@ -229,6 +230,11 @@ export function registerPrintingServices(
             trust,
             update: update.bind(),
           }),
+        generateTlsFiles: (host) =>
+          generateTlsCertificate(
+            join(storageDirectory, storageNames.tls),
+            host,
+          ),
         log: diagnostics.record,
         onChange: publishChange,
         probe: probeListener,

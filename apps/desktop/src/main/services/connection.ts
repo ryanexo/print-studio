@@ -4,6 +4,7 @@ import type {
   PairingCodeInfo,
   ServerInfo,
 } from '../../shared/contracts'
+import type { GeneratedTlsFiles } from '../core/config'
 import type { SettingsRepository } from '../core/settings'
 
 import {
@@ -31,6 +32,7 @@ function isAddressInUse(error: unknown): boolean {
 export async function manageConnection(options: {
   configStore: SettingsRepository<ConnectionConfig>
   create(config: ConnectionConfig): Promise<Listener>
+  generateTlsFiles?(host: string): Promise<GeneratedTlsFiles>
   log(message: string): void
   onChange?(): void
   probe?(config: ListenerAddress): Promise<void>
@@ -85,8 +87,10 @@ export async function manageConnection(options: {
     publishChange()
 
     let replacement: Listener | undefined
+    let info: ServerInfo
     try {
       replacement = await options.create(next)
+      info = replacement.info()
       if (save) {
         options.configStore.save(next)
       }
@@ -122,20 +126,20 @@ export async function manageConnection(options: {
     server = replacement
     addressInUse = false
     publishChange()
-    const info = replacement.info()
     options.log(`服务监听：${info.url}`)
     return info
   }
 
   /** 执行唯一的监听器切换，直到完成才接受下一次变更。 */
-  function restart(next: ConnectionConfig, save: boolean): Promise<ServerInfo> {
+  function runTransition(work: () => Promise<ServerInfo>): Promise<ServerInfo> {
     if (shutdown || transition) {
       throw new Error('连接服务正在切换或关闭')
     }
-    transition = replace(next, save).finally(() => {
+    const pending = work().finally(() => {
       transition = undefined
     })
-    return transition
+    transition = pending
+    return pending
   }
 
   return {
@@ -148,10 +152,43 @@ export async function manageConnection(options: {
       return shutdown
     },
     configure(value: unknown) {
-      return restart(parseConnectionConfig(value), true)
+      const next = parseConnectionConfig(value)
+      delete next.rootCertificatePath
+      if (
+        config.rootCertificatePath &&
+        next.certificatePath === config.certificatePath &&
+        next.keyPath === config.keyPath
+      ) {
+        next.rootCertificatePath = config.rootCertificatePath
+      }
+      return runTransition(() => replace(next, true))
     },
     createPairing() {
       return requireServer().createPairing()
+    },
+    /** 将生成的证书和私钥一起应用，保留用户当前的 TLS 开关。 */
+    generateTlsCertificate(): Promise<ServerInfo> {
+      const generate = options.generateTlsFiles
+      if (!generate) {
+        throw new Error('当前运行环境不支持生成 TLS 证书')
+      }
+      return runTransition(async () => {
+        const { certificatePath, discard, keyPath, rootCertificatePath } =
+          await generate(config.host)
+        try {
+          return await replace(
+            { ...config, certificatePath, keyPath, rootCertificatePath },
+            true,
+          )
+        } catch (error) {
+          try {
+            await discard()
+          } catch (cleanupError) {
+            options.log(`清理未应用的 TLS 文件失败：${String(cleanupError)}`)
+          }
+          throw error
+        }
+      })
     },
     info() {
       if (!server && addressInUse && !shutdown) {
@@ -163,7 +200,7 @@ export async function manageConnection(options: {
       return requireServer().info()
     },
     reconnect() {
-      return restart(config, false)
+      return runTransition(() => replace(config, false))
     },
     revoke(id: string) {
       requireServer().revoke(id)

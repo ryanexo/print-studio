@@ -22,13 +22,12 @@ export async function selectSmokePort() {
   }
 }
 
-/** 为隔离的客户端用户数据目录准备首次启动所需的连接配置。 */
+/** 写入旧版连接设置，以便在隔离资料中验证首次启动及配置导入。 */
 export async function prepareSmokeProfile(directory, port) {
   await mkdir(directory, { recursive: true })
   await writeFile(
     join(directory, 'connection.json'),
     JSON.stringify({
-      allowedOrigins: [],
       certificatePath: '',
       host: '127.0.0.1',
       keyPath: '',

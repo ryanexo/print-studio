@@ -67,7 +67,6 @@ vi.mock('@printstack/print-studio', () => {
 
 const server: ServerInfo = {
   config: {
-    allowedOrigins: [],
     certificatePath: '',
     host: '127.0.0.1',
     keyPath: '',
@@ -157,6 +156,7 @@ async function createFixture(addressInUse = false) {
       return { code: '135790', expiresAt: 1000 }
     }),
     editJob: vi.fn(async () => true),
+    generateTlsCertificate: vi.fn(async () => null),
     getGeneralPreferences: vi.fn(async () => general),
     getJobArtifact: vi.fn(async () => null),
     getJobDetail: vi.fn(async (id: string) => {
@@ -951,72 +951,75 @@ describe('desktop workspace', () => {
     expect(interaction.dialog.request.value).toBeUndefined()
   })
 
-  it('validates origins and applies additions or confirmed removals immediately', async () => {
+  it('generates both TLS files and keeps the root trust guide available', async () => {
     const { container, desktop, interaction, router, workspace } =
       await createFixture()
     await router.push({ name: 'configuration', query: { tab: 'connection' } })
-    const origin = findControl<HTMLInputElement>(
-      container,
-      'input[placeholder="https://print.example.com"]',
-    )
-    const enterOrigin = async (value: string) => {
-      origin.value = value
-      origin.dispatchEvent(new Event('input', { bubbles: true }))
-      await nextTick()
+    const info = workspace.info.value
+    if (!info) {
+      throw new Error('Missing running listener')
     }
-    await enterOrigin('https://print.example.com/path')
-    const addButton = Array.from(container.querySelectorAll('button')).find(
-      (button) => button.textContent?.trim() === '添加来源',
-    )
-    origin.dispatchEvent(new FocusEvent('blur'))
-    await vi.waitFor(() => expect(errorMessages()).toContain('来源格式无效'))
-    expect(origin.value).toBe('')
-    expect(desktop.configure).not.toHaveBeenCalled()
-    await enterOrigin('https://print.example.com')
-    clickButton(container, '添加来源')
-    await vi.waitFor(() => {
-      expect(workspace.configuring.value).toBe(false)
-      expect(workspace.savedConfig.value?.allowedOrigins).toEqual([
-        'https://print.example.com',
-      ])
+    function dismissCertificateDialog(): void {
+      const request = interaction.dialog.request.value
+      if (request?.kind !== 'notice') {
+        throw new Error('Missing certificate dialog')
+      }
+      interaction.dialog.complete(request.id, null)
+    }
+    const config = {
+      ...info.config,
+      certificatePath: 'C:/tls/server.pem',
+      keyPath: 'C:/tls/server-key.pem',
+      rootCertificatePath: 'C:/tls/print-studio-root.crt',
+    }
+    vi.mocked(desktop.generateTlsCertificate).mockResolvedValueOnce({
+      ...info,
+      config,
     })
-    await enterOrigin('https://print.example.com')
-    clickButton(container, '添加来源')
+    clickButton(container, '生成证书')
+    await vi.waitFor(() => {
+      expect(workspace.savedConfig.value).toEqual(config)
+      expect(interaction.dialog.request.value).toMatchObject({
+        message: expect.stringContaining(config.rootCertificatePath),
+        title: '证书信任指南',
+      })
+    })
+    dismissCertificateDialog()
+    const generate = Array.from(container.querySelectorAll('button')).find(
+      (button) => button.textContent?.trim() === '生成证书',
+    )
     await vi.waitFor(() =>
-      expect(
-        Array.from(
-          document.querySelectorAll('.t-message.t-is-error'),
-          (message) => message.textContent,
-        ),
-      ).toContain('此来源已在列表中'),
+      expect(generate?.getAttribute('aria-disabled')).toBe('false'),
     )
-    expect(desktop.configure).toHaveBeenCalledTimes(1)
-
-    clickButton(container, '删除')
-    const request = interaction.dialog.request.value
-    expect(request).toMatchObject({ confirmTheme: 'danger', kind: 'notice' })
-    await nextTick()
-    expect(addButton?.disabled).toBe(true)
-    expect(origin.disabled).toBe(true)
-    expect(request).toHaveProperty(
-      'message',
-      expect.stringContaining('不再按来源限制配对申请'),
-    )
-    expect(desktop.configure).toHaveBeenCalledTimes(1)
-    if (!request) {
-      throw new Error('Missing origin confirmation')
-    }
-    interaction.dialog.complete(request.id, null)
-    await new Promise((resolve) => setTimeout(resolve, 0))
-    expect(workspace.savedConfig.value?.allowedOrigins).toHaveLength(1)
-
-    clickButton(container, '删除')
-    expect(interaction.dialog.request.value).toMatchObject({ id: request.id })
-    interaction.dialog.complete(request.id, true)
+    clickButton(container, '生成证书')
+    expect(interaction.dialog.request.value).toMatchObject({
+      title: '替换现有 TLS 证书？',
+    })
+    dismissCertificateDialog()
     await vi.waitFor(() =>
-      expect(workspace.savedConfig.value?.allowedOrigins).toEqual([]),
+      expect(generate?.getAttribute('aria-disabled')).toBe('false'),
     )
-    expect(desktop.configure).toHaveBeenLastCalledWith(server.config)
+    expect(desktop.generateTlsCertificate).toHaveBeenCalledTimes(1)
+    const guideButton = findControl<HTMLButtonElement>(
+      container,
+      'button[aria-label="证书信任指南"]',
+    )
+    const field = guideButton.closest('[data-component="settings-item"]')
+    const label = field?.querySelector('span[id]')
+    expect(label?.textContent).toBe('TLS 证书路径')
+    expect(label?.parentElement?.contains(guideButton)).toBe(true)
+    expect(field?.querySelector('input')?.getAttribute('aria-labelledby')).toBe(
+      label?.id,
+    )
+    await vi.waitFor(() => {
+      if (!interaction.dialog.request.value) {
+        guideButton.click()
+      }
+      expect(interaction.dialog.request.value).toMatchObject({
+        message: expect.stringContaining(config.rootCertificatePath),
+      })
+    })
+    dismissCertificateDialog()
   })
 
   it('reports connection changes via messages except for TLS section errors', async () => {
@@ -1025,29 +1028,21 @@ describe('desktop workspace', () => {
     const sections = container.querySelectorAll<HTMLElement>(
       '[data-component="settings-section"]',
     )
-    const [, listener, tls, origins] = sections
+    const [, listener, tls] = sections
     const alert = (section: HTMLElement) =>
       section.querySelector('[role="alert"]')?.textContent
 
-    vi.mocked(desktop.selectTlsFile).mockResolvedValueOnce(
-      'C:/tls/incorrect.pem',
-    )
+    vi.mocked(desktop.selectTlsFile)
+      .mockRejectedValueOnce(new Error('Picker unavailable'))
+      .mockResolvedValueOnce('C:/tls/incorrect.pem')
+    clickButton(tls, '选择证书…')
+    await vi.waitFor(() => expect(alert(tls)).toContain('无法打开文件选择器'))
+    expect(desktop.configure).not.toHaveBeenCalled()
+
     vi.mocked(desktop.configure).mockResolvedValueOnce(null)
     clickButton(tls, '选择证书…')
     await vi.waitFor(() => expect(alert(tls)).toContain('未能应用证书'))
     expect(alert(tls)).not.toContain('端口')
-
-    const origin = findControl<HTMLInputElement>(origins, 'input')
-    origin.value = 'https://print.example.com'
-    origin.dispatchEvent(new Event('input', { bubbles: true }))
-    await nextTick()
-    vi.mocked(desktop.configure).mockResolvedValueOnce(null)
-    clickButton(origins, '添加来源')
-    await vi.waitFor(() =>
-      expect(errorMessages()).toContain('未能添加网页来源'),
-    )
-    expect(origin.value).toBe('')
-    expect(alert(origins)).toBeUndefined()
 
     vi.mocked(desktop.configure).mockResolvedValueOnce(null)
     findControl<HTMLInputElement>(listener, 'input').click()
@@ -1067,7 +1062,6 @@ describe('desktop workspace', () => {
     ).click()
     await vi.waitFor(() => expect(alert(tls)).toBeUndefined())
     expect(alert(listener)).toBeUndefined()
-    expect(alert(origins)).toBeUndefined()
   })
 
   it('rejects non-loopback endpoints before submitting when TLS is disabled', async () => {

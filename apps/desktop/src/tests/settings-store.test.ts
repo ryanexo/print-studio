@@ -1,9 +1,11 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { DEFAULT_CONNECTION_CONFIG } from '../main/core/config'
+import { storageNames } from '../main/infrastructure/storage/data-layout'
 import { openSettingsStore } from '../main/infrastructure/storage/settings'
 import { createPrinterSettings } from '../main/services/printer-settings'
 
@@ -37,6 +39,18 @@ function open(path: string) {
       closes.delete(store.close)
       store.close()
     },
+  }
+}
+
+/** 写入旧客户端保存的原始记录，绕过当前版本的保存校验。 */
+function writeStoredConnection(path: string, value: unknown): void {
+  const database = new DatabaseSync(join(path, storageNames.settings))
+  try {
+    database
+      .prepare("UPDATE settings SET value = ? WHERE key = 'connection'")
+      .run(JSON.stringify(value))
+  } finally {
+    database.close()
   }
 }
 
@@ -92,6 +106,41 @@ describe('desktop settings store', () => {
     })
     expect(restored.connection.load().port).toBe(17892)
   })
+
+  it.each([
+    { legacy: {}, source: 'database' },
+    {
+      legacy: { allowedOrigins: ['https://office.example.com'] },
+      source: 'database',
+    },
+    { legacy: {}, source: 'legacy file' },
+    {
+      legacy: { allowedOrigins: ['https://office.example.com'] },
+      source: 'legacy file',
+    },
+  ])(
+    'loads connection settings from $source without a manual allowlist ($legacy)',
+    ({ legacy, source }) => {
+      const path = temporaryDirectory()
+      const config = {
+        certificatePath: 'server.pem',
+        host: '127.0.0.1',
+        keyPath: 'server-key.pem',
+        pairingMode: 'code',
+        port: 17891,
+        tlsEnabled: true,
+      }
+      const stored = { ...config, ...legacy }
+      if (source === 'database') {
+        open(path).close()
+        writeStoredConnection(path, stored)
+      } else {
+        writeFileSync(join(path, 'connection.json'), JSON.stringify(stored))
+      }
+
+      expect(open(path).connection.load()).toEqual(config)
+    },
+  )
 
   it('fills an unset default when the system later reports one', async () => {
     const path = temporaryDirectory()

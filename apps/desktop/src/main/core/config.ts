@@ -5,13 +5,19 @@ import type { ConnectionConfig } from '../../shared/contracts'
 import {
   isListenAddress,
   isListenPort,
-  parseOrigin,
   requiresTls,
 } from '../../shared/connection-validation'
 
+/** TLS 生成结果；应用失败时可清理本次生成的文件。 */
+export interface GeneratedTlsFiles {
+  certificatePath: string
+  discard(): Promise<void>
+  keyPath: string
+  rootCertificatePath: string
+}
+
 /** 默认仅在本机固定端口接受网页连接。 */
 export const DEFAULT_CONNECTION_CONFIG: ConnectionConfig = {
-  allowedOrigins: [],
   certificatePath: '',
   host: DEFAULT_HOST,
   keyPath: '',
@@ -20,7 +26,7 @@ export const DEFAULT_CONNECTION_CONFIG: ConnectionConfig = {
   tlsEnabled: false,
 }
 
-/** 校验监听地址、证书及来源限制。 */
+/** 校验监听地址、TLS 文件路径和配对方式。 */
 export function parseConnectionConfig(value: unknown): ConnectionConfig {
   if (typeof value !== 'object' || value === null) {
     throw new Error('无效的连接配置')
@@ -32,15 +38,15 @@ export function parseConnectionConfig(value: unknown): ConnectionConfig {
     !isListenPort(config.port) ||
     typeof config.certificatePath !== 'string' ||
     typeof config.keyPath !== 'string' ||
+    (config.rootCertificatePath !== undefined &&
+      typeof config.rootCertificatePath !== 'string') ||
     (config.tlsEnabled !== undefined &&
       typeof config.tlsEnabled !== 'boolean') ||
     (config.pairingMode !== undefined &&
       config.pairingMode !== 'approval' &&
-      config.pairingMode !== 'code') ||
-    !Array.isArray(config.allowedOrigins) ||
-    !config.allowedOrigins.every((origin) => typeof origin === 'string')
+      config.pairingMode !== 'code')
   ) {
-    throw new Error('请填写有效的 IPv4 或 IPv6 地址、端口和网页来源')
+    throw new Error('请填写有效的监听地址、端口、TLS 配置和配对方式')
   }
   const hasCertificate = config.certificatePath.trim().length > 0
   const hasKey = config.keyPath.trim().length > 0
@@ -51,14 +57,15 @@ export function parseConnectionConfig(value: unknown): ConnectionConfig {
   ) {
     throw new Error('启用 TLS 必须配置证书和私钥，非本机监听不得关闭 TLS')
   }
-  const allowedOrigins = [...new Set(config.allowedOrigins.map(parseOrigin))]
   return {
-    allowedOrigins,
     certificatePath: config.certificatePath.trim(),
     host: config.host,
     keyPath: config.keyPath.trim(),
     pairingMode: config.pairingMode ?? 'approval',
     port: config.port,
+    ...(hasCertificate && hasKey && config.rootCertificatePath?.trim()
+      ? { rootCertificatePath: config.rootCertificatePath.trim() }
+      : {}),
     tlsEnabled,
   }
 }

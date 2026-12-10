@@ -44,6 +44,46 @@ async function checkUpdateEntry(page) {
   await settingsTabs.getByText('常规', { exact: true }).click()
 }
 
+/** 通过设置界面生成证书、复制根证书路径并核对焦点回归。 */
+async function checkGeneratedTls(page, app) {
+  await page.getByRole('button', { exact: true, name: '生成证书' }).click()
+  const trustGuide = page.getByRole('dialog', { name: '证书信任指南' })
+  await trustGuide.getByText(/print-studio-root\.crt/).waitFor()
+  await trustGuide.getByRole('button', { name: '关闭提示' }).click()
+  await trustGuide.waitFor({ state: 'hidden' })
+  const guideButton = page.getByRole('button', {
+    exact: true,
+    name: '证书信任指南',
+  })
+  await guideButton.press('Enter')
+  await trustGuide.getByText(/print-studio-root\.crt/).waitFor()
+  await trustGuide.getByRole('button', { name: '复制根证书路径' }).click()
+  await trustGuide.waitFor({ state: 'hidden' })
+  await page.waitForFunction(
+    (button) => document.activeElement === button,
+    await guideButton.elementHandle(),
+  )
+  const tlsConfig = await page.evaluate(
+    async () => (await window.desktop.serverInfo()).config,
+  )
+  if (
+    !tlsConfig.certificatePath ||
+    !tlsConfig.keyPath ||
+    !tlsConfig.rootCertificatePath ||
+    tlsConfig.tlsEnabled
+  ) {
+    throw new Error(
+      'Generating TLS files changed the TLS switch or did not save both paths',
+    )
+  }
+  const copied = await app.evaluate(({ clipboard }) => clipboard.readText())
+  if (copied !== tlsConfig.rootCertificatePath) {
+    throw new Error(
+      'The trust guide did not copy the public root certificate path',
+    )
+  }
+}
+
 /** 校验工作区表面与导航选中态使用对应主题色。 */
 async function checkWorkspaceAccent(page) {
   await page.mouse.move(0, 0)
@@ -1183,6 +1223,26 @@ try {
     name: '渲染超时',
   })
   await renderTimeout.waitFor()
+  const timeoutValue = await renderTimeout.inputValue()
+  if (
+    (await renderTimeout.evaluate(
+      (input) => getComputedStyle(input).userSelect,
+    )) !== 'text'
+  ) {
+    throw new Error('Editable inputs must retain text selection')
+  }
+  await renderTimeout.selectText()
+  await renderTimeout.click({ button: 'right' })
+  const contextMenu = window.getByRole('menu')
+  await contextMenu.waitFor()
+  await window.keyboard.press('Escape')
+  await contextMenu.waitFor({ state: 'hidden' })
+  await renderTimeout.click({ button: 'right' })
+  await window.getByRole('menuitem', { name: '复制' }).click()
+  const copied = await app.evaluate(({ clipboard }) => clipboard.readText())
+  if (copied !== timeoutValue) {
+    throw new Error(`Unexpected copied text: ${copied}`)
+  }
   if (
     (await renderTimeout.evaluate(
       (input) => getComputedStyle(input).textAlign,
@@ -1834,7 +1894,9 @@ try {
   await checkSettingsCard(window, '当前监听', 4)
   await checkSettingsCard(window, '网络监听', 1)
   await checkSettingsCard(window, 'TLS 加密', 3)
-  await checkSettingsCard(window, '允许的网页来源', 1)
+  await window
+    .getByText('允许的网页来源', { exact: true })
+    .waitFor({ state: 'hidden' })
   const isDeveloper = await window.evaluate(async () => {
     const state = await window.interaction.window.getShellState()
     return state.developer
@@ -1844,30 +1906,6 @@ try {
     .waitFor({
       state: isDeveloper ? 'visible' : 'hidden',
     })
-  const originInput = window.getByRole('textbox', {
-    exact: true,
-    name: '网页来源',
-  })
-  await originInput.fill('https://print.example.com')
-  await originInput.press('Enter')
-  const removeOrigin = window.getByRole('button', {
-    exact: true,
-    name: '删除来源 https://print.example.com',
-  })
-  const removeOriginDialog = window.getByRole('dialog', {
-    name: '删除网页来源？',
-  })
-  const confirmRemoveOrigin = removeOriginDialog.getByRole('button', {
-    exact: true,
-    name: '删除',
-  })
-  await removeOrigin.click()
-  await removeOriginDialog
-    .getByRole('button', { exact: true, name: '取消' })
-    .click()
-  await removeOrigin.click()
-  await confirmRemoveOrigin.click()
-  await removeOrigin.waitFor({ state: 'hidden' })
   await app.evaluate(({ BrowserWindow }, id) => {
     BrowserWindow.fromId(id)?.setSize(960, 600)
   }, mainWindowId)
@@ -1900,66 +1938,6 @@ try {
       )
     }
   })
-  const origins = window
-    .locator('[data-component="settings-card-content"]')
-    .getByRole('region', { name: '允许的网页来源' })
-  for (let index = 0; index < 12; index += 1) {
-    await originInput.fill(`https://print-${index}.example.com`)
-    await originInput.press('Enter')
-    await window.waitForFunction(
-      () =>
-        document.querySelector('input[placeholder="https://print.example.com"]')
-          ?.value === '',
-    )
-  }
-  const longOrigin = `https://${'a'.repeat(60)}.${'b'.repeat(60)}.example.com`
-  await originInput.fill(longOrigin)
-  await originInput.press('Enter')
-  await origins.getByText(longOrigin, { exact: true }).waitFor()
-  if (
-    !(await origins.evaluate(
-      (list) =>
-        list.scrollHeight > list.clientHeight &&
-        list.scrollWidth <= list.clientWidth &&
-        list.scrollTop > 0,
-    ))
-  ) {
-    throw new Error('Origin list does not scroll within its vertical bounds')
-  }
-  await origins.press('Home')
-  await window.waitForFunction(() => document.activeElement?.scrollTop === 0)
-  const firstOrigin = origins.getByRole('button', {
-    exact: true,
-    name: '删除来源 https://print-0.example.com',
-  })
-  await firstOrigin.press('Enter')
-  await confirmRemoveOrigin.click()
-  await firstOrigin.waitFor({ state: 'hidden' })
-  const nextOrigin = origins.getByRole('button', {
-    exact: true,
-    name: '删除来源 https://print-1.example.com',
-  })
-  if (
-    !(await nextOrigin.evaluate((button) => button === document.activeElement))
-  ) {
-    throw new Error('Removing an origin did not move focus to its neighbor')
-  }
-  for (const origin of [
-    ...Array.from(
-      { length: 11 },
-      (_, index) => `https://print-${index + 1}.example.com`,
-    ),
-    longOrigin,
-  ]) {
-    const remove = origins.getByRole('button', {
-      exact: true,
-      name: `删除来源 ${origin}`,
-    })
-    await remove.click()
-    await confirmRemoveOrigin.click()
-    await remove.waitFor({ state: 'hidden' })
-  }
-  await origins.waitFor({ state: 'hidden' })
   await app.evaluate(({ BrowserWindow }, id) => {
     BrowserWindow.fromId(id)?.setSize(1440, 900)
   }, mainWindowId)
@@ -1997,28 +1975,6 @@ try {
   await window
     .getByRole('button', { name: '清除私钥路径' })
     .waitFor({ state: 'hidden' })
-  const testOrigin = 'https://print.example.com'
-  await originInput.fill(testOrigin)
-  if (
-    (await originInput.evaluate(
-      (input) => getComputedStyle(input).userSelect,
-    )) !== 'text'
-  ) {
-    throw new Error('Editable inputs must retain text selection')
-  }
-  await originInput.selectText()
-  await originInput.click({ button: 'right' })
-  const contextMenu = window.getByRole('menu')
-  await contextMenu.waitFor()
-  await window.keyboard.press('Escape')
-  await contextMenu.waitFor({ state: 'hidden' })
-  await originInput.click({ button: 'right' })
-  await window.getByRole('menuitem', { name: '复制' }).click()
-  const copied = await app.evaluate(({ clipboard }) => clipboard.readText())
-  if (copied !== testOrigin) {
-    throw new Error(`Unexpected copied text: ${copied}`)
-  }
-  await originInput.fill('')
   await endpoint.press('Enter')
   await address.fill('127.0.0.999')
   await portInput.fill('65536')
@@ -2084,6 +2040,7 @@ try {
       document.querySelector('input[aria-haspopup="dialog"]')?.value === value,
     `127.0.0.1:${candidatePort}`,
   )
+  await checkGeneratedTls(window, app)
   await desktopMenu
     .getByRole('button', { exact: true, name: '网页配对' })
     .click()

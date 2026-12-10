@@ -20,7 +20,7 @@
 - 桌面端和 Print Studio 各自安装并使用 Vue 和 TDesign。桌面控件从本地 UI 入口或桌面依赖导入，不把 Print Studio 的 Vue 组件或 Composable 接入桌面组件树。跨包交互通过打印 API、独立挂载接口或样式入口。
 - 新增窗口能力复用 `window-manager`、`interaction.window` 和受管页面 preload，不直接调用 `BrowserWindow`；可打开的页面在 `window-registry.ts` 注册。受管页面可复用 `mountManagedPageChrome` 挂载标题栏，Preload 只提供标题栏所需的白名单操作和状态。
 - 新增文案放入 `src/renderer/locales/{locale}/{pathNamespace}.json` 对应的命名空间文件，并通过 `trans` 或响应式 i18n 使用。
-- 新增设置区块从 `@/renderer/components` 引入 `SettingsSection`，正文用默认插槽，标题旁操作用 `actions` 插槽；正文不需要逐项分隔时传 `:divided="false"`；需要持续保留的区块级错误用 `error` 显示，监听 `dismiss-error` 清除；即时应用的设置回退无效修改时通过 `message.error` 提示。每个设置项统一使用 `SettingsItem`，通过默认插槽放入任意 TDesign 或自定义控件，并使用插槽提供的 `labelId`、`descriptionIds` 关联控件。区块可指定默认 `layout`，设置项可覆盖；`stacked` 让标签与控件上下排列。加载与重试可复用 `SettingsLoadState`；读取、校验和保存仍由调用方负责。
+- 新增设置区块从 `@/renderer/components` 引入 `SettingsSection`，正文用默认插槽，标题旁操作用 `actions` 插槽；正文不需要逐项分隔时传 `:divided="false"`；需要持续保留的区块级错误用 `error` 显示，监听 `dismiss-error` 清除；即时应用的设置回退无效修改时通过 `message.error` 提示。每个设置项统一使用 `SettingsItem`，通过默认插槽放入任意 TDesign 或自定义控件，并使用插槽提供的 `labelId`、`descriptionIds` 关联控件；标签旁的辅助操作放入 `label-actions` 插槽，不放在标签内部。区块可指定默认 `layout`，设置项可覆盖；`stacked` 让标签与控件上下排列。加载与重试可复用 `SettingsLoadState`；读取、校验和保存仍由调用方负责。
 
 ## 测试
 

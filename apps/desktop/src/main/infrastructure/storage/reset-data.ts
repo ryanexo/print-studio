@@ -26,11 +26,12 @@ export function removeClientData(userData: string): void {
     'preferences.json',
     'connection.json',
     storageNames.artifacts,
+    storageNames.tls,
   ]
   for (const name of paths) {
     rmSync(join(root, name), {
       force: true,
-      recursive: name === storageNames.artifacts,
+      recursive: name === storageNames.artifacts || name === storageNames.tls,
     })
   }
   const logs = join(root, 'logs')

@@ -19,6 +19,7 @@ export function useWorkspaceConnection(
     DesktopApi,
     | 'completePairingApproval'
     | 'configure'
+    | 'generateTlsCertificate'
     | 'getPairingApproval'
     | 'onPairingApproval'
     | 'onServerChanged'
@@ -41,7 +42,6 @@ export function useWorkspaceConnection(
   const serviceStatus = ref<'loading' | 'running' | 'unavailable'>('loading')
   const serviceIssue = ref<ServerAddressInUse['error']>()
   const savedConfig = ref<ConnectionConfig>()
-  const originInput = ref('')
   const configuring = ref(false)
   let refreshVersion = 0
   let refreshError = ''
@@ -156,17 +156,28 @@ export function useWorkspaceConnection(
 
   /** 应用连接配置并刷新运行状态，成功后提示。 */
   async function configure(config: ConnectionConfig): Promise<boolean> {
+    const result = await updateConfiguration(() => desktop.configure(config))
+    if (result) {
+      await message.success(trans('client.configuration.saved'))
+    }
+    return Boolean(result)
+  }
+
+  /** 在主进程应用新配置期间保留旧配置，结束后刷新连接快照。 */
+  async function updateConfiguration(
+    update: () => Promise<null | ServerInfo>,
+  ): Promise<null | ServerInfo> {
     if (configuring.value) {
-      return false
+      return null
     }
     configuring.value = true
     markServiceLoading()
-    let result: null | ServerInfo
     try {
-      result = await desktop.configure(config).catch(() => null)
+      const result = await update().catch(() => null)
       if (result) {
         savedConfig.value = result.config
       }
+      return result
     } finally {
       try {
         await finishServiceTransition()
@@ -174,11 +185,6 @@ export function useWorkspaceConnection(
         configuring.value = false
       }
     }
-    if (result) {
-      await message.success(trans('client.configuration.saved'))
-      return true
-    }
-    return false
   }
 
   /** 重新连接监听服务并刷新状态，调用方决定是否切换页面。 */
@@ -207,8 +213,9 @@ export function useWorkspaceConnection(
     completePairingApproval,
     configure,
     configuring,
+    generateTlsCertificate: () =>
+      updateConfiguration(desktop.generateTlsCertificate),
     info,
-    originInput,
     pairingApproval,
     reconnectService,
     refresh,

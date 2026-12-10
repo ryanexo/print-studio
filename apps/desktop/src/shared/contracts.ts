@@ -102,13 +102,14 @@ export interface PairingCodeInfo {
 /** 网页首次连接的授权方式。 */
 export type PairingMode = DesktopInfo['pairingMode']
 
-/** 桌面客户端监听与来源限制。 */
+/** 桌面客户端监听、TLS 与配对配置。 */
 export interface ConnectionConfig extends ListenerAddress {
-  allowedOrigins: string[]
   certificatePath: string
   keyPath: string
   /** `code` 时网页必须携带桌面生成的配对码，`approval` 时直接弹窗确认。 */
   pairingMode: PairingMode
+  /** 本客户端生成的公开根证书路径；使用外部证书时省略。 */
+  rootCertificatePath?: string
   tlsEnabled: boolean
 }
 
@@ -374,6 +375,8 @@ export interface DesktopApi {
   createPairing(): Promise<PairingCodeInfo>
   /** 编辑等待中任务的打印参数；任务不存在或状态不允许时返回 false。 */
   editJob(id: string, update: JobEditInput): Promise<boolean>
+  /** 生成并配置证书文件；保留 TLS 开关，失败时返回 null。 */
+  generateTlsCertificate(): Promise<null | ServerInfo>
   getGeneralPreferences(): Promise<GeneralPreferences>
   /** 读取任务某次执行尝试的编码产物；不存在时为 null。 */
   getJobArtifact(id: string, attemptId: string): Promise<null | string>

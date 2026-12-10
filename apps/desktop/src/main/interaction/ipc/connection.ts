@@ -29,6 +29,14 @@ export function registerConnectionIpc(
     }
   })
   handle('server:reconnect', connection.reconnect)
+  handle('server:generate-tls-certificate', async () => {
+    try {
+      return await connection.generateTlsCertificate()
+    } catch (error) {
+      diagnostics.record(`生成或应用 TLS 证书失败：${String(error)}`)
+      return null
+    }
+  })
   handle('server:select-tls-file', async () => {
     try {
       return await options.desktop.selectTlsFile()
