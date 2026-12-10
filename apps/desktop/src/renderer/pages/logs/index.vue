@@ -5,7 +5,7 @@ import { useRoute, useRouter } from 'vue-router'
 import type { useDesktopWorkspace } from '../../composables/use-desktop-workspace'
 import type { DiagnosticFilters } from '../../utils/diagnostic-view'
 
-import { localLogDate } from '../../../shared/diagnostics'
+import { localLogDate, MAX_LOG_VIEW_BYTES } from '../../../shared/diagnostics'
 import {
   ButtonGroup,
   ClientCard,
@@ -21,6 +21,7 @@ import { trans } from '../../locales/runtime'
 import {
   diagnosticKinds,
   diagnosticRow,
+  formatLogSize,
   readDiagnosticFilters,
 } from '../../utils/diagnostic-view'
 
@@ -28,10 +29,16 @@ import {
 const props = defineProps<{
   workspace: Pick<
     ReturnType<typeof useDesktopWorkspace>,
-    'logDate' | 'logDates' | 'logs' | 'logsStatus' | 'refreshLogs' | 'run'
+    | 'logDate'
+    | 'logDates'
+    | 'logs'
+    | 'logsStatus'
+    | 'logUsage'
+    | 'refreshLogs'
+    | 'run'
   >
 }>()
-const { logDate, logDates, logs, logsStatus, refreshLogs, run } =
+const { logDate, logDates, logs, logsStatus, logUsage, refreshLogs, run } =
   props.workspace
 const route = useRoute()
 const router = useRouter()
@@ -63,14 +70,14 @@ function disableDate(value: Date | number | string): boolean {
 const columns = computed(() => [
   { colKey: 'time', title: trans('client.logs.time'), width: 138 },
   { colKey: 'kind', title: trans('client.logs.category'), width: 100 },
+  { colKey: 'level', title: trans('client.logs.level'), width: 88 },
   { colKey: 'message', title: trans('client.logs.message') },
 ])
-const categoryThemes = {
-  connection: 'primary',
+/** 用文字与语义主题共同区分严重级别。 */
+const levelThemes = {
   error: 'danger',
-  other: 'default',
-  pairing: 'success',
-  service: 'default',
+  info: 'default',
+  warn: 'warning',
 } as const
 
 /** 编辑筛选时替换当前路由，避免逐次输入占用返回历史。 */
@@ -200,23 +207,37 @@ function exportLogs(): void {
           <client-empty-value v-else />
         </template>
         <template #kind="{ row }">
+          {{ trans(`client.logs.${row.kind}`) }}
+        </template>
+        <template #level="{ row }">
           <t-tag
-            :theme="categoryThemes[row.kind as keyof typeof categoryThemes]"
+            :theme="levelThemes[row.level as keyof typeof levelThemes]"
             variant="light"
           >
-            {{ trans(`client.logs.${row.kind}`) }}
+            {{ trans(`client.logs.severity.${row.level}`) }}
           </t-tag>
         </template>
         <template #message="{ row }">
-          <client-tooltip inline :content="row.message">
+          <client-tooltip
+            inline
+            :content="
+              row.technical ? `${row.message} — ${row.technical}` : row.message
+            "
+          >
             <span
-              class="inline-block max-w-full truncate align-middle"
+              class="inline-block max-w-full align-middle"
               data-selectable-text
               data-search-kind="log"
               :data-search-value="row.raw"
               tabindex="0"
             >
-              {{ row.message }}
+              <span class="block truncate">{{ row.message }}</span>
+              <span
+                v-if="row.technical"
+                class="block truncate text-client-body-sm text-ink-muted"
+              >
+                {{ row.technical }}
+              </span>
             </span>
           </client-tooltip>
         </template>
@@ -232,14 +253,39 @@ function exportLogs(): void {
       <div
         v-if="logsStatus === 'ready'"
         role="status"
-        class="border-t border-edge px-4 py-2 text-client-body-sm tabular-nums text-ink-muted"
+        class="grid gap-1 border-t border-edge px-4 py-2 text-client-body-sm tabular-nums text-ink-muted"
       >
-        {{
-          trans(hasFilters ? 'client.logs.matches' : 'client.logs.count', {
-            count: String(entries.length),
-            total: String(logs.length),
-          })
-        }}
+        <div class="flex flex-wrap gap-x-4 gap-y-1">
+          <span>
+            {{
+              trans(hasFilters ? 'client.logs.matches' : 'client.logs.count', {
+                count: String(entries.length),
+                total: String(logs.length),
+              })
+            }}
+          </span>
+          <span v-if="logDate">
+            {{
+              trans('client.logs.daySize', {
+                size: formatLogSize(logUsage.dayBytes),
+              })
+            }}
+          </span>
+          <span>
+            {{
+              trans('client.logs.totalSize', {
+                size: formatLogSize(logUsage.totalBytes),
+              })
+            }}
+          </span>
+        </div>
+        <span v-if="logUsage.truncated">
+          {{
+            trans('client.logs.truncated', {
+              size: formatLogSize(MAX_LOG_VIEW_BYTES),
+            })
+          }}
+        </span>
       </div>
     </client-card>
   </div>

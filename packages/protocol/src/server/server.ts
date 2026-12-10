@@ -1,12 +1,13 @@
 import type { ExtensionContract } from '../protocol/contract'
 import type { ServerLimits } from '../protocol/limits'
 import type { Timers } from '../runtime/timers'
-import type { TextTransport } from '../transport/types'
+import type { TextTransport, TransportCloseReason } from '../transport/types'
 import type {
   Authenticate,
   ConnectionHandle,
   ExtensionHandlers,
   RegisteredExtension,
+  RequestObservation,
   SessionInfo,
 } from './types'
 
@@ -38,8 +39,17 @@ export interface ServerOptions {
   limits?: Partial<ServerLimits>
   /** 已认证连接数变化后调用；参数为当前数量。 */
   onAuthenticatedConnectionCountChanged?: (count: number) => void
+  /** 连接接入后调用；参数为会话快照（尚未完成握手与认证）。 */
+  onConnectionAccepted?: (session: Readonly<SessionInfo>) => void
   /** 会话终止并取消未完成的请求后，通知宿主回收会话资源。 */
-  onConnectionClosed?: (session: Readonly<SessionInfo>) => void
+  onConnectionClosed?: (
+    session: Readonly<SessionInfo>,
+    reason?: Readonly<TransportCloseReason>,
+  ) => void
+  /** 协议拒绝接入时通知宿主；未创建会话。 */
+  onConnectionRejected?: (reason: 'CONNECTION_LIMIT' | 'SERVICE_CLOSED') => void
+  /** 请求完成后观察服务端处理结果；回调异常不影响协议。 */
+  onRequestCompleted?: (observation: Readonly<RequestObservation>) => void
   /** 计时实现；测试可注入虚拟时间。 */
   timers?: Timers
 }
@@ -96,7 +106,13 @@ export class Server {
 
   private readonly onAuthenticatedConnectionCountChanged?: ServerOptions['onAuthenticatedConnectionCountChanged']
 
+  private readonly onConnectionAccepted?: ServerOptions['onConnectionAccepted']
+
   private readonly onConnectionClosed?: ServerOptions['onConnectionClosed']
+
+  private readonly onConnectionRejected?: ServerOptions['onConnectionRejected']
+
+  private readonly onRequestCompleted?: ServerOptions['onRequestCompleted']
 
   private registrationClosed = false
   private sessionSequence = 0
@@ -110,7 +126,10 @@ export class Server {
     this.diagnostics = options.diagnostics
     this.onAuthenticatedConnectionCountChanged =
       options.onAuthenticatedConnectionCountChanged
+    this.onConnectionAccepted = options.onConnectionAccepted
     this.onConnectionClosed = options.onConnectionClosed
+    this.onConnectionRejected = options.onConnectionRejected
+    this.onRequestCompleted = options.onRequestCompleted
     const v = { ...DEFAULT_SERVER_LIMITS, ...options.limits }
     this.limits = Object.freeze({
       maxConnections: integer(v.maxConnections, 1, 65536),
@@ -157,7 +176,17 @@ export class Server {
     meta: { origin?: string } = {},
   ): ConnectionHandle | undefined {
     if (this.closed || this.connections.size >= this.limits.maxConnections) {
-      transport.close({ kind: 'policy', message: 'connection limit reached' })
+      const code = this.closed ? 'SERVICE_CLOSED' : 'CONNECTION_LIMIT'
+      try {
+        transport.close({ kind: 'policy', message: 'connection limit reached' })
+      } catch (error) {
+        this.safeDiagnose('rejected transport close failed', error)
+      }
+      this.notify(
+        this.onConnectionRejected,
+        'connection rejection notification failed',
+        code,
+      )
       return undefined
     }
     this.registrationClosed = true
@@ -176,27 +205,39 @@ export class Server {
           this.authenticatedConnections.add(connection)
           this.notifyAuthenticatedConnectionCount()
         },
-        onClose: (connection, session) => {
+        onClose: (connection, session, reason) => {
           this.connections.delete(connection)
           if (this.authenticatedConnections.delete(connection)) {
             this.notifyAuthenticatedConnectionCount()
           }
           this.notify(
             this.onConnectionClosed,
-            session,
             'connection close notification failed',
+            session,
+            reason && { ...reason },
           )
         },
+        onRequestCompleted: this.onRequestCompleted,
         reserve: (method, core) => this.tryReserveHandler(method, core),
         timers: this.timers,
       },
     )
+    const initialSession = this.onConnectionAccepted
+      ? connection.session
+      : undefined
     this.connections.add(connection)
     try {
       connection.start()
     } catch (error) {
       connection.close({ kind: 'internal', message: 'subscribe failed' })
       throw error
+    }
+    if (initialSession && this.connections.has(connection)) {
+      this.notify(
+        this.onConnectionAccepted,
+        'connection accept notification failed',
+        initialSession,
+      )
     }
     return connection
   }
@@ -258,28 +299,34 @@ export class Server {
     })
   }
 
-  private notify<T>(
-    listener: ((value: T) => void) | undefined,
-    value: T,
+  /** 通知宿主，回调失败不改变连接状态。 */
+  private notify<T extends unknown[]>(
+    listener: ((...args: T) => void) | undefined,
     message: string,
+    ...args: T
   ): void {
     try {
-      listener?.(value)
+      listener?.(...args)
     } catch (error) {
-      try {
-        this.diagnostics?.(message, error)
-      } catch {
-        // 诊断回调不能中断连接生命周期。
-      }
+      this.safeDiagnose(message, error)
     }
   }
 
   private notifyAuthenticatedConnectionCount(): void {
     this.notify(
       this.onAuthenticatedConnectionCountChanged,
-      this.authenticatedConnectionCount,
       'authenticated connection notification failed',
+      this.authenticatedConnectionCount,
     )
+  }
+
+  /** 诊断回调自身不能中断连接生命周期。 */
+  private safeDiagnose(message: string, error?: unknown): void {
+    try {
+      this.diagnostics?.(message, error)
+    } catch {
+      return
+    }
   }
 
   private tryReserveHandler(

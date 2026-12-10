@@ -19,6 +19,31 @@ export interface SessionInfo {
   principal?: Principal
 }
 
+/**
+ * 服务端处理单个请求的结果，不含请求参数、响应内容或对端指定的请求 ID。
+ *
+ * @example
+ * ```ts
+ * const onRequestCompleted = ({ method, durationMs }: RequestObservation) => {
+ *   if (method === 'handshake') console.log(durationMs)
+ * }
+ * ```
+ */
+export interface RequestObservation {
+  /** 处理失败时的协议错误码；缺失表示响应已交付传输，不保证对端收到。 */
+  code?: string
+  /** 处理耗时，单位为毫秒。 */
+  durationMs: number
+  /** 握手成功时的协商扩展及其版本。 */
+  extensions?: Readonly<Record<string, number>>
+  /** 请求方法名；可能来自不可信对端，记录前应限定方法范围。 */
+  method: string
+  /** 服务端分配的会话内请求序号。 */
+  sequence: number
+  /** 请求处理结束时的会话快照。 */
+  session: Readonly<SessionInfo>
+}
+
 /** 宿主可操作的会话句柄，不暴露内部配额或分派机制。 */
 export interface ConnectionHandle {
   /** 关闭连接并中止未完成请求。 */

@@ -1,15 +1,18 @@
 import { v7 as uuidv7 } from 'uuid'
 
-import type { PairingApproval } from '../../shared/contracts'
+import type {
+  PairingApproval,
+  PairingApprovalOutcome,
+} from '../../shared/contracts'
 
 interface PendingApproval {
   abort: () => void
   request: PairingApproval
-  resolve: (approved: boolean) => void
+  resolve: (outcome: PairingApprovalOutcome) => void
   signal: AbortSignal
 }
 
-/** 按顺序处理网页连接确认，并在窗口关闭时拒绝待处理请求。 */
+/** 按顺序处理网页连接确认，并在窗口关闭时取消待处理请求。 */
 export function createPairingApproval(options: {
   activate: () => void
   publish: (request: null | PairingApproval) => void
@@ -28,14 +31,17 @@ export function createPairingApproval(options: {
     }
   }
 
-  function finish(entry: PendingApproval, approved: boolean): void {
+  function finish(
+    entry: PendingApproval,
+    outcome: PairingApprovalOutcome,
+  ): void {
     const index = pending.indexOf(entry)
     if (index < 0) {
       return
     }
     pending.splice(index, 1)
     entry.signal.removeEventListener('abort', entry.abort)
-    entry.resolve(approved)
+    entry.resolve(outcome)
     if (index === 0) {
       publishCurrent()
     }
@@ -45,13 +51,13 @@ export function createPairingApproval(options: {
     approve(
       request: { account: string; origin: string },
       signal: AbortSignal,
-    ): Promise<boolean> {
+    ): Promise<PairingApprovalOutcome> {
       if (signal.aborted) {
-        return Promise.resolve(false)
+        return Promise.resolve('cancelled')
       }
       return new Promise((resolve) => {
         const entry: PendingApproval = {
-          abort: () => finish(entry, false),
+          abort: () => finish(entry, 'cancelled'),
           request: { ...request, id: uuidv7() },
           resolve,
           signal,
@@ -63,10 +69,11 @@ export function createPairingApproval(options: {
         }
       })
     },
-    cancelAll(): void {
+    /** 关闭工作区时单独标记原因；服务释放时保留普通取消。 */
+    cancelAll(outcome: 'cancelled' | 'workspace-closed' = 'cancelled'): void {
       for (const entry of pending.splice(0)) {
         entry.signal.removeEventListener('abort', entry.abort)
-        entry.resolve(false)
+        entry.resolve(outcome)
       }
       options.publish(null)
     },
@@ -75,7 +82,7 @@ export function createPairingApproval(options: {
       if (!entry || entry.request.id !== id) {
         return false
       }
-      finish(entry, approved)
+      finish(entry, approved ? 'approved' : 'denied')
       return true
     },
     current,

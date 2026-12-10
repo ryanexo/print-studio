@@ -1,11 +1,24 @@
 import { X509Certificate } from 'node:crypto'
-import { mkdtemp, readdir, readFile, rm, stat } from 'node:fs/promises'
+import {
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  rm,
+  stat,
+  symlink,
+  writeFile,
+} from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { connect, createServer } from 'node:tls'
 import { expect, test } from 'vitest'
 
-import { generateTlsCertificate } from '../main/infrastructure/transport/tls-certificate'
+import { DEFAULT_CONNECTION_CONFIG } from '../main/core/config'
+import {
+  createGeneratedTlsStorage,
+  generateTlsCertificate,
+} from '../main/infrastructure/transport/tls-certificate'
 
 test('generates a trusted server chain with address SANs and no root private key on disk', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'print-studio-tls-'))
@@ -64,5 +77,64 @@ test('generates a trusted server chain with address SANs and no root private key
     expect(await readdir(directory)).toEqual([])
   } finally {
     await rm(directory, { force: true, recursive: true })
+  }
+})
+
+test('finds historical and incomplete bundles without deleting extra files or following directory links', async () => {
+  const workspace = await mkdtemp(join(tmpdir(), 'print-studio-tls-'))
+  const directory = join(workspace, 'managed')
+  const active = join(directory, 'generated-active')
+  const stale = join(directory, 'generated-Legacy')
+  const external = join(workspace, 'external')
+  const storage = createGeneratedTlsStorage(directory)
+  try {
+    await expect(storage.inspect(DEFAULT_CONNECTION_CONFIG)).resolves.toEqual({
+      discard: [],
+      inUse: false,
+    })
+    await Promise.all(
+      [active, stale, external].map((path) => mkdir(path, { recursive: true })),
+    )
+    const certificatePath = join(active, 'server.pem')
+    const keyPath = join(active, 'server-key.pem')
+    const rootCertificatePath = join(active, 'print-studio-root.crt')
+    const externalCertificate = join(external, 'server.pem')
+    const userFile = join(stale, 'custom.crt')
+    const staleKey = join(stale, 'server-key.pem')
+    await Promise.all(
+      [certificatePath, keyPath, staleKey, userFile, externalCertificate].map(
+        (file) => writeFile(file, 'fixture'),
+      ),
+    )
+    await symlink(external, join(directory, 'generated-Linked'), 'junction')
+    const alias = join(workspace, 'alias')
+    await symlink(active, alias, 'junction')
+    const config = {
+      ...DEFAULT_CONNECTION_CONFIG,
+      certificatePath: join(alias, 'server.pem'),
+      keyPath,
+    }
+    const missingRoot = await storage.inspect(config)
+    expect(missingRoot).toMatchObject({
+      guide: { directory: active },
+      inUse: true,
+    })
+    expect(missingRoot.guide).not.toHaveProperty('certificatePath')
+    await writeFile(rootCertificatePath, 'fixture')
+    const found = await storage.inspect(config)
+    expect(found.guide).toEqual({
+      certificatePath: rootCertificatePath,
+      directory: active,
+    })
+    expect(found.discard).toHaveLength(2)
+    await Promise.all(found.discard.map((discard) => discard()))
+    expect(await readdir(stale)).toEqual(['custom.crt'])
+    expect(await readFile(externalCertificate, 'utf8')).toBe('fixture')
+    await expect(storage.inspect(DEFAULT_CONNECTION_CONFIG)).resolves.toEqual({
+      discard: [],
+      inUse: false,
+    })
+  } finally {
+    await rm(workspace, { force: true, recursive: true })
   }
 })

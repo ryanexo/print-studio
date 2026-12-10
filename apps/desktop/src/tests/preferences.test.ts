@@ -309,7 +309,7 @@ describe('general preferences', () => {
     general.set({ kind: 'logDirectory', value: custom })
     expect(() => general.set({ kind: 'logRetentionDays', value: 0 })).toThrow()
     general.set({ kind: 'logRetentionDays', value: 12 })
-    logging.record('written')
+    logging.record({ domain: 'app', level: 'info', message: 'written' })
     general.set({ kind: 'loggingEnabled', value: false })
     expect(() => general.set({ kind: 'logRetentionDays', value: 7 })).toThrow(
       '请先开启日志记录',
@@ -322,7 +322,7 @@ describe('general preferences', () => {
       enabled: false,
       retentionDays: 12,
     })
-    logging.record('not written')
+    logging.record({ domain: 'app', level: 'info', message: 'not written' })
     const snapshot = await logging.list()
     const text = readFileSync(
       join(custom, `client-${snapshot.date}.log`),
@@ -344,6 +344,7 @@ describe('general preferences', () => {
       jobRetentionDays: 15,
       launchAtLogin: true,
       logging: { directory: custom, enabled: false, retentionDays: 12 },
+      loggingWriteFailed: false,
       trayEnabled: false,
     })
   })

@@ -16,6 +16,19 @@ export interface GeneratedTlsFiles {
   rootCertificatePath: string
 }
 
+/** 受管文件检查结果；清理回调仅操作本次检查识别的证书组。 */
+export interface GeneratedTlsInventory {
+  discard: (() => Promise<void>)[]
+  guide?: { certificatePath?: string; directory: string }
+  inUse: boolean
+}
+
+/** 客户端生成的证书组由连接服务串行读写。 */
+export interface GeneratedTlsStorage {
+  generate(host: string): Promise<GeneratedTlsFiles>
+  inspect(config: ConnectionConfig): Promise<GeneratedTlsInventory>
+}
+
 /** 默认仅在本机固定端口接受网页连接。 */
 export const DEFAULT_CONNECTION_CONFIG: ConnectionConfig = {
   certificatePath: '',

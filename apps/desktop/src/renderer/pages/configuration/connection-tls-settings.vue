@@ -2,7 +2,13 @@
 import { v7 as uuidv7 } from 'uuid'
 import { computed, onBeforeUnmount, ref } from 'vue'
 
-import type { ConnectionConfig, ServerInfo } from '../../../shared/contracts'
+import type {
+  ConnectionConfig,
+  DeleteGeneratedTlsResult,
+  GeneratedTlsLocation,
+  GeneratedTlsStatus,
+  ServerInfo,
+} from '../../../shared/contracts'
 
 import { requiresTls } from '../../../shared/connection-validation'
 import { ClientTooltip, SettingsItem, SettingsSection } from '../../components'
@@ -20,12 +26,15 @@ const props = defineProps<{
   applyConfig: (changes: Partial<ConnectionConfig>) => Promise<boolean>
   config: ConnectionConfig
   configuring: boolean
+  deleteGeneratedTlsCertificates: () => Promise<DeleteGeneratedTlsResult | null>
+  generatedTls?: GeneratedTlsStatus
   generateTlsCertificate: () => Promise<null | ServerInfo>
+  openGeneratedTlsLocation: (location: GeneratedTlsLocation) => Promise<boolean>
   selectTlsFile: () => Promise<null | string>
 }>()
 // 与其他连接设置共用交互锁，避免确认或文件选择时切换配置。
 const confirming = defineModel<boolean>('confirming', { required: true })
-const { dialog, message } = useInteraction()
+const { dialog } = useInteraction()
 const tlsDialogId = uuidv7()
 const certificateDialogId = uuidv7()
 let disposed = false
@@ -39,15 +48,21 @@ onBeforeUnmount(() => {
 /** 由宿主文件选择器填充的 TLS 路径。 */
 type TlsField = 'certificatePath' | 'keyPath'
 const tlsError = ref<string>()
-const generating = ref(false)
+const certificateAction = ref<'delete' | 'generate'>()
 const picking = ref<TlsField>()
 const controlsDisabled = computed(() => props.configuring || confirming.value)
 const localOnly = computed(() => !requiresTls(props.config.host))
 const tlsReady = computed(() =>
   Boolean(props.config.certificatePath && props.config.keyPath),
 )
-const tlsSetupHint = computed(() => {
-  if (!localOnly.value || tlsReady.value) {
+const tlsSwitchReason = computed(() => {
+  if (!localOnly.value) {
+    return trans('client.configuration.tlsSwitchRemote')
+  }
+  if (controlsDisabled.value) {
+    return trans('client.configuration.tlsSwitchBusy')
+  }
+  if (props.config.tlsEnabled || tlsReady.value) {
     return undefined
   }
   if (props.config.certificatePath) {
@@ -58,6 +73,41 @@ const tlsSetupHint = computed(() => {
   }
   return trans('client.configuration.tlsNeedsFiles')
 })
+const generatedInUse = computed(
+  () => props.generatedTls?.inUse ?? Boolean(props.config.rootCertificatePath),
+)
+const hasGeneratedFiles = computed(() => Boolean(props.generatedTls?.count))
+const certificateActionHint = computed(() => {
+  if (!props.generatedTls) {
+    return trans('client.configuration.generatedTlsStatusUnavailable')
+  }
+  if (generatedInUse.value && !localOnly.value) {
+    return trans('client.configuration.deleteGeneratedTlsRemote')
+  }
+  if (hasGeneratedFiles.value) {
+    return trans('client.configuration.generatedTlsHint')
+  }
+  return trans('client.configuration.generateTlsHint')
+})
+const certificateActionLabel = computed(() => {
+  if (certificateAction.value === 'generate') {
+    return trans('client.configuration.generatingCertificate')
+  }
+  if (certificateAction.value === 'delete') {
+    return trans('client.configuration.deletingGeneratedTls')
+  }
+  return trans(
+    hasGeneratedFiles.value
+      ? 'client.configuration.deleteGeneratedTlsConfirm'
+      : 'client.configuration.generateCertificate',
+  )
+})
+const certificateActionDisabled = computed(
+  () =>
+    controlsDisabled.value ||
+    !props.generatedTls ||
+    (generatedInUse.value && !localOnly.value),
+)
 const tlsFiles = {
   certificatePath: {
     browse: 'client.configuration.browseCertificate',
@@ -74,17 +124,14 @@ const tlsFiles = {
     updateFailed: 'client.configuration.updateKeyFailed',
   },
 } as const
-const tlsSwitchDisabled = computed(
-  () =>
-    controlsDisabled.value ||
-    !localOnly.value ||
-    (!props.config.tlsEnabled && !tlsReady.value),
-)
-
 /** 生成并应用证书，再引导用户在连接端信任公开根证书。 */
 async function generateCertificate(): Promise<void> {
   const current = props.config
-  if (controlsDisabled.value || showingGuide) {
+  if (
+    certificateActionDisabled.value ||
+    hasGeneratedFiles.value ||
+    showingGuide
+  ) {
     return
   }
   confirming.value = true
@@ -98,14 +145,14 @@ async function generateCertificate(): Promise<void> {
         message: trans('client.configuration.replaceCertificateHint'),
         title: trans('client.configuration.replaceCertificateTitle'),
       })
-      if (confirmed !== true || disposed) {
+      if (confirmed !== true || disposed || hasGeneratedFiles.value) {
         return
       }
     }
     tlsError.value = undefined
-    generating.value = true
+    certificateAction.value = 'generate'
     const result = await props.generateTlsCertificate()
-    generating.value = false
+    certificateAction.value = undefined
     if (disposed) {
       return
     }
@@ -113,63 +160,87 @@ async function generateCertificate(): Promise<void> {
       tlsError.value = trans('client.configuration.generateCertificateFailed')
       return
     }
-    await showCertificateGuide(result.config.rootCertificatePath)
+    await showCertificateGuide(result.config, 'root-and-directory')
   } finally {
-    generating.value = false
+    certificateAction.value = undefined
     confirming.value = false
   }
 }
 
-/** 显示信任步骤，并允许复制公开根证书路径。 */
-async function showCertificateGuide(path?: string): Promise<void> {
+/** 确认清理所有生成的证书组，仅在成功后恢复生成入口。 */
+async function deleteCertificates(): Promise<void> {
+  const status = props.generatedTls
+  if (certificateActionDisabled.value || !status?.count || showingGuide) {
+    return
+  }
+  confirming.value = true
+  try {
+    const confirmed = await dialog.open({
+      cancelLabel: trans('client.selection.cancel'),
+      confirmLabel: trans('client.configuration.deleteGeneratedTlsConfirm'),
+      confirmTheme: 'danger',
+      id: certificateDialogId,
+      kind: 'notice',
+      message: [
+        trans('client.configuration.deleteGeneratedTlsScope', {
+          count: String(status.count),
+        }),
+        trans(
+          status.inUse
+            ? 'client.configuration.deleteGeneratedTlsActive'
+            : 'client.configuration.deleteGeneratedTlsUnused',
+        ),
+        trans('client.configuration.trustRemoveOld'),
+      ].join('\n\n'),
+      title: trans('client.configuration.deleteGeneratedTlsTitle'),
+    })
+    if (
+      confirmed !== true ||
+      disposed ||
+      props.generatedTls?.count !== status.count ||
+      props.generatedTls.inUse !== status.inUse
+    ) {
+      return
+    }
+    tlsError.value = undefined
+    certificateAction.value = 'delete'
+    const result = await props.deleteGeneratedTlsCertificates()
+    if (!disposed && !result?.complete) {
+      tlsError.value = trans('client.configuration.deleteGeneratedTlsFailed')
+    }
+  } finally {
+    certificateAction.value = undefined
+    confirming.value = false
+  }
+}
+
+/** 从证书来源、实际文件和 TLS 配置生成指南。 */
+async function showCertificateGuide(
+  config = props.config,
+  guide = props.generatedTls?.guide,
+): Promise<void> {
   if (showingGuide || disposed) {
     return
   }
+  let source: 'external' | 'generated' | 'none' = 'none'
+  if (generatedInUse.value || config.rootCertificatePath) {
+    source = 'generated'
+  } else if (config.certificatePath && config.keyPath) {
+    source = 'external'
+  }
   showingGuide = true
   try {
-    const copy = await dialog.open({
-      cancelLabel: path
-        ? trans('client.configuration.dismissError')
-        : undefined,
-      confirmLabel: path
-        ? trans('client.configuration.copyRootCertificatePath')
-        : undefined,
+    await dialog.open({
+      guide,
       id: certificateDialogId,
-      kind: 'notice',
-      message: certificateGuideMessage(path),
-      title: trans('client.configuration.trustCertificate'),
+      kind: 'tls-certificate-guide',
+      openLocation: props.openGeneratedTlsLocation,
+      source,
+      tlsEnabled: config.tlsEnabled,
     })
-    if (copy === true && path && !disposed) {
-      await copyRootCertificatePath(path)
-    }
   } finally {
     showingGuide = false
   }
-}
-
-/** 根据证书来源和 TLS 状态组合信任步骤。 */
-function certificateGuideMessage(path?: string): string {
-  const steps = [
-    path
-      ? trans('client.configuration.generatedRootCertificatePath', { path })
-      : trans('client.configuration.trustCertificateFile'),
-    trans('client.configuration.trustCertificateSteps'),
-  ]
-  if (!props.config.tlsEnabled) {
-    steps.push(trans('client.configuration.enableTlsAfterTrust'))
-  }
-  return steps.join('\n\n')
-}
-
-/** 将公开根证书路径复制到剪贴板，并反馈结果。 */
-async function copyRootCertificatePath(path: string): Promise<void> {
-  try {
-    await navigator.clipboard.writeText(path)
-  } catch {
-    tlsError.value = trans('client.configuration.copyRootCertificatePathFailed')
-    return
-  }
-  await message.success(trans('client.configuration.rootCertificatePathCopied'))
 }
 
 /** 提交本次 TLS 修改，失败时保留区块内的反馈。 */
@@ -211,7 +282,11 @@ async function toggleTls(enabled: boolean): Promise<void> {
 /** 本机监听停用 TLS 前提示连接会断开；可同时清除一个文件路径。 */
 async function disableTls(field?: TlsField): Promise<void> {
   const current = props.config
-  if (!localOnly.value || controlsDisabled.value) {
+  if (
+    !localOnly.value ||
+    controlsDisabled.value ||
+    (field && generatedInUse.value)
+  ) {
     return
   }
   const changes: Partial<ConnectionConfig> = { tlsEnabled: false }
@@ -255,7 +330,7 @@ async function disableTls(field?: TlsField): Promise<void> {
 
 /** 选取 TLS 文件；取消时保留输入。 */
 async function browse(field: TlsField): Promise<void> {
-  if (controlsDisabled.value) {
+  if (controlsDisabled.value || generatedInUse.value) {
     return
   }
   confirming.value = true
@@ -294,24 +369,31 @@ async function browse(field: TlsField): Promise<void> {
     <settings-item
       v-slot="{ labelId, descriptionIds }"
       :label="trans('client.configuration.tlsEnabled')"
-      :description="tlsSetupHint"
+      :description="tlsSwitchReason"
     >
-      <t-switch
-        class="shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-border"
-        v-bind="
-          switchAttributes(
-            config.tlsEnabled,
-            tlsSwitchDisabled,
-            labelId,
-            descriptionIds,
-          )
-        "
-        :value="config.tlsEnabled"
-        :disabled="tlsSwitchDisabled"
-        @update:value="typeof $event === 'boolean' && toggleTls($event)"
-        @keydown.space.prevent="activateSwitch"
-        @keydown.enter.prevent="activateSwitch"
-      />
+      <client-tooltip
+        inline
+        :content="tlsSwitchReason ?? ''"
+        :disabled="!tlsSwitchReason"
+      >
+        <t-switch
+          class="shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-border"
+          v-bind="{
+            ...switchAttributes(
+              config.tlsEnabled,
+              !!tlsSwitchReason,
+              labelId,
+              descriptionIds,
+            ),
+            tabindex: 0,
+          }"
+          :value="config.tlsEnabled"
+          :disabled="!!tlsSwitchReason"
+          @update:value="typeof $event === 'boolean' && toggleTls($event)"
+          @keydown.space.prevent="activateSwitch"
+          @keydown.enter.prevent="activateSwitch"
+        />
+      </client-tooltip>
     </settings-item>
     <settings-item
       v-for="(labels, path) in tlsFiles"
@@ -330,11 +412,13 @@ async function browse(field: TlsField): Promise<void> {
             :disabled="controlsDisabled"
             shape="circle"
             size="small"
+            theme="default"
             variant="text"
-            @click="showCertificateGuide(config.rootCertificatePath)"
+            class="text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-border"
+            @click="showCertificateGuide()"
           >
             <template #icon>
-              <client-icon class="size-4" name="help" />
+              <client-icon class="size-5 shrink-0 text-ink" name="help" />
             </template>
           </t-button>
         </client-tooltip>
@@ -353,7 +437,10 @@ async function browse(field: TlsField): Promise<void> {
             autocomplete="off"
             :spell-check="false"
           >
-            <template v-if="localOnly && config[path]" #suffix>
+            <template
+              v-if="!generatedInUse && localOnly && config[path]"
+              #suffix
+            >
               <t-button
                 shape="circle"
                 variant="text"
@@ -369,6 +456,7 @@ async function browse(field: TlsField): Promise<void> {
             </template>
           </t-input>
           <t-button
+            v-if="!generatedInUse"
             :disabled="controlsDisabled"
             size="medium"
             theme="default"
@@ -383,23 +471,27 @@ async function browse(field: TlsField): Promise<void> {
               )
             }}
           </t-button>
-          <t-button
-            v-if="path === 'certificatePath'"
-            :aria-busy="generating"
-            :aria-disabled="controlsDisabled"
-            variant="outline"
-            @click="generateCertificate"
-          >
-            {{
-              trans(
-                generating
-                  ? 'client.configuration.generatingCertificate'
-                  : 'client.configuration.generateCertificate',
-              )
-            }}
-          </t-button>
         </div>
       </template>
+    </settings-item>
+    <settings-item
+      v-slot="{ descriptionIds }"
+      :label="trans('client.configuration.manageGeneratedTls')"
+      :description="certificateActionHint"
+    >
+      <t-button
+        :aria-busy="!!certificateAction"
+        :aria-describedby="descriptionIds"
+        :aria-disabled="certificateActionDisabled"
+        :disabled="certificateActionDisabled && !controlsDisabled"
+        :theme="hasGeneratedFiles ? 'danger' : 'primary'"
+        variant="outline"
+        @click="
+          hasGeneratedFiles ? deleteCertificates() : generateCertificate()
+        "
+      >
+        {{ certificateActionLabel }}
+      </t-button>
     </settings-item>
   </settings-section>
 </template>

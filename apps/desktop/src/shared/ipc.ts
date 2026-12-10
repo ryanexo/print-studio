@@ -1,10 +1,13 @@
 import type {
   ConnectionConfig,
+  ConnectionSnapshot,
+  DeleteGeneratedTlsResult,
   DesktopJob,
   DesktopJobDetail,
   DesktopJobStatistics,
   DesktopJobStatisticsQuery,
   DesktopShellState,
+  GeneratedTlsLocation,
   JobEditInput,
   JobOverrides,
   JobReorderTarget,
@@ -20,7 +23,6 @@ import type {
   PrintWindowData,
   PrintWindowSettings,
   PrintWindowUpdate,
-  ServerAddressInUse,
   ServerInfo,
   TemplatePrintInput,
   WindowAction,
@@ -105,8 +107,13 @@ export interface DesktopIpcRequests {
   'printers:set-settings': Request<PrinterSettingsChange, PrinterSettings>
   'printers:settings': Request<undefined, PrinterSettings>
   'server:configure': Request<ConnectionConfig, null | ServerInfo>
+  'server:delete-generated-tls-certificates': Request<
+    undefined,
+    DeleteGeneratedTlsResult | null
+  >
   'server:generate-tls-certificate': Request<undefined, null | ServerInfo>
-  'server:info': Request<undefined, ServerAddressInUse | ServerInfo>
+  'server:info': Request<undefined, ConnectionSnapshot>
+  'server:open-generated-tls-location': Request<GeneratedTlsLocation, boolean>
   'server:reconnect': Request<undefined, ServerInfo>
   'server:select-tls-file': Request<undefined, null | string>
   'server:test-listener': Request<ListenerAddress | undefined, boolean>

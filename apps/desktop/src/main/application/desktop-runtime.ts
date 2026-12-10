@@ -27,8 +27,14 @@ export function registerDesktopServices(
   events: RuntimeEvents,
 ): void {
   const { requestQuit, root, storageDirectory, userData } = environment
-  services.register('diagnostics', [], () =>
-    createDiagnosticLog(join(userData, 'logs')),
+  services.register(
+    'diagnostics',
+    [],
+    () => createDiagnosticLog(join(userData, 'logs')),
+    (diagnostics) => {
+      // 清理顺序的最后一步，此刻其余服务已释放，补记退出锚点。
+      diagnostics.record({ domain: 'app', level: 'info', message: '应用退出' })
+    },
   )
   services.register(
     'windows',
@@ -40,7 +46,12 @@ export function registerDesktopServices(
         try {
           windows.broadcast('jobs:changed', undefined)
         } catch (error) {
-          diagnostics.record(`任务变更通知失败：${String(error)}`)
+          diagnostics.record({
+            details: { reason: String(error) },
+            domain: 'app',
+            level: 'error',
+            message: '任务变更通知失败',
+          })
           console.error(error)
         }
       }
@@ -67,7 +78,12 @@ export function registerDesktopServices(
     ({ diagnostics, settingsStore, windows }) =>
       createPreferenceService({
         onError(error) {
-          diagnostics.record(`主题通知失败：${String(error)}`)
+          diagnostics.record({
+            details: { reason: String(error) },
+            domain: 'app',
+            level: 'error',
+            message: '主题通知失败',
+          })
           console.error(error)
         },
         publish(theme) {
@@ -106,7 +122,12 @@ export function registerDesktopServices(
           environment.portableExecutable,
         ),
         onError(message, error) {
-          diagnostics.record(`${message}：${String(error)}`)
+          diagnostics.record({
+            details: { reason: String(error) },
+            domain: 'app',
+            level: 'error',
+            message,
+          })
           console.error(error)
         },
         onJobRetentionChanged: () => events.emit('jobRetentionChanged'),
@@ -195,6 +216,12 @@ export function registerWorkspace(
       registerDesktopIpc({ ...dependencies, data })
       try {
         await desktop.open(signal)
+        diagnostics.record({
+          details: { version: environment.version },
+          domain: 'app',
+          level: 'info',
+          message: '应用启动',
+        })
         printPreview.workspaceReady()
       } catch (error) {
         if (!signal.aborted || error !== signal.reason) {

@@ -5,7 +5,10 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import type { GeneralPreferenceChange } from '../../../shared/preferences'
 import type { useDesktopWorkspace } from '../../composables/use-desktop-workspace'
 
-import { isCloseBehavior, isDesktopThemeMode } from '../../../shared/preferences'
+import {
+  isCloseBehavior,
+  isDesktopThemeMode,
+} from '../../../shared/preferences'
 import {
   ButtonGroup,
   SettingsItem,
@@ -274,6 +277,12 @@ async function changeTheme(value: unknown): Promise<void> {
     v-if="settings"
     :title="trans('client.configuration.logging')"
   >
+    <t-alert
+      v-if="settings.loggingWriteFailed"
+      class="mb-4"
+      theme="warning"
+      :message="trans('client.configuration.logWriteFailed')"
+    />
     <settings-item
       v-slot="{ labelId, descriptionIds }"
       :label="trans('client.configuration.loggingEnabled')"

@@ -1,15 +1,20 @@
 import type {
   ConnectionConfig,
+  DeleteGeneratedTlsResult,
+  GeneratedTlsLocation,
+  GeneratedTlsStatus,
   ListenerAddress,
   PairingCodeInfo,
   ServerInfo,
 } from '../../shared/contracts'
-import type { GeneratedTlsFiles } from '../core/config'
+import type { DiagnosticEntry } from '../../shared/diagnostics'
+import type { GeneratedTlsStorage } from '../core/config'
 import type { SettingsRepository } from '../core/settings'
 
 import {
   isListenAddress,
   isListenPort,
+  requiresTls,
 } from '../../shared/connection-validation'
 import { parseConnectionConfig } from '../core/config'
 
@@ -32,26 +37,39 @@ function isAddressInUse(error: unknown): boolean {
 export async function manageConnection(options: {
   configStore: SettingsRepository<ConnectionConfig>
   create(config: ConnectionConfig): Promise<Listener>
-  generateTlsFiles?(host: string): Promise<GeneratedTlsFiles>
-  log(message: string): void
+  generatedTls?: GeneratedTlsStorage
+  log(entry: DiagnosticEntry): void
   onChange?(): void
   probe?(config: ListenerAddress): Promise<void>
   probeBinding?(address: ListenerAddress): Promise<void>
 }) {
+  const { log } = options
+  const logFailure = (message: string, error: unknown) =>
+    log({
+      details: { reason: String(error) },
+      domain: 'service',
+      level: 'error',
+      message,
+    })
   let config = options.configStore.load()
   let server: Listener | undefined
   let addressInUse = false
   try {
     server = await options.create(config)
-    options.log(`服务启动：${server.info().url}`)
+    log({
+      details: { url: server.info().url },
+      domain: 'service',
+      level: 'info',
+      message: '服务启动',
+    })
   } catch (error) {
     if (!isAddressInUse(error)) {
       throw error
     }
     addressInUse = true
-    options.log(`连接服务启动失败：${String(error)}`)
+    logFailure('连接服务启动失败', error)
   }
-  let transition: Promise<ServerInfo> | undefined
+  let transition: Promise<unknown> | undefined
   let shutdown: Promise<void> | undefined
 
   /** 通知订阅方重新读取监听器状态。 */
@@ -59,7 +77,7 @@ export async function manageConnection(options: {
     try {
       options.onChange?.()
     } catch (error) {
-      options.log(`连接状态通知失败：${String(error)}`)
+      logFailure('连接状态通知失败', error)
     }
   }
 
@@ -80,7 +98,7 @@ export async function manageConnection(options: {
     try {
       await previous?.close()
     } catch (error) {
-      options.log(`关闭原监听器失败：${String(error)}`)
+      logFailure('关闭原监听器失败', error)
       throw error
     }
     server = undefined
@@ -93,9 +111,15 @@ export async function manageConnection(options: {
       info = replacement.info()
       if (save) {
         options.configStore.save(next)
+        log({
+          details: { url: info.url },
+          domain: 'service',
+          level: 'info',
+          message: '连接配置已保存',
+        })
       }
     } catch (error) {
-      options.log(`连接服务更新失败：${String(error)}`)
+      logFailure('连接服务更新失败', error)
       try {
         await replacement?.close()
         if (previous && !shutdown) {
@@ -117,7 +141,7 @@ export async function manageConnection(options: {
           [error, rollbackError],
           `更新连接失败，且无法恢复原配置：${String(rollbackError)}`,
         )
-        options.log(failure.message)
+        logFailure(failure.message, rollbackError)
         throw failure
       }
       throw error
@@ -126,12 +150,17 @@ export async function manageConnection(options: {
     server = replacement
     addressInUse = false
     publishChange()
-    options.log(`服务监听：${info.url}`)
+    log({
+      details: { url: info.url },
+      domain: 'service',
+      level: 'info',
+      message: '服务监听',
+    })
     return info
   }
 
   /** 执行唯一的监听器切换，直到完成才接受下一次变更。 */
-  function runTransition(work: () => Promise<ServerInfo>): Promise<ServerInfo> {
+  function runTransition<T>(work: () => Promise<T>): Promise<T> {
     if (shutdown || transition) {
       throw new Error('连接服务正在切换或关闭')
     }
@@ -147,34 +176,102 @@ export async function manageConnection(options: {
       shutdown ??= (async () => {
         // 配置操作的失败由发起方处理，退出仍须关闭现存监听器。
         await Promise.allSettled(transition ? [transition] : [])
-        await server?.close()
+        try {
+          await server?.close()
+        } finally {
+          log({ domain: 'service', level: 'info', message: '服务关闭' })
+        }
       })()
       return shutdown
     },
     configure(value: unknown) {
       const next = parseConnectionConfig(value)
       delete next.rootCertificatePath
-      if (
-        config.rootCertificatePath &&
-        next.certificatePath === config.certificatePath &&
-        next.keyPath === config.keyPath
-      ) {
-        next.rootCertificatePath = config.rootCertificatePath
-      }
-      return runTransition(() => replace(next, true))
+      return runTransition(async () => {
+        const pathsChanged =
+          next.certificatePath !== config.certificatePath ||
+          next.keyPath !== config.keyPath
+        if (pathsChanged && options.generatedTls) {
+          const current = await options.generatedTls.inspect(config)
+          const requested = current.inUse
+            ? current
+            : await options.generatedTls.inspect(next)
+          if (requested.inUse) {
+            throw new Error('客户端生成的 TLS 证书须成组管理')
+          }
+        } else if (config.rootCertificatePath && !pathsChanged) {
+          next.rootCertificatePath = config.rootCertificatePath
+        }
+        return replace(next, true)
+      })
     },
     createPairing() {
       return requireServer().createPairing()
     },
+    /** 先完成连接切换再清理文件，保证切换失败时仍可使用原证书。 */
+    deleteGeneratedTlsCertificates(): Promise<DeleteGeneratedTlsResult> {
+      return runTransition(async () => {
+        const inventory = await options.generatedTls?.inspect(config)
+        if (!inventory) {
+          throw new Error('当前运行环境不支持清理 TLS 证书')
+        }
+        if (inventory.inUse) {
+          if (requiresTls(config.host)) {
+            throw new Error('请先改为本机监听，再删除当前生成的 TLS 证书')
+          }
+          const next = {
+            ...config,
+            certificatePath: '',
+            keyPath: '',
+            tlsEnabled: false,
+          }
+          delete next.rootCertificatePath
+          await replace(next, true)
+        }
+        let complete = true
+        for (const discard of inventory.discard) {
+          try {
+            await discard()
+          } catch (error) {
+            complete = false
+            logFailure('清理生成的 TLS 文件失败', error)
+          }
+        }
+        publishChange()
+        return { complete, config: structuredClone(config) }
+      })
+    },
+    /** 从磁盘读取受管证书状态，不把文件操作目标暴露给渲染进程。 */
+    async generatedTlsStatus(): Promise<GeneratedTlsStatus | undefined> {
+      const inventory = await options.generatedTls?.inspect(config)
+      if (!inventory) {
+        return undefined
+      }
+      return {
+        count: inventory.discard.length,
+        ...(inventory.guide
+          ? {
+              guide: inventory.guide.certificatePath
+                ? 'root-and-directory'
+                : 'directory',
+            }
+          : {}),
+        inUse: inventory.inUse,
+      }
+    },
     /** 将生成的证书和私钥一起应用，保留用户当前的 TLS 开关。 */
     generateTlsCertificate(): Promise<ServerInfo> {
-      const generate = options.generateTlsFiles
-      if (!generate) {
+      const storage = options.generatedTls
+      if (!storage) {
         throw new Error('当前运行环境不支持生成 TLS 证书')
       }
       return runTransition(async () => {
+        const inventory = await storage.inspect(config)
+        if (inventory.discard.length > 0) {
+          throw new Error('请先删除已生成的 TLS 证书')
+        }
         const { certificatePath, discard, keyPath, rootCertificatePath } =
-          await generate(config.host)
+          await storage.generate(config.host)
         try {
           return await replace(
             { ...config, certificatePath, keyPath, rootCertificatePath },
@@ -184,7 +281,7 @@ export async function manageConnection(options: {
           try {
             await discard()
           } catch (cleanupError) {
-            options.log(`清理未应用的 TLS 文件失败：${String(cleanupError)}`)
+            logFailure('清理未应用的 TLS 文件失败', cleanupError)
           }
           throw error
         }
@@ -198,6 +295,25 @@ export async function manageConnection(options: {
         }
       }
       return requireServer().info()
+    },
+    /** 打开与当前证书组对应的公开材料；不使用渲染进程提供的路径。 */
+    openGeneratedTlsLocation(
+      location: GeneratedTlsLocation,
+      open: (path: string) => Promise<string>,
+    ): Promise<void> {
+      return runTransition(async () => {
+        const inventory = await options.generatedTls?.inspect(config)
+        const guide = inventory?.guide
+        const path =
+          location === 'certificate' ? guide?.certificatePath : guide?.directory
+        if (!path) {
+          throw new Error('公开根证书或所在文件夹不可用')
+        }
+        const error = await open(path)
+        if (error) {
+          throw new Error(error)
+        }
+      })
     },
     reconnect() {
       return runTransition(() => replace(config, false))
@@ -237,9 +353,24 @@ export async function manageConnection(options: {
       }
       try {
         await probe(address)
+        log({
+          details: { host: address.host, port: address.port },
+          domain: 'service',
+          level: 'info',
+          message: '监听测试成功',
+        })
         return server === current && !transition && !shutdown
       } catch (error) {
-        options.log(`监听测试失败：${String(error)}`)
+        log({
+          details: {
+            host: address.host,
+            port: address.port,
+            reason: String(error),
+          },
+          domain: 'service',
+          level: 'warn',
+          message: '监听测试失败',
+        })
         return false
       }
     },

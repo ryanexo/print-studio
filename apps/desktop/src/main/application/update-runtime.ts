@@ -21,7 +21,12 @@ export function registerUpdateService(
       let createInstaller:
         Awaited<ReturnType<typeof openUpdateStaging>> | undefined
       const log = (error: unknown) => {
-        diagnostics.record(`离线升级失败：${String(error)}`)
+        diagnostics.record({
+          details: { reason: String(error) },
+          domain: 'app',
+          level: 'error',
+          message: '离线升级失败',
+        })
         console.error(error)
       }
       if (update && (update.mode === 'verify' || requestUpdate)) {

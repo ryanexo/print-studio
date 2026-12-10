@@ -32,7 +32,7 @@
 
 ## 服务端选项 ServerOptions 与默认预算
 
-构造 `new Server(options)` 时：提供 `authenticate` 即由宿主校验凭据并返回 `Principal`；未提供时必须显式传入 `allowUnauthenticated: true`（绑定共享 `local` 主体）。支持 `onAuthenticatedConnectionCountChanged` 监听已认证连接数变更。`onConnectionClosed(session: Readonly<SessionInfo>)` 在协议会话终止并取消未完成请求后，提供会话关闭前的快照。
+构造 `new Server(options)` 时：提供 `authenticate` 即由宿主校验凭据并返回 `Principal`；未提供时必须显式传入 `allowUnauthenticated: true`（绑定共享 `local` 主体）。支持 `onAuthenticatedConnectionCountChanged` 监听已认证连接数变更。`onConnectionAccepted(session)` 在连接接入后提供会话快照（尚未握手与认证）。`onConnectionClosed(session, reason?)` 在协议会话终止并取消未完成请求后，提供会话关闭前的快照与关闭原因快照（`Readonly<TransportCloseReason>`，传输未给出时省略）。`onConnectionRejected(reason)` 提供 `CONNECTION_LIMIT` 或 `SERVICE_CLOSED`。`onRequestCompleted(observation: Readonly<RequestObservation>)` 提供会话快照、服务端请求序号、方法、耗时和错误码；握手成功时另附协商扩展与版本。缺少错误码表示响应已交付传输，不保证对端已收到。观察对象不含请求或响应负载。
 
 `limits` 可按字段覆盖默认预算（常量导出为 `DEFAULT_SERVER_LIMITS`）：
 
@@ -65,6 +65,7 @@
     { name: 'allowNoOrigin', type: 'boolean', default: 'false', description: '是否允许缺少 Origin 头的非浏览器客户端' },
     { name: 'authority', type: 'string', description: '精确校验升级请求的 Host 头' },
     { name: 'diagnostics', type: 'Diagnostics', description: '诊断日志回调' },
+    { name: 'onUpgradeRejected', type: '(reason: WebSocketUpgradeRejection) => void', description: '路径、Host 或来源校验拒绝时提供固定原因码，不包含请求头或 URL' },
   ]"
 />
 
@@ -78,4 +79,5 @@
 | 传输适配 | `createWebSocketOpener`、`createLoopbackPair`（进程内回环直连）、`createWebSocketServer`（`/node`）、`isOriginAllowed`（`/node`） |
 | 契约与编解码 | `ExtensionContract`、`MethodContract`、`EventContract`、`MemberAccess`、`PayloadCodec`、`jsonPayload`、`identityDecoder`、`validateExtensionContract` |
 | 帧解析与版本 | `classifyFrame`、`parseControl`、`parseRequest`、`parseResponse`、`parseEvent`、`PROTOCOL_VERSION`、`SUPPORTED_PROTOCOL_VERSIONS`、`DEFAULT_SERVER_LIMITS`、`decodeHandshakeLimits` |
-| 核心类型 | `TextTransport`、`TransportOpener`、`TransportCloseReason`、`HandlerContext`、`Principal`、`SessionInfo`、`ExtensionHandlers`、`Authenticate` |
+| 核心类型 | `TextTransport`、`TransportOpener`、`TransportCloseReason`、`HandlerContext`、`Principal`、`SessionInfo`、`RequestObservation`、`ExtensionHandlers`、`Authenticate` |
+| Node 适配器类型 | `WebSocketServerHandle`、`WebSocketServerOptions`、`WebSocketUpgradeRejection` |

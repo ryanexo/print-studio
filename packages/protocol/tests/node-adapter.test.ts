@@ -1,6 +1,7 @@
 import type { AddressInfo } from 'node:net'
 
 import { once } from 'node:events'
+import { createServer as createHttpServer } from 'node:http'
 import { describe, expect, it, vi } from 'vitest'
 import WebSocket from 'ws'
 
@@ -27,7 +28,10 @@ async function start(maxMessageBytes = 512, maxSendBufferBytes?: number) {
 function rejected(url: string, origin?: string): Promise<number> {
   return new Promise((resolve, reject) => {
     const socket = new WebSocket(url, origin ? { origin } : {})
-    socket.on('error', () => {})
+    socket.on('error', () => {
+      // 升级请求被直接销毁时没有 HTTP 响应，以 -1 表示。
+      resolve(-1)
+    })
     socket.on('unexpected-response', (_request, response) => {
       resolve(response.statusCode ?? 0)
       socket.terminate()
@@ -48,6 +52,44 @@ describe('Node WebSocket boundary', () => {
     expect(isOriginAllowed(undefined, () => false, true)).toBe(true)
     expect(isOriginAllowed('https://app.example', () => true)).toBe(true)
     expect(isOriginAllowed('https://evil.example', [], true)).toBe(false)
+  })
+
+  it('reports only fixed upgrade rejection reasons and isolates failing observers', async () => {
+    const diagnostics = vi.fn(() => {
+      throw new Error('diagnostics failed')
+    })
+    const onUpgradeRejected = vi.fn(() => {
+      throw new Error('observer failed')
+    })
+    const service = new Server({ allowUnauthenticated: true })
+    const httpServer = createHttpServer()
+    await once(httpServer.listen(0, '127.0.0.1'), 'listening')
+    const address = httpServer.address() as AddressInfo
+    const server = createWebSocketServer(service, {
+      allowedOrigins: ['https://trusted.example'],
+      authority: `127.0.0.1:${address.port}`,
+      diagnostics,
+      httpServer,
+      onUpgradeRejected,
+    })
+    const url = (path: string) => `ws://127.0.0.1:${address.port}${path}`
+    try {
+      expect(await rejected(url('/other?sample=private'))).toBe(-1)
+      expect(await rejected(url('/print'), 'https://unlisted.example')).toBe(
+        403,
+      )
+      expect(await rejected(url('/print'))).toBe(403)
+      expect(onUpgradeRejected.mock.calls).toEqual([
+        ['PATH_MISMATCH'],
+        ['ORIGIN_NOT_ALLOWED'],
+        ['ORIGIN_MISSING'],
+      ])
+      expect(service.connectionCount).toBe(0)
+    } finally {
+      await server.close()
+      service.close()
+      await new Promise<void>((resolve) => httpServer.close(() => resolve()))
+    }
   })
 
   it('rejects untrusted and absent origins and accepts an exact allowlisted origin', async () => {
@@ -80,10 +122,13 @@ describe('Node WebSocket boundary', () => {
       await once(socket, 'open')
       socket.terminate()
       await vi.waitFor(() =>
-        expect(onConnectionClosed).toHaveBeenCalledExactlyOnceWith({
-          id: 'session-1',
-          origin: 'https://trusted.example',
-        }),
+        expect(onConnectionClosed).toHaveBeenCalledExactlyOnceWith(
+          {
+            id: 'session-1',
+            origin: 'https://trusted.example',
+          },
+          { kind: 'internal', message: 'websocket close 1006' },
+        ),
       )
       expect(service.connectionCount).toBe(0)
     } finally {

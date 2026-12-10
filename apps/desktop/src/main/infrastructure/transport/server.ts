@@ -1,5 +1,9 @@
 import type { DesktopUpdateHandlers } from '@printstack/bridge'
-import type { HandlerContext, ServerLimits } from '@printstack/protocol'
+import type {
+  HandlerContext,
+  ServerLimits,
+  TransportCloseReason,
+} from '@printstack/protocol'
 
 import {
   decodeCredential,
@@ -17,10 +21,12 @@ import { createServer as createHttpsServer } from 'node:https'
 
 import type {
   ConnectionConfig,
+  PairingApprovalOutcome,
   PairingCodeInfo,
   PrinterInfo,
   ServerInfo,
 } from '../../../shared/contracts'
+import type { DiagnosticEntry } from '../../../shared/diagnostics'
 import type { createJobQueue } from '../../core/queue'
 import type { TrustRecord, TrustStore } from '../storage/trust'
 
@@ -28,16 +34,25 @@ import { isHttpWebOrigin } from '../../../shared/connection-validation'
 import { parseConnectionConfig } from '../../core/config'
 import { previewPrinter } from '../../core/printers'
 import { digestRequest, PrintQueueError } from '../../core/queue'
+import { createConnectionDiagnostics } from './diagnostic-events'
+import { createPairingHandler } from './pairing-handler'
+
+/** 连接审计事件的可读关闭原因。 */
+function describeCloseReason(
+  reason: Readonly<TransportCloseReason> | undefined,
+): string | undefined {
+  return reason && `${reason.kind} ${reason.message}`
+}
 
 /** 将桌面审批、信任存储和打印队列接入协议服务。 */
 export async function createConnectionServer(options: {
   approve: (
     request: { account: string; origin: string },
     signal: AbortSignal,
-  ) => Promise<boolean>
+  ) => Promise<PairingApprovalOutcome>
   config: ConnectionConfig
   limits?: Partial<ServerLimits>
-  log?: (message: string) => void
+  log?: (entry: DiagnosticEntry) => void
   /** 配对授权或已认证连接数改变后，通知宿主刷新连接快照。 */
   onChange?: () => void
   /** 一次性配对码服务；提供后网页可用 `pairing.pair` 的 `code` 完成预校验。 */
@@ -79,8 +94,15 @@ export async function createConnectionServer(options: {
     config.port +
     PRINT_CLIENT_PATH
   const authority = new URL(url).host
+  const { flush, log, reject, request, sessionInfo } =
+    createConnectionDiagnostics(options.log)
   const report = (error: unknown) => {
-    options.log?.('通信错误：' + String(error))
+    log({
+      details: { code: 'INTERNAL_ERROR' },
+      domain: 'service',
+      level: 'error',
+      message: '通信错误',
+    })
     console.error(error)
   }
   /** 发布连接变化，不让宿主通知异常改变配对结果。 */
@@ -102,10 +124,40 @@ export async function createConnectionServer(options: {
       }
       return { id: trust.id }
     },
-    diagnostics: (_message, error) => report(error ?? _message),
+    diagnostics: (message, error) => report(error ?? message),
     limits: options.limits,
     onAuthenticatedConnectionCountChanged: publishChange,
-    onConnectionClosed: ({ id }) => update?.disconnect(id),
+    onConnectionAccepted: (session) =>
+      log({
+        details: { ...sessionInfo(session), transport: tls ? 'wss' : 'ws' },
+        domain: 'connection',
+        event: 'connection.accepted',
+        level: 'info',
+        message: '网页连接',
+        outcome: 'succeeded',
+      }),
+    onConnectionClosed: (session, reason) => {
+      try {
+        update?.disconnect(session.id)
+      } finally {
+        log({
+          details: {
+            ...sessionInfo(session),
+            authenticated: Boolean(session.principal),
+            reason: describeCloseReason(reason),
+          },
+          domain: 'connection',
+          event: 'connection.closed',
+          level:
+            reason?.kind === 'internal' || reason?.kind === 'protocol'
+              ? 'warn'
+              : 'info',
+          message: '网页断开',
+        })
+      }
+    },
+    onConnectionRejected: (code) => reject(code, 'protocol'),
+    onRequestCompleted: options.log ? request : undefined,
   })
 
   function requireTrust({ session, signal }: HandlerContext): TrustRecord {
@@ -153,49 +205,38 @@ export async function createConnectionServer(options: {
 
   registerDesktopInfo(protocol, { pairingMode: () => config.pairingMode })
   registerPrintClient(protocol, {
-    async 'pairing.pair'({ account, code }, { session, signal }) {
-      if (session.principal) {
-        throw new ProtocolError('ALREADY_AUTHENTICATED')
-      }
-      const origin = session.origin
-      if (!origin) {
-        throw new ProtocolError(
-          'AUTHENTICATION_FAILED',
-          'Desktop authorization was denied',
-        )
-      }
-      if (code !== undefined) {
-        // 配对码按码计错，校验通过即消费；失败不产生确认弹窗。
-        if (!options.pairingCode?.verify(code)) {
-          throw new ProtocolError('PAIRING_INVALID')
-        }
-      } else if (config.pairingMode === 'code') {
-        throw new ProtocolError(
-          'PAIRING_CODE_REQUIRED',
-          'Desktop requires a pairing code',
-        )
-      }
-      if (!(await options.approve({ account, origin }, signal))) {
-        throw new ProtocolError(
-          'AUTHENTICATION_FAILED',
-          'Desktop authorization was denied',
-        )
-      }
-      signal.throwIfAborted()
-      const { token } = options.trust.add(origin, account)
-      publishChange()
-      return { token }
-    },
+    'pairing.pair': createPairingHandler({
+      approve: options.approve,
+      grant: (origin, account) => options.trust.add(origin, account),
+      log,
+      mode: config.pairingMode,
+      onGranted: publishChange,
+      sessionInfo,
+      verifyCode: (code) => options.pairingCode?.verify(code) ?? false,
+    }),
     'print.jobs.cancel'({ id }, context) {
       try {
         const job = options.queue.cancel(owner(context), id)
         if (!job) {
           throw new ProtocolError('JOB_NOT_FOUND')
         }
+        log({
+          details: {
+            ...sessionInfo(context.session),
+            job: job.id,
+          },
+          domain: 'print',
+          level: 'info',
+          message: '打印取消',
+        })
         return job
       } catch (error) {
         if (error instanceof PrintQueueError && error.reason === 'conflict') {
+          logPrintDenial(context, 'JOB_NOT_CANCELLABLE')
           throw new ProtocolError('JOB_NOT_CANCELLABLE', error.message)
+        }
+        if (error instanceof ProtocolError) {
+          logPrintDenial(context, error.code)
         }
         throw error
       }
@@ -221,6 +262,15 @@ export async function createConnectionServer(options: {
           digest,
         )
         if (existing) {
+          log({
+            details: {
+              ...sessionInfo(context.session),
+              job: existing.id,
+            },
+            domain: 'print',
+            level: 'info',
+            message: '打印提交：幂等命中',
+          })
           return existing
         }
         parsePrintPayload(request, options.queue.limits)
@@ -233,12 +283,23 @@ export async function createConnectionServer(options: {
         if (!printer) {
           throw new ProtocolError('PRINTER_UNAVAILABLE')
         }
-        return options.queue.submit(
+        const job = options.queue.submit(
           jobOwner,
           { ...request, printerName: printer.name },
           undefined,
           digest,
         )
+        log({
+          details: {
+            ...sessionInfo(context.session),
+            job: job.id,
+            printer: printer.name,
+          },
+          domain: 'print',
+          level: 'info',
+          message: '打印提交',
+        })
+        return job
       } catch (error) {
         if (error instanceof PrintQueueError) {
           const codes = {
@@ -246,7 +307,11 @@ export async function createConnectionServer(options: {
             full: 'QUEUE_FULL',
             size: 'MESSAGE_TOO_LARGE',
           }
+          logPrintDenial(context, codes[error.reason])
           throw new ProtocolError(codes[error.reason], error.message)
+        }
+        if (error instanceof ProtocolError) {
+          logPrintDenial(context, error.code)
         }
         throw error
       }
@@ -260,6 +325,19 @@ export async function createConnectionServer(options: {
       })
     },
   })
+
+  /** 记录一次被拒绝的打印请求；不包含请求内容。 */
+  function logPrintDenial(context: HandlerContext, code: string): void {
+    log({
+      details: {
+        code,
+        ...sessionInfo(context.session),
+      },
+      domain: 'print',
+      level: 'warn',
+      message: '打印请求被拒',
+    })
+  }
 
   if (update) {
     /** 每次读写都复查当前信任记录，不只依赖连接建立时的认证。 */
@@ -288,6 +366,14 @@ export async function createConnectionServer(options: {
         key: readFileSync(config.keyPath),
       })
     : createHttpServer()
+  if (tls) {
+    http.on('tlsClientError', (error) => {
+      const code = (error as NodeJS.ErrnoException).code
+      const tlsCode =
+        code && /^ERR_(?:SSL|TLS)_[A-Z0-9_]+$/.test(code) ? code : undefined
+      reject('TLS_HANDSHAKE_FAILED', 'tls', tlsCode)
+    })
+  }
   http.on('request', (_request, response) => {
     response.writeHead(404, { 'Cache-Control': 'no-store' })
     response.end()
@@ -295,7 +381,9 @@ export async function createConnectionServer(options: {
   const listener = createWebSocketServer(protocol, {
     allowedOrigins: isHttpWebOrigin,
     authority,
+    diagnostics: (message, error) => report(error ?? message),
     httpServer: http,
+    onUpgradeRejected: (code) => reject(code, 'websocket'),
     path: PRINT_CLIENT_PATH,
   })
   try {
@@ -318,6 +406,7 @@ export async function createConnectionServer(options: {
     close(): Promise<void> {
       closing ??= (async () => {
         protocol.close()
+        flush()
         const wait = new Promise<void>((resolve, reject) => {
           http.close((error) => (error ? reject(error) : resolve()))
           http.closeAllConnections()
@@ -343,8 +432,21 @@ export async function createConnectionServer(options: {
       }
     },
     revoke(id: string): void {
+      const trust = options.trust.get(id)
       options.trust.remove(id)
       protocol.disconnectPrincipal(id)
+      if (trust) {
+        log({
+          details: {
+            origin: trust.origin,
+            trust: trust.id,
+          },
+          domain: 'pairing',
+          event: 'pairing.trust_revoked',
+          level: 'info',
+          message: '撤销信任',
+        })
+      }
     },
   }
 }

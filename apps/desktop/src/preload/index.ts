@@ -31,6 +31,9 @@ const api: DesktopApi = {
   createPairing() {
     return ipc.invoke('pairing:create')
   },
+  deleteGeneratedTlsCertificates() {
+    return ipc.invoke('server:delete-generated-tls-certificates')
+  },
   editJob(id, update) {
     return ipc.invoke('jobs:edit', { id, update })
   },
@@ -87,6 +90,9 @@ const api: DesktopApi = {
   },
   onThemeChanged(listener) {
     return ipc.subscribe('preference:theme-changed', listener)
+  },
+  openGeneratedTlsLocation(location) {
+    return ipc.invoke('server:open-generated-tls-location', location)
   },
   openLogDirectory() {
     return ipc.invoke('logs:open-directory')
