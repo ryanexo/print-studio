@@ -5,6 +5,8 @@ import { createPinia, disposePinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h } from 'vue'
 
+import type { RenderExecutionOptions } from '../../parser'
+
 // @vitest-environment jsdom
 import { registerBuiltinElements } from '../../elements'
 import { installDomainCommands } from '../commands/domain-commands'
@@ -23,6 +25,15 @@ vi.mock('../services/document-actions', () => {
     useDocumentActions() {
       return { renderPreviewHtml: render }
     },
+  }
+})
+
+// 真实绘制由浏览器测试覆盖；此处只验证生命周期。
+vi.mock('../../core/render/render-task', async (original) => {
+  const task = await original<typeof import('../../core/render/render-task')>()
+  return {
+    ...task,
+    waitForPreviewPaint: () => Promise.resolve(),
   }
 })
 
@@ -164,6 +175,21 @@ describe('document preview lifecycle', () => {
     expect(print).toHaveBeenCalledOnce()
   })
 
+  it('updates already-mounted preview warnings without leaking them into a new session', async () => {
+    useEditorStore().ui.openDialog('preview')
+    const { preview } = mountPreview()
+    await flushPromises()
+    const first = render.mock.calls[0][1] as RenderExecutionOptions
+    first.onWarning?.('Deferred warning')
+    first.onWarning?.('Deferred warning')
+    expect(preview.warnings.value).toEqual(['Deferred warning'])
+
+    preview.refreshPreview()
+    await flushPromises()
+    first.onWarning?.('Stale warning')
+    expect(preview.warnings.value).toEqual([])
+  })
+
   it('reports fatal frame failures and blocks printing', async () => {
     const failure = new Error('frame unavailable')
     const capture = vi
@@ -200,7 +226,7 @@ describe('document preview lifecycle', () => {
     await flushPromises()
     expect(render).toHaveBeenLastCalledWith(
       { amount: 7 },
-      { signal: expect.any(AbortSignal) },
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
     )
     preview.printFrame()
     expect(print).toHaveBeenCalledOnce()
@@ -226,7 +252,7 @@ describe('document preview lifecycle', () => {
     expect(render).toHaveBeenCalledTimes(2)
     expect(render).toHaveBeenLastCalledWith(
       { amount: 2 },
-      { signal: expect.any(AbortSignal) },
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
     )
 
     preview.inputJson.value = '[]'

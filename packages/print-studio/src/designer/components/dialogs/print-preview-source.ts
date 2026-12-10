@@ -1,5 +1,6 @@
 import type { PrintDocument } from '../../../core/types'
 import type { RenderExecutionOptions } from '../../../parser'
+import type { PreviewContent } from '../../../parser/preview-document'
 
 /** 独立打印预览使用的文档与打印数据快照。 */
 export interface PrintPreviewSnapshot {
@@ -23,16 +24,11 @@ export interface PrintPreviewSource {
   readonly name: string
   /** 触发指定窗口的打印操作 */
   print?(target: Window): void
-  /** 使用指定打印数据渲染预览 HTML，返回渲染结果与绑定告警列表 */
+  /** 使用指定打印数据生成按页预览源或完整 HTML，并返回渲染告警。 */
   render(
     input: Record<string, unknown>,
     execution: RenderExecutionOptions & { signal: AbortSignal },
-  ): Promise<{
-    /** 渲染生成的完整 HTML 字符串 */
-    html: string
-    /** 渲染过程中产生的绑定或数据告警信息 */
-    warnings: string[]
-  }>
+  ): Promise<PreviewContent>
   /** 当前预览请求上下文；未打开预览时为 `undefined` */
   readonly request:
     | {

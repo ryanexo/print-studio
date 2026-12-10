@@ -3,6 +3,7 @@ import type { RenderProgress } from '../core/render/render-task'
 import type { ResourceExecutionOptions } from '../core/render/resource-task'
 import type { RuntimeConfig } from '../core/runtime-config'
 import type { PrintDocument } from '../core/types'
+import type { PagedPreview, PreviewContent } from './preview-document'
 import type { ParserRegistry } from './types'
 import type { HtmlParseOptions } from './v1.0.0/html-parser'
 import type { PdfParseOptions } from './v1.0.0/pdf-parser'
@@ -19,12 +20,17 @@ import { trans } from '../locales/runtime'
 import { normalizeDocument } from './normalize-document'
 import { prepareResources } from './prepare-resources'
 import { createBuiltinParserRegistry } from './registry'
-import { prepareDocument } from './v1.0.0/prepare-document'
+import {
+  prepareDocument,
+  prepareDocumentForPreview,
+} from './v1.0.0/prepare-document'
 
 /** 渲染执行选项：在资源任务选项（取消信号、超时）基础上增加进度与暂停控制。 */
 export interface RenderExecutionOptions extends ResourceExecutionOptions {
   /** 渲染进度回调，按阶段（prepare / resources / render / serialize）上报。 */
   onProgress?: (progress: RenderProgress) => void
+  /** 接收解析器按条报告的告警，包括预览就绪后在按需页面中发现的告警。 */
+  onWarning?: (message: string) => void
   /** 暂停等待钩子：在阶段间调用，返回的 Promise 兑现后继续渲染。 */
   waitIfPaused?: () => Promise<void>
 }
@@ -64,6 +70,7 @@ export function createRenderRuntime(options: RenderRuntimeOptions = {}) {
   const parsers =
     options.parsers ?? createBuiltinParserRegistry(elements).registry
   const pending = new Set<AbortController>()
+  const activePreviews = new Set<() => void>()
 
   async function execute(
     format: 'html' | 'pdf',
@@ -71,6 +78,7 @@ export function createRenderRuntime(options: RenderRuntimeOptions = {}) {
     input: Record<string, unknown> | undefined,
     parseOptions: HtmlParseOptions | PdfParseOptions | undefined,
     execution: RenderExecutionOptions,
+    preview = false,
   ) {
     execution.signal?.throwIfAborted()
     const started = performance.now()
@@ -120,20 +128,35 @@ export function createRenderRuntime(options: RenderRuntimeOptions = {}) {
       }
     }
 
-    const prepared = prepareDocument(document, input, elements)
+    const pagedParser =
+      preview && format === 'html'
+        ? parser.preparePreview?.bind(parser)
+        : undefined
+    const prepared = pagedParser
+      ? await prepareDocumentForPreview(
+          document,
+          input,
+          elements,
+          execution.signal,
+        )
+      : prepareDocument(document, input, elements)
     execution.signal?.throwIfAborted()
     const warnings = [...prepared.warnings]
-    const output = await parser.parse(prepared.document, {
+    const renderOptions: HtmlParseOptions = {
       ...effectiveParseOptions,
       onProgress: execution.onProgress,
       onWarning(message) {
         warnings.push(message)
         parseOptions?.onWarning?.(message)
+        execution.onWarning?.(message)
       },
       signal: execution.signal,
       waitIfPaused: execution.waitIfPaused,
-    })
-    execution.signal?.throwIfAborted()
+    }
+    const output =
+      pagedParser && prepared.document.pages.length > 8
+        ? pagedParser(prepared.document, renderOptions)
+        : await parser.parse(prepared.document, renderOptions)
     return {
       execution: { durationMs: performance.now() - started },
       output,
@@ -166,6 +189,29 @@ export function createRenderRuntime(options: RenderRuntimeOptions = {}) {
     }
   }
 
+  /** 仅准备浏览器预览，不提前生成屏外页面 HTML。 */
+  async function preview(
+    document: PrintDocument,
+    input?: Record<string, unknown>,
+    execution: RenderExecutionOptions = {},
+  ): Promise<PreviewContent> {
+    const { output, warnings } = await runExecution(
+      'html',
+      document,
+      input,
+      undefined,
+      execution,
+      true,
+    )
+    if (typeof output === 'string') {
+      return { html: output, warnings }
+    }
+    if (output instanceof Blob) {
+      throw new Error('HTML parser must return preview content')
+    }
+    return { paged: output, warnings }
+  }
+
   /** 渲染 PDF 输出：执行完整流程并返回 PDF Blob、执行信息与告警。 */
   async function pdf(
     document: PrintDocument,
@@ -193,6 +239,9 @@ export function createRenderRuntime(options: RenderRuntimeOptions = {}) {
 
   /** 终止运行时：中止所有进行中的渲染并以取消异常拒绝。 */
   function dispose(): void {
+    for (const disposePreview of activePreviews) {
+      disposePreview()
+    }
     for (const controller of pending) {
       controller.abort(
         new DesignerException(trans('parser.runtime.cancelled'), {
@@ -209,6 +258,7 @@ export function createRenderRuntime(options: RenderRuntimeOptions = {}) {
     input: Record<string, unknown> | undefined,
     parseOptions: HtmlParseOptions | PdfParseOptions | undefined,
     execution: RenderExecutionOptions,
+    preview = false,
   ) {
     const controller = new AbortController()
     const abort = () => controller.abort(execution.signal?.reason)
@@ -237,6 +287,8 @@ export function createRenderRuntime(options: RenderRuntimeOptions = {}) {
         },
         { ...execution, signal: controller.signal },
       )
+      let pendingPreview: PagedPreview | undefined
+      let retained = false
       try {
         await execution.waitIfPaused?.()
         controller.signal.throwIfAborted()
@@ -248,15 +300,52 @@ export function createRenderRuntime(options: RenderRuntimeOptions = {}) {
             ? { ...parseOptions, fontCss: fonts.css }
             : parseOptions,
           { ...execution, signal: controller.signal },
+          preview,
         )
+        if (
+          typeof result.output !== 'string' &&
+          !(result.output instanceof Blob)
+        ) {
+          pendingPreview = result.output
+        }
         await execution.waitIfPaused?.()
         controller.signal.throwIfAborted()
-        result.warnings = [
-          ...new Set([...resourceWarnings, ...result.warnings]),
-        ]
+        const warnings = [...new Set([...resourceWarnings, ...result.warnings])]
+        result.warnings.splice(0, result.warnings.length, ...warnings)
+        if (pendingPreview) {
+          const paged = pendingPreview
+          const dispose = () => {
+            if (!activePreviews.delete(dispose)) {
+              return
+            }
+            try {
+              paged.dispose()
+            } finally {
+              fonts?.dispose()
+            }
+          }
+          activePreviews.add(dispose)
+          retained = true
+          return {
+            ...result,
+            output: {
+              dispose,
+              frameHtml: paged.frameHtml.bind(paged),
+              pages: paged.pages,
+              renderPage: paged.renderPage.bind(paged),
+              toHTML: paged.toHTML.bind(paged),
+            },
+          }
+        }
         return result
       } finally {
-        fonts?.dispose()
+        if (!retained) {
+          try {
+            pendingPreview?.dispose()
+          } finally {
+            fonts?.dispose()
+          }
+        }
       }
     } finally {
       pending.delete(controller)
@@ -264,8 +353,8 @@ export function createRenderRuntime(options: RenderRuntimeOptions = {}) {
     }
   }
 
-  return { dispose, html, pdf }
+  return { dispose, html, pdf, preview }
 }
 
-/** 渲染运行时：{@link createRenderRuntime} 的返回值，提供 `html` / `pdf` / `dispose`。 */
+/** 渲染运行时：{@link createRenderRuntime} 的返回值，提供 `html` / `pdf` / `preview` / `dispose`。 */
 export type RenderRuntime = ReturnType<typeof createRenderRuntime>

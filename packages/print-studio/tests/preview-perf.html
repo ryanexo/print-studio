@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Print Studio 预览压测台</title>
+    <style>
+      body {
+        margin: 0;
+        font: 14px system-ui;
+      }
+      form {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        padding: 10px;
+        gap: 10px;
+      }
+      #host {
+        height: calc(100vh - 70px);
+        background: #eceff2;
+      }
+    </style>
+  </head>
+  <body>
+    <form>
+      <label>
+        场景
+        <select name="scenario">
+          <option value="table">大表格</option>
+          <option value="codes">循环条码</option>
+          <option value="images-shared">共享图片</option>
+          <option value="images-unique">独立图片 URL</option>
+          <option value="images-large">共享大图</option>
+          <option value="light">轻量对照</option>
+        </select>
+      </label>
+      <label>
+        入口
+        <select name="mode">
+          <option>designer</option>
+          <option>printer</option>
+          <option>html</option>
+        </select>
+      </label>
+      <label>
+        目标页数
+        <input name="pages" type="number" min="1" required value="500" />
+      </label>
+      <button type="submit">开始</button>
+      <button id="close" type="button">关闭预览</button>
+      <output id="status" aria-live="polite">待运行</output>
+    </form>
+    <main id="host"></main>
+    <script type="module" src="./preview-perf.ts"></script>
+  </body>
+</html>

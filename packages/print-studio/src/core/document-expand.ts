@@ -30,7 +30,7 @@ import {
 import { createDocumentBindingSession } from './document-variable-resolver'
 import {
   elementRegistry,
-  paginateElement,
+  paginateElementSteps,
   resolveElementRegistry,
   SKIP_ELEMENT,
 } from './element-registry'
@@ -40,7 +40,8 @@ import { validateFollowBlocks } from './follow-block'
 import { getLayoutBounds } from './layout-bounds'
 import { preparePageOverflow } from './overflow-expand'
 import { getPageContentRect, resolvePageLayout } from './page-layout'
-import { expandRepeatGroup } from './repeat-expand'
+import { drainRenderSteps, runRenderSteps } from './render/render-task'
+import { expandRepeatGroupSteps } from './repeat-expand'
 
 /** 文档展开结果：展开后的文档与求值告警列表。 */
 export interface ExpandResult {
@@ -63,6 +64,28 @@ export function expandDocument(
   input: Record<string, unknown>,
   elements: ElementRegistry = elementRegistry,
 ): ExpandResult {
+  return drainRenderSteps(expandDocumentSteps(template, input, elements, false))
+}
+
+/** 执行相同的文档展开顺序，但允许浏览器在布局边界响应取消。 */
+export function expandDocumentForPreview(
+  template: PrintDocument,
+  input: Record<string, unknown>,
+  elements: ElementRegistry,
+  signal?: AbortSignal,
+): Promise<ExpandResult> {
+  return runRenderSteps(
+    expandDocumentSteps(template, input, elements, true),
+    signal,
+  )
+}
+
+function* expandDocumentSteps(
+  template: PrintDocument,
+  input: Record<string, unknown>,
+  elements: ElementRegistry,
+  incremental: boolean,
+): Generator<void, ExpandResult> {
   validateFollowBlocks(template)
   const warnings = new WarningCollector()
   const bindings = createDocumentBindingSession(input)
@@ -71,11 +94,15 @@ export function expandDocument(
   const groups = template.repeatGroups ?? []
   const pages: PageNode[] = []
   for (const sourcePage of template.pages) {
+    const follows = template.followBlocks?.some(
+      (block) => block.pageId === sourcePage.id,
+    )
     const { continuations, page, resolveNode } = preparePageOverflow(
       template,
       sourcePage,
       context,
       warnings,
+      incremental && !follows,
     )
     const firstPageNumber = pages.length + 1
     const getPage = (draftIndex: number): PageLayout => {
@@ -90,7 +117,7 @@ export function expandDocument(
         return resolvePageLayout(page)
       }
     }
-    if (template.followBlocks?.some((block) => block.pageId === page.id)) {
+    if (follows) {
       const drafts = expandFlowPage({
         context,
         document: template,
@@ -114,10 +141,19 @@ export function expandDocument(
       )
     } else {
       pages.push(
-        ...expandPage(page, groups, context, warnings, getPage, resolveNode),
+        ...(yield* expandPage(
+          page,
+          groups,
+          context,
+          warnings,
+          getPage,
+          resolveNode,
+          incremental,
+        )),
       )
     }
     pages.push(...continuations)
+    yield
   }
   const materialized = resolvePageTemplates(
     { ...template, pages },
@@ -146,14 +182,15 @@ interface PageDraft {
  * 展开单个页面：静态元素解析绑定后置于首页，循环区块依序向下展开，
  * 支持分页的静态元素（如表格）切片后的延续内容追加为后续草稿页。
  */
-function expandPage(
+function* expandPage(
   page: PageNode,
   groups: RepeatGroup[],
   context: ReturnType<typeof createDataContext>,
   warnings: WarningCollector,
   getPage: (draftIndex: number) => PageLayout,
   resolveNode: (node: ElementNode) => ElementNode,
-): PageNode[] {
+  incremental: boolean,
+): Generator<void, PageNode[]> {
   getPageContentRect(getPage(0))
   const pageGroups = groups.filter((group) => group.pageId === page.id)
   const memberIds = new Set(pageGroups.flatMap((group) => group.elementIds))
@@ -165,9 +202,16 @@ function expandPage(
   const drafts: PageDraft[] = [{ elements: [...staticElements] }]
   const cursor = { bottomY: 0, draftIndex: 0 }
   for (const group of pageGroups) {
-    expandGroup(drafts, group, page, context, warnings, cursor, getPage)
+    yield* expandGroup(drafts, group, page, context, warnings, cursor, getPage)
   }
-  paginateStaticElements(drafts, staticElements, getPage, warnings, registry)
+  yield* paginateStaticElements(
+    drafts,
+    staticElements,
+    getPage,
+    warnings,
+    registry,
+    incremental,
+  )
 
   return drafts.map((draft, index) => {
     return {
@@ -186,13 +230,14 @@ function expandPage(
  * 对声明了分页能力的静态元素切片：首段留在首页原位，后续段各占一个追加的草稿页；
  * 返回 SKIP_ELEMENT 时从草稿中移除该元素（交由页面模板输出）。
  */
-function paginateStaticElements(
+function* paginateStaticElements(
   drafts: PageDraft[],
   staticElements: ElementNode[],
   getPage: (draftIndex: number) => PageLayout,
   warnings: WarningCollector,
   elements: ElementRegistry,
-): void {
+  incremental: boolean,
+): Generator<void> {
   const continuationChunks: ElementNode[] = []
   for (const node of staticElements) {
     const paginate = elements.get(node.type)?.paginate
@@ -210,7 +255,8 @@ function paginateStaticElements(
       props: node.props,
       warnings,
     }
-    const chunks = paginateElement(elements, context)
+    const chunks = yield* paginateElementSteps(elements, context, incremental)
+    yield
     if (chunks === SKIP_ELEMENT) {
       const nodeIndex = drafts[0].elements.findIndex(
         (entry) => entry.id === node.id,
@@ -256,7 +302,7 @@ function paginateStaticElements(
  * cursor 记录前序区块铺到的位置（draftIndex + 该页已占用底部 Y），
  * 同页多个区块依序向下续排。
  */
-function expandGroup(
+function* expandGroup(
   drafts: PageDraft[],
   group: RepeatGroup,
   page: PageNode,
@@ -264,7 +310,7 @@ function expandGroup(
   warnings: WarningCollector,
   cursor: RepeatLayoutCursor,
   getPage: (draftIndex: number) => PageLayout,
-): void {
+): Generator<void> {
   const prototypes = page.elements.filter((node) =>
     group.elementIds.includes(node.id),
   )
@@ -276,7 +322,7 @@ function expandGroup(
   if (!measured) {
     return
   }
-  const placements = expandRepeatGroup({
+  const placements = expandRepeatGroupSteps({
     bounds: measured,
     context,
     cursor: {
@@ -290,6 +336,10 @@ function expandGroup(
   })
 
   for (const placement of placements) {
+    if (!placement) {
+      yield
+      continue
+    }
     if (!drafts[placement.draftIndex]) {
       drafts.push({ elements: [] })
     }

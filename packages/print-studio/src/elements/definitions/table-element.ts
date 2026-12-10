@@ -1,4 +1,7 @@
-import type { ElementPaginateChunk } from '../../core/element-registry'
+import type {
+  ElementPaginateChunk,
+  ElementPaginateContext,
+} from '../../core/element-registry'
 import type {
   ElementNode,
   InspectorField,
@@ -28,6 +31,7 @@ import {
 import { defineElement } from '../../core/element-registry'
 import { readInspectorValue, writePropsPatch } from '../../core/inspector'
 import { getPageContentRect } from '../../core/page-layout'
+import { drainRenderSteps } from '../../core/render/render-task'
 import { FONT_FAMILIES } from '../../core/render/text-layout'
 import { trans } from '../../locales/runtime'
 import {
@@ -46,9 +50,10 @@ import {
   updateTableContinuationPresentation,
 } from '../table/table-continuation'
 import {
+  buildTableGrid,
   buildTableLayout,
   resolveSummaryValues,
-  splitTableChunks,
+  splitTableChunkSteps,
 } from '../table/table-layout'
 import { resolveTableMerges, sliceTableMerges } from '../table/table-merges'
 import {
@@ -1225,6 +1230,106 @@ function summaryOf(props: Record<string, unknown>): TableSummary {
   return asTableProps(props).summary
 }
 
+/** 可在分页结果中恢复自动高度，不先重复测量整表。 */
+function deferTableMeasure(props: TableProps): boolean {
+  return (
+    props.heightMode === 'auto' &&
+    props.pagination.crossPage &&
+    !props.overflow.enabled &&
+    props.rows.length > 64
+  )
+}
+
+/** 测量实际内容占用高度；不受设计器的最小定界框限制。 */
+function measureTableOutput(node: ElementNode, props: TableProps): number {
+  return buildTableLayout(props, {
+    elementHeightMm: node.height,
+    elementWidthMm: node.width,
+  }).heightMm
+}
+
+/** 以同一分页口径生成同步输出和可让步预览的页面片段。 */
+function* paginateTable(
+  { getPage, node, page, props, warnings }: ElementPaginateContext,
+  incremental = false,
+): Generator<void, ElementPaginateChunk[] | null> {
+  const tableProps = asTableProps(props)
+  const getChunkY = (chunkIndex: number): number => {
+    if (chunkIndex === 0 || tableProps.pagination.positionMode !== 'flow') {
+      return node.y
+    }
+    return getPageContentRect(getPage?.(chunkIndex) ?? page).y
+  }
+  // 单页可用高度 = 定界框高度与页面剩余空间的较小值：空间足够时不占满页面
+  const boxHeightMm = tableProps.boxHeightMm ?? node.height
+  const getAvailableHeight = (chunkIndex: number): number => {
+    const contentRect = getPageContentRect(getPage?.(chunkIndex) ?? page)
+    const remainingHeightMm =
+      contentRect.y + contentRect.height - getChunkY(chunkIndex)
+    return Math.max(0, Math.min(boxHeightMm, remainingHeightMm))
+  }
+  const chunks = yield* splitTableChunkSteps(
+    tableProps,
+    getAvailableHeight(0),
+    getAvailableHeight(1),
+    getAvailableHeight,
+    node.width,
+    (message) => warnings.add(message),
+    incremental,
+  )
+  if (!chunks || chunks.length === 0) {
+    if (incremental && deferTableMeasure(tableProps)) {
+      return [{ height: measureTableOutput(node, tableProps), props }]
+    }
+    return null
+  }
+  const allRows = Array.isArray(tableProps.rows) ? tableProps.rows : []
+  const merges = resolveTableMerges(tableProps)
+  const results: ElementPaginateChunk[] = chunks.map((chunk, index) => {
+    const chunkRows = chunk.rows.map((row) => {
+      return [...row]
+    })
+    for (const merge of merges) {
+      if (
+        merge.row < chunk.startRow &&
+        merge.row + merge.rowspan > chunk.startRow &&
+        chunkRows.length > 0
+      ) {
+        chunkRows[0][merge.col] = allRows[merge.row]?.[merge.col] ?? ''
+      }
+    }
+    // 汇总语义：末页 = 全量合计；每页 = 当页小计。值随块下发，渲染期不再重算
+    const summaryValues = chunk.showSummary
+      ? resolveSummaryValues(
+          tableProps,
+          tableProps.summary.scope === 'eachPage' ? chunk.rows : allRows,
+        )
+      : undefined
+    return {
+      height: chunk.heightMm,
+      props: {
+        ...tableProps,
+        blankCells: chunk.blankCells,
+        headerVisible: chunk.showHeader,
+        resolvedMerges: sliceTableMerges(
+          merges,
+          chunk.startRow,
+          chunk.rows.length,
+        ),
+        rowOffset: (tableProps.rowOffset ?? 0) + chunk.startRow,
+        rows: chunkRows,
+        sourceRows: undefined,
+        summary: withSummaryValues(
+          { ...tableProps.summary, enabled: chunk.showSummary },
+          summaryValues ?? [],
+        ),
+      },
+      y: getChunkY(index),
+    }
+  })
+  return results
+}
+
 /**
  * 表格元素定义（type `table`）：行绑定 → 列字段的数据表格，支持多行表头、
  * 手动 / 字段值合并、序号列（rowNumber）、汇总行、斑马纹与三级样式继承；
@@ -1271,6 +1376,9 @@ export const tableElement = defineElement({
     })
   },
   defaultSize: { height: 40, width: 120 },
+  deferPreviewMeasure(node) {
+    return deferTableMeasure(asTableProps(node.props))
+  },
   getMinSize({ node, props }) {
     const tableProps = asTableProps(props)
     return {
@@ -1280,7 +1388,7 @@ export const tableElement = defineElement({
   },
   getResources({ node, props }) {
     const tableProps = asTableProps(props)
-    const layout = buildTableLayout(tableProps, {
+    const layout = buildTableGrid(tableProps, {
       elementHeightMm: node.height,
       elementWidthMm: node.width,
     })
@@ -1330,11 +1438,7 @@ export const tableElement = defineElement({
     if (tableProps.heightMode !== 'auto') {
       return {}
     }
-    const layout = buildTableLayout(tableProps, {
-      elementHeightMm: node.height,
-      elementWidthMm: node.width,
-    })
-    return { height: layout.heightMm }
+    return { height: measureTableOutput(node, tableProps) }
   },
   normalizeProps: (props) => normalizeTableProps(props),
   order: 80,
@@ -1394,78 +1498,11 @@ export const tableElement = defineElement({
     },
   },
   /** 打印跨页：按可用页高切块，块 0 留原页、其余块由文档展开生成延续页 */
-  paginate({ getPage, node, page, props, warnings }) {
-    const tableProps = asTableProps(props)
-    const getChunkY = (chunkIndex: number): number => {
-      if (chunkIndex === 0 || tableProps.pagination.positionMode !== 'flow') {
-        return node.y
-      }
-      return getPageContentRect(getPage?.(chunkIndex) ?? page).y
-    }
-    // 单页可用高度 = 定界框高度与页面剩余空间的较小值：空间足够时不占满页面
-    const boxHeightMm = tableProps.boxHeightMm ?? node.height
-    const getAvailableHeight = (chunkIndex: number): number => {
-      const contentRect = getPageContentRect(getPage?.(chunkIndex) ?? page)
-      const remainingHeightMm =
-        contentRect.y + contentRect.height - getChunkY(chunkIndex)
-      return Math.max(0, Math.min(boxHeightMm, remainingHeightMm))
-    }
-    const chunks = splitTableChunks(
-      tableProps,
-      getAvailableHeight(0),
-      getAvailableHeight(1),
-      getAvailableHeight,
-      node.width,
-      (message) => warnings.add(message),
-    )
-    if (!chunks || chunks.length === 0) {
-      return null
-    }
-    const allRows = Array.isArray(tableProps.rows) ? tableProps.rows : []
-    const merges = resolveTableMerges(tableProps)
-    const results: ElementPaginateChunk[] = chunks.map((chunk, index) => {
-      const chunkRows = chunk.rows.map((row) => {
-        return [...row]
-      })
-      for (const merge of merges) {
-        if (
-          merge.row < chunk.startRow &&
-          merge.row + merge.rowspan > chunk.startRow &&
-          chunkRows.length > 0
-        ) {
-          chunkRows[0][merge.col] = allRows[merge.row]?.[merge.col] ?? ''
-        }
-      }
-      // 汇总语义：末页 = 全量合计；每页 = 当页小计。值随块下发，渲染期不再重算
-      const summaryValues = chunk.showSummary
-        ? resolveSummaryValues(
-            tableProps,
-            tableProps.summary.scope === 'eachPage' ? chunk.rows : allRows,
-          )
-        : undefined
-      return {
-        height: chunk.heightMm,
-        props: {
-          ...tableProps,
-          blankCells: chunk.blankCells,
-          headerVisible: chunk.showHeader,
-          resolvedMerges: sliceTableMerges(
-            merges,
-            chunk.startRow,
-            chunk.rows.length,
-          ),
-          rowOffset: (tableProps.rowOffset ?? 0) + chunk.startRow,
-          rows: chunkRows,
-          sourceRows: undefined,
-          summary: withSummaryValues(
-            { ...tableProps.summary, enabled: chunk.showSummary },
-            summaryValues ?? [],
-          ),
-        },
-        y: getChunkY(index),
-      }
-    })
-    return results
+  paginate(context) {
+    return drainRenderSteps(paginateTable(context))
+  },
+  paginatePreview(context) {
+    return paginateTable(context, true)
   },
   /** 结构化绑定：展开 rows 行绑定并按列 bind 逐行求值，序号列自动生成行号 */
   resolveBindings({ context, node, warnings }) {

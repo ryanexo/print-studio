@@ -36,6 +36,7 @@ export function preparePageOverflow(
   page: PageNode,
   context: DataContext,
   warnings: WarningCollector,
+  deferPreviewMeasure = false,
 ): {
   continuations: PageNode[]
   page: PageNode
@@ -54,7 +55,13 @@ export function preparePageOverflow(
     if (!source.visible || !overflow || memberIds.has(source.id)) {
       return source
     }
-    const resolved = resolveElementNode(cloneElement(source), context, warnings)
+    const resolved = resolveElementNode(
+      cloneElement(source),
+      context,
+      warnings,
+      'render',
+      deferPreviewMeasure,
+    )
     try {
       const result = overflow({
         node: resolved,
@@ -82,7 +89,13 @@ export function preparePageOverflow(
     resolveNode(node) {
       return (
         resolvedNodes.get(node.id) ??
-        resolveElementNode(node, context, warnings)
+        resolveElementNode(
+          node,
+          context,
+          warnings,
+          'render',
+          deferPreviewMeasure && !memberIds.has(node.id),
+        )
       )
     },
   }

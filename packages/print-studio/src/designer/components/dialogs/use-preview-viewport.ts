@@ -3,6 +3,8 @@ import type { Ref } from 'vue'
 import { useResizeObserver } from '@vueuse/core'
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 
+import type { PreviewPagesSession } from './use-preview-renderer'
+
 import { useKeyboardShortcuts } from '../../../composables/use-keyboard-shortcuts'
 import { clamp, mmToPx } from '../../../core/units'
 import scrollbarStyles from '../../../styles/scrollbar.css?raw'
@@ -44,13 +46,14 @@ export function usePreviewViewport(
   let elements: HTMLElement[] = []
   let disposeListeners: (() => void) | undefined
   let selectedScrollTop: number | undefined
+  let paged: PreviewPagesSession | undefined
 
   useKeyboardShortcuts(
     [{ preventDefault: false, run: forwardEscape, shortcut: 'Escape' }],
     { enabled: () => ready.value, target: keyboardTarget },
   )
 
-  function updateScreen(): void {
+  function updateScreen(anchor?: { x: number; y: number }): void {
     const document = frame.value?.contentDocument
     if (!document || !ready.value) {
       return
@@ -74,6 +77,10 @@ export function usePreviewViewport(
       zoom.value = clamp(scale, 0.1, 3)
     }
 
+    if (paged) {
+      paged.viewport.configure(zoom.value, layout.value === 'single', anchor)
+      return
+    }
     document.documentElement.style.setProperty(
       '--preview-zoom',
       String(zoom.value),
@@ -91,6 +98,13 @@ export function usePreviewViewport(
       return
     }
     currentPage.value = clamp(Math.round(value), 1, pages.value.length)
+    if (paged) {
+      if (layout.value === 'single') {
+        updateScreen()
+      }
+      paged.viewport.select(currentPage.value - 1)
+      return
+    }
     updateScreen()
     const element = elements[currentPage.value - 1]
     const target = frame.value?.contentWindow
@@ -105,6 +119,12 @@ export function usePreviewViewport(
   }
 
   function setZoom(value: number, anchor?: { x: number; y: number }): void {
+    if (paged) {
+      zoom.value = clamp(value, 0.1, 3)
+      fitMode.value = 'manual'
+      updateScreen(anchor)
+      return
+    }
     const element = anchor
       ? elements.find(
           (item) =>
@@ -189,13 +209,14 @@ export function usePreviewViewport(
     disposeListeners = undefined
     keyboardTarget.value = undefined
     selectedScrollTop = undefined
+    paged = undefined
     elements = []
     pages.value = []
     ready.value = false
     currentPage.value = 1
   }
 
-  function onFrameLoad(): void {
+  function onFrameLoad(session?: PreviewPagesSession): void {
     const document = frame.value?.contentDocument
     const target = frame.value?.contentWindow
     if (!document || !target) {
@@ -209,9 +230,10 @@ export function usePreviewViewport(
     const pageSelector = document.querySelector('[data-print-sheet]')
       ? '[data-print-sheet]'
       : '[data-print-page]'
-    const pageElements = Array.from(
-      document.querySelectorAll<HTMLElement>(pageSelector),
-    )
+    paged = session
+    const pageElements = session
+      ? []
+      : Array.from(document.querySelectorAll<HTMLElement>(pageSelector))
     const styles = Array.from(
       document.querySelectorAll(
         'head meta[http-equiv="Content-Security-Policy" i], style',
@@ -236,17 +258,26 @@ export function usePreviewViewport(
       const scale = 128 / mmToPx(width)
       previewPages.push({
         height,
-        thumbnail: `<!doctype html><html><head>${styles}<style>
+        get thumbnail() {
+          return `<!doctype html><html><head>${styles}<style>
           html, body { margin: 0; padding: 0; overflow: hidden; }
           ${pageSelector} { margin: 0; box-shadow: none; zoom: ${scale}; }
-        </style></head><body data-preview-thumbnail>${element.outerHTML}</body></html>`,
+        </style></head><body data-preview-thumbnail>${element.outerHTML}</body></html>`
+        },
         width,
       })
     }
     const hasPageSizes =
-      previewPages.length > 0 && previewPages.length === pageElements.length
+      session ||
+      (previewPages.length > 0 && previewPages.length === pageElements.length)
     elements = hasPageSizes ? pageElements : []
-    pages.value = hasPageSizes ? previewPages : []
+    if (session) {
+      pages.value = session.source.pages.map((page) => {
+        return { ...page, thumbnail: '' }
+      })
+    } else {
+      pages.value = hasPageSizes ? previewPages : []
+    }
     currentPage.value = clamp(
       currentPage.value,
       1,
@@ -293,9 +324,15 @@ export function usePreviewViewport(
     })
     updateScreen()
     selectPage(currentPage.value)
-    target.addEventListener('scroll', syncCurrentPage, { passive: true })
+    const unlisten = session?.viewport.onPageChange((index) => {
+      currentPage.value = index + 1
+    })
+    if (!session) {
+      target.addEventListener('scroll', syncCurrentPage, { passive: true })
+    }
     target.addEventListener('wheel', onWheel, { passive: false })
     disposeListeners = () => {
+      unlisten?.()
       target.removeEventListener('scroll', syncCurrentPage)
       target.removeEventListener('wheel', onWheel)
       themeObserver.disconnect()
@@ -306,7 +343,7 @@ export function usePreviewViewport(
     }
   }
 
-  useResizeObserver(frame, updateScreen)
+  useResizeObserver(frame, () => updateScreen())
   watch(frame, (value) => {
     if (!value) {
       reset()

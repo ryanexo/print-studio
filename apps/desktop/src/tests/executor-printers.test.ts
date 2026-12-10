@@ -221,6 +221,24 @@ describe('Electron printer enumeration', () => {
     })
   })
 
+  it('shares concurrent printer refreshes and retries after enumeration fails', async () => {
+    const executor = createElectronExecutor('render.html')
+    mocks.getPrinters.mockRejectedValueOnce(
+      new Error('enumeration unavailable'),
+    )
+    await expect(
+      Promise.all([executor.listPrinters(true), executor.listPrinters(true)]),
+    ).rejects.toThrow('enumeration unavailable')
+    expect(mocks.getPrinters).toHaveBeenCalledOnce()
+    const [first, second] = await Promise.all([
+      executor.listPrinters(true),
+      executor.listPrinters(true),
+    ])
+    expect(mocks.getPrinters).toHaveBeenCalledTimes(2)
+    expect(first).toEqual(second)
+    expect(first[0]).not.toBe(second[0])
+  })
+
   it('reuses the printer list within the cache window unless refreshed', async () => {
     mocks.getDefaultPrinter.mockResolvedValue('office')
     const executor = createElectronExecutor('render.html')
@@ -301,6 +319,39 @@ describe('Electron printer enumeration', () => {
     expect(mocks.loadFile).toHaveBeenCalledTimes(4)
     expect(mocks.windows).toBe(4)
     expect(mocks.destroy).toHaveBeenCalledTimes(4)
+  })
+
+  it('uses the current page limit and preserves the expanded page count', async () => {
+    let maxPages = 2
+    const executor = createElectronExecutor(
+      'render.html',
+      undefined,
+      undefined,
+      {
+        readMaxPages: () => maxPages,
+      },
+    )
+    mocks.executeJavaScript.mockResolvedValueOnce({
+      error: 'page-limit',
+      maxPages: 2,
+      pages: 3,
+    })
+    await expect(executor.prepare(printRequest())).rejects.toMatchObject({
+      maxPages: 2,
+      message: 'Document has 3 pages; the limit is 2',
+      pages: 3,
+    })
+
+    maxPages = 3
+    mocks.executeJavaScript.mockResolvedValueOnce({
+      content: '<html></html>',
+      pages: 3,
+      sheet: { height: 792, width: 612 },
+      warnings: [],
+    })
+    await expect(executor.prepare(printRequest())).resolves.toMatchObject({
+      pages: 3,
+    })
   })
 
   it('fails fast when the rendered content exceeds the size limit', async () => {

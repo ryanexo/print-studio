@@ -12,8 +12,10 @@ import type { PrinterInfo, PrintRequest } from '../../../shared/contracts'
 import type { PreparedPrint, PrintExecutor } from '../../core/queue'
 import type { createWindowManager } from '../../interaction/window-manager'
 
+import { isPrintPageCount } from '../../../shared/preferences'
 import {
   PrintCanceledError,
+  PrintPageLimitError,
   PrintPageSelectionError,
   PrintPreparationError,
 } from '../../core/queue'
@@ -45,6 +47,8 @@ export interface ElectronExecutorOptions {
   maxRenderBytes?: number
   /** 在向设备提交前，使用预览交互确认已渲染的产物。 */
   preview: PrintExecutor<ElectronPreparedPrint>['preview']
+  /** 每次准备版面时读取当前单任务页数上限。 */
+  readMaxPages?: () => number
   /** 在每个执行阶段开始时读取最新的超时。 */
   readTiming?: () => Pick<
     ElectronExecutorOptions,
@@ -112,7 +116,7 @@ export function createElectronExecutor(
     options.maxRenderBytes ?? DEFAULT_MAX_RENDER_BYTES,
     'Render byte limit',
   )
-  const maxPages = positiveRenderLimit(
+  const defaultMaxPages = positiveRenderLimit(
     options.maxPages ?? DEFAULT_PRINT_LIMITS.maxPages,
     'Render page limit',
   )
@@ -162,6 +166,7 @@ export function createElectronExecutor(
   }
 
   let printersCache: undefined | { at: number; printers: PrinterInfo[] }
+  let printerEnumeration: Promise<PrinterInfo[]> | undefined
   let defaultPrinterCache: undefined | { at: number; name: string | undefined }
   let preparation = Promise.resolve()
   let disposed = false
@@ -226,6 +231,17 @@ export function createElectronExecutor(
     ) {
       return structuredClone(printersCache.printers)
     }
+    if (disposed) {
+      throw new Error('Print executor is disposed')
+    }
+    printerEnumeration ??= enumeratePrinters(refresh).finally(() => {
+      printerEnumeration = undefined
+    })
+    return structuredClone(await printerEnumeration)
+  }
+
+  /** 共享在途枚举；强制刷新只绕过已完成的缓存。 */
+  function enumeratePrinters(refresh: boolean): Promise<PrinterInfo[]> {
     return withWindow('printer-enumeration', async (window) => {
       const printers: ElectronPrinterInfo[] =
         await window.webContents.getPrintersAsync()
@@ -253,7 +269,7 @@ export function createElectronExecutor(
         }
       })
       printersCache = { at: Date.now(), printers: value }
-      return structuredClone(value)
+      return value
     })
   }
 
@@ -284,12 +300,16 @@ export function createElectronExecutor(
   /** 读取模板渲染产物及告警。 */
   async function renderTemplate(
     request: PrintRequest,
+    maxPages: number,
   ): Promise<ElectronPreparedPrint> {
     const timing = readTiming()
     if (!request.document) {
       throw new PrintPreparationError(
         'Print request requires a document or direct content',
       )
+    }
+    if (request.document.pages.length > maxPages) {
+      throw new PrintPageLimitError(request.document.pages.length, maxPages)
     }
     return withWindow('print-render', async (window) => {
       await withTimeout(
@@ -311,6 +331,15 @@ export function createElectronExecutor(
         timing.renderTimeoutMs,
         'Rendering timed out',
       )
+      if (
+        isRecord(result) &&
+        result.error === 'page-limit' &&
+        result.maxPages === maxPages &&
+        isPrintPageCount(result.pages) &&
+        result.pages > maxPages
+      ) {
+        throw new PrintPageLimitError(result.pages, maxPages)
+      }
       if (isRecord(result) && result.error === 'pages') {
         throw new PrintPageSelectionError('Invalid print page selection')
       }
@@ -368,9 +397,13 @@ export function createElectronExecutor(
   async function preparePdf(
     request: PrintRequest,
   ): Promise<ElectronPreparedPrint> {
+    const maxPages = positiveRenderLimit(
+      options.readMaxPages?.() ?? defaultMaxPages,
+      'Render page limit',
+    )
     const direct = request.content
     if (!direct) {
-      return renderTemplate(request)
+      return renderTemplate(request, maxPages)
     }
     const rendered = { content: decodeDirectContent(direct), warnings: [] }
     const source =

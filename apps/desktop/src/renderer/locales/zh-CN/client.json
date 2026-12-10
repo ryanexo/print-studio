@@ -187,11 +187,10 @@
     "closeDirect": "直接关闭",
     "closeAsk": "询问",
     "closeTitle": "关闭窗口",
-    "closeExit": "关闭",
-    "closeHide": "隐藏到托盘",
+    "closeHide": "最小化到托盘",
     "closeExitHint": "退出后，打印服务将停止运行。",
     "closeRemember": "不再询问",
-    "closeWithTrayHint": "隐藏到托盘可继续处理打印任务；关闭将停止打印服务。",
+    "closeWithTrayHint": "最小化到托盘可继续处理打印任务；关闭窗口将停止打印服务。",
     "tray": "显示系统托盘图标",
     "trayHint": "隐藏到托盘后，打印服务继续运行。可从托盘恢复窗口或退出客户端。",
     "launchAtLogin": "开机自启",
@@ -390,6 +389,10 @@
     "warningBlock": "阻止打印",
     "warningAllow": "记录警告并打印",
     "saveFailed": "打印设置未生效，请重试",
+    "invalidMaxPages": "单任务页数上限须为正整数",
+    "maxPages": "单任务页数上限",
+    "maxPagesHint": "在筛选打印页码前检查，适用于本地和网页打印任务",
+    "pagesUnit": "页",
     "invalidTimeout": "超时必须是 1–2147483647 毫秒之间的整数"
   },
   "devices": {
@@ -504,7 +507,7 @@
     "editSave": "保存",
     "editSuccess": "任务参数已更新",
     "editFailed": "保存失败，请修正后重试。",
-    "editUnavailable": "任务已开始执行，无法再编辑。",
+    "editUnavailable": "任务已开始执行或状态已变化，无法保存此草稿。",
     "reorderUnavailable": "任务已开始执行，无法调整顺序。",
     "reorderFailed": "调整顺序失败，请重试。",
     "cancel": "取消",
@@ -709,6 +712,7 @@
     "requestTooLarge": "打印请求超过 {size} MB。请减少输入数据，或取消后更换较小的模板。",
     "formatInput": "格式化 JSON",
     "previewFailure": {
+      "pageLimit": "任务共 {pages} 页，超过当前上限 {max} 页。请拆分任务，或在「设置 → 打印设置」中调整上限。",
       "pages": "选择的页码超出实际文档页数，或奇偶页筛选后没有可打印页面。请返回修改。",
       "render": "无法排版模板，请检查模板和输入数据后重试。"
     },

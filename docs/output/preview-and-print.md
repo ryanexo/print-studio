@@ -48,6 +48,7 @@ async function openPreview(): Promise<void> {
 
 - `mode: 'designer'` 支持通过 `designer.showPrintData: true` 开启「打印数据」编辑入口，通过 `designer.dialog` 配置弹窗宽高、拖动及 Esc/遮罩关闭行为。
 - 预览界面样式由独立 iframe 隔离，主题跟随宿主 `theme-mode` 或显式 `designer.themeMode`，不会改变纸张和打印内容颜色。
+- 预览先显示可关闭的加载界面；使用内置 HTML 解析器预览长文档时，正文和缩略图只挂载可见区域附近的页面，跳页时再生成对应内容。`preview()` 在首屏就绪后返回句柄；不要通过预览 iframe 打印整份文档，请使用预览中的「打印」或 `print()`。
 - 关闭窗口、调用 `handle.close()` 或 `studio.dispose()` 会自动释放预览会话与资源；预览打开期间不要提前销毁 `studio`。
 
 <CodeDemo id="preview" title="容器内打印预览" :height="540" />

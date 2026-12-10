@@ -25,6 +25,15 @@ const { frames } = vi.hoisted(() => {
   return { frames: [] as DesignerFrameProps[] }
 })
 
+// 真实绘制由浏览器测试覆盖；此处只验证生命周期。
+vi.mock('../../core/render/render-task', async (original) => {
+  const task = await original<typeof import('../../core/render/render-task')>()
+  return {
+    ...task,
+    waitForPreviewPaint: () => Promise.resolve(),
+  }
+})
+
 vi.mock('../../core/render/frame', () => {
   return {
     async loadFrameHtml(frame: HTMLIFrameElement, html: string) {
@@ -137,6 +146,17 @@ describe('standalone print preview extension contracts', () => {
     } finally {
       release()
     }
+  })
+
+  it('removes a preview closed by its dialog from the output runtime', async () => {
+    const studio = createStudio()
+    const handle = await studio.preview({}, { mode: 'designer' })
+    const close = vi.spyOn(handle, 'close')
+    getPreview().source.close()
+    expect(close).toHaveBeenCalledOnce()
+    expect(handle.element.isConnected).toBe(false)
+    studio.dispose()
+    expect(close).toHaveBeenCalledOnce()
   })
 
   it('accepts designer settings only in designer mode', () => {

@@ -26,6 +26,7 @@ import type {
 import { trans } from '../locales/runtime'
 import { rectContainsPoint, rotatedAabb } from './geometry'
 import { elementFailureWarning } from './render/element-warning'
+import { drainRenderSteps } from './render/render-task'
 import { renderUnit } from './render/render-unit'
 
 /** HTML 输出上下文：元素定义的 `toHtml` 钩子接收的渲染信息。 */
@@ -216,6 +217,11 @@ export interface ElementDefinition {
     /** 默认宽度（mm）。 */
     width: number
   }
+  /**
+   * 已绑定元素可由预览分页接管内容测量。只有元素不会生成溢出续排时才可返回 true；
+   * 循环、跟随和续排页中的元素仍使用正常测量。
+   */
+  deferPreviewMeasure?: (node: ElementNode) => boolean
   /** 文件拖放创建能力，见 {@link FileDropCapability}。 */
   fileDrop?: FileDropCapability
   /** 页面毫米坐标中的排版包围盒；未声明或返回 `undefined` 时使用旋转后的节点矩形。 */
@@ -280,6 +286,10 @@ export interface ElementDefinition {
    * 其余块生成延续页，跨页公共内容由页面模板提供。返回 `null` 表示不分页。
    */
   paginate?: (ctx: ElementPaginateContext) => ElementPaginateChunk[] | null
+  /** 为浏览器预览提供可让步的分页步骤；未声明时沿用同步分页。 */
+  paginatePreview?: (
+    ctx: ElementPaginateContext,
+  ) => Generator<void, ElementPaginateChunk[] | null>
   /** 点驱动能力（见 {@link PointBasedCapability}）；未声明时元素为定界框几何。 */
   pointBased?: PointBasedCapability
   /** 设计时静态预览中跳过文档变量解析的 `props` 键名列表。 */
@@ -592,28 +602,39 @@ export function paginateElement(
   registry: ElementRegistry,
   context: ElementPaginateContext,
 ): ElementPaginateResult {
-  if (!context.node.visible) {
-    return null
-  }
+  return drainRenderSteps(paginateElementSteps(registry, context, false))
+}
+
+/** 同一分页入口可在预览中让步，并与完整输出共享错误隔离和恢复。 */
+export function* paginateElementSteps(
+  registry: ElementRegistry,
+  context: ElementPaginateContext,
+  incremental: boolean,
+): Generator<void, ElementPaginateResult> {
   const definition = registry.get(context.node.type)
-  if (definition?.canPaginate?.(context.node) === false) {
+  if (!context.node.visible || !definition?.paginate) {
     return null
   }
   const report = (error: unknown): void => {
     context.warnings.add(elementFailureWarning(context.node, error))
   }
-  return renderUnit<ElementPaginateResult>(
-    () => definition?.paginate?.(context),
-    report,
-    (error) => {
-      if (!definition?.recoverPagination) {
-        return SKIP_ELEMENT
-      }
-      return renderUnit<ElementPaginateResult>(
-        () => definition.recoverPagination?.(context, error),
-        report,
-        () => SKIP_ELEMENT,
-      )
-    },
-  )
+  try {
+    if (definition.canPaginate?.(context.node) === false) {
+      return null
+    }
+    if (incremental && definition.paginatePreview) {
+      return yield* definition.paginatePreview(context)
+    }
+    return definition.paginate(context)
+  } catch (error) {
+    report(error)
+    if (!definition.recoverPagination) {
+      return SKIP_ELEMENT
+    }
+    return renderUnit<ElementPaginateResult>(
+      () => definition.recoverPagination?.(context, error),
+      report,
+      () => SKIP_ELEMENT,
+    )
+  }
 }

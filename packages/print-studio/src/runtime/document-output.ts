@@ -5,6 +5,7 @@ import type {
   PdfParseOptions,
   RenderExecutionOptions,
 } from '../parser'
+import type { PreviewContent } from '../parser/preview-document'
 import type {
   BrowserOutputOptions,
   createBrowserOutput,
@@ -26,13 +27,19 @@ interface DocumentRendering {
     options?: PdfParseOptions,
     execution?: RenderExecutionOptions,
   ): Promise<PdfResult>
+  preview?(
+    document: PrintDocument,
+    input?: Record<string, unknown>,
+    execution?: RenderExecutionOptions,
+  ): Promise<PreviewContent>
 }
 
 /**
  * 创建文档输出编排：组合渲染能力与浏览器输出，提供四个输出动作。
  *
  * - `toHTML` / `toPDF`：直接透传渲染能力。
- * - `preview` / `print`：先渲染 HTML 再走浏览器输出，合并渲染告警与帧内加载告警。
+ * - `preview`：先挂载可关闭的预览壳，随后准备页面与资源。
+ * - `print`：生成完整 HTML 后调起浏览器打印。
  *
  * @param rendering - 渲染能力实现（HTML / PDF 输出）。
  * @param browser - 浏览器输出运行时；缺省环境下预览与打印抛错。
@@ -67,14 +74,28 @@ export function createDocumentOutput(
       options?: BrowserOutputOptions,
     ) {
       return runResourceTask(async (signal) => {
-        const execution = { ...options, signal }
-        const { browser, result } = await renderBrowserOutput(
-          document,
-          input,
-          execution,
+        if (!browser) {
+          throw new Error(
+            'Browser output is unavailable in this editor context',
+          )
+        }
+        return browser.preview(
+          async (previewSignal) => {
+            const execution = { ...options, signal: previewSignal }
+            const result: PreviewContent = rendering.preview
+              ? await rendering.preview(document, input, execution)
+              : await rendering.html(document, input, undefined, execution)
+            try {
+              previewSignal.throwIfAborted()
+              ensureActive()
+            } catch (error) {
+              result.paged?.dispose()
+              throw error
+            }
+            return result
+          },
+          { ...options, signal },
         )
-        const handle = await browser.preview(result.html, execution)
-        return { ...handle, warnings: [...result.warnings, ...handle.warnings] }
       }, options)
     },
     async print(

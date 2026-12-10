@@ -16,7 +16,7 @@ export interface QuickPrintTemplate {
 /** 文件无法作为快速打印模板使用，消息可直接展示给用户。 */
 export class QuickPrintTemplateError extends Error {}
 
-/** 读取设计器导出的模板，通过协议校验页面集合和页数。 */
+/** 读取设计器导出的模板，通过协议校验页面集合。 */
 export async function readQuickPrintTemplate(
   files: File[],
 ): Promise<QuickPrintTemplate> {
@@ -40,16 +40,13 @@ export async function readQuickPrintTemplate(
     })
   }
   try {
-    const { document } = parsePrintRequest(
-      {
-        copies: 1,
-        document: JSON.parse(source),
-        idempotencyKey: 'draft',
-        input: {},
-        printerName: 'draft',
-      },
-      DEFAULT_PRINT_LIMITS,
-    )
+    const { document } = parsePrintRequest({
+      copies: 1,
+      document: JSON.parse(source),
+      idempotencyKey: 'draft',
+      input: {},
+      printerName: 'draft',
+    })
     if (document) {
       return { document, name: file.name }
     }
@@ -98,7 +95,7 @@ export function quickPrintRequest(
 ): PrintRequest {
   const request = parsePrintRequest(
     { copies, document, idempotencyKey, input, options, printerName },
-    DEFAULT_PRINT_LIMITS,
+    { maxCopies: DEFAULT_PRINT_LIMITS.maxCopies },
   )
   if (
     new TextEncoder().encode(JSON.stringify(request)).byteLength >

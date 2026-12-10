@@ -199,9 +199,21 @@ describe('job IPC', () => {
     delete waiting.options
     const blocker = queue.submit('desktop', waiting)
     const target = queue.submit('desktop', request('target'))
-    expect(invoke('jobs:edit', { id: target.id, update: { copies: 3 } })).toBe(
-      true,
-    )
+    expect(
+      invoke('jobs:edit', {
+        id: target.id,
+        update: { copies: 3, expectedSequence: target.sequence },
+      }),
+    ).toBe(true)
+    expect(
+      invoke('jobs:edit', {
+        id: target.id,
+        update: { copies: 4, expectedSequence: target.sequence },
+      }),
+    ).toBe(false)
+    expect(() =>
+      invoke('jobs:edit', { id: target.id, update: { expectedSequence: -1 } }),
+    ).toThrow('Invalid job sequence')
     expect(
       queue.listDesktop().find((entry) => entry.id === target.id),
     ).toMatchObject({ copies: 3 })

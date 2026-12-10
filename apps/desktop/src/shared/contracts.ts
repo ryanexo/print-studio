@@ -68,6 +68,7 @@ export interface PrintWindowData {
 
 /** 打印子窗口更新版面的结果。 */
 export type PrintWindowUpdate =
+  | { error: 'page-limit'; maxPages: number; pages: number }
   | { error: 'pages' | 'render' }
   | { preview: PrintPreviewData; warnings: string[] }
 
@@ -287,6 +288,8 @@ export interface JobOverrides {
 /** 编辑等待中任务时可调整的打印参数；模板与数据不可修改。 */
 export interface JobEditInput {
   copies?: number
+  /** 打开编辑时的任务版本；已更新或开始执行的任务不能被旧草稿覆盖。 */
+  expectedSequence?: number
   options?: PrintSettings
   printerName?: string
 }

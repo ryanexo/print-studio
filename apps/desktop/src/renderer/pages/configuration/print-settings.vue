@@ -5,7 +5,11 @@ import { computed, onMounted, reactive, ref, useId, watch } from 'vue'
 import type { SilentPrinterPolicy } from '../../../shared/preferences'
 import type { useDesktopWorkspace } from '../../composables/use-desktop-workspace'
 
-import { isMilliseconds, isPrintWarningPolicy } from '../../../shared/preferences'
+import {
+  isMilliseconds,
+  isPrintPageCount,
+  isPrintWarningPolicy,
+} from '../../../shared/preferences'
 import {
   SettingsItem,
   SettingsLoadState,
@@ -73,24 +77,26 @@ const deviceOptions = computed(() => {
   }
   return available
 })
-const timeouts = {
+const numericFields = {
+  maxPages: 'maxPages',
   renderTimeoutMs: 'renderTimeout',
   submitTimeoutMs: 'submitTimeout',
 } as const
-/** 可独立更新的打印超时字段。 */
-type TimeoutField = keyof typeof timeouts
-const draft = reactive<Record<TimeoutField, string>>({
+/** 可独立更新的数字打印设置。 */
+type NumericField = keyof typeof numericFields
+const draft = reactive<Record<NumericField, string>>({
+  maxPages: '',
   renderTimeoutMs: '',
   submitTimeoutMs: '',
 })
-const pending = reactive(new Set<'warningPolicy' | TimeoutField>())
+const pending = reactive(new Set<'warningPolicy' | NumericField>())
 watch(
   printSettings,
   (next, previous) => {
     if (!next) {
       return
     }
-    for (const field of Object.keys(timeouts) as TimeoutField[]) {
+    for (const field of Object.keys(numericFields) as NumericField[]) {
       if (next[field] !== previous?.[field]) {
         draft[field] = String(next[field])
       }
@@ -110,15 +116,23 @@ async function reload(): Promise<void> {
 }
 onMounted(() => void reload())
 
-/** 完成文本编辑时立即应用合法的超时值。 */
-async function applyTimeout(field: TimeoutField): Promise<void> {
+/** 完成文本编辑时立即应用合法的设置值。 */
+async function applyNumericSetting(field: NumericField): Promise<void> {
   const value = Number(draft[field])
   if (!printSettings.value || pending.has(field)) {
     return
   }
-  if (!isMilliseconds(value) || !/^\d+$/.test(draft[field].trim())) {
+  const valid =
+    field === 'maxPages' ? isPrintPageCount(value) : isMilliseconds(value)
+  if (!valid || !/^\d+$/.test(draft[field].trim())) {
     draft[field] = String(printSettings.value[field])
-    await message.error(trans('client.printSettings.invalidTimeout'))
+    await message.error(
+      trans(
+        field === 'maxPages'
+          ? 'client.printSettings.invalidMaxPages'
+          : 'client.printSettings.invalidTimeout',
+      ),
+    )
     return
   }
   if (value === printSettings.value[field]) {
@@ -180,10 +194,13 @@ function chooseSilentDevice(value: unknown): void {
   }
 }
 
-/** 回车提交当前超时草稿，不触发外层表单。 */
-function applyTimeoutOnEnter(field: TimeoutField, event: KeyboardEvent): void {
+/** 回车提交当前数字草稿，不触发外层表单。 */
+function applyNumericSettingOnEnter(
+  field: NumericField,
+  event: KeyboardEvent,
+): void {
   event.preventDefault()
-  void applyTimeout(field)
+  void applyNumericSetting(field)
 }
 </script>
 
@@ -195,7 +212,7 @@ function applyTimeoutOnEnter(field: TimeoutField, event: KeyboardEvent): void {
       @retry="reload"
     >
       <settings-item
-        v-for="(label, field) in timeouts"
+        v-for="(label, field) in numericFields"
         :key="field"
         v-slot="{ labelId, descriptionIds }"
         :label="trans(`client.printSettings.${label}`)"
@@ -214,11 +231,17 @@ function applyTimeoutOnEnter(field: TimeoutField, event: KeyboardEvent): void {
           autocomplete="off"
           :spell-check="false"
           @update:model-value="draft[field] = String($event)"
-          @blur="applyTimeout(field)"
-          @enter="(_value, { e }) => applyTimeoutOnEnter(field, e)"
+          @blur="applyNumericSetting(field)"
+          @enter="(_value, { e }) => applyNumericSettingOnEnter(field, e)"
         >
           <template #suffix>
-            {{ trans('client.printSettings.milliseconds') }}
+            {{
+              trans(
+                field === 'maxPages'
+                  ? 'client.printSettings.pagesUnit'
+                  : 'client.printSettings.milliseconds',
+              )
+            }}
           </template>
         </t-input>
       </settings-item>

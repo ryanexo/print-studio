@@ -19,6 +19,7 @@ import { vControlAttributes } from '../forms/control-attributes'
 import DesignerField from '../forms/designer-field.vue'
 import ValidatedNumberField from '../forms/validated-number-field.vue'
 import Icon from '../ui/icon.vue'
+import { usePreviewThumbnails } from './use-preview-thumbnails'
 import { usePreviewViewport } from './use-preview-viewport'
 import { usePrintPreview } from './use-print-preview'
 
@@ -45,6 +46,7 @@ const {
   jsonErrorDetail,
   jsonErrorKey,
   loading,
+  paged,
   printFrame,
   refreshPreview,
   renderError,
@@ -77,6 +79,18 @@ const {
 } = usePreviewViewport(frameRef, (event) => {
   dialogRef.value?.closeFromKeyboard(event)
 })
+const thumbnails = usePreviewThumbnails(
+  pageListRef,
+  pages,
+  paged,
+  currentPage,
+  (error) => props.source.capture(error),
+)
+const {
+  bodyStyle: thumbnailBodyStyle,
+  paperStyle: thumbnailPaperStyle,
+  visible: visibleThumbnails,
+} = thumbnails
 const busy = computed(() => loading.value || inputPending.value)
 const canPrint = computed(
   () => ready.value && !busy.value && !renderError.value && !jsonErrorKey.value,
@@ -156,6 +170,9 @@ function onPageChange(value: number | undefined): void {
 }
 
 function revealCurrentThumbnail(): void {
+  if (thumbnails.virtual.value) {
+    return
+  }
   const list = pageListRef.value
   const thumbnail = list?.querySelector('[aria-current="page"]')
   if (!list || !thumbnail) {
@@ -193,7 +210,9 @@ watch(loading, async (value) => {
     ready.value = false
   } else if (!renderError.value && props.source.request !== undefined) {
     await nextTick()
-    onFrameLoad()
+    if (!loading.value) {
+      onFrameLoad(paged.value)
+    }
   }
 })
 
@@ -457,67 +476,83 @@ watch(
         <div
           ref="pageListRef"
           data-component="preview-dialog__page-list"
-          class="flex flex-col gap-3 overflow-auto [padding:14px_10px]"
+          class="overflow-auto [padding:14px_10px]"
           :class="bem('preview-dialog__page-list')"
+          :data-preview-page-count="pages.length"
+          @scroll.passive="thumbnails.syncScroll"
         >
-          <button
-            v-for="(page, index) in pages"
-            :key="index"
-            data-component="preview-dialog__thumbnail"
-            :data-active="currentPage === index + 1"
-            class="flex box-border w-full min-w-0 shrink-0 flex-col items-center gap-2 rounded bg-transparent text-compact cursor-pointer [padding:10px_8px] [border:1px_solid_transparent] [color:var(--td-text-color-primary)] hover:[background:var(--td-bg-color-container-hover)]"
-            :class="[
-              bem('preview-dialog__thumbnail'),
-              {
-                [bem('preview-dialog__thumbnail--active')]:
-                  currentPage === index + 1,
-              },
-            ]"
-            :aria-current="currentPage === index + 1 ? 'page' : undefined"
-            :aria-label="
-              trans('designer.previewDialog.pageLabel', { number: index + 1 })
-            "
-            :disabled="busy || !!renderError"
-            @click="selectPage(index + 1)"
+          <div
+            class="flex shrink-0 flex-col gap-3"
+            :style="[thumbnailBodyStyle, thumbnailPaperStyle]"
           >
-            <span
-              data-component="preview-dialog__thumbnail-paper"
-              class="block box-border max-w-full overflow-hidden bg-paper [width:min(128px,_100%)] max-h-90 [border:1px_solid_var(--td-border-level-1-color)] [box-shadow:0_1px_4px_var(--color-shadow-soft)]"
-              :class="bem('preview-dialog__thumbnail-paper')"
-              :style="{ aspectRatio: `${page.width} / ${page.height}` }"
+            <button
+              v-for="{ page, index } in visibleThumbnails"
+              :key="index"
+              :style="thumbnails.rowStyle(index)"
+              :data-preview-page-index="index"
+              data-component="preview-dialog__thumbnail"
+              :data-active="currentPage === index + 1"
+              class="flex box-border w-full min-w-0 shrink-0 flex-col items-center gap-2 cursor-pointer rounded border border-transparent bg-transparent px-2 py-2.5 text-compact text-ink hover:bg-surface-hover"
+              :class="[
+                bem('preview-dialog__thumbnail'),
+                {
+                  [bem('preview-dialog__thumbnail--active')]:
+                    currentPage === index + 1,
+                },
+              ]"
+              :aria-current="currentPage === index + 1 ? 'page' : undefined"
+              :aria-label="
+                trans('designer.previewDialog.pageLabel', { number: index + 1 })
+              "
+              :disabled="busy || !!renderError"
+              @click="selectPage(index + 1)"
             >
-              <iframe
-                :srcdoc="page.thumbnail"
-                :title="
+              <span
+                data-component="preview-dialog__thumbnail-paper"
+                class="block box-border h-auto max-h-[var(--preview-thumbnail-height,22.5rem)] w-[min(var(--preview-thumbnail-width),100%)] max-w-full overflow-hidden border border-edge bg-paper shadow-[0_1px_4px_var(--color-shadow-soft)]"
+                :class="bem('preview-dialog__thumbnail-paper')"
+                :style="{ aspectRatio: `${page.width} / ${page.height}` }"
+              >
+                <iframe
+                  v-if="thumbnails.src(index, page)"
+                  :srcdoc="thumbnails.src(index, page)"
+                  class="pointer-events-none block size-full border-0"
+                  :title="
+                    trans('designer.previewDialog.pageLabel', {
+                      number: index + 1,
+                    })
+                  "
+                  tabindex="-1"
+                  sandbox=""
+                  loading="lazy"
+                  scrolling="no"
+                ></iframe>
+              </span>
+              <span>
+                <icon
+                  name="file"
+                  class="inline-block h-3.5 w-3.5 align-middle"
+                />
+                {{
                   trans('designer.previewDialog.pageLabel', {
                     number: index + 1,
                   })
-                "
-                tabindex="-1"
-                sandbox=""
-                loading="lazy"
-                scrolling="no"
-              ></iframe>
-            </span>
-            <span>
-              <icon name="file" class="inline-block h-3.5 w-3.5 align-middle" />
-              {{
-                trans('designer.previewDialog.pageLabel', { number: index + 1 })
-              }}
-            </span>
-            <span
-              data-component="preview-dialog__dimensions"
-              class="text-caption [color:var(--td-text-color-secondary)] tabular-nums"
-              :class="bem('preview-dialog__dimensions')"
-            >
-              {{
-                trans('designer.previewDialog.pageDimensions', {
-                  width: page.width,
-                  height: page.height,
-                })
-              }}
-            </span>
-          </button>
+                }}
+              </span>
+              <span
+                data-component="preview-dialog__dimensions"
+                class="text-caption text-ink-dim tabular-nums"
+                :class="bem('preview-dialog__dimensions')"
+              >
+                {{
+                  trans('designer.previewDialog.pageDimensions', {
+                    width: page.width,
+                    height: page.height,
+                  })
+                }}
+              </span>
+            </button>
+          </div>
         </div>
       </aside>
 
@@ -789,14 +824,6 @@ watch(
 [data-component='preview-dialog__thumbnail']:disabled {
   cursor: default;
   opacity: 0.5;
-}
-
-[data-component='preview-dialog__thumbnail-paper'] iframe {
-  display: block;
-  width: 100%;
-  height: 100%;
-  border: 0;
-  pointer-events: none;
 }
 
 [data-component='preview-dialog__resource-progress'] {

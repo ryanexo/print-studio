@@ -153,15 +153,14 @@ export function useDocumentActions(ctx: EditorContext) {
     }
   }
 
-  /** 预览渲染：返回 HTML 与展开告警，供预览对话框展示 */
+  /** 准备预览内容与告警；支持按需渲染的解析器可返回页面会话 */
   async function renderPreviewHtml(
     input?: Record<string, unknown>,
     execution?: RenderExecutionOptions,
-  ): Promise<{ html: string; warnings: string[] }> {
-    return store.rendering.html(
+  ) {
+    return store.rendering.preview(
       store.document.data,
       resolveInput(input),
-      undefined,
       execution,
     )
   }

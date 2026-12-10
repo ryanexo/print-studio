@@ -68,6 +68,16 @@ export class PrintPreparationError extends Error {}
 /** 实际分页后所选范围越界，或奇偶页筛选结果为空。 */
 export class PrintPageSelectionError extends PrintPreparationError {}
 
+/** 打印版面页数超限，保留原始页数与当前上限供预览和队列反馈。 */
+export class PrintPageLimitError extends PrintPreparationError {
+  constructor(
+    readonly pages: number,
+    readonly maxPages: number,
+  ) {
+    super(`Document has ${pages} pages; the limit is ${maxPages}`)
+  }
+}
+
 /** 用户在预览中取消，或系统报告打印任务已取消。 */
 export class PrintCanceledError extends Error {}
 
@@ -122,6 +132,8 @@ export function createJobQueue<Prepared extends PreparedPrint>(
     onError?: (error: unknown) => void
     /** 系统确认接收任务后通知订阅方。 */
     onSubmitted?: (printerName: string) => void
+    /** 读取当前单任务页数上限，固定限制仍可用于独立队列。 */
+    readMaxPages?: () => number
     /** 终态任务的内容与记录保留策略。 */
     retention?: Partial<JobRetention>
     /** `block` 遇到渲染警告时停止打印，`allow` 记录警告后继续提交。 */
@@ -129,6 +141,11 @@ export function createJobQueue<Prepared extends PreparedPrint>(
   } = {},
 ) {
   const limits = resolvePrintLimits(options.limits)
+  /** 将当前页数偏好合并到队列的固定资源限制。 */
+  function currentLimits(): PrintLimits {
+    return { ...limits, maxPages: options.readMaxPages?.() ?? limits.maxPages }
+  }
+
   const onError = options.onError ?? console.error
   const retention = resolveJobRetention(options.retention)
   const jobs = store.load()
@@ -393,7 +410,7 @@ export function createJobQueue<Prepared extends PreparedPrint>(
    * 编辑等待中任务的打印参数；模板与数据保持不变。
    * 参数经请求契约校验，已审阅的排版产物随之失效，执行时按新参数重新渲染。
    *
-   * @returns 任务不存在、未在排队或内容不可用时返回 `false`；参数违规时抛出校验异常。
+   * @returns 任务不存在、未在排队、版本已变化或内容不可用时返回 `false`。
    */
   function editDesktop(
     owner: string,
@@ -401,7 +418,13 @@ export function createJobQueue<Prepared extends PreparedPrint>(
     changes: JobEditInput,
   ): boolean {
     const stored = jobs.find((entry) => entry.job.id === id)
-    if (!stored || stopped || stored.job.status !== 'queued') {
+    if (
+      !stored ||
+      stopped ||
+      stored.job.status !== 'queued' ||
+      (changes.expectedSequence !== undefined &&
+        stored.job.sequence !== changes.expectedSequence)
+    ) {
       return false
     }
     const request = store.loadRequest(id)
@@ -418,7 +441,7 @@ export function createJobQueue<Prepared extends PreparedPrint>(
     if (changes.options !== undefined) {
       draft.options = changes.options
     }
-    const normalized = parsePrintRequest(draft, limits)
+    const normalized = parsePrintRequest(draft, currentLimits())
     const next: JobRecord = {
       ...stored,
       job: {
@@ -754,7 +777,7 @@ export function createJobQueue<Prepared extends PreparedPrint>(
     const request = parsePrintRequest(value)
     const existing = findSubmission(owner, request.idempotencyKey)
     if (!existing) {
-      parsePrintRequest(request, limits)
+      parsePrintRequest(request, currentLimits())
     }
 
     let serialized: string
@@ -772,7 +795,7 @@ export function createJobQueue<Prepared extends PreparedPrint>(
 
     const normalized = parsePrintRequest(
       JSON.parse(serialized),
-      existing ? undefined : limits,
+      existing ? undefined : currentLimits(),
     )
     const requestDigest = submissionDigest ?? digestRequest(normalized)
     if (existing) {
@@ -950,6 +973,7 @@ export function createJobQueue<Prepared extends PreparedPrint>(
           break
         }
         try {
+          // 读取已提交参数与登记渲染之间不让出执行权；之后编辑必须拒绝。
           let request = store.loadRequest(stored.job.id)
           if (!request) {
             store.pruneContent(stored.job.id)
@@ -1014,7 +1038,7 @@ export function createJobQueue<Prepared extends PreparedPrint>(
                   options: result.request.options,
                   printerName: result.request.printerName,
                 },
-                limits,
+                currentLimits(),
               )
               prepared = result.prepared
               const job = {
@@ -1202,7 +1226,7 @@ export function createJobQueue<Prepared extends PreparedPrint>(
     hasUnfinishedJobs: () =>
       jobs.some(({ job }) => !isTerminalStatus(job.status)),
     get limits() {
-      return { ...limits }
+      return currentLimits()
     },
     list,
     listDesktop,

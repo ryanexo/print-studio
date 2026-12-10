@@ -21,7 +21,10 @@ export interface PrintProbe {
     pdfGenerationMs: number
     pdfReadyMs: number
     pdfUrlBytes: number
+    peakParallelPrintCalls: number
+    pendingPrintCalls: number
     printCalls: number
+    printerEnumerations: number
     renderLoadMs: number
     renderMs: number
     rows: number
@@ -40,6 +43,7 @@ interface ImageTiming {
 
 declare global {
   var printStressProbe: PrintProbe
+  var controlPrintQueueProbe: (hold: boolean, slowEnumeration: boolean) => void
 }
 
 /** 保留真实窗口、渲染及队列，只在未选择测试设备时替代系统打印回调。 */
@@ -47,9 +51,28 @@ export async function installPrintProbe(
   app: ElectronApplication,
   printer: string,
   native: boolean,
+  queue?: { callbackDelayMs: number; enumerationDelayMs: number },
 ): Promise<void> {
   await app.evaluate(
-    ({ app: electronApp }, { native, printer }) => {
+    ({ app: electronApp }, { native, printer, queue }) => {
+      let pendingPrintCalls = 0
+      let enumerationDelayMs = queue?.enumerationDelayMs ?? 0
+      if (queue) {
+        globalThis.controlPrintQueueProbe = (hold, slowEnumeration) => {
+          globalThis.printStressProbe.fault = hold ? 'submit' : null
+          enumerationDelayMs = slowEnumeration ? queue.enumerationDelayMs : 0
+          if (!hold) {
+            releaseHeldSubmissions()
+          }
+        }
+      }
+      const held: (() => void)[] = []
+      /** 只释放已到达打印端的测试回调。 */
+      function releaseHeldSubmissions(): void {
+        for (const finish of held.splice(0)) {
+          finish()
+        }
+      }
       /** 记录模板窗口的加载及模板渲染阶段。 */
       function observeRender(window: BrowserWindow): void {
         const contents = window.webContents
@@ -163,16 +186,28 @@ export async function installPrintProbe(
         const print = contents.print.bind(contents)
         const printToPDF = contents.printToPDF.bind(contents)
         if (!native) {
-          contents.getPrintersAsync = async () => [
-            {
-              description: '',
-              displayName: printer,
-              isDefault: true,
-              name: printer,
-              options: {},
-              status: 0,
-            },
-          ]
+          contents.getPrintersAsync = async () => {
+            if (queue) {
+              const { metrics } = globalThis.printStressProbe
+              metrics.printerEnumerations =
+                (metrics.printerEnumerations ?? 0) + 1
+              if (enumerationDelayMs > 0) {
+                await new Promise<void>((resolve) =>
+                  setTimeout(resolve, enumerationDelayMs),
+                )
+              }
+            }
+            return [
+              {
+                description: '',
+                displayName: printer,
+                isDefault: true,
+                name: printer,
+                options: {},
+                status: 0,
+              },
+            ]
+          }
         }
         contents.print = (options, callback) => {
           const probe = globalThis.printStressProbe
@@ -182,11 +217,32 @@ export async function installPrintProbe(
               probe.images?.filter((image) => image.bodyReadyAt !== undefined)
                 .length ?? 0
           }
-          if (probe.fault === 'submit') return
+          if (!queue && probe.fault === 'submit') {
+            return
+          }
           const started = performance.now()
           const finish: NonNullable<typeof callback> = (success, reason) => {
             probe.metrics.submitMs = performance.now() - started
             callback?.(success, reason)
+          }
+          if (queue) {
+            pendingPrintCalls++
+            probe.metrics.pendingPrintCalls = pendingPrintCalls
+            probe.metrics.peakParallelPrintCalls = Math.max(
+              probe.metrics.peakParallelPrintCalls ?? 0,
+              pendingPrintCalls,
+            )
+            const done = () => {
+              pendingPrintCalls--
+              probe.metrics.pendingPrintCalls = pendingPrintCalls
+              finish(true, '')
+            }
+            if (probe.fault === 'submit') {
+              held.push(done)
+            } else {
+              setTimeout(done, queue.callbackDelayMs)
+            }
+            return
           }
           if (native) {
             print(options, finish)
@@ -217,6 +273,6 @@ export async function installPrintProbe(
         observeOutput(window)
       })
     },
-    { native, printer },
+    { native, printer, queue },
   )
 }

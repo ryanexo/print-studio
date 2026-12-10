@@ -1,9 +1,11 @@
 import type { PrintSettings } from '@printstack/bridge'
 
+import { DEFAULT_PRINT_LIMITS } from '@printstack/bridge'
 import { createPrinter } from '@printstack/print-studio'
 
 import {
   composePrintHtml,
+  PrintHtmlPageLimitError,
   PrintHtmlPageSelectionError,
 } from './print-html-layout'
 
@@ -33,7 +35,7 @@ export async function renderPrintDocument(
   raw: unknown,
   input: Record<string, unknown>,
   settings: PrintSettings = {},
-  maxPages = 1000,
+  maxPages = DEFAULT_PRINT_LIMITS.maxPages,
 ) {
   const printer = createPrinter()
   try {
@@ -50,6 +52,13 @@ export async function renderPrintDocument(
         warnings: result.warnings,
       }
     } catch (error) {
+      if (error instanceof PrintHtmlPageLimitError) {
+        return {
+          error: 'page-limit' as const,
+          maxPages: error.maxPages,
+          pages: error.pages,
+        }
+      }
       if (error instanceof PrintHtmlPageSelectionError) {
         return { error: 'pages' as const }
       }

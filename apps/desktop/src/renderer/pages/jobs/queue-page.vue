@@ -91,6 +91,14 @@ const stateGroup = ref<{ $el: HTMLElement }>()
 const now = ref(Date.now())
 const editTarget = ref<DesktopJob>()
 const editSaving = ref(false)
+const editStale = computed(() => {
+  const target = editTarget.value
+  if (!target) {
+    return false
+  }
+  const current = jobs.value.find(({ id }) => id === target.id)
+  return current?.status !== 'queued' || current.sequence !== target.sequence
+})
 let editTrigger: HTMLElement | undefined
 /** 优先使用实时列表中的任务快照，列表已不含该任务时使用详情快照。 */
 const detail = computed(
@@ -116,12 +124,16 @@ const {
   batchActions,
   canMove,
   counts,
-  filtered,
   maxPosition,
+  offPageSelectionCount,
+  page,
+  pageSize,
+  rows,
   search,
   selected,
   selectedJobs,
   stateFilter,
+  total,
 } = useQueueList(jobs, printerLabel, sourceLabel)
 const actionDisabled = computed(
   () => jobsBusy.value || jobsStatus.value !== 'ready',
@@ -325,7 +337,7 @@ function requestEdit(job: DesktopJob, trigger?: EventTarget | null): void {
 /** 保存编辑；失败时保留弹层内的修改。 */
 async function confirmEdit(update: JobEditInput): Promise<void> {
   const job = editTarget.value
-  if (!job || editSaving.value) {
+  if (!job || editSaving.value || editStale.value) {
     return
   }
   editSaving.value = true
@@ -518,6 +530,13 @@ function isQueueTarget(job: DesktopJob): boolean {
             <strong class="font-semibold tabular-nums">
               {{ label('selected', { count: String(selectedJobs.length) }) }}
             </strong>
+            <span v-if="offPageSelectionCount" class="text-ink-dim">
+              {{
+                label('selectedOffPage', {
+                  count: String(offPageSelectionCount),
+                })
+              }}
+            </span>
           </div>
           <p
             v-if="jobsBusy || jobsStatus !== 'ready' || !batchActions.length"
@@ -591,10 +610,23 @@ function isQueueTarget(job: DesktopJob): boolean {
           :empty="empty"
           :max-position="maxPosition"
           :printer-label="printerLabel"
-          :rows="filtered"
+          :rows="rows"
           :source-label="sourceLabel"
           :status="jobsStatus"
         />
+        <footer
+          v-if="total > pageSize"
+          data-queue-pagination
+          class="flex justify-end px-3 py-2 tabular-nums"
+        >
+          <t-pagination
+            v-model="page"
+            :total="total"
+            :page-size="pageSize"
+            :show-page-size="false"
+            :max-page-btn="5"
+          />
+        </footer>
       </t-card>
     </div>
 
@@ -624,6 +656,7 @@ function isQueueTarget(job: DesktopJob): boolean {
       :key="editTarget.id"
       :busy="editSaving || jobsBusy"
       :job="editTarget"
+      :stale="editStale"
       :printers="printers"
       :printers-status="printersStatus"
       @cancel="closeEdit"

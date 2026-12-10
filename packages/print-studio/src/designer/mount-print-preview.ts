@@ -1,5 +1,3 @@
-import { cloneDeep } from 'es-toolkit'
-
 import type { DesignerPreviewOptions } from '../designer-types'
 import type { PreviewHandle } from '../runtime/browser-output'
 import type {
@@ -10,7 +8,9 @@ import type { EditorContext } from './context/editor-context'
 
 import { prefixBem } from '../core/bem'
 import { buildSampleInput } from '../core/data-source'
+import { waitForPreviewPaint } from '../core/render/render-task'
 import { runResourceTask } from '../core/render/resource-task'
+import { mountPreviewLoading } from '../runtime/preview-loading'
 import { getEditorViewClassPrefix } from './context/editor-view'
 
 /**
@@ -45,7 +45,8 @@ export function mountPrintPreview(
     let rejectReady: (error: unknown) => void = () => {}
     let handle: PreviewHandle | undefined
 
-    function close(): void {
+    /** 释放当前会话；托管句柄的关闭回调调用此入口。 */
+    function disposePreview(): void {
       if (disposed) {
         return
       }
@@ -59,8 +60,15 @@ export function mountPrintPreview(
       host.remove()
     }
 
+    /** 从窗口、对话框或取消信号关闭时，一并从输出运行时移除句柄。 */
+    function close(): void {
+      if (!disposed) {
+        ;(handle ?? preview).close()
+      }
+    }
+
     const preview: PreviewHandle = {
-      close,
+      close: disposePreview,
       get element() {
         if (!element) {
           throw new Error('Preview is not ready')
@@ -88,12 +96,7 @@ export function mountPrintPreview(
         void source.commands.dispatch('preview.print', target)
       },
       render(input, execution) {
-        return store.rendering.html(
-          cloneDeep(snapshot.document),
-          cloneDeep(input),
-          undefined,
-          execution,
-        )
+        return store.rendering.preview(snapshot.document, input, execution)
       },
       request: { previewInput: snapshot.input },
       revision: 0,
@@ -104,9 +107,20 @@ export function mountPrintPreview(
       handle = source.output?.track(preview) ?? preview
       signal.addEventListener('abort', close, { once: true })
       signal.throwIfAborted()
+      container.append(host)
+      const removeLoading = mountPreviewLoading(host, close)
+      const window = host.ownerDocument.defaultView
+      if (window) {
+        await waitForPreviewPaint(window, signal)
+      }
+      if (disposed) {
+        throw new DOMException('Preview closed before ready', 'AbortError')
+      }
       const { createDesignerFrame } = await import('./frame/host')
       signal.throwIfAborted()
-      container.append(host)
+      if (disposed) {
+        throw new DOMException('Preview closed before ready', 'AbortError')
+      }
       await new Promise<void>((resolve, reject) => {
         rejectReady = reject
         disposeFrame = createDesignerFrame(host, {
@@ -130,6 +144,7 @@ export function mountPrintPreview(
             timeoutMs: options.timeoutMs,
           },
         })
+        removeLoading()
       })
       signal.throwIfAborted()
       return handle

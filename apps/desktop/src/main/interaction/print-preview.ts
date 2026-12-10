@@ -16,7 +16,11 @@ import type { createIpcManager } from './ipc-manager'
 import type { createWindowManager } from './window-manager'
 
 import { previewPrinter } from '../core/printers'
-import { PrintCanceledError, PrintPageSelectionError } from '../core/queue'
+import {
+  PrintCanceledError,
+  PrintPageLimitError,
+  PrintPageSelectionError,
+} from '../core/queue'
 
 /** 用户确认的打印请求及对应版面。 */
 export interface ReviewedPrint<Prepared extends PreparedPrint = PreparedPrint> {
@@ -170,6 +174,13 @@ export function createPrintPreview<
         warnings: prepared.warnings,
       }
     } catch (error) {
+      if (error instanceof PrintPageLimitError) {
+        return {
+          error: 'page-limit',
+          maxPages: error.maxPages,
+          pages: error.pages,
+        }
+      }
       if (error instanceof PrintPageSelectionError) {
         return { error: 'pages' }
       }

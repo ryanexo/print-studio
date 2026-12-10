@@ -8,6 +8,7 @@ import type { RenderProgress } from '../../core/render/render-task'
  * 浏览器打印引擎会按真实尺寸输出。
  */
 import type { ElementNode, PageNode, PrintDocument } from '../../core/types'
+import type { PagedPreview } from '../preview-document'
 import type { DocumentParser } from '../types'
 
 import { elementRegistry } from '../../core/element-registry'
@@ -71,7 +72,6 @@ export class HtmlParser implements DocumentParser<string, HtmlParseOptions> {
         detail: trans('parser.htmlParser.emptyDocumentDetail'),
       })
     }
-    const firstPage = document.pages[0]
     const renderedPages: string[] = []
     const totalPages = document.pages.length
     for (const [index, page] of document.pages.entries()) {
@@ -90,37 +90,79 @@ export class HtmlParser implements DocumentParser<string, HtmlParseOptions> {
     await waitIfRenderPaused(options.waitIfPaused)
     options.signal?.throwIfAborted()
     options.onProgress?.({ completed: 0, stage: 'serialize', total: 1 })
-    const pagesHtml = renderedPages.join('\n')
-    const title = escapeText(options.title ?? document.name)
+    return this.serialize(document, options, renderedPages.join('\n'))
+  }
 
-    const pageRules = document.pages.map((page, index) => {
-      return `@page printPage${index} { size: ${round(page.width)}mm ${round(page.height)}mm; margin: 0; }`
-    })
-    return [
-      '<!doctype html>',
-      '<html lang="zh-CN">',
-      '<head>',
-      '<meta charset="UTF-8" />',
-      `<title>${title}</title>`,
-      '<style>',
-      (options.fontCss ?? '').replaceAll('<', '\\3c '),
-      `@page { size: ${round(firstPage.width)}mm ${round(firstPage.height)}mm; margin: 0; }`,
-      ...pageRules,
-      '*, *::before, *::after { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }',
-      'html, body { margin: 0; padding: 0; background: #ffffff; }',
-      '[data-print-page] { position: relative; overflow: hidden; break-after: page; page-break-after: always; }',
-      '[data-print-page]:last-child { break-after: auto; page-break-after: auto; }',
-      '@media screen {',
-      '  body { background: #525659; padding: 24px 0; }',
-      '  [data-print-page] { margin: 0 auto 24px; box-shadow: 0 2px 14px rgba(0, 0, 0, 0.45); }',
-      '}',
-      '</style>',
-      '</head>',
-      '<body>',
-      pagesHtml,
-      '</body>',
-      '</html>',
-    ].join('\n')
+  /** 仅准备页面索引与样式；屏外页面不生成 HTML。 */
+  preparePreview(
+    document: PrintDocument,
+    options: HtmlParseOptions,
+  ): PagedPreview {
+    const { onWarning } = options
+    const lifetime = new AbortController()
+    const renderScreenPage = (page: PageNode, index: number) =>
+      this.renderPage(page, document, index, {
+        onWarning(message) {
+          if (!reported.has(message)) {
+            reported.add(message)
+            onWarning?.(message)
+          }
+        },
+        signal: lifetime.signal,
+      })
+    const common = { fontCss: options.fontCss, onWarning, title: options.title }
+    const cache = new Map<number, Promise<string>>()
+    const reported = new Set<string>()
+    return {
+      dispose() {
+        lifetime.abort()
+        cache.clear()
+      },
+      frameHtml: (body, extraStyle) =>
+        this.serialize(document, common, body, { extraStyle }),
+      pages: document.pages.map(({ height, width }) => {
+        return { height: round(height), width: round(width) }
+      }),
+      async renderPage(index, signal) {
+        signal?.throwIfAborted()
+        lifetime.signal.throwIfAborted()
+        const page = document.pages[index]
+        if (!page) {
+          throw new RangeError(`Invalid preview page: ${index}`)
+        }
+        let ready = cache.get(index)
+        if (!ready) {
+          // 共享窗口和缩略图的同一页任务；单个请求取消不会使另一消费者失败。
+          ready = renderScreenPage(page, index).catch((error: unknown) => {
+            if (cache.get(index) === ready) {
+              cache.delete(index)
+            }
+            throw error
+          })
+          cache.set(index, ready)
+          if (cache.size > 20) {
+            const oldest = cache.keys().next().value
+            if (oldest !== undefined) {
+              cache.delete(oldest)
+            }
+          }
+        } else {
+          cache.delete(index)
+          cache.set(index, ready)
+        }
+        const html = await ready
+        signal?.throwIfAborted()
+        lifetime.signal.throwIfAborted()
+        return html
+      },
+      toHTML: (signal) =>
+        this.parse(document, {
+          ...common,
+          signal: signal
+            ? AbortSignal.any([signal, lifetime.signal])
+            : lifetime.signal,
+        }),
+    }
   }
 
   /** 渲染单个元素：由元素定义提供内部内容，解析器生成定位、尺寸与旋转等外壳样式。 */
@@ -201,6 +243,48 @@ export class HtmlParser implements DocumentParser<string, HtmlParseOptions> {
       `<section data-print-page style="page:printPage${pageIndex};width:${round(page.width)}mm;height:${round(page.height)}mm;background:${resolvePageBackground(page.background)}">`,
       elementsHtml,
       '</section>',
+    ].join('\n')
+  }
+
+  private serialize(
+    document: PrintDocument,
+    options: HtmlParseOptions,
+    pagesHtml: string,
+    screen?: { extraStyle?: string },
+  ): string {
+    const firstPage = document.pages[0]
+    const title = escapeText(options.title ?? document.name)
+
+    const pageRules = screen
+      ? []
+      : document.pages.map((page, index) => {
+          return `@page printPage${index} { size: ${round(page.width)}mm ${round(page.height)}mm; margin: 0; }`
+        })
+    return [
+      '<!doctype html>',
+      '<html lang="zh-CN">',
+      '<head>',
+      '<meta charset="UTF-8" />',
+      `<title>${title}</title>`,
+      '<style>',
+      (options.fontCss ?? '').replaceAll('<', '\\3c '),
+      `@page { size: ${round(firstPage.width)}mm ${round(firstPage.height)}mm; margin: 0; }`,
+      ...pageRules,
+      '*, *::before, *::after { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }',
+      'html, body { margin: 0; padding: 0; background: #ffffff; }',
+      '[data-print-page] { position: relative; overflow: hidden; break-after: page; page-break-after: always; }',
+      '[data-print-page]:last-child { break-after: auto; page-break-after: auto; }',
+      '@media screen {',
+      '  body { background: #525659; padding: 24px 0; }',
+      '  [data-print-page] { margin: 0 auto 24px; box-shadow: 0 2px 14px rgba(0, 0, 0, 0.45); }',
+      '}',
+      screen?.extraStyle ?? '',
+      '</style>',
+      '</head>',
+      '<body>',
+      pagesHtml,
+      '</body>',
+      '</html>',
     ].join('\n')
   }
 }

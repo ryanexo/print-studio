@@ -130,7 +130,9 @@ export function prepareResources(
               ? node
               : resolveElementBindings(node, itemContext, warnings)
           const resources = collect({ node: resolved, props: resolved.props })
-          requests.push(...(resources.fonts ?? []))
+          for (const font of resources.fonts ?? []) {
+            requests.push(font)
+          }
         } catch (error) {
           signal?.throwIfAborted()
           reportElementFailure(node, error, onWarning)

@@ -364,6 +364,7 @@ defineExpose({ closeMenu })
       :columns="columns"
       :table-content-width="contentWidth"
       :row-attributes="rowAttributes"
+      :reserve-selected-row-on-paginate="true"
       :loading="status === 'loading'"
       :loading-props="{ text: trans('client.overview.jobsLoading') }"
       :empty="renderEmpty"

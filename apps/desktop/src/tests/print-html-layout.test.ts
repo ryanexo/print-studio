@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 
 import {
   composePrintHtml,
+  PrintHtmlPageLimitError,
   PrintHtmlPageSelectionError,
 } from '../renderer/services/print-html-layout'
 
@@ -58,8 +59,21 @@ describe('HTML print layout', () => {
     expect(() =>
       composePrintHtml(documentWithPages(['100mm', '120mm']), {}, 10),
     ).toThrow('common paper size')
+  })
+
+  it('reports actual and allowed pages before applying the page range', () => {
     expect(() =>
-      composePrintHtml(documentWithPages(['100mm', '100mm']), {}, 1),
-    ).toThrow('page count')
+      composePrintHtml(
+        documentWithPages(['100mm', '100mm']),
+        { pageRanges: [{ from: 1, to: 1 }] },
+        1,
+      ),
+    ).toThrow(
+      expect.objectContaining({
+        constructor: PrintHtmlPageLimitError,
+        maxPages: 1,
+        pages: 2,
+      }),
+    )
   })
 })

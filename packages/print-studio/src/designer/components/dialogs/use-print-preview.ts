@@ -3,6 +3,7 @@ import { onBeforeUnmount, ref, watch } from 'vue'
 import type { PrintPreviewSource } from './print-preview-source'
 
 import { useJsonObjectInput } from '../../../composables/use-json-object-input'
+import { createBrowserOutput } from '../../../runtime/browser-output'
 import { usePreviewRenderer } from './use-preview-renderer'
 
 export function usePrintPreview(
@@ -28,15 +29,21 @@ export function usePrintPreview(
     frame: frameRef,
     getImageLoadTimeoutMs: () => source.imageLoadTimeoutMs,
     onReady: options.onReady,
+    paintBeforeRender: true,
     render: source.render,
     timeoutMs: options.timeoutMs,
   })
   let timer: ReturnType<typeof setTimeout> | undefined
+  let initialInput: Record<string, unknown> | undefined
+  let printController: AbortController | undefined
+  const output = createBrowserOutput(() => source.imageLoadTimeoutMs)
 
   function clearPending(): void {
     clearTimeout(timer)
     inputPending.value = false
     renderer.invalidate()
+    printController?.abort()
+    printController = undefined
   }
 
   function resetToSample(): void {
@@ -48,8 +55,34 @@ export function usePrintPreview(
       inputPending.value ||
       renderer.loading.value ||
       renderer.renderError.value ||
-      input.errorKey.value
+      input.errorKey.value ||
+      printController
     ) {
+      return
+    }
+    const print = source.print
+    const pages = renderer.paged.value?.source
+    if (pages && print) {
+      const job = new AbortController()
+      printController = job
+      void (async () => {
+        try {
+          const html = await pages.toHTML(job.signal)
+          await output.print(
+            html,
+            { signal: job.signal, timeoutMs: options.timeoutMs },
+            print,
+          )
+        } catch (error) {
+          if (!job.signal.aborted) {
+            await source.capture(error)
+          }
+        } finally {
+          if (printController === job) {
+            printController = undefined
+          }
+        }
+      })()
       return
     }
     const target = frameRef.value?.contentWindow
@@ -61,7 +94,7 @@ export function usePrintPreview(
   function refreshPreview(): void {
     clearTimeout(timer)
     inputPending.value = false
-    const parsed = input.parse()
+    const parsed = initialInput ?? input.parse()
     if (parsed) {
       void renderer.renderPreview(parsed)
     }
@@ -101,11 +134,15 @@ export function usePrintPreview(
       if (!request) {
         return
       }
-      input.reset(request.previewInput ?? source.getSampleInput?.() ?? {})
+      const data = request.previewInput ?? source.getSampleInput?.() ?? {}
+      initialInput = source.showPrintData === false ? data : undefined
+      if (!initialInput) {
+        input.reset(data)
+      }
       clearTimeout(timer)
       inputPending.value = false
       dataPanelOpen.value = false
-      const parsed = input.parse()
+      const parsed = initialInput ?? input.parse()
       if (parsed) {
         void renderer.renderPreview(parsed)
       }
@@ -113,7 +150,10 @@ export function usePrintPreview(
     { immediate: true },
   )
 
-  onBeforeUnmount(clearPending)
+  onBeforeUnmount(() => {
+    clearPending()
+    output.dispose()
+  })
 
   return {
     dataPanelOpen,
@@ -124,6 +164,7 @@ export function usePrintPreview(
     jsonErrorDetail: input.errorDetail,
     jsonErrorKey: input.errorKey,
     loading: renderer.loading,
+    paged: renderer.paged,
     printFrame,
     refreshPreview,
     renderError: renderer.renderError,

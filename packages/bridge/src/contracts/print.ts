@@ -301,7 +301,7 @@ function parsePrintContent(value: unknown): PrintContent {
 /** 校验打印请求共有的内容、输入和目标。 */
 export function parsePrintPayload(
   value: unknown,
-  limits?: Pick<PrintLimits, 'maxCopies' | 'maxPages'>,
+  limits?: Partial<Pick<PrintLimits, 'maxCopies' | 'maxPages'>>,
 ): PrintPayload {
   const request = record(value)
   const hasDocument = Object.hasOwn(request, 'document')
@@ -314,11 +314,16 @@ export function parsePrintPayload(
   let content: PrintContent | undefined
   if (hasDocument) {
     const candidate = record(request.document)
-    if (
-      !isPrintDocument(candidate) ||
-      (limits && candidate.pages.length > limits.maxPages)
-    ) {
+    if (!isPrintDocument(candidate)) {
       invalid()
+    }
+    if (
+      limits?.maxPages !== undefined &&
+      candidate.pages.length > limits.maxPages
+    ) {
+      invalid(
+        `Template has ${candidate.pages.length} pages; the limit is ${limits.maxPages}`,
+      )
     }
     document = candidate
   } else {
@@ -355,7 +360,7 @@ export function parsePrintPayload(
  */
 export function parsePrintRequest(
   value: unknown,
-  limits?: Pick<PrintLimits, 'maxCopies' | 'maxPages'>,
+  limits?: Partial<Pick<PrintLimits, 'maxCopies' | 'maxPages'>>,
 ): PrintRequest {
   const request = record(value)
   return {

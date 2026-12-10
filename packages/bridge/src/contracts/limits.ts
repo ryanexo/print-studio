@@ -8,7 +8,7 @@ export interface PrintLimits {
   maxJobBytes: number
   /** 队列中保留的最大任务数，包含已完成任务。 */
   maxJobs: number
-  /** 单个模板允许的最大页面数。 */
+  /** 单个打印任务允许的最大页面数。 */
   maxPages: number
 }
 
@@ -17,7 +17,7 @@ export const DEFAULT_PRINT_LIMITS: Readonly<PrintLimits> = Object.freeze({
   maxCopies: 100,
   maxJobBytes: 5 * 1024 * 1024,
   maxJobs: 500,
-  maxPages: 500,
+  maxPages: 2000,
 })
 
 /** 解码完整打印限制。 */

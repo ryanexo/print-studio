@@ -2,7 +2,11 @@
 import stringify from 'fast-json-stable-stringify'
 import { computed, ref, watch } from 'vue'
 
-import type { DesktopJob, JobEditInput, PrinterInfo } from '../../../shared/contracts'
+import type {
+  DesktopJob,
+  JobEditInput,
+  PrinterInfo,
+} from '../../../shared/contracts'
 
 import {
   copiesValid,
@@ -20,6 +24,7 @@ const props = defineProps<{
   job: DesktopJob | undefined
   printers: PrinterInfo[]
   printersStatus: 'loading' | 'ready' | 'unavailable'
+  stale: boolean
 }>()
 const emit = defineEmits<{
   cancel: []
@@ -92,7 +97,13 @@ watch(
 /** 保存经过校验的参数；无效输入不提交。 */
 function confirm(): void {
   const job = props.job
-  if (!job || !valid.value || !changed.value || !settings.value) {
+  if (
+    !job ||
+    props.stale ||
+    !valid.value ||
+    !changed.value ||
+    !settings.value
+  ) {
     return
   }
   emit('confirm', {
@@ -129,13 +140,18 @@ function confirm(): void {
     </template>
     <div class="grid min-w-0 gap-3 text-sm">
       <p class="m-0 text-ink-dim">{{ label('editReadonlyHint') }}</p>
+      <t-alert
+        v-if="stale"
+        theme="warning"
+        :message="label('editUnavailable')"
+      />
       <print-parameters-form
         v-model:copies="copies"
         v-model:printer-name="destination"
         :values="deviceValues"
         :printers="printers"
         :printers-status="printersStatus"
-        :disabled="busy"
+        :disabled="busy || stale"
         @update:values="values = $event"
         @refresh="emit('refreshPrinters')"
       />
@@ -182,7 +198,7 @@ function confirm(): void {
           {{ label('cancel') }}
         </t-button>
         <t-button
-          :disabled="busy || !valid || !changed"
+          :disabled="busy || stale || !valid || !changed"
           :loading="busy"
           theme="primary"
           variant="base"

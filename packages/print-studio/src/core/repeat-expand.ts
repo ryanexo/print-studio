@@ -28,7 +28,18 @@ export interface MaterializedPlacement extends RepeatLayoutCursor {
  * 展开循环区块：按绑定的数组路径逐项生成成员原型的解析副本（每项注入循环上下文），
  * 依区块方向计算落点并逐个产出；数组路径缺失时记录告警并产出空序列。
  */
-export function* expandRepeatGroup(options: {
+export function* expandRepeatGroup(
+  options: Parameters<typeof expandRepeatGroupSteps>[0],
+): Generator<MaterializedPlacement> {
+  for (const placement of expandRepeatGroupSteps(options)) {
+    if (placement) {
+      yield placement
+    }
+  }
+}
+
+/** 浏览器预览可在解析区块副本期间让步；空值仅代表检查点。 */
+export function* expandRepeatGroupSteps(options: {
   bounds: Rect
   context: DataContext
   cursor: RepeatLayoutCursor
@@ -36,7 +47,7 @@ export function* expandRepeatGroup(options: {
   group: RepeatGroup
   prototypes: ElementNode[]
   warnings: WarningCollector
-}): Generator<MaterializedPlacement> {
+}): Generator<MaterializedPlacement | undefined> {
   const { context, cursor, getPage, group, prototypes, warnings } = options
   const items = resolvePath(context, group.collection)
   if (!Array.isArray(items)) {
@@ -50,7 +61,8 @@ export function* expandRepeatGroup(options: {
   }
 
   const registry = resolveElementRegistry(context)
-  const resolvedItems = items.map((item, index) => {
+  const resolvedItems = []
+  for (const [index, item] of items.entries()) {
     const child = createChildContext(context, {
       collectionPath: group.collection,
       index,
@@ -60,11 +72,14 @@ export function* expandRepeatGroup(options: {
       return resolveElementNode(cloneElement(prototype), child, warnings)
     })
 
-    return {
+    resolvedItems.push({
       bounds: getLayoutBounds(elements, registry) ?? options.bounds,
       elements,
+    })
+    if (index % 64 === 63) {
+      yield undefined
     }
-  })
+  }
   const bounds = {
     ...options.bounds,
     width: resolvedItems.reduce(

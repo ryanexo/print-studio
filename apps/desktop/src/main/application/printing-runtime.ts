@@ -54,6 +54,14 @@ export function registerPrintingServices(
   events: RuntimeEvents,
 ): void {
   const { root, storageDirectory } = environment
+
+  /** 在入队和排版时使用同一个页数上限来源。 */
+  function activeMaxPages(preferences: ClientServices['preferences']): number {
+    return (
+      options.limits?.print?.maxPages ?? preferences.printPreferences().maxPages
+    )
+  }
+
   services.register('printPreview', ['ipc', 'windows'], ({ ipc, windows }) => {
     const preview = createPrintPreview<ElectronPreparedPrint>(windows)
     preview.register(ipc)
@@ -76,8 +84,8 @@ export function registerPrintingServices(
         },
         windows,
         {
-          maxPages: options.limits?.print?.maxPages,
           preview: printPreview.review,
+          readMaxPages: () => activeMaxPages(preferences),
           readTiming: preferences.printPreferences,
           uiDirectory: join(root, 'dist', 'ui'),
         },
@@ -195,6 +203,7 @@ export function registerPrintingServices(
           console.error(error)
         },
         onSubmitted: printerSettings.recordSubmission,
+        readMaxPages: () => activeMaxPages(preferences),
         retention: options.retention,
         warningPolicy: () => preferences.printPreferences().warningPolicy,
       })

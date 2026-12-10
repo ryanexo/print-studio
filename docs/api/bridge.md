@@ -98,6 +98,8 @@ const client: PrintClient = createPrintClient({
 | `pageParity` | `'all' \| 'odd' \| 'even'` | 全部页 |
 | `scaling` | `{ mode: 'fit' \| 'actual' \| 'shrink' }` 或 `{ mode: 'custom'; percent: number }` | 实际大小（`percent` 范围 10–200 整数） |
 
+`DEFAULT_PRINT_LIMITS.maxPages` 默认为 `2000`。`parsePrintRequest(value, limits?)` 和 `parsePrintPayload(value, limits?)` 可分别指定 `maxCopies`、`maxPages`；后者校验原始模板页数。桌面客户端还会在筛选页码前检查实际排版页数。
+
 预检常量：`MAX_SUBMIT_BYTES`（可提交 JSON 上限）与 `MAX_DIRECT_BYTES`（直接 HTML/PDF 编码前字节上限），默认协议单条消息上限 5 MiB；提交本地请求超时 120 秒。
 
 ## 任务模型 PrintJob 与状态

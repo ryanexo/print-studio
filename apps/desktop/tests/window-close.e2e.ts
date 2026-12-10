@@ -14,9 +14,12 @@ test('cancels without saving and remembers hiding to the tray across restarts', 
   await close.click()
   await expect(dialog.getByRole('button')).toHaveText([
     '取消',
-    '隐藏到托盘',
-    '关闭',
+    '最小化到托盘',
+    '关闭窗口',
   ])
+  await expect(
+    dialog.getByRole('button', { exact: true, name: '关闭窗口' }),
+  ).toHaveClass(/t-button--theme-danger/)
   await rememberLabel.click()
   await expect(remember).toBeChecked()
   await dialog.getByRole('button', { name: '取消' }).click()
@@ -32,7 +35,7 @@ test('cancels without saving and remembers hiding to the tray across restarts', 
   await expect(remember).not.toBeChecked()
   await rememberLabel.click()
   await expect(remember).toBeChecked()
-  await dialog.getByRole('button', { name: '隐藏到托盘' }).click()
+  await dialog.getByRole('button', { name: '最小化到托盘' }).click()
   await expect
     .poll(() =>
       page.evaluate(async () =>

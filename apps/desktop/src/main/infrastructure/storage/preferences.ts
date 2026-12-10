@@ -2,6 +2,7 @@ import type { StoredPreferences } from '../../core/settings'
 
 import {
   DEFAULT_LOG_RETENTION_DAYS,
+  DEFAULT_PRINT_PREFERENCES,
   isCloseBehavior,
   isDesktopThemeMode,
   isLoggingPreferences,
@@ -44,10 +45,16 @@ export function parseStoredPreferences(value: unknown): StoredPreferences {
     stored.theme = record.theme
   }
   if (record.print !== undefined) {
-    if (!isPrintPreferences(record.print)) {
+    const print =
+      typeof record.print === 'object' &&
+      record.print &&
+      !Array.isArray(record.print)
+        ? { maxPages: DEFAULT_PRINT_PREFERENCES.maxPages, ...record.print }
+        : record.print
+    if (!isPrintPreferences(print)) {
       throw new Error('Invalid desktop preferences')
     }
-    stored.print = record.print
+    stored.print = print
   }
   if (record.logging !== undefined) {
     const logging =

@@ -1,11 +1,10 @@
+import type { Decimal } from 'decimal.js'
+
 /**
  * 表格布局求值引擎：列宽、合并、行高、单元格文本、汇总值、跨页切块。
  * 画布预览、HTML 输出、PDF 输出、文档展开共用同一份结果，
  * 保证三处渲染一致。
  */
-
-import type { Decimal } from 'decimal.js'
-
 import type {
   TableBorderStyle,
   TableCellFormat,
@@ -26,6 +25,7 @@ import {
   sumDecimalValues,
 } from '../../core/decimal-value'
 import { DesignerException } from '../../core/errors'
+import { drainRenderSteps } from '../../core/render/render-task'
 import { renderUnit } from '../../core/render/render-unit'
 import { ptToMm, PX_PER_MM, round } from '../../core/units'
 import { trans } from '../../locales/runtime'
@@ -922,13 +922,21 @@ const TABLE_PAGINATION_ROUNDING_TOLERANCE_MM = 0.01
  * 分页高度判定容纳画布坐标与表格布局的取整差值。
  */
 export function splitTableChunks(
+  ...args: Parameters<typeof splitTableChunkSteps>
+): null | TableChunk[] {
+  return drainRenderSteps(splitTableChunkSteps(...args))
+}
+
+/** 分批测量、分页；跨行合并和汇总仍采用整表高度口径。 */
+export function* splitTableChunkSteps(
   props: TableProps,
   availableHeightMm: number,
   continuationHeightMm = availableHeightMm,
   getAvailableHeight?: (chunkIndex: number) => number,
   elementWidthMm = 120,
   onWarning?: (message: string) => void,
-): null | TableChunk[] {
+  incremental = false,
+): Generator<void, null | TableChunk[]> {
   if (props.heightMode !== 'auto' || props.pagination?.crossPage === false) {
     return null
   }
@@ -936,19 +944,46 @@ export function splitTableChunks(
   const columns = Array.isArray(props.columns) ? props.columns : []
   const summaryEnabled = props.summary?.enabled === true
   const rowHeightMm = resolveRowHeightMm(props)
-  const measured = buildTableLayout(props, {
-    elementHeightMm: 0,
-    elementWidthMm,
-    onWarning,
-  })
-  const bodyHeights = measured.rows
-    .filter((row) => row.kind === 'body')
-    .map((row) => row.heightMm)
-  const headerHeightMm = measured.rows
-    .filter((row) => row.kind === 'header')
-    .reduce((sum, row) => sum + row.heightMm, 0)
-  const summaryHeightMm =
-    measured.rows.find((row) => row.kind === 'summary')?.heightMm ?? 0
+  const merges = resolveTableMerges(props)
+  const measureOptions = { elementHeightMm: 0, elementWidthMm, onWarning }
+  const bodyHeights: number[] = []
+  let headerHeightMm = 0
+  let summaryHeightMm = 0
+  const batchSize =
+    incremental &&
+    !summaryEnabled &&
+    !props.heightFill &&
+    !props.blankCells?.length &&
+    merges.length === 0
+      ? 64
+      : Math.max(rows.length, 1)
+  let offset = 0
+  do {
+    const batch =
+      batchSize >= rows.length
+        ? props
+        : {
+            ...props,
+            resolvedMerges: [],
+            rowOffset: (props.rowOffset ?? 0) + offset,
+            rows: rows.slice(offset, offset + batchSize),
+            sourceRows: undefined,
+          }
+    const measured = buildTableLayout(batch, measureOptions)
+    let header = 0
+    for (const row of measured.rows) {
+      if (row.kind === 'body') {
+        bodyHeights.push(row.heightMm)
+      } else if (row.kind === 'header') {
+        header += row.heightMm
+      } else if (row.kind === 'summary') {
+        summaryHeightMm = row.heightMm
+      }
+    }
+    headerHeightMm = Math.max(headerHeightMm, header)
+    offset += batchSize
+    yield
+  } while (offset < rows.length)
   function bodyHeight(start: number, count: number): number {
     return bodyHeights
       .slice(start, start + count)
@@ -994,11 +1029,7 @@ export function splitTableChunks(
     const chunkProps: TableProps = {
       ...props,
       headerVisible: showHeader,
-      resolvedMerges: sliceTableMerges(
-        resolveTableMerges(props),
-        startRow,
-        padded.length,
-      ),
+      resolvedMerges: sliceTableMerges(merges, startRow, padded.length),
       rowOffset: (props.rowOffset ?? 0) + startRow,
       rows: padded,
       summary: {
@@ -1157,6 +1188,7 @@ export function splitTableChunks(
     }
     chunks.push(chunk)
     start = end
+    yield
     if (start >= rows.length && !isLast) {
       const summaryHeightLimit = getHeightLimit(chunks.length)
       const summaryChunk = buildChunk(
