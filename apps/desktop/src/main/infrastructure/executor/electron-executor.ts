@@ -19,6 +19,7 @@ import {
 } from '../../core/queue'
 import { PDF_PRINT_PARTITION } from '../../interaction/window-registry'
 import { getDefaultPrinter } from './default-printer'
+import { createPrintContentSession } from './print-content-session'
 import { composePrintPdf } from './print-pdf'
 import { openPrinterPreferences } from './printer-preferences'
 
@@ -116,14 +117,17 @@ export function createElectronExecutor(
     'Render page limit',
   )
   const uiDirectory = resolve(options.uiDirectory ?? dirname(renderFile))
-  const isolatedSession = session.fromPartition('print-renderer')
-  const pdfSession = session.fromPartition(PDF_PRINT_PARTITION)
-  isolatedSession.webRequest.onBeforeRequest((details, callback) => {
-    let bundledFile = false
-    if (details.url.startsWith('file:')) {
+  const rendererContent = createPrintContentSession(
+    session.fromPartition('print-renderer'),
+    (details) => {
+      if (!details.url.startsWith('file:')) {
+        return (
+          details.url.startsWith('data:') || details.url.startsWith('blob:')
+        )
+      }
       try {
         const path = relative(uiDirectory, fileURLToPath(details.url))
-        bundledFile =
+        return (
           details.resourceType !== 'image' &&
           details.resourceType !== 'xhr' &&
           details.resourceType !== 'media' &&
@@ -131,30 +135,22 @@ export function createElectronExecutor(
           path !== '..' &&
           !path.startsWith(`..${sep}`) &&
           !isAbsolute(path)
+        )
       } catch {
-        bundledFile = false
+        return false
       }
-    }
-    const allowed =
-      bundledFile ||
-      details.url.startsWith('data:') ||
-      details.url.startsWith('blob:')
-    callback({ cancel: !allowed })
-  })
-  const activePdfUrls = new Map<string, number>()
+    },
+  )
+  let pdfContent: ReturnType<typeof createPrintContentSession>
   try {
-    pdfSession.webRequest.onBeforeRequest(({ url }, callback) => {
-      callback({
-        cancel: !(
-          activePdfUrls.has(url) ||
-          url.startsWith(PDF_VIEWER_URL) ||
-          url.startsWith('chrome://resources/')
-        ),
-      })
-    })
+    pdfContent = createPrintContentSession(
+      session.fromPartition(PDF_PRINT_PARTITION),
+      ({ url }) =>
+        url.startsWith(PDF_VIEWER_URL) || url.startsWith('chrome://resources/'),
+    )
   } catch (error) {
     try {
-      isolatedSession.webRequest.onBeforeRequest(null)
+      rendererContent.dispose()
     } catch (cleanupError) {
       throw new AggregateError(
         [error, cleanupError],
@@ -355,14 +351,8 @@ export function createElectronExecutor(
   /** 以 CSS 或默认 Letter 纸张分页；目标版面在 PDF 阶段独立调整。 */
   async function renderHtmlPdf(html: string): Promise<Buffer> {
     const { renderTimeoutMs } = readTiming()
-    return withWindow('print-output', async (window) => {
-      const url = `data:text/html;charset=utf-8,${encodeURIComponent(html)}`
-      await withTimeout(
-        window.loadURL(url),
-        renderTimeoutMs,
-        'Print page load timed out',
-      )
-      return await withTimeout(
+    return withPrintContent('html', html, renderTimeoutMs, (window) =>
+      withTimeout(
         window.webContents.printToPDF({
           margins: { bottom: 0, left: 0, right: 0, top: 0 },
           preferCSSPageSize: true,
@@ -370,8 +360,8 @@ export function createElectronExecutor(
         }),
         renderTimeoutMs,
         'PDF generation timed out',
-      )
-    })
+      ),
+    )
   }
 
   /** 生成预览和设备提交共用的排版产物。 */
@@ -414,19 +404,23 @@ export function createElectronExecutor(
     return result
   }
 
-  /** 加载已排版的 PDF，只有内置查看器就绪后才可调用设备。 */
+  /** 加载打印页面；PDF 须额外等待内置查看器可打印。 */
   async function loadOutput(
     window: BrowserWindow,
     url: string,
     renderTimeoutMs: number,
+    format: ElectronPreparedPrint['format'],
   ): Promise<void> {
     const loading = new AbortController()
     try {
-      const ready = once(window.webContents, '-pdf-ready-to-print', {
-        signal: loading.signal,
-      })
+      const ready =
+        format === 'pdf'
+          ? once(window.webContents, '-pdf-ready-to-print', {
+              signal: loading.signal,
+            })
+          : Promise.resolve()
       await withTimeout(
-        Promise.all([ready, window.loadURL(url)]),
+        Promise.all([ready, Promise.resolve().then(() => window.loadURL(url))]),
         renderTimeoutMs,
         'Print page load timed out',
       )
@@ -439,6 +433,23 @@ export function createElectronExecutor(
     }
   }
 
+  /** 在对应的受管窗口加载产物，并在操作结束后撤销临时地址。 */
+  async function withPrintContent<T>(
+    format: ElectronPreparedPrint['format'],
+    body: string,
+    renderTimeoutMs: number,
+    operation: (window: BrowserWindow) => Promise<T>,
+  ): Promise<T> {
+    const isPdf = format === 'pdf'
+    const content = isPdf ? pdfContent : rendererContent
+    return withWindow(isPdf ? 'print-pdf' : 'print-output', (window) =>
+      content.use(window.webContents.id, format, body, async (url) => {
+        await loadOutput(window, url, renderTimeoutMs, format)
+        return operation(window)
+      }),
+    )
+  }
+
   /** 使用已确认的文件和设备参数提交，不再次弹出可能覆盖参数的系统对话框。 */
   async function submit(
     prepared: ElectronPreparedPrint,
@@ -446,53 +457,44 @@ export function createElectronExecutor(
   ): Promise<void> {
     const { renderTimeoutMs, submitTimeoutMs } = readTiming()
     const settings = buildPrintOptions(prepared, request)
-    const print = (window: BrowserWindow) =>
-      withTimeout(
-        printWithSystem(window.webContents, settings),
-        submitTimeoutMs,
-        'System print request timed out',
-      )
-    if (prepared.format === 'html') {
-      await withWindow('print-output', async (window) => {
-        const url = `data:text/html;charset=utf-8,${encodeURIComponent(prepared.content)}`
-        await withTimeout(
-          window.loadURL(url),
-          renderTimeoutMs,
-          'Print page load timed out',
-        )
-        await print(window)
-      })
-      return
-    }
-    const url = `data:application/pdf;base64,${prepared.content}`
-    await withWindow('print-pdf', async (window) => {
-      activePdfUrls.set(url, (activePdfUrls.get(url) ?? 0) + 1)
-      try {
-        await loadOutput(window, url, renderTimeoutMs)
-        await print(window)
-      } finally {
-        const count = activePdfUrls.get(url) ?? 0
-        if (count <= 1) {
-          activePdfUrls.delete(url)
-        } else {
-          activePdfUrls.set(url, count - 1)
-        }
-      }
-    })
+    await withPrintContent(
+      prepared.format,
+      prepared.content,
+      renderTimeoutMs,
+      (window) =>
+        withTimeout(
+          printWithSystem(window.webContents, settings),
+          submitTimeoutMs,
+          'System print request timed out',
+        ),
+    )
   }
 
   return {
-    dispose() {
+    /** 停止接收新操作，释放所有活动窗口和打印会话。 */
+    dispose(): void {
       if (disposed) {
         return
       }
       disposed = true
-      isolatedSession.webRequest.onBeforeRequest(null)
-      pdfSession.webRequest.onBeforeRequest(null)
+      const errors: unknown[] = []
       for (const id of activeWindowIds) {
-        discardWindow(id)
+        try {
+          discardWindow(id)
+        } catch (error) {
+          errors.push(error)
+        }
       }
-      activePdfUrls.clear()
+      for (const content of [pdfContent, rendererContent]) {
+        try {
+          content.dispose()
+        } catch (error) {
+          errors.push(error)
+        }
+      }
+      if (errors.length) {
+        throw new AggregateError(errors, '释放打印执行器失败')
+      }
     },
     listPrinters,
     openPrinterPreferences,

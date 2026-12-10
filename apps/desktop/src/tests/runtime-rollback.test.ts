@@ -70,7 +70,10 @@ vi.mock('electron', () => {
     },
     session: {
       fromPartition() {
-        return { webRequest: { onBeforeRequest() {} } }
+        return {
+          protocol: { handle() {}, unhandle() {} },
+          webRequest: { onBeforeRequest() {} },
+        }
       },
     },
   }

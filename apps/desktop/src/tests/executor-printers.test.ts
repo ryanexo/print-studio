@@ -33,6 +33,16 @@ const mocks = vi.hoisted(() => {
     pdfRequestFilter: vi.fn(),
     print: vi.fn(),
     printToPDF: vi.fn(),
+    protocolHandle:
+      vi.fn<
+        (
+          partition: string,
+          scheme: string,
+          handler: (request: Request) => Response,
+        ) => void
+      >(),
+    protocolUnhandle: vi.fn(),
+    rendererRequestFilter: vi.fn(),
     windows: 0,
   }
 })
@@ -45,6 +55,7 @@ vi.mock('electron', () => {
       webContents = Object.assign(new EventEmitter(), {
         executeJavaScript: mocks.executeJavaScript,
         getPrintersAsync: mocks.getPrinters,
+        id: mocks.windows + 1,
         print: mocks.print,
         printToPDF: mocks.printToPDF,
         setWindowOpenHandler() {},
@@ -67,7 +78,7 @@ vi.mock('electron', () => {
 
       async loadURL(url: string) {
         await mocks.loadURL(url)
-        if (mocks.pdfReady && url.startsWith('data:application/pdf;')) {
+        if (mocks.pdfReady && url.endsWith('/output.pdf')) {
           this.webContents.emit('-pdf-ready-to-print')
         }
       }
@@ -81,9 +92,18 @@ vi.mock('electron', () => {
     session: {
       fromPartition(partition: string) {
         return {
+          protocol: {
+            handle(scheme: string, handler: (request: Request) => Response) {
+              mocks.protocolHandle(partition, scheme, handler)
+            },
+            unhandle: (scheme: string) =>
+              mocks.protocolUnhandle(partition, scheme),
+          },
           webRequest: {
             onBeforeRequest:
-              partition === 'print-pdf' ? mocks.pdfRequestFilter : vi.fn(),
+              partition === 'print-pdf'
+                ? mocks.pdfRequestFilter
+                : mocks.rendererRequestFilter,
           },
         }
       },
@@ -306,9 +326,25 @@ describe('Electron printer enumeration', () => {
     expect(mocks.loadFile).toHaveBeenCalledTimes(2)
   })
 
-  it('prints the prepared template HTML directly without converting it to PDF', async () => {
-    const html =
-      '<!doctype html><html><body><svg><text>vector</text></svg></body></html>'
+  it('prints large vector HTML without embedding the document in a URL or converting it to PDF', async () => {
+    const html = `<!doctype html><html><body><svg><text>${'条码'.repeat(400_000)}</text></svg></body></html>`
+    let loadedUrl = ''
+    mocks.loadURL.mockImplementation(async (url: string) => {
+      loadedUrl = url
+      expect(url).toMatch(
+        /^https:\/\/[^.]+\.print-content\.invalid\/output\.html$/,
+      )
+      const handler = mocks.protocolHandle.mock.calls[0][2]
+      const response = handler(new Request(url))
+      expect(response.headers.get('content-type')).toBe(
+        'text/html; charset=utf-8',
+      )
+      expect(response.headers.get('cache-control')).toBe('no-store')
+      expect(response.headers.get('content-length')).toBe(
+        String(Buffer.byteLength(html)),
+      )
+      expect(await response.text()).toBe(html)
+    })
     mocks.executeJavaScript.mockResolvedValue({
       content: html,
       pages: 1,
@@ -321,9 +357,8 @@ describe('Electron printer enumeration', () => {
     const prepared = await executor.prepare(request)
     expect(prepared).toMatchObject({ content: html, format: 'html', pages: 1 })
     await executor.submit(prepared, request)
-    expect(mocks.loadURL).toHaveBeenCalledWith(
-      `data:text/html;charset=utf-8,${encodeURIComponent(html)}`,
-    )
+    const handler = mocks.protocolHandle.mock.calls[0][2]
+    expect(handler(new Request(loadedUrl)).status).toBe(404)
     expect(mocks.print).toHaveBeenCalledOnce()
     expect(mocks.printToPDF).not.toHaveBeenCalled()
     const artifact = executor.toArtifact?.(prepared)
@@ -366,8 +401,10 @@ describe('Electron printer enumeration', () => {
     await expect(executor.submit(prepared, request)).rejects.toThrow(
       'System print request timed out',
     )
-    // 失败后输出窗口被丢弃重建。
-    expect(mocks.destroy).toHaveBeenCalled()
+    const url = mocks.loadURL.mock.calls[0][0] as string
+    const handler = mocks.protocolHandle.mock.calls[1][2]
+    expect(handler(new Request(url)).status).toBe(404)
+    expect(mocks.destroy).toHaveBeenCalledOnce()
   })
 
   it('submits the selected and imposed PDF with the requested device parameters', async () => {
@@ -415,6 +452,10 @@ describe('Electron printer enumeration', () => {
     const executor = createElectronExecutor('render.html')
     const pdf = await pdfRequest()
     const html = '<html>ok</html>'
+    mocks.loadURL.mockImplementation(async (url: string) => {
+      const handler = mocks.protocolHandle.mock.calls[0][2]
+      expect(await handler(new Request(url)).text()).toBe(html)
+    })
     const htmlRequest: PrintRequest = {
       ...pdf,
       content: { data: Buffer.from(html).toString('base64'), type: 'html' },
@@ -423,9 +464,7 @@ describe('Electron printer enumeration', () => {
       pages: 1,
       warnings: [],
     })
-    expect(mocks.loadURL).toHaveBeenCalledWith(
-      `data:text/html;charset=utf-8,${encodeURIComponent(html)}`,
-    )
+    expect(mocks.loadURL).toHaveBeenCalledOnce()
     expect(mocks.printToPDF).toHaveBeenCalledWith(
       expect.objectContaining({ preferCSSPageSize: true }),
     )
@@ -436,7 +475,7 @@ describe('Electron printer enumeration', () => {
     expect(mocks.loadFile).not.toHaveBeenCalled()
   })
 
-  it('keeps an identical PDF available until all active submissions finish', async () => {
+  it('isolates concurrent PDF submissions and revokes each response when its job finishes', async () => {
     const callbacks: ((success: boolean) => void)[] = []
     mocks.print.mockImplementation((_options, callback) => {
       callbacks.push(callback)
@@ -444,27 +483,109 @@ describe('Electron printer enumeration', () => {
     const executor = createElectronExecutor('render.html')
     const request = await pdfRequest()
     const prepared = await executor.prepare(request)
-    const url = `data:application/pdf;base64,${prepared.content}`
     const filter = mocks.pdfRequestFilter.mock.calls[0][0]
+    const handler = mocks.protocolHandle.mock.calls[1][2]
     const response = vi.fn()
-    filter({ url }, response)
-    expect(response).toHaveBeenLastCalledWith({ cancel: true })
-
     const first = executor.submit(prepared, request)
     const second = executor.submit(prepared, request)
     await vi.waitFor(() => expect(callbacks).toHaveLength(2))
-    filter({ url }, response)
-    expect(response).toHaveBeenLastCalledWith({ cancel: false })
+    const [[url1], [url2]] = mocks.loadURL.mock.calls as [string][]
+    expect(url1).not.toBe(url2)
+    for (const [webContentsId, url] of [
+      [1, url1],
+      [2, url2],
+    ] as const) {
+      filter({ method: 'GET', url, webContentsId: 3 }, response)
+      expect(response).toHaveBeenLastCalledWith({ cancel: true })
+      filter({ method: 'POST', url, webContentsId }, response)
+      expect(response).toHaveBeenLastCalledWith({ cancel: true })
+      filter({ method: 'GET', url }, response)
+      expect(response).toHaveBeenLastCalledWith({ cancel: true })
+      filter({ method: 'GET', url, webContentsId }, response)
+      expect(response).toHaveBeenLastCalledWith({ cancel: false })
+      const payload = handler(new Request(url))
+      expect(payload.headers.get('content-type')).toBe('application/pdf')
+      expect(Buffer.from(await payload.arrayBuffer()).toString('base64')).toBe(
+        prepared.content,
+      )
+      expect(handler(new Request(url, { method: 'POST' })).status).toBe(404)
+      const rendererFilter = mocks.rendererRequestFilter.mock.calls[0][0]
+      rendererFilter({ url }, response)
+      expect(response).toHaveBeenLastCalledWith({ cancel: true })
+    }
+    filter({ url: 'https://example.invalid/unknown.pdf' }, response)
+    expect(response).toHaveBeenLastCalledWith({ cancel: true })
+    expect(
+      handler(new Request('https://example.invalid/unknown.pdf')).status,
+    ).toBe(404)
     callbacks[0](true)
     await first
-    filter({ url }, response)
-    expect(response).toHaveBeenLastCalledWith({ cancel: false })
+    expect(handler(new Request(url1)).status).toBe(404)
+    expect(handler(new Request(url2)).status).toBe(200)
     callbacks[1](true)
     await second
-    filter({ url }, response)
-    expect(response).toHaveBeenLastCalledWith({ cancel: true })
+    expect(handler(new Request(url2)).status).toBe(404)
     expect(mocks.windows).toBe(2)
     expect(mocks.destroy).toHaveBeenCalledTimes(2)
+    executor.dispose()
+    expect(mocks.protocolUnhandle).toHaveBeenCalledWith('print-pdf', 'https')
+    expect(mocks.protocolUnhandle).toHaveBeenCalledWith(
+      'print-renderer',
+      'https',
+    )
+  })
+
+  it('rolls back both content handlers when the PDF request filter cannot be registered', () => {
+    const cause = new Error('PDF request filter unavailable')
+    mocks.pdfRequestFilter.mockImplementationOnce(() => {
+      throw cause
+    })
+    expect(() => createElectronExecutor('render.html')).toThrow(cause)
+    expect(mocks.protocolUnhandle.mock.calls).toEqual([
+      ['print-pdf', 'https'],
+      ['print-renderer', 'https'],
+    ])
+    expect(mocks.rendererRequestFilter).toHaveBeenLastCalledWith(null)
+  })
+
+  it('releases the HTML session even when releasing the PDF session fails', () => {
+    const executor = createElectronExecutor('render.html')
+    const cause = new Error('PDF content handler unavailable')
+    mocks.protocolUnhandle.mockImplementationOnce(() => {
+      throw cause
+    })
+    expect(() => executor.dispose()).toThrow(
+      expect.objectContaining({ errors: [cause] }),
+    )
+    expect(mocks.pdfRequestFilter).toHaveBeenLastCalledWith(null)
+    expect(mocks.rendererRequestFilter).toHaveBeenLastCalledWith(null)
+    expect(mocks.protocolUnhandle.mock.calls).toEqual([
+      ['print-pdf', 'https'],
+      ['print-renderer', 'https'],
+    ])
+    executor.dispose()
+    expect(mocks.protocolUnhandle).toHaveBeenCalledTimes(2)
+  })
+
+  it('marks an HTML load failure as preparation failure without invoking the printer', async () => {
+    mocks.loadURL.mockRejectedValue(new Error('Output unavailable'))
+    const executor = createElectronExecutor('render.html')
+    await expect(
+      executor.submit(
+        {
+          content: '<p>test</p>',
+          format: 'html',
+          pages: 1,
+          sheet: { height: 792, width: 612 },
+          warnings: [],
+        },
+        printRequest(),
+      ),
+    ).rejects.toThrow(PrintPreparationError)
+    expect(mocks.print).not.toHaveBeenCalled()
+    const url = mocks.loadURL.mock.calls[0][0] as string
+    const handler = mocks.protocolHandle.mock.calls[0][2]
+    expect(handler(new Request(url)).status).toBe(404)
   })
 
   it('does not create a pending render window after disposal', async () => {
