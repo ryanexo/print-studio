@@ -1,5 +1,6 @@
 import type { RenderProgress } from '../core/render/render-task'
 import type { PrintDocument } from '../core/types'
+import type { PagedPreview } from './preview-document'
 /**
  * 解析器抽象：任何解析器（HTML / PDF / 图片 / 未来的打印机直连协议……）
  * 都实现同一接口并注册到注册表，调用方按 id 取用，可整体替换。
@@ -33,6 +34,11 @@ export interface DocumentParser<TOutput, TOptions = Record<string, never>> {
   label: string
   /** 将文档解析为输出结果；入参文档已完成属性归一化与数据展开。 */
   parse(document: PrintDocument, options?: TOptions): Promise<TOutput>
+  /**
+   * 初始版本 HTML 解析器可提供按页预览；未提供时预览仍使用完整 HTML。
+   * 输入已完成分页；会话自行管理页面资源，并在关闭或中止时由运行时释放。
+   */
+  preparePreview?(document: PrintDocument, options: TOptions): PagedPreview
   /**
    * 完整渲染实现：自行完成数据展开、准备与解析的全流程。
    *

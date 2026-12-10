@@ -32,6 +32,8 @@
   ]"
 />
 
+`paginatePreview?(ctx)` 可为已声明 `paginate` 的元素提供可分段执行的等价分页实现。它返回 `Generator<void, ElementPaginateChunk[] | null>`，通过 `yield` 标记可让步的位置。`deferPreviewMeasure?(node)` 仅在该元素不会生成溢出续排、且预览分页能完成等价测量时返回 `true`；循环、跟随和续排页仍使用原有测量。
+
 ## 插件定义 definePlugin() 与沙箱插件
 
 - `definePlugin(definition)`（`@printstack/print-studio`）：声明带 `manifest`（`apiVersion: '1.0'`、`id`、`version`、`permissions`、可选 `commands`）与 `setup(ctx)` 的业务插件。

@@ -155,13 +155,26 @@ describe('designer facade', () => {
     if (!output) {
       throw new Error('Missing browser output')
     }
-    const preview = vi.spyOn(output, 'preview').mockResolvedValue({
-      close: vi.fn(),
-      element: document.createElement('iframe'),
-      warnings: [],
-    })
+    const preview = vi
+      .spyOn(output, 'preview')
+      .mockImplementation(async (load, options) => {
+        if (typeof load !== 'function') {
+          throw new Error(
+            'Expected preview to defer rendering until the shell is visible',
+          )
+        }
+        const rendered = await load(
+          options?.signal ?? new AbortController().signal,
+        )
+        expect(rendered.html).toContain('Facade output')
+        return {
+          close: vi.fn(),
+          element: document.createElement('iframe'),
+          warnings: [],
+        }
+      })
     await ps.preview()
-    expect(preview.mock.calls[0]?.[0]).toContain('Facade output')
+    expect(preview).toHaveBeenCalledOnce()
     const print = vi.spyOn(output, 'print').mockResolvedValue([])
     await ps.print()
     expect(print).toHaveBeenCalledOnce()

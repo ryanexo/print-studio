@@ -179,10 +179,16 @@ export async function createConnectionServer(options: {
     printerId: string | undefined,
     silent: boolean,
   ): Promise<PrinterInfo | undefined> {
-    const printers = await options.printerSettings.listPrinters(silent)
-    const trust = requireTrust(context)
+    let printers = await options.printerSettings.listPrinters()
+    requireTrust(context)
 
     if (printerId !== undefined) {
+      const match = printers.find((item) => item.name === printerId)
+      if (match || !silent) {
+        return match
+      }
+      printers = await options.printerSettings.listPrinters(true)
+      requireTrust(context)
       return printers.find((item) => item.name === printerId)
     }
     if (!silent) {
@@ -190,7 +196,15 @@ export async function createConnectionServer(options: {
       return previewPrinter(printers, defaultPrinter)
     }
 
-    const target = options.printerSettings.silentTarget()
+    let target = options.printerSettings.silentTarget()
+    const cached = printers.find((item) => item.name === target)
+    if (cached) {
+      return cached
+    }
+
+    printers = await options.printerSettings.listPrinters(true)
+    const trust = requireTrust(context)
+    target = options.printerSettings.silentTarget()
     const printer = printers.find((item) => item.name === target)
     if (printer || printers.length === 0 || !options.selectPrinter) {
       return printer

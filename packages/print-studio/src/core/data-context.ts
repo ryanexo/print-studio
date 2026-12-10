@@ -523,9 +523,16 @@ export function resolveElementNode(
   context: DataContext,
   warnings: WarningCollector,
   mode: 'design' | 'preview' | 'render' = 'render',
+  deferPreviewMeasure = false,
 ): ElementNode {
   try {
-    return resolveMeasuredElement(node, context, warnings, mode)
+    return resolveMeasuredElement(
+      node,
+      context,
+      warnings,
+      mode,
+      deferPreviewMeasure,
+    )
   } catch (error) {
     warnings.add(elementFailureWarning(node, error))
     return { ...node, visible: false }
@@ -538,11 +545,24 @@ function resolveMeasuredElement(
   context: DataContext,
   warnings: WarningCollector,
   mode: 'design' | 'preview' | 'render',
+  deferPreviewMeasure: boolean,
 ): ElementNode {
   const resolvedNode = resolveElementBindings(node, context, warnings)
-  const size = resolveElementRegistry(context)
-    .get(node.type)
-    ?.measureSize?.({ mode, node: resolvedNode, props: resolvedNode.props })
+  const definition = resolveElementRegistry(context).get(node.type)
+  if (
+    deferPreviewMeasure &&
+    definition?.paginate &&
+    definition.paginatePreview &&
+    definition.deferPreviewMeasure?.(resolvedNode) &&
+    definition.canPaginate?.(resolvedNode) !== false
+  ) {
+    return resolvedNode
+  }
+  const size = definition?.measureSize?.({
+    mode,
+    node: resolvedNode,
+    props: resolvedNode.props,
+  })
 
   return size ? { ...resolvedNode, ...size } : resolvedNode
 }

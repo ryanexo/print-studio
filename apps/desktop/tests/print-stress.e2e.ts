@@ -193,7 +193,7 @@ const workloads: Workload[] = [
   { name: '120-page table', rows: 3600 },
   { barcodes: 2000, name: '2000 barcodes + 60-page table', rows: 1800 },
   {
-    expectedError: /invalid page count/,
+    expectedError: /Document has 501 pages; the limit is 500/,
     name: '501-page table (page limit)',
     rows: 501 * rowsPerPage,
   },
@@ -392,6 +392,7 @@ test('stresses default print render and submission deadlines', async ({
     window.desktop.getPrintPreferences(),
   )
   expect(preferences).toMatchObject({
+    maxPages: 2000,
     renderTimeoutMs: 60_000,
     submitTimeoutMs: 30_000,
   })
@@ -444,8 +445,27 @@ test('stresses default print render and submission deadlines', async ({
 
       for (const workload of workloads) {
         await test.step(workload.name, async () => {
-          const result = await run(workload)
-          expectWorkload(workload, result, Boolean(nativePrinter))
+          const checksPageLimit = workload.rows === 501 * rowsPerPage
+          if (checksPageLimit) {
+            await workspace.evaluate(
+              (value) => window.desktop.setPrintPreferences(value),
+              {
+                ...preferences,
+                maxPages: 500,
+              },
+            )
+          }
+          try {
+            const result = await run(workload)
+            expectWorkload(workload, result, Boolean(nativePrinter))
+          } finally {
+            if (checksPageLimit) {
+              await workspace.evaluate(
+                (value) => window.desktop.setPrintPreferences(value),
+                preferences,
+              )
+            }
+          }
         })
       }
       for (const fault of ['render', 'submit'] as const) {

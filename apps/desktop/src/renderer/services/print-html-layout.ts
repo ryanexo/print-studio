@@ -19,6 +19,16 @@ export interface PrintHtmlLayout {
 /** 选择的页码不属于已渲染的文档。 */
 export class PrintHtmlPageSelectionError extends Error {}
 
+/** 解析后的页面总数超出上限；页码筛选尚未生效。 */
+export class PrintHtmlPageLimitError extends Error {
+  constructor(
+    readonly pages: number,
+    readonly maxPages: number,
+  ) {
+    super('Rendered document exceeds the page limit')
+  }
+}
+
 const POINTS_PER_MM = 72 / 25.4
 const MARGIN = 5 * POINTS_PER_MM
 
@@ -96,7 +106,10 @@ export function composePrintHtml(
   const sourcePages = Array.from(
     document.body.querySelectorAll<HTMLElement>(':scope > [data-print-page]'),
   )
-  if (sourcePages.length === 0 || sourcePages.length > maxPages) {
+  if (sourcePages.length > maxPages) {
+    throw new PrintHtmlPageLimitError(sourcePages.length, maxPages)
+  }
+  if (sourcePages.length === 0) {
     throw new Error('Rendered document has an invalid page count')
   }
   let selected: number[]

@@ -2,7 +2,7 @@
   "name": "@printstack/desktop",
   "private": true,
   "type": "module",
-  "version": "1.6.1",
+  "version": "1.7.0",
   "description": "Print Studio desktop design and printing client",
   "author": "Print Studio contributors",
   "main": "dist/main.cjs",

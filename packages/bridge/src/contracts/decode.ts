@@ -10,8 +10,8 @@ export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-export function invalid(): never {
-  throw new ProtocolError('INVALID_PARAMS')
+export function invalid(message?: string): never {
+  throw new ProtocolError('INVALID_PARAMS', message)
 }
 
 export function record(value: unknown): Record<string, unknown> {

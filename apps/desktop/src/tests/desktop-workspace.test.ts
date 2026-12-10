@@ -126,6 +126,7 @@ const printers = [
 ]
 
 const printPreferences: PrintPreferences = {
+  maxPages: 2000,
   renderTimeoutMs: 60000,
   submitTimeoutMs: 30000,
   warningPolicy: 'block',
@@ -1171,15 +1172,24 @@ describe('desktop workspace', () => {
   it('restores the saved timeout after invalid input and applies valid input', async () => {
     const { container, desktop, router } = await createFixture()
     await router.push({ name: 'configuration', query: { tab: 'general' } })
-    await vi.waitFor(() =>
-      expect(
-        container.querySelector('input[inputmode="numeric"]'),
-      ).not.toBeNull(),
-    )
-    const timeout = findControl<HTMLInputElement>(
-      container,
-      'input[inputmode="numeric"]',
-    )
+    const timeout = await vi.waitFor(() => {
+      const inputs = container.querySelectorAll<HTMLInputElement>(
+        'input[inputmode="numeric"]',
+      )
+      const input = Array.from(inputs).find((candidate) => {
+        const labelId = candidate.getAttribute('aria-labelledby')
+        return (
+          !!labelId &&
+          candidate.ownerDocument
+            .getElementById(labelId)
+            ?.textContent?.trim() === '渲染超时'
+        )
+      })
+      if (!input) {
+        throw new Error('Missing render timeout field')
+      }
+      return input
+    })
     timeout.focus()
     timeout.value = '65000abc'
     timeout.dispatchEvent(new Event('input', { bubbles: true }))
@@ -1268,6 +1278,33 @@ describe('desktop workspace', () => {
     await nextTick()
     expect(desktop.listJobs).toHaveBeenCalledTimes(calls + 1)
   })
+  it('coalesces queue changes while the workspace snapshot is in flight', async () => {
+    const { desktop, workspace } = await createFixture()
+    await workspace.refreshJobs()
+    const list = vi.mocked(desktop.listJobs)
+    const stats = vi.mocked(desktop.getJobStatistics)
+    const calls = list.mock.calls.length
+    const statisticsCalls = stats.mock.calls.length
+    let finish!: (jobs: DesktopJob[]) => void
+    list.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve
+        }),
+    )
+    const notify = vi.mocked(desktop.onJobsChanged).mock.calls[0]?.[0]
+    expect(notify).toBeDefined()
+    notify?.()
+    for (let index = 0; index < 30; index++) {
+      notify?.()
+    }
+    expect(list).toHaveBeenCalledTimes(calls + 1)
+    expect(stats).toHaveBeenCalledTimes(statisticsCalls + 1)
+    finish([])
+    await vi.waitFor(() => expect(list).toHaveBeenCalledTimes(calls + 2))
+    expect(stats).toHaveBeenCalledTimes(statisticsCalls + 2)
+  })
+
   it('inspects driver reports and clears a removed selection without retargeting printing', async () => {
     const { container, desktop, router, workspace } = await createFixture()
     const viewLogs = vi

@@ -51,32 +51,33 @@ describe('print job queue', () => {
     'accepts 500 live jobs, rejects job 501, and returns existing receipts while full',
     { timeout: 20_000 },
     async () => {
-    const execute = executor()
-    let confirm = () => {}
-    const preview = new Promise<void>((resolve) => {
-      confirm = resolve
-    })
-    execute.preview = () => preview
-    const queue = createJobQueue(repository(), execute)
-    try {
-      const first = queue.submit('desktop', request())
-      for (let index = 1; index < 500; index++) {
-        queue.submit('desktop', {
-          ...request(),
-          idempotencyKey: `job-${index}`,
-        })
+      const execute = executor()
+      let confirm = () => {}
+      const preview = new Promise<void>((resolve) => {
+        confirm = resolve
+      })
+      execute.preview = () => preview
+      const queue = createJobQueue(repository(), execute)
+      try {
+        const first = queue.submit('desktop', request())
+        for (let index = 1; index < 500; index++) {
+          queue.submit('desktop', {
+            ...request(),
+            idempotencyKey: `job-${index}`,
+          })
+        }
+        expect(queue.list()).toHaveLength(500)
+        expect(() =>
+          queue.submit('desktop', { ...request(), idempotencyKey: 'overflow' }),
+        ).toThrow(expect.objectContaining({ reason: 'full' }))
+        expect(queue.submit('desktop', request()).id).toBe(first.id)
+      } finally {
+        const stopped = queue.stop()
+        confirm()
+        await stopped
       }
-      expect(queue.list()).toHaveLength(500)
-      expect(() =>
-        queue.submit('desktop', { ...request(), idempotencyKey: 'overflow' }),
-      ).toThrow(expect.objectContaining({ reason: 'full' }))
-      expect(queue.submit('desktop', request()).id).toBe(first.id)
-    } finally {
-      const stopped = queue.stop()
-      confirm()
-      await stopped
-    }
-  })
+    },
+  )
 
   it('continues processing after an unreadable snapshot', async () => {
     const store = repository()
@@ -371,6 +372,23 @@ describe('print job queue', () => {
     expect(() =>
       createJobQueue(repository(), executor(), { limits: { maxJobs: 0 } }),
     ).toThrow()
+  })
+
+  it('uses the latest page limit for new submissions without invalidating receipts', async () => {
+    let maxPages = 2
+    const queue = createJobQueue(repository(), executor(), {
+      readMaxPages: () => maxPages,
+    })
+    const data = { ...request(), document: { pages: [{}, {}] } }
+    const first = queue.submit('desktop', data)
+
+    maxPages = 1
+    expect(queue.limits.maxPages).toBe(1)
+    expect(queue.submit('desktop', data).id).toBe(first.id)
+    expect(() =>
+      queue.submit('desktop', { ...data, idempotencyKey: 'new' }),
+    ).toThrow('Template has 2 pages; the limit is 1')
+    await queue.stop()
   })
 
   it('retrieves an existing job when its request exceeds newer limits', async () => {
@@ -976,6 +994,92 @@ describe('print job queue', () => {
       expect.objectContaining({ copies: 3, printerName: 'printer' }),
     )
     await queue.stop()
+  })
+
+  it('uses one complete version for rendering and submission when edits race execution', async () => {
+    const store = repository()
+    const execute = executor()
+    const prepared = await execute.prepare(request())
+    let allowRendering!: (value: typeof prepared) => void
+    let allowPrinting!: () => void
+    const rendering = new Promise<typeof prepared>((resolve) => {
+      allowRendering = resolve
+    })
+    const printing = new Promise<void>((resolve) => {
+      allowPrinting = resolve
+    })
+    const original = { ...request(), options: { mode: 'silent' as const } }
+    execute.listPrinters = async () => [
+      {
+        description: '',
+        displayName: 'Printer',
+        isDefault: true,
+        name: 'printer',
+      },
+      {
+        description: '',
+        displayName: 'Other',
+        isDefault: false,
+        name: 'other',
+      },
+    ]
+    execute.prepare = vi.fn(() => rendering)
+    execute.submit = vi.fn(() => printing)
+    const queue = createJobQueue(store, execute)
+    const blocker = queue.submit('desktop', original)
+    const target = queue.submit('desktop', {
+      ...original,
+      idempotencyKey: 'target',
+    })
+    const changes = {
+      copies: 4,
+      options: {
+        duplex: 'long-edge' as const,
+        grayscale: true,
+        mode: 'silent' as const,
+        orientation: 'landscape' as const,
+      },
+      printerName: 'other',
+    }
+    const rejected = {
+      copies: 2,
+      options: { grayscale: false },
+      printerName: 'printer',
+    }
+    try {
+      expect(
+        queue.editDesktop('desktop', target.id, {
+          ...changes,
+          expectedSequence: target.sequence,
+        }),
+      ).toBe(true)
+      expect(
+        queue.editDesktop('desktop', target.id, {
+          ...rejected,
+          expectedSequence: target.sequence,
+        }),
+      ).toBe(false)
+      await vi.waitFor(() => expect(execute.prepare).toHaveBeenCalledTimes(1))
+      expect(queue.editDesktop('desktop', blocker.id, changes)).toBe(false)
+      allowRendering(prepared)
+      await vi.waitFor(() => expect(execute.submit).toHaveBeenCalledTimes(1))
+      expect(queue.editDesktop('desktop', blocker.id, changes)).toBe(false)
+      expect(execute.submit).toHaveBeenNthCalledWith(1, prepared, original)
+      allowPrinting()
+      await vi.waitFor(() =>
+        expect(queue.get('desktop', target.id)?.status).toBe('submitted'),
+      )
+      const expected = { ...original, ...changes, idempotencyKey: 'target' }
+      expect(execute.prepare).toHaveBeenNthCalledWith(2, expected)
+      expect(execute.submit).toHaveBeenNthCalledWith(2, prepared, expected)
+      expect(store.listAttempts(target.id)).toMatchObject([
+        { copies: 4, printerName: 'other', status: 'submitted' },
+      ])
+    } finally {
+      allowRendering(prepared)
+      allowPrinting()
+      await queue.stop()
+    }
   })
 
   it('preserves the original submission digest after editing a queued job', async () => {

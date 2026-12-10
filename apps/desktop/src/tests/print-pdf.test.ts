@@ -285,6 +285,12 @@ describe('print PDF composition', () => {
     await expect(
       composePrintPdf(source, { pageRanges: [{ from: 5, to: 6 }] }, 10),
     ).rejects.toThrow('Page selection')
-    await expect(composePrintPdf(source, {}, 4)).rejects.toThrow('page limit')
+    await expect(
+      composePrintPdf(source, { pageRanges: [{ from: 1, to: 1 }] }, 4),
+    ).rejects.toMatchObject({
+      maxPages: 4,
+      message: 'Document has 5 pages; the limit is 4',
+      pages: 5,
+    })
   })
 })

@@ -41,8 +41,14 @@ export function registerDesktopServices(
     ['diagnostics'],
     ({ diagnostics }) => {
       const windows = createWindowManager(root, environment.developmentOrigin)
-      /** 通知工作区重新读取队列状态。 */
+      let jobsChangedTimer: ReturnType<typeof setTimeout> | undefined
+      /** 在固定窗口内合并通知；持续流量不会推迟下次刷新。 */
       function jobsChanged(): void {
+        jobsChangedTimer ??= setTimeout(publishJobsChanged, 100)
+      }
+      /** 通知工作区重新读取队列状态。 */
+      function publishJobsChanged(): void {
+        jobsChangedTimer = undefined
         try {
           windows.broadcast('jobs:changed', undefined)
         } catch (error) {
@@ -60,6 +66,7 @@ export function registerDesktopServices(
         ...windows,
         dispose() {
           events.off('jobsChanged', jobsChanged)
+          clearTimeout(jobsChangedTimer)
           return windows.dispose()
         },
       }

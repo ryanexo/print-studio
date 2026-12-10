@@ -115,11 +115,18 @@ async function updatePreview(current: number): Promise<void> {
       return
     }
     if ('error' in result) {
-      error.value = trans(
-        result.error === 'pages'
-          ? 'client.quickPrint.previewFailure.pages'
-          : 'client.quickPrint.previewFailure.render',
-      )
+      if (result.error === 'page-limit') {
+        error.value = trans('client.quickPrint.previewFailure.pageLimit', {
+          max: String(result.maxPages),
+          pages: String(result.pages),
+        })
+      } else {
+        error.value = trans(
+          result.error === 'pages'
+            ? 'client.quickPrint.previewFailure.pages'
+            : 'client.quickPrint.previewFailure.render',
+        )
+      }
       preview.value = undefined
       return
     }

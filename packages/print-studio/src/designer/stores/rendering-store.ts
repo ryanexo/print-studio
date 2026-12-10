@@ -91,6 +91,19 @@ export function createRenderingStore(deps: {
       return result
     }
 
+    /** 按需准备浏览器页面，不干扰导出任务的进度状态。 */
+    async function preview(
+      document: PrintDocument,
+      input?: Record<string, unknown>,
+      execution?: RenderExecutionOptions,
+    ) {
+      return runtime.preview(
+        cloneDeep(document),
+        input === undefined ? undefined : cloneDeep(input),
+        execution,
+      )
+    }
+
     async function pdf(
       document: PrintDocument,
       input?: Record<string, unknown>,
@@ -221,6 +234,7 @@ export function createRenderingStore(deps: {
       pause,
       paused,
       pdf,
+      preview,
       progress,
       resume,
       runExternal,

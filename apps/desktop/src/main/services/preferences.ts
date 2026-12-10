@@ -56,6 +56,7 @@ export function createPreferenceService(options: {
     const next: PrintPreferences = { ...value }
     const unchanged =
       print !== undefined &&
+      print.maxPages === next.maxPages &&
       print.renderTimeoutMs === next.renderTimeoutMs &&
       print.submitTimeoutMs === next.submitTimeoutMs &&
       print.warningPolicy === next.warningPolicy

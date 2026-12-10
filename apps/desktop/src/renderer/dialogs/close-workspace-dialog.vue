@@ -39,7 +39,8 @@ function choose(closeChoice: WindowCloseChoice): void {
   <client-dialog
     :title="trans('client.configuration.closeTitle')"
     :cancel-label="trans('client.selection.cancel')"
-    :confirm-label="trans('client.configuration.closeExit')"
+    :confirm-label="trans('client.workspace.closeWindow')"
+    confirm-theme="danger"
     actions-after-cancel
     :actions="actions"
     @action="choose('hide')"

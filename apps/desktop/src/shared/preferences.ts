@@ -1,3 +1,5 @@
+import { DEFAULT_PRINT_LIMITS } from '@printstack/bridge'
+
 /** 桌面客户端保存的主题模式。 */
 export type DesktopThemeMode = 'dark' | 'light' | 'system'
 
@@ -119,6 +121,8 @@ export function isPrintWarningPolicy(
 
 /** 桌面客户端保存的打印执行偏好。 */
 export interface PrintPreferences {
+  /** 单个任务在应用页码筛选前允许的最大页数。 */
+  maxPages: number
   /** 渲染打印内容的最长时间（毫秒），含渲染窗口加载。 */
   renderTimeoutMs: number
   /** 提交系统打印队列的最长时间（毫秒）。 */
@@ -130,6 +134,7 @@ export interface PrintPreferences {
 /** 打印执行偏好的默认值。 */
 export const DEFAULT_PRINT_PREFERENCES: Readonly<PrintPreferences> =
   Object.freeze({
+    maxPages: DEFAULT_PRINT_LIMITS.maxPages,
     renderTimeoutMs: 60_000,
     submitTimeoutMs: 30_000,
     warningPolicy: 'allow',
@@ -145,6 +150,11 @@ export function isMilliseconds(value: unknown): value is number {
   )
 }
 
+/** 判断外部值是否为有效的单任务页数上限。 */
+export function isPrintPageCount(value: unknown): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 1
+}
+
 /** 判断外部值是否为完整的打印执行偏好。 */
 export function isPrintPreferences(value: unknown): value is PrintPreferences {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
@@ -152,6 +162,7 @@ export function isPrintPreferences(value: unknown): value is PrintPreferences {
   }
   const preferences = value as Record<string, unknown>
   return (
+    isPrintPageCount(preferences.maxPages) &&
     isMilliseconds(preferences.renderTimeoutMs) &&
     isMilliseconds(preferences.submitTimeoutMs) &&
     isPrintWarningPolicy(preferences.warningPolicy)

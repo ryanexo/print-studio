@@ -346,9 +346,9 @@ describe('shared print domain boundaries', () => {
     [0, 1, false],
     [1, 0, false],
     [1, 1, true],
-    [100, 500, true],
-    [101, 500, false],
-    [100, 501, false],
+    [100, 2000, true],
+    [101, 2000, false],
+    [100, 2001, false],
     [Number.MAX_SAFE_INTEGER, 1, false],
   ] as const)(
     'validates copies=%s and pages=%s (accepted=%s)',

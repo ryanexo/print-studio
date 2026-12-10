@@ -109,7 +109,7 @@ export async function exportOrderPdf(template: PrintDocument, orderNo: string) {
 }
 ```
 
-- 同一实例还提供 `printer.preview(template, data, options?)` 和 `printer.toHTML(template, data, options?)`。
+- 同一实例还提供 `printer.preview(template, data, options?)` 和 `printer.toHTML(template, data, options?)`。内置解析器对长文档按视口加载页面；需打印或提取完整文档时，请调用 `print()` 或 `toHTML()`，不要读取预览 iframe 的 DOM。
 - 请勿在调用 `print()` 后立即调用 `printer.dispose()`；`print()` 完成只表示打印任务已提交给浏览器或打印目标，不代表用户已确认或设备已出纸。
 
 ### 方式四：无构建工具直接使用浏览器产物

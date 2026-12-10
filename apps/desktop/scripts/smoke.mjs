@@ -1234,7 +1234,14 @@ try {
     throw new Error('The print timeout must be right aligned')
   }
   await window.getByText('毫秒', { exact: true }).first().waitFor()
-  await checkSettingsCard(window, '打印设置', 4)
+  const maxPages = window.getByRole('textbox', {
+    exact: true,
+    name: '单任务页数上限',
+  })
+  if ((await maxPages.inputValue()) !== '2000') {
+    throw new Error('The default print page limit must be 2000')
+  }
+  await checkSettingsCard(window, '打印设置', 5)
   const silentPrinterSelect = window.getByRole('textbox', {
     exact: true,
     name: '静默打印设备',
@@ -2896,7 +2903,9 @@ try {
     async () => (await window.desktop.getGeneralPreferences()).trayEnabled,
   )
   await window.getByRole('button', { exact: true, name: '关闭窗口' }).click()
-  await window.getByRole('button', { exact: true, name: '隐藏到托盘' }).click()
+  await window
+    .getByRole('button', { exact: true, name: '最小化到托盘' })
+    .click()
   await window.waitForFunction(
     async () =>
       !(await window.interaction.window.getAll()).some(

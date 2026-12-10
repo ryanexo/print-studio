@@ -5,6 +5,7 @@ import { selectPrintPages } from '@printstack/bridge'
 import { degrees, PageSizes, PDFDocument } from 'pdf-lib'
 
 import {
+  PrintPageLimitError,
   PrintPageSelectionError,
   PrintPreparationError,
 } from '../../core/queue'
@@ -137,12 +138,13 @@ export async function composePrintPdf(
   maxPages: number,
 ): Promise<PrintPdf> {
   const source = await PDFDocument.load(bytes, { updateMetadata: false })
-  if (source.getPageCount() > maxPages) {
-    throw new PrintPreparationError('Rendered document exceeds the page limit')
+  const sourcePages = source.getPageCount()
+  if (sourcePages > maxPages) {
+    throw new PrintPageLimitError(sourcePages, maxPages)
   }
   let pages: number[]
   try {
-    pages = selectPrintPages(source.getPageCount(), settings)
+    pages = selectPrintPages(sourcePages, settings)
   } catch (cause) {
     throw new PrintPageSelectionError(
       'Page selection is empty or exceeds the document pages',

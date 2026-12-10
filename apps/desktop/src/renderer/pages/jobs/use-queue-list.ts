@@ -31,6 +31,8 @@ export function useQueueList(
   const search = ref('')
   const stateFilter = ref<'all' | QueueState>('all')
   const selected = ref<string[]>([])
+  const page = ref(1)
+  const pageSize = 20
 
   const activeJobs = computed(() => jobs.value.filter(isQueueJob))
   /** 按队列位置升序展示；缺失位置的任务保持在队尾。 */
@@ -92,9 +94,21 @@ export function useQueueList(
       )
     })
   })
+  const total = computed(() => filtered.value.length)
+  const pageCount = computed(() =>
+    Math.max(1, Math.ceil(total.value / pageSize)),
+  )
+  const rows = computed(() =>
+    filtered.value.slice((page.value - 1) * pageSize, page.value * pageSize),
+  )
   const selectedJobs = computed(() =>
     filtered.value.filter((job) => selected.value.includes(job.id)),
   )
+
+  const offPageSelectionCount = computed(() => {
+    const visible = new Set(rows.value.map(({ id }) => id))
+    return selectedJobs.value.filter(({ id }) => !visible.has(id)).length
+  })
 
   /** 只对整批所选任务都允许的状态操作开放批量入口。 */
   const batchActions = computed<JobAction[]>(() => {
@@ -117,6 +131,12 @@ export function useQueueList(
     return (job.queuePosition ?? maxPosition.value) < maxPosition.value
   }
 
+  watch([search, stateFilter], () => {
+    page.value = 1
+  })
+  watch(pageCount, (count) => {
+    page.value = Math.min(page.value, count)
+  })
   watch(filtered, (entries) => {
     const ids = new Set(entries.map((job) => job.id))
     selected.value = selected.value.filter((id) => ids.has(id))
@@ -128,11 +148,16 @@ export function useQueueList(
     counts,
     filtered,
     maxPosition,
+    offPageSelectionCount,
     ordered,
+    page,
+    pageSize,
+    rows,
     search,
     selected,
     selectedJobs,
     stateFilter,
+    total,
   }
 }
 

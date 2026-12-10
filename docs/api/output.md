@@ -91,6 +91,10 @@ if (container instanceof HTMLElement) {
 - 分页与缩放依据 HTML 中的 `data-print-sheet`（优先）或 `data-print-page` 节点计算，节点须带有正数毫米内联 `width` / `height`。
 - `onError(error, phase)` 的 `phase` 为 `'mount'`（挂载失败）或 `'preview'`（加载、渲染及运行期错误）；`themeMode` 默认 `'system'`（跟随系统）。
 
+使用内置 HTML 解析器预览长文档时，`PreviewHandle.element` 是屏幕视口，不保证包含全部页面 DOM；`preview()` 在首屏就绪时返回。完整输出请调用 `print()` 或 `toHTML()`，不要通过预览 iframe 的 DOM 获取全部输出。
+
+初始版本的自定义 HTML 解析器可实现 `DocumentParser.preparePreview(document, options)`，接收已分页的文档并返回按页会话。会话提供页面毫米尺寸 `pages`、`renderPage()`、`frameHtml()`、完整输出 `toHTML()` 与 `dispose()`。未实现时仍从完整 HTML 加载预览。
+
 ## print() 路由与执行规则
 
 - `options.signal` 已中止时不会分派到浏览器或插件目标；分派后，信号交由目标处理。
@@ -115,6 +119,7 @@ if (container instanceof HTMLElement) {
 
 ```ts
 interface RenderExecutionOptions {
+  onWarning?: (message: string) => void // 解析器逐条上报，包括后续按需预览页面
   signal?: AbortSignal
   timeoutMs?: number // 有限正数，默认 60000
 }

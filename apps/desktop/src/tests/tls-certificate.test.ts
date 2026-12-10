@@ -4,6 +4,7 @@ import {
   mkdtemp,
   readdir,
   readFile,
+  realpath,
   rm,
   stat,
   symlink,
@@ -114,17 +115,18 @@ test('finds historical and incomplete bundles without deleting extra files or fo
       certificatePath: join(alias, 'server.pem'),
       keyPath,
     }
+    const guideDirectory = await realpath(active)
     const missingRoot = await storage.inspect(config)
     expect(missingRoot).toMatchObject({
-      guide: { directory: active },
+      guide: { directory: guideDirectory },
       inUse: true,
     })
     expect(missingRoot.guide).not.toHaveProperty('certificatePath')
     await writeFile(rootCertificatePath, 'fixture')
     const found = await storage.inspect(config)
     expect(found.guide).toEqual({
-      certificatePath: rootCertificatePath,
-      directory: active,
+      certificatePath: join(guideDirectory, 'print-studio-root.crt'),
+      directory: guideDirectory,
     })
     expect(found.discard).toHaveLength(2)
     await Promise.all(found.discard.map((discard) => discard()))

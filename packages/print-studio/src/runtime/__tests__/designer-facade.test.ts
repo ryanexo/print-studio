@@ -206,7 +206,7 @@ describe('public designer facade', () => {
     expect(getDesignerContext(studio).store().ui.toasts).toEqual([])
   })
 
-  it('cancels browser output when disposed during rendering', async () => {
+  it('removes the early browser preview shell when disposed', async () => {
     let finish: (html: string) => void = () => {}
     const studio = createStudio({
       parsers: [
@@ -230,7 +230,8 @@ describe('public designer facade', () => {
     studio.dispose()
     finish('<html></html>')
     await rejected
-    expect(preview).not.toHaveBeenCalled()
+    expect(preview).toHaveBeenCalledOnce()
+    expect(document.querySelectorAll('iframe')).toHaveLength(0)
     expect(() => studio.page.create()).toThrow('disposed')
   })
 })

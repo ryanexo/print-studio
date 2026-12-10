@@ -1,8 +1,13 @@
+import type { PreviewContent } from '../parser/preview-document'
+
 import { DesignerException } from '../core/errors'
 import { loadFrameHtml } from '../core/render/frame'
+import { waitForPreviewPaint } from '../core/render/render-task'
 import { trans } from '../locales/runtime'
 import darkTheme from '../styles/dark-theme.css?raw'
 import previewColors from '../styles/preview-colors.css?raw'
+import { loadPagePreview } from './page-preview'
+import { mountPreviewLoading } from './preview-loading'
 
 /** 预览句柄：持有承载输出的 iframe，由调用方控制关闭时机。 */
 export interface PreviewHandle {
@@ -10,7 +15,7 @@ export interface PreviewHandle {
   close(): void
   /** 承载输出的 iframe 元素，可插入宿主页面的任意容器。 */
   element: HTMLIFrameElement
-  /** 帧内资源加载产生的告警。 */
+  /** 解析与帧内资源告警；按需加载页面时可继续追加。 */
   warnings: string[]
 }
 
@@ -69,7 +74,9 @@ function installPreviewTheme(
  * @param getImageLoadTimeoutMs - 读取单张图片加载上限（毫秒）的钩子。
  * @returns `preview`（打开预览）、`print`（调起打印）、`track`（纳入托管的句柄）与 `dispose`。
  */
-export function createBrowserOutput(getImageLoadTimeoutMs?: () => number) {
+export function createBrowserOutput(
+  getImageLoadTimeoutMs?: () => number | undefined,
+) {
   const handles = new Set<PreviewHandle>()
   const pending = new Set<AbortController>()
   const timers = new Set<ReturnType<typeof setTimeout>>()
@@ -117,7 +124,7 @@ export function createBrowserOutput(getImageLoadTimeoutMs?: () => number) {
 
   /** 在 iframe 中加载 HTML 并返回预览句柄；`hidden` 时创建不可见帧（供打印使用），缺省时全屏遮罩展示。 */
   async function open(
-    html: string,
+    content: ((signal: AbortSignal) => Promise<PreviewContent>) | string,
     options: BrowserOutputOptions = {},
     hidden = false,
   ): Promise<PreviewHandle> {
@@ -136,10 +143,16 @@ export function createBrowserOutput(getImageLoadTimeoutMs?: () => number) {
       ? 'position:fixed;width:0;height:0;border:0;visibility:hidden'
       : 'width:100%;height:100%;border:0;background:white'
     let overlay: HTMLDivElement | undefined
+    let toolbarClose: HTMLButtonElement | undefined
+    let removeLoading: (() => void) | undefined
     let disposePreviewTheme: (() => void) | undefined
+    let disposePages: (() => void) | undefined
+    let disposeContent: (() => void) | undefined
     const handle: PreviewHandle = {
       close() {
         controller.abort()
+        disposePages?.()
+        disposeContent?.()
         disposePreviewTheme?.()
         frame.remove()
         overlay?.remove()
@@ -155,6 +168,8 @@ export function createBrowserOutput(getImageLoadTimeoutMs?: () => number) {
         overlay.style.cssText =
           'position:fixed;inset:0;z-index:2147483647;background:white;display:flex;flex-direction:column'
         const close = document.createElement('button')
+        toolbarClose = close
+        close.hidden = typeof content === 'function'
         close.textContent = '×'
         close.setAttribute('aria-label', trans('core.output.closePreview'))
         close.onclick = () => handle.close()
@@ -162,17 +177,58 @@ export function createBrowserOutput(getImageLoadTimeoutMs?: () => number) {
         document.body.append(overlay)
       } else {
         const container = options.container ?? document.body
-        container.append(frame)
+        if (!hidden && typeof content === 'function') {
+          overlay = document.createElement('div')
+          overlay.style.cssText = 'position:relative;width:100%;height:100%'
+          overlay.append(frame)
+          container.append(overlay)
+        } else {
+          container.append(frame)
+        }
       }
-      await loadFrameHtml(frame, html, {
+      let result: PreviewContent
+      if (typeof content === 'string') {
+        result = { html: content, warnings: [] }
+      } else {
+        if (!overlay) {
+          throw new Error('Preview host is unavailable')
+        }
+        removeLoading = mountPreviewLoading(overlay, handle.close)
+        await waitForPreviewPaint(
+          frame.ownerDocument.defaultView ?? window,
+          controller.signal,
+        )
+        result = await content(controller.signal)
+        disposeContent = result.paged?.dispose
+        controller.signal.throwIfAborted()
+      }
+      handle.warnings = result.warnings
+      const loadOptions = {
         imageLoadTimeoutMs: getImageLoadTimeoutMs?.(),
-        onWarning(message) {
-          handle.warnings.push(message)
+        onWarning(message: string) {
+          if (!handle.warnings.includes(message)) {
+            handle.warnings.push(message)
+          }
         },
         signal: controller.signal,
         timeoutMs: options.timeoutMs,
-      })
+      }
+      if (result.paged) {
+        const viewport = await loadPagePreview(frame, result.paged, {
+          ...loadOptions,
+          onError(error) {
+            loadOptions.onWarning(String(error))
+          },
+        })
+        disposePages = viewport.dispose
+      } else {
+        await loadFrameHtml(frame, result.html, loadOptions)
+      }
       controller.signal.throwIfAborted()
+      removeLoading?.()
+      if (toolbarClose) {
+        toolbarClose.hidden = false
+      }
       if (!hidden) {
         disposePreviewTheme = installPreviewTheme(frame)
       }
@@ -190,6 +246,7 @@ export function createBrowserOutput(getImageLoadTimeoutMs?: () => number) {
   async function print(
     html: string,
     options?: BrowserOutputOptions,
+    dispatch?: (target: Window) => void,
   ): Promise<string[]> {
     const handle = await open(html, options, true)
     const target = handle.element.contentWindow
@@ -211,8 +268,12 @@ export function createBrowserOutput(getImageLoadTimeoutMs?: () => number) {
     const cleanupTimer = setTimeout(close, PRINT_CLEANUP_FALLBACK_MS)
     timers.add(cleanupTimer)
     try {
-      target.focus()
-      target.print()
+      if (dispatch) {
+        dispatch(target)
+      } else {
+        target.focus()
+        target.print()
+      }
       return handle.warnings
     } catch (error) {
       close()

@@ -102,6 +102,7 @@
   },
   "output": {
     "previewTitle": "打印预览",
+    "loadingPreview": "正在准备预览…",
     "closePreview": "关闭打印预览",
     "windowUnavailable": "无法访问打印窗口"
   },

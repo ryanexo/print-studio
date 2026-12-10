@@ -84,9 +84,30 @@ describe('desktop preferences', () => {
     })
     expect(preferences.current()).toBe('dark')
     expect(preferences.printPreferences()).toEqual({
+      maxPages: 2000,
       renderTimeoutMs: 60000,
       submitTimeoutMs: 30000,
       warningPolicy: 'allow',
+    })
+  })
+
+  it('adds the default page limit to existing print settings without resetting them', () => {
+    const store = openPreferences(
+      temporaryFile(
+        JSON.stringify({
+          print: {
+            renderTimeoutMs: 90000,
+            submitTimeoutMs: 45000,
+            warningPolicy: 'block',
+          },
+        }),
+      ),
+    )
+    expect(store.load()?.print).toEqual({
+      maxPages: 2000,
+      renderTimeoutMs: 90000,
+      submitTimeoutMs: 45000,
+      warningPolicy: 'block',
     })
   })
 
@@ -100,6 +121,7 @@ describe('desktop preferences', () => {
       store,
     })
     expect(preferences.printPreferences()).toEqual({
+      maxPages: 2000,
       renderTimeoutMs: 60000,
       submitTimeoutMs: 30000,
       warningPolicy: 'allow',
@@ -107,11 +129,13 @@ describe('desktop preferences', () => {
     preferences.set('dark')
     expect(
       preferences.setPrint({
+        maxPages: 3200,
         renderTimeoutMs: 90000,
         submitTimeoutMs: 60000,
         warningPolicy: 'allow',
       }),
     ).toEqual({
+      maxPages: 3200,
       renderTimeoutMs: 90000,
       submitTimeoutMs: 60000,
       warningPolicy: 'allow',
@@ -119,6 +143,7 @@ describe('desktop preferences', () => {
     expect(preferences.current()).toBe('dark')
     expect(store.load()).toEqual({
       print: {
+        maxPages: 3200,
         renderTimeoutMs: 90000,
         submitTimeoutMs: 60000,
         warningPolicy: 'allow',
@@ -133,6 +158,12 @@ describe('desktop preferences', () => {
     })
     expect(restored.current()).toBe('dark')
     expect(restored.printPreferences().submitTimeoutMs).toBe(60000)
+    expect(restored.printPreferences().maxPages).toBe(3200)
+    for (const maxPages of [0, -1, 1.5, Number.MAX_SAFE_INTEGER + 1]) {
+      expect(() =>
+        restored.setPrint({ ...restored.printPreferences(), maxPages }),
+      ).toThrow('Invalid print preferences')
+    }
   })
 
   it('rejects invalid values and keeps the previous theme if saving fails', () => {
@@ -156,6 +187,7 @@ describe('desktop preferences', () => {
     expect(publish).not.toHaveBeenCalled()
     expect(() =>
       preferences.setPrint({
+        maxPages: 2000,
         renderTimeoutMs: 0,
         submitTimeoutMs: 30000,
         warningPolicy: 'block',
@@ -163,6 +195,7 @@ describe('desktop preferences', () => {
     ).toThrow('Invalid print preferences')
     expect(() =>
       preferences.setPrint({
+        maxPages: 2000,
         renderTimeoutMs: 60000,
         submitTimeoutMs: 30000,
         warningPolicy: 'skip',

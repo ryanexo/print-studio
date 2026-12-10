@@ -143,6 +143,7 @@ export async function submitAndTrackTemplate(
 
 - `jobs.wait()` 轮询直至终态（`'submitted'`、`'canceled'`、`'failed'`、`'unknown'`）。中止 `signal` 或超时**只停止等待，不会取消桌面任务**；取消任务需显式调用 `client.jobs.cancel(job.id)`（仅提交系统队列前可取消）。
 - `'submitted'` 表示操作系统打印队列已接收，不代表物理设备已出纸；状态为 `'unknown'` 时需核对系统队列后再决定是否重打。
+- 桌面客户端的单任务页数上限默认 **2000 页**，可在「设置 → 打印设置」调整。超限检查先于页码筛选。原始模板超限时提交返回 `INVALID_PARAMS`；渲染后超限时任务转为 `failed`，在 `job.error` 中报告页数和上限。
 - 协议单条消息默认上限 **5 MiB**，可在提交前使用导出的 `MAX_SUBMIT_BYTES` / `MAX_DIRECT_BYTES` 预检。
 
 ## 错误处理与幂等恢复

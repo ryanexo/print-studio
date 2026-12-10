@@ -80,7 +80,7 @@ export function registerPrintingIpc(
         input: input.input,
         printerName: 'unresolved',
       },
-      queue.limits,
+      { maxCopies: queue.limits.maxCopies },
     )
     if (
       !request.document ||
@@ -232,20 +232,34 @@ function jobOverrides(value: unknown): JobOverrides {
 /** 校验任务编辑输入；只做结构检查，打印参数深度校验由队列的请求契约承担。 */
 function jobEdit(value: unknown): JobEditInput {
   const overrides = jobOverrides(value)
-  const options =
-    typeof value === 'object' && value !== null && 'options' in value
-      ? value.options
-      : undefined
+  if (typeof value !== 'object' || value === null) {
+    return overrides
+  }
+  const options = 'options' in value ? value.options : undefined
   if (
     options !== undefined &&
     (typeof options !== 'object' || options === null || Array.isArray(options))
   ) {
     throw new Error('Invalid print options')
   }
-  if (options === undefined) {
-    return overrides
+  const expectedSequence =
+    'expectedSequence' in value ? value.expectedSequence : undefined
+  if (
+    expectedSequence !== undefined &&
+    (typeof expectedSequence !== 'number' ||
+      !Number.isSafeInteger(expectedSequence) ||
+      expectedSequence < 1)
+  ) {
+    throw new Error('Invalid job sequence')
   }
-  return { ...overrides, options: options as PrintSettings }
+  const update: JobEditInput = overrides
+  if (expectedSequence !== undefined) {
+    update.expectedSequence = expectedSequence
+  }
+  if (options !== undefined) {
+    update.options = options as PrintSettings
+  }
+  return update
 }
 
 /** 校验统计查询，只保留已知字段。 */

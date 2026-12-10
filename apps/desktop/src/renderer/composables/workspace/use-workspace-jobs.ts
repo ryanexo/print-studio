@@ -1,5 +1,5 @@
 import { v7 as uuidv7 } from 'uuid'
-import { onBeforeUnmount, ref } from 'vue'
+import { onBeforeUnmount, ref, shallowRef } from 'vue'
 
 import type {
   DesktopApi,
@@ -44,7 +44,7 @@ export function useWorkspaceJobs(
   },
 ) {
   const { dialog, feedback, message, printers } = options
-  const jobs = ref<DesktopJob[]>([])
+  const jobs = shallowRef<DesktopJob[]>([])
   const jobsBusy = ref(false)
   const jobsUpdatedAt = ref<number>()
   const requestedJobId = ref('')
@@ -54,46 +54,65 @@ export function useWorkspaceJobs(
     'idle',
   )
   const jobStatistics = ref<DesktopJobStatistics>()
-  let jobsVersion = 0
+  let jobsRefresh: Promise<boolean> | undefined
+  let jobsChanged = false
   let detailVersion = 0
   let detailId = ''
   let disposed = false
   let reprintDialogId: string | undefined
 
-  /** 刷新任务与统计快照，并忽略过期请求。 */
-  async function refreshJobs(): Promise<boolean> {
+  /** 读取最新任务快照；进行中的读取结束后合并补读，避免 IPC 堆积。 */
+  function refreshJobs(): Promise<boolean> {
     if (disposed) {
-      return false
+      return Promise.resolve(false)
     }
-    const version = ++jobsVersion
-    if (detailId) {
-      void refreshJobDetail(detailId)
+    jobsChanged = true
+    jobsRefresh ??= drainJobsRefresh().finally(() => {
+      jobsRefresh = undefined
+      if (jobsChanged && !disposed) {
+        void refreshJobs()
+      }
+    })
+    return jobsRefresh
+  }
+
+  /** 合并读取期间发生的变化，不因持续提交而丢弃已读取的快照。 */
+  async function drainJobsRefresh(): Promise<boolean> {
+    let ready = false
+    while (jobsChanged && !disposed) {
+      jobsChanged = false
+      ready = await readJobs()
     }
+    return ready && !disposed
+  }
+
+  /** 读取任务、统计及当前打开的详情。 */
+  async function readJobs(): Promise<boolean> {
+    const detail = detailId ? refreshJobDetail(detailId) : undefined
     const statistics = desktop.getJobStatistics().catch((cause: unknown) => {
-      // 统计不可用时仍显示任务列表；主进程已记录错误。
       console.error(cause)
       return undefined
     })
     try {
       const result = await desktop.listJobs()
-      if (disposed || version !== jobsVersion) {
+      if (disposed) {
         return false
       }
       jobs.value = result
       jobsUpdatedAt.value = Date.now()
       jobsStatus.value = 'ready'
-      const summary = await statistics
-      if (!disposed && version === jobsVersion) {
-        jobStatistics.value = summary
-      }
-      return !disposed && version === jobsVersion
     } catch (cause) {
       console.error(cause)
-      if (!disposed && version === jobsVersion) {
+      if (!disposed) {
         jobsStatus.value = 'unavailable'
       }
+    }
+    const [summary] = await Promise.all([statistics, detail])
+    if (disposed) {
       return false
     }
+    jobStatistics.value = summary
+    return jobsStatus.value === 'ready'
   }
 
   /** 读取任务详情及其尝试和事件；只采用最近一次请求的结果。 */
@@ -324,8 +343,12 @@ export function useWorkspaceJobs(
         return false
       }
       try {
-        const done = await desktop.editJob(job.id, update)
+        const done = await desktop.editJob(job.id, {
+          ...update,
+          expectedSequence: job.sequence,
+        })
         if (!done) {
+          void refreshJobs()
           await message.warning(trans('client.jobs.editUnavailable'))
           return false
         }
