@@ -24,6 +24,7 @@ export function useWorkspaceLogs(
   const logDate = ref<null | string>(null)
   const logDates = ref<string[]>([])
   const logs = ref<string[]>([])
+  const logUsage = ref({ dayBytes: 0, totalBytes: 0, truncated: false })
   const logsStatus = ref<'loading' | 'ready' | 'unavailable'>('loading')
   let pending: undefined | { date?: string; result: Promise<void> }
   let logsVersion = 0
@@ -61,6 +62,11 @@ export function useWorkspaceLogs(
         logDate.value = snapshot.date
         logDates.value = snapshot.dates
         logs.value = snapshot.entries
+        logUsage.value = {
+          dayBytes: snapshot.dayBytes,
+          totalBytes: snapshot.totalBytes,
+          truncated: snapshot.truncated,
+        }
         logsStatus.value = 'ready'
       }
     } catch (cause) {
@@ -97,6 +103,7 @@ export function useWorkspaceLogs(
     logDates,
     logs,
     logsStatus,
+    logUsage,
     openLogDirectory,
     refreshLogs,
     selectLogDirectory: desktop.selectLogDirectory,

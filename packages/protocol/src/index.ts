@@ -43,6 +43,7 @@ export type {
   ExtensionHandlers,
   HandlerContext,
   Principal,
+  RequestObservation,
   SessionInfo,
 } from './server/types'
 export { createLoopbackPair } from './transport/loopback'

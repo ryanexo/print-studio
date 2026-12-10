@@ -6,7 +6,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { WebSocket as NodeWebSocket } from 'ws'
 
 import type { PrintExecutor } from '../main/core/queue'
-import type { ConnectionConfig } from '../shared/contracts'
+import type {
+  ConnectionConfig,
+  PairingApprovalOutcome,
+} from '../shared/contracts'
+import type { DiagnosticEntry } from '../shared/diagnostics'
 
 import { createJobQueue } from '../main/core/queue'
 import { openTrustStore } from '../main/infrastructure/storage/trust'
@@ -89,7 +93,7 @@ describe('desktop web SDK', () => {
       })
     })
     const server = await createConnectionServer({
-      approve: async () => true,
+      approve: async () => 'approved',
       config: {
         certificatePath: '',
         host: '127.0.0.1',
@@ -174,7 +178,7 @@ describe('desktop web SDK', () => {
       onSubmitted,
     })
     const server = await createConnectionServer({
-      approve: async () => true,
+      approve: async () => 'approved',
       config: {
         certificatePath: '',
         host: '127.0.0.1',
@@ -266,7 +270,7 @@ describe('desktop web SDK', () => {
     }
     const queue = createJobQueue(createTestJobStore(), executor)
     const server = await createConnectionServer({
-      approve: async () => true,
+      approve: async () => 'approved',
       config: {
         certificatePath: '',
         host: '127.0.0.1',
@@ -320,7 +324,9 @@ describe('desktop web SDK', () => {
       submit: async () => {},
     }
     const queue = createJobQueue(createTestJobStore(), executor)
-    const approve = vi.fn(async () => true)
+    const approve = vi.fn(
+      async (): Promise<PairingApprovalOutcome> => 'approved',
+    )
     const pairing = createPairingCodeService()
     const server = await createConnectionServer({
       approve,
@@ -424,7 +430,9 @@ describe('desktop web SDK', () => {
       port,
       tlsEnabled: false,
     }
-    const approve = vi.fn(async () => true)
+    const approve = vi.fn(
+      async (): Promise<PairingApprovalOutcome> => 'approved',
+    )
     const start = () =>
       createConnectionServer({
         approve,
@@ -473,7 +481,7 @@ describe('desktop web SDK', () => {
       try {
         await expect(other.connect()).resolves.toBe('authorization-required')
         expect(approve).toHaveBeenCalledTimes(1)
-        approve.mockResolvedValueOnce(false)
+        approve.mockResolvedValueOnce('denied')
         await expect(other.pair()).rejects.toMatchObject({
           code: 'AUTHENTICATION_FAILED',
         })
@@ -540,6 +548,183 @@ describe('desktop web SDK', () => {
     } finally {
       client.dispose()
       stranger.dispose()
+      await server.close()
+      await queue.stop()
+      trust.close()
+      rmSync(directory, { force: true, recursive: true })
+    }
+  })
+
+  it('records connection, pairing and print actions in the diagnostic log', async () => {
+    stubBrowserSocket()
+    const directory = mkdtempSync(join(tmpdir(), 'print-sdk-audit-'))
+    const trust = openTrustStore(join(directory, 'trust.sqlite'))
+    const printer = {
+      description: '',
+      displayName: 'Printer',
+      isDefault: false,
+      name: 'printer',
+    }
+    const executor: PrintExecutor = {
+      listPrinters: async () => [printer],
+      prepare: async () => {
+        return { content: '', warnings: [] }
+      },
+      preview: async () => {},
+      submit: async () => {},
+    }
+    const queue = createJobQueue(createTestJobStore(), executor)
+    const entries: DiagnosticEntry[] = []
+    const disconnect = vi.fn()
+    const updateHandler = () => {
+      throw new Error('Unexpected update request')
+    }
+    const approve = vi
+      .fn<() => Promise<PairingApprovalOutcome>>()
+      .mockResolvedValueOnce('denied')
+      .mockResolvedValue('approved')
+    const server = await createConnectionServer({
+      approve,
+      config: {
+        certificatePath: '',
+        host: '127.0.0.1',
+        keyPath: '',
+        pairingMode: 'approval',
+        port: 19843,
+        tlsEnabled: false,
+      },
+      log: (entry) => entries.push(entry),
+      printerSettings: {
+        ...printerSettings,
+        listPrinters: executor.listPrinters,
+      },
+      queue,
+      trust,
+      update: {
+        close: async () => {},
+        disconnect,
+        handlers: {
+          'update.append': updateHandler,
+          'update.cancel': updateHandler,
+          'update.check': updateHandler,
+          'update.finish': updateHandler,
+          'update.offer': updateHandler,
+        },
+      },
+    })
+    const client = createPrintClient({
+      account: 'Alice',
+      storage: memoryStorage(),
+      url: server.info().url,
+    })
+    try {
+      // 不合规来源的升级请求被拒绝并留痕。
+      await expect(
+        new Promise<void>((resolve, reject) => {
+          const denied = new NodeWebSocket(server.info().url, {
+            origin: 'null',
+          })
+          denied.once('open', () => {
+            denied.close()
+            resolve()
+          })
+          denied.once('error', reject)
+        }),
+      ).rejects.toThrow('403')
+      await client.test()
+      await expect(client.getDesktopInfo(['pairingMode'])).resolves.toEqual({
+        pairingMode: 'approval',
+      })
+      await vi.waitFor(() =>
+        expect(disconnect).toHaveBeenCalledWith('session-2'),
+      )
+      const publicInfo = entries.find(
+        (entry) => entry.event === 'connection.public_info',
+      )
+      expect(publicInfo).toMatchObject({
+        details: { method: 'desktop-info.get' },
+        outcome: 'succeeded',
+      })
+      expect(entries).toContainEqual(
+        expect.objectContaining({
+          details: expect.objectContaining({
+            sessionId: publicInfo?.details?.sessionId,
+          }),
+          event: 'connection.handshake',
+          outcome: 'succeeded',
+        }),
+      )
+      await expect(client.pair()).rejects.toMatchObject({
+        code: 'AUTHENTICATION_FAILED',
+      })
+      expect(entries).toContainEqual(
+        expect.objectContaining({
+          details: expect.objectContaining({
+            reason: 'USER_DENIED',
+            sessionId: expect.any(String),
+          }),
+          event: 'pairing.authorization',
+          outcome: 'rejected',
+        }),
+      )
+      await client.pair()
+      const job = await client.print({
+        document: { pages: [{}] },
+        idempotencyKey: 'audit',
+        input: {},
+      })
+      server.revoke(server.info().trusts[0].id)
+      await vi.waitFor(() =>
+        expect(entries.map((entry) => entry.message)).toContain('网页断开'),
+      )
+      const messages = entries.map((entry) => entry.message)
+      expect(messages).toContain('网页接入被拒')
+      expect(entries).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            domain: 'connection',
+            level: 'warn',
+            message: '网页接入被拒',
+          }),
+          expect.objectContaining({
+            domain: 'connection',
+            level: 'info',
+            message: '网页连接',
+          }),
+          expect.objectContaining({
+            domain: 'connection',
+            level: 'info',
+            message: '认证成功',
+          }),
+          expect.objectContaining({
+            details: expect.objectContaining({ origin: origin }),
+            domain: 'pairing',
+            level: 'info',
+            message: '配对成功',
+          }),
+          expect.objectContaining({
+            details: expect.objectContaining({ job: job.id }),
+            domain: 'print',
+            level: 'info',
+            message: '打印提交',
+          }),
+          expect.objectContaining({
+            domain: 'connection',
+            level: 'info',
+            message: '网页断开',
+          }),
+          expect.objectContaining({
+            details: expect.objectContaining({ origin: origin }),
+            domain: 'pairing',
+            level: 'info',
+            message: '撤销信任',
+          }),
+        ]),
+      )
+      // 日志不得包含令牌或其摘要。
+      expect(JSON.stringify(entries)).not.toContain('token')
+    } finally {
+      client.dispose()
       await server.close()
       await queue.stop()
       trust.close()

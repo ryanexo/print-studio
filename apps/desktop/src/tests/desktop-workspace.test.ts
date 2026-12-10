@@ -139,6 +139,7 @@ async function createFixture(addressInUse = false) {
     jobRetentionDays: 30,
     launchAtLogin: null,
     logging: { directory: 'logs', enabled: true, retentionDays: 7 },
+    loggingWriteFailed: false,
     trayEnabled: false,
   }
   let updateChanged: (() => void) | undefined
@@ -155,6 +156,7 @@ async function createFixture(addressInUse = false) {
     createPairing: vi.fn(async () => {
       return { code: '135790', expiresAt: 1000 }
     }),
+    deleteGeneratedTlsCertificates: vi.fn(async () => null),
     editJob: vi.fn(async () => true),
     generateTlsCertificate: vi.fn(async () => null),
     getGeneralPreferences: vi.fn(async () => general),
@@ -186,7 +188,14 @@ async function createFixture(addressInUse = false) {
     getTheme: vi.fn(async () => 'light' as const),
     listJobs: vi.fn(async () => jobs),
     listLogs: vi.fn(async () => {
-      return { date: null, dates: [], entries: [] }
+      return {
+        date: null,
+        dates: [],
+        dayBytes: 0,
+        entries: [],
+        totalBytes: 0,
+        truncated: false,
+      }
     }),
     listPrinters: vi.fn(async () => printers),
     onJobsChanged: vi.fn(() => () => {}),
@@ -194,6 +203,7 @@ async function createFixture(addressInUse = false) {
     onPrinterSelection: vi.fn(() => () => {}),
     onServerChanged: vi.fn(() => () => {}),
     onThemeChanged: vi.fn(() => () => {}),
+    openGeneratedTlsLocation: vi.fn(async () => true),
     openLogDirectory: vi.fn(async () => {}),
     pathForFile: vi.fn((file: File) => file.name),
     print: vi.fn(async () => null),
@@ -208,7 +218,7 @@ async function createFixture(addressInUse = false) {
     serverInfo: vi.fn(async () =>
       addressInUse
         ? { config: server.config, error: 'address-in-use' as const }
-        : server,
+        : { ...server, generatedTls: { count: 0, inUse: false } },
     ),
     setGeneralPreferences: vi.fn(async () => general),
     setPrinterSettings: vi.fn(async (change) => {
@@ -747,13 +757,16 @@ describe('desktop workspace', () => {
         return {
           date,
           dates: ['2026-11-26'],
+          dayBytes: date === '2026-11-26' ? 24 * 1024 * 1024 : 0,
           entries:
             date === '2026-11-26'
               ? [
-                  '2026-11-26T00:00:00.000Z 服务启动：ws://127.0.0.1',
-                  '2026-11-26T00:00:01.000Z 网页连接：https://office.example',
+                  '2026-11-26T00:00:00.000Z [info][service] 服务启动 url=ws://127.0.0.1',
+                  '2026-11-26T00:00:01.000Z [info][connection] 网页连接 origin=https://office.example',
                 ]
               : [],
+          totalBytes: 45 * 1024 * 1024,
+          truncated: date === '2026-11-26',
         }
       },
     )
@@ -762,11 +775,16 @@ describe('desktop workspace', () => {
       search: 'https://office.example',
     })
     await nextTick()
+    expect(container.textContent).toContain('所选日期占用 24 MiB')
+    expect(container.textContent).toContain('日志文件合计 45 MiB')
+    expect(container.textContent).toContain('仅加载所选日期最近 20 MiB')
     expect(router.currentRoute.value.name).toBe('logs')
     expect(container.querySelectorAll('[data-search-kind="log"]')).toHaveLength(
       1,
     )
-    expect(container.textContent).toContain('网页连接：https://office.example')
+    expect(container.textContent).toContain(
+      '网页连接 origin=https://office.example',
+    )
     await workspace.viewLogs({ date: '2000-01-01', kind: 'service' })
     expect(desktop.listLogs).toHaveBeenLastCalledWith('2000-01-01')
     const logEmpty = findControl<HTMLElement>(container, '.logs-table .t-empty')
@@ -793,7 +811,10 @@ describe('desktop workspace', () => {
         return {
           date,
           dates: ['2026-11-26', '2026-11-25'],
+          dayBytes: 10,
           entries: [date],
+          totalBytes: 20,
+          truncated: false,
         }
       },
     )
@@ -861,7 +882,7 @@ describe('desktop workspace', () => {
     expect(toggle.getAttribute('aria-disabled')).toBe('true')
     expect(certificate.placeholder).toBe('未选择证书')
     expect(key.placeholder).toBe('未选择私钥')
-    expect(container.textContent).toContain('需同时选择证书和私钥')
+    expect(container.textContent).toContain('请先选择证书和私钥')
     toggle.click()
     await nextTick()
     expect(certificate.hasAttribute('readonly')).toBe(true)
@@ -874,13 +895,13 @@ describe('desktop workspace', () => {
     clickButton(container, '选择证书…')
     await vi.waitFor(() => expect(certificate.value).toBe('C:/tls/cert.pem'))
     expect(toggle.getAttribute('aria-disabled')).toBe('true')
-    expect(container.textContent).toContain('缺少私钥')
+    expect(container.textContent).toContain('请先选择与当前证书匹配的私钥')
     clickButton(container, '选择私钥…')
     await vi.waitFor(() => {
       expect(key.value).toBe('C:/tls/key.pem')
       expect(toggle.getAttribute('aria-disabled')).toBe('false')
     })
-    expect(container.textContent).not.toContain('缺少私钥')
+    expect(container.textContent).not.toContain('请先选择与当前证书匹配的私钥')
     expect(toggle.getAttribute('aria-checked')).toBe('false')
     vi.mocked(desktop.configure).mockResolvedValueOnce(null)
     toggle.click()
@@ -951,7 +972,7 @@ describe('desktop workspace', () => {
     expect(interaction.dialog.request.value).toBeUndefined()
   })
 
-  it('generates both TLS files and keeps the root trust guide available', async () => {
+  it('opens generated trust material from a guide that stays open and requires deletion before regeneration', async () => {
     const { container, desktop, interaction, router, workspace } =
       await createFixture()
     await router.push({ name: 'configuration', query: { tab: 'connection' } })
@@ -959,47 +980,54 @@ describe('desktop workspace', () => {
     if (!info) {
       throw new Error('Missing running listener')
     }
-    function dismissCertificateDialog(): void {
-      const request = interaction.dialog.request.value
-      if (request?.kind !== 'notice') {
-        throw new Error('Missing certificate dialog')
-      }
-      interaction.dialog.complete(request.id, null)
-    }
     const config = {
       ...info.config,
       certificatePath: 'C:/tls/server.pem',
       keyPath: 'C:/tls/server-key.pem',
       rootCertificatePath: 'C:/tls/print-studio-root.crt',
     }
-    vi.mocked(desktop.generateTlsCertificate).mockResolvedValueOnce({
-      ...info,
-      config,
-    })
+    vi.mocked(desktop.generateTlsCertificate).mockImplementationOnce(
+      async () => {
+        vi.mocked(desktop.serverInfo).mockResolvedValue({
+          ...info,
+          config,
+          generatedTls: { count: 2, guide: 'root-and-directory', inUse: true },
+        })
+        return { ...info, config }
+      },
+    )
     clickButton(container, '生成证书')
     await vi.waitFor(() => {
       expect(workspace.savedConfig.value).toEqual(config)
       expect(interaction.dialog.request.value).toMatchObject({
-        message: expect.stringContaining(config.rootCertificatePath),
-        title: '证书信任指南',
+        guide: 'root-and-directory',
+        kind: 'tls-certificate-guide',
+        source: 'generated',
+        tlsEnabled: false,
       })
+      expect(container.textContent).toContain('print-studio-root.crt')
     })
-    dismissCertificateDialog()
-    const generate = Array.from(container.querySelectorAll('button')).find(
-      (button) => button.textContent?.trim() === '生成证书',
-    )
-    await vi.waitFor(() =>
-      expect(generate?.getAttribute('aria-disabled')).toBe('false'),
-    )
-    clickButton(container, '生成证书')
-    expect(interaction.dialog.request.value).toMatchObject({
-      title: '替换现有 TLS 证书？',
+    vi.mocked(desktop.openGeneratedTlsLocation).mockResolvedValueOnce(false)
+    clickButton(container, '打开根证书')
+    await vi.waitFor(() => {
+      expect(desktop.openGeneratedTlsLocation).toHaveBeenCalledWith(
+        'certificate',
+      )
+      expect(container.textContent).toContain('系统未能打开根证书')
     })
-    dismissCertificateDialog()
+    clickButton(container, '打开证书所在文件夹')
     await vi.waitFor(() =>
-      expect(generate?.getAttribute('aria-disabled')).toBe('false'),
+      expect(desktop.openGeneratedTlsLocation).toHaveBeenCalledWith(
+        'directory',
+      ),
     )
-    expect(desktop.generateTlsCertificate).toHaveBeenCalledTimes(1)
+    expect(interaction.dialog.request.value?.kind).toBe('tls-certificate-guide')
+    clickButton(container, '关闭')
+    await nextTick()
+    expect(container.textContent).not.toContain('生成证书')
+    expect(container.textContent).not.toContain('选择证书…')
+    expect(container.querySelector('[aria-label="清除私钥路径"]')).toBeNull()
+
     const guideButton = findControl<HTMLButtonElement>(
       container,
       'button[aria-label="证书信任指南"]',
@@ -1011,15 +1039,71 @@ describe('desktop workspace', () => {
     expect(field?.querySelector('input')?.getAttribute('aria-labelledby')).toBe(
       label?.id,
     )
-    await vi.waitFor(() => {
-      if (!interaction.dialog.request.value) {
-        guideButton.click()
-      }
-      expect(interaction.dialog.request.value).toMatchObject({
-        message: expect.stringContaining(config.rootCertificatePath),
-      })
+    await vi.waitFor(() => expect(guideButton.disabled).toBe(false))
+    guideButton.click()
+    await nextTick()
+    expect(interaction.dialog.request.value?.kind).toBe('tls-certificate-guide')
+    clickButton(container, '关闭')
+    await vi.waitFor(() =>
+      expect(interaction.dialog.request.value).toBeUndefined(),
+    )
+
+    clickButton(container, '删除生成的证书')
+    const confirmation = interaction.dialog.request.value
+    expect(confirmation).toMatchObject({
+      kind: 'notice',
+      message: expect.stringContaining('2 组证书和私钥'),
     })
-    dismissCertificateDialog()
+    expect(desktop.deleteGeneratedTlsCertificates).not.toHaveBeenCalled()
+    vi.mocked(desktop.deleteGeneratedTlsCertificates).mockImplementationOnce(
+      async () => {
+        vi.mocked(desktop.serverInfo).mockResolvedValue({
+          ...info,
+          generatedTls: { count: 0, inUse: false },
+        })
+        return { complete: true, config: info.config }
+      },
+    )
+    if (!confirmation) {
+      throw new Error('Missing certificate deletion confirmation')
+    }
+    interaction.dialog.complete(confirmation.id, true)
+    await vi.waitFor(() => {
+      expect(workspace.savedConfig.value).toEqual(info.config)
+      expect(container.textContent).toContain('生成证书')
+    })
+    expect(desktop.generateTlsCertificate).toHaveBeenCalledTimes(1)
+  })
+
+  it('explains the disabled TLS switch and blocks deletion of generated files that a remote listener uses', async () => {
+    const { container, desktop, interaction, router, workspace } =
+      await createFixture()
+    workspace.savedConfig.value = {
+      ...server.config,
+      certificatePath: 'server.pem',
+      host: '192.0.2.48',
+      keyPath: 'server-key.pem',
+      tlsEnabled: true,
+    }
+    vi.mocked(desktop.serverInfo).mockResolvedValue({
+      ...server,
+      config: workspace.savedConfig.value,
+      generatedTls: { count: 1, inUse: true },
+    })
+    await workspace.refresh()
+    await router.push({ name: 'configuration', query: { tab: 'connection' } })
+    const toggle = findControl<HTMLElement>(container, '[role="switch"]')
+    expect(toggle.getAttribute('aria-disabled')).toBe('true')
+    expect(toggle.tabIndex).toBe(0)
+    const descriptionId = toggle.getAttribute('aria-describedby')
+    expect(document.getElementById(descriptionId ?? '')?.textContent).toContain(
+      '非本机监听必须启用 TLS',
+    )
+    toggle.click()
+    clickButton(container, '删除生成的证书')
+    expect(interaction.dialog.request.value).toBeUndefined()
+    expect(desktop.configure).not.toHaveBeenCalled()
+    expect(desktop.deleteGeneratedTlsCertificates).not.toHaveBeenCalled()
   })
 
   it('reports connection changes via messages except for TLS section errors', async () => {

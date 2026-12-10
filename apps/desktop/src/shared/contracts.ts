@@ -129,6 +129,27 @@ export interface ServerAddressInUse {
   error: 'address-in-use'
 }
 
+/** 客户端生成文件的清理数量、使用状态和可打开的信任材料。 */
+export interface GeneratedTlsStatus {
+  count: number
+  guide?: 'directory' | 'root-and-directory'
+  inUse: boolean
+}
+
+/** 读取失败时不提供生成文件状态，避免误判为没有生成文件。 */
+export type ConnectionSnapshot = (ServerAddressInUse | ServerInfo) & {
+  generatedTls?: GeneratedTlsStatus
+}
+
+/** 即使文件清理未全部完成，也返回已经生效的配置。 */
+export interface DeleteGeneratedTlsResult {
+  complete: boolean
+  config: ConnectionConfig
+}
+
+/** 信任指南允许在系统中打开的目标。 */
+export type GeneratedTlsLocation = 'certificate' | 'directory'
+
 /** 桌面菜单分发给工作区的操作。 */
 export type MenuAction =
   | 'configuration'
@@ -156,6 +177,10 @@ export interface PairingApproval {
   id: string
   origin: string
 }
+
+/** 一次配对审批的最终结果；`cancelled`、`unavailable` 表示未经用户操作的终止。 */
+export type PairingApprovalOutcome =
+  'approved' | 'cancelled' | 'denied' | 'unavailable' | 'workspace-closed'
 
 /** 快速打印弹层引用的本次模板。 */
 export interface QuickPrintTemplateRef {
@@ -188,6 +213,14 @@ export type DesktopDialogRequest =
     }
   | { canHide: boolean; id: string; kind: 'close-workspace' }
   | { canInstall: boolean; id: string; kind: 'update-ready'; version: string }
+  | {
+      guide?: GeneratedTlsStatus['guide']
+      id: string
+      kind: 'tls-certificate-guide'
+      openLocation(location: GeneratedTlsLocation): Promise<boolean>
+      source: 'external' | 'generated' | 'none'
+      tlsEnabled: boolean
+    }
   | { id: string; kind: 'clear-job-history' }
   | { id: string; kind: 'pairing'; request: PairingApproval }
   | { id: string; kind: 'printer'; request: PrinterSelection }
@@ -373,6 +406,8 @@ export interface DesktopApi {
   configure(config: ConnectionConfig): Promise<null | ServerInfo>
   /** 生成一次性配对码并替换旧码；用于「连接与配对」展示。 */
   createPairing(): Promise<PairingCodeInfo>
+  /** 删除客户端生成的文件；无法应用新配置时返回 null。 */
+  deleteGeneratedTlsCertificates(): Promise<DeleteGeneratedTlsResult | null>
   /** 编辑等待中任务的打印参数；任务不存在或状态不允许时返回 false。 */
   editJob(id: string, update: JobEditInput): Promise<boolean>
   /** 生成并配置证书文件；保留 TLS 开关，失败时返回 null。 */
@@ -402,6 +437,8 @@ export interface DesktopApi {
   ): () => void
   onServerChanged(listener: () => void): () => void
   onThemeChanged(listener: (mode: DesktopThemeMode) => void): () => void
+  /** 打开当前生成的公开根证书或其所在文件夹。 */
+  openGeneratedTlsLocation(location: GeneratedTlsLocation): Promise<boolean>
   openLogDirectory(): Promise<void>
   pathForFile(file: File): string
   print(
@@ -423,7 +460,7 @@ export interface DesktopApi {
   selectLogDirectory(): Promise<null | string>
   /** 选择单个 TLS 文件；取消时返回 null。 */
   selectTlsFile(): Promise<null | string>
-  serverInfo(): Promise<ServerAddressInUse | ServerInfo>
+  serverInfo(): Promise<ConnectionSnapshot>
   setGeneralPreferences(
     value: GeneralPreferenceChange,
   ): Promise<GeneralPreferences>

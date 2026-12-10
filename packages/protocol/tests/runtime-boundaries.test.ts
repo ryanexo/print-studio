@@ -60,15 +60,176 @@ describe('runtime boundaries', () => {
       await client.authenticate({})
       server.disconnectPrincipal('owner')
       connection?.close()
-      expect(onConnectionClosed).toHaveBeenCalledExactlyOnceWith({
-        id: 'session-1',
-        origin: 'https://example.test',
-        principal: { id: 'owner' },
-      })
+      expect(onConnectionClosed).toHaveBeenCalledExactlyOnceWith(
+        {
+          id: 'session-1',
+          origin: 'https://example.test',
+          principal: { id: 'owner' },
+        },
+        { kind: 'policy', message: 'authorization revoked' },
+      )
       expect(diagnostics).toHaveBeenCalledExactlyOnceWith(
         'connection close notification failed',
         notificationError,
       )
+    } finally {
+      client.close()
+      server.close()
+    }
+  })
+
+  it('notifies the host on acceptance and reports connections beyond the limit', async () => {
+    const onConnectionRejected = vi.fn()
+    const onConnectionAccepted = vi.fn()
+    const onConnectionClosed = vi.fn()
+    const server = new Server({
+      allowUnauthenticated: true,
+      limits: { maxConnections: 1 },
+      onConnectionAccepted,
+      onConnectionClosed,
+      onConnectionRejected,
+    })
+    const first = createLoopbackPair()
+    const second = createLoopbackPair()
+    const accepted = server.acceptConnection(first.server, {
+      origin: 'https://first.example',
+    })
+    const rejected = server.acceptConnection(second.server, {
+      origin: 'https://second.example',
+    })
+    try {
+      expect(accepted?.session).toEqual({
+        id: 'session-1',
+        origin: 'https://first.example',
+      })
+      expect(rejected).toBeUndefined()
+      expect(onConnectionAccepted).toHaveBeenCalledExactlyOnceWith({
+        id: 'session-1',
+        origin: 'https://first.example',
+        principal: undefined,
+      })
+      expect(onConnectionClosed).not.toHaveBeenCalled()
+      expect(onConnectionRejected).toHaveBeenCalledExactlyOnceWith(
+        'CONNECTION_LIMIT',
+      )
+    } finally {
+      server.close()
+    }
+  })
+
+  it('isolates a rejected transport that fails to close', () => {
+    const error = new Error('close failed')
+    const diagnostics = vi.fn()
+    const onConnectionRejected = vi.fn()
+    const server = new Server({
+      allowUnauthenticated: true,
+      diagnostics,
+      onConnectionRejected,
+    })
+    server.close()
+    const pair = createLoopbackPair()
+    expect(
+      server.acceptConnection({
+        ...pair.server,
+        close() {
+          throw error
+        },
+      }),
+    ).toBeUndefined()
+    expect(onConnectionRejected).toHaveBeenCalledExactlyOnceWith(
+      'SERVICE_CLOSED',
+    )
+    expect(diagnostics).toHaveBeenCalledExactlyOnceWith(
+      'rejected transport close failed',
+      error,
+    )
+  })
+
+  it('does not let a close observer alter the transport close reason', () => {
+    const pair = createLoopbackPair()
+    const close = vi.fn()
+    pair.client.subscribe({ close, message: vi.fn() })
+    const onConnectionClosed = vi.fn((_session, reason: object | undefined) => {
+      if (reason) Object.assign(reason, { message: 'observer value' })
+    })
+    const server = new Server({
+      allowUnauthenticated: true,
+      onConnectionClosed,
+    })
+    const connection = server.acceptConnection(pair.server)
+    const reason = { kind: 'policy', message: 'host value' } as const
+    connection?.close(reason)
+    expect(onConnectionClosed).toHaveBeenCalledTimes(1)
+    expect(close).toHaveBeenCalledExactlyOnceWith(reason)
+    expect(reason.message).toBe('host value')
+  })
+
+  it('observes an oversized send buffer as a failure, not cancellation', async () => {
+    const onRequestCompleted = vi.fn()
+    const server = new Server({
+      allowUnauthenticated: true,
+      limits: { maxSendBufferBytes: 1 },
+      onRequestCompleted,
+    })
+    const pair = createLoopbackPair()
+    server.acceptConnection(pair.server)
+    const client = new Client({ open: async () => pair.client })
+    try {
+      await expect(client.connect()).rejects.toThrow()
+      await vi.waitFor(() =>
+        expect(onRequestCompleted).toHaveBeenCalledExactlyOnceWith(
+          expect.objectContaining({
+            code: 'INTERNAL_ERROR',
+            method: 'handshake',
+          }),
+        ),
+      )
+      expect(server.connectionCount).toBe(0)
+    } finally {
+      client.close()
+      server.close()
+    }
+  })
+
+  it('observes successful and failed requests without exposing payloads', async () => {
+    const diagnostics = vi.fn()
+    const onRequestCompleted = vi.fn(() => {
+      throw new Error('observer failed')
+    })
+    const server = new Server({
+      authenticate: () => {
+        throw new Error('rejected')
+      },
+      diagnostics,
+      onRequestCompleted,
+    })
+    const pair = createLoopbackPair()
+    server.acceptConnection(pair.server)
+    const client = new Client({ open: async () => pair.client })
+    try {
+      await client.connect()
+      await expect(
+        client.authenticate({ credential: 'sample-private' }),
+      ).rejects.toMatchObject({ code: 'AUTHENTICATION_FAILED' })
+      await vi.waitFor(() =>
+        expect(onRequestCompleted).toHaveBeenCalledTimes(2),
+      )
+      expect(onRequestCompleted).toHaveBeenNthCalledWith(
+        1,
+        expect.objectContaining({ method: 'handshake', sequence: 1 }),
+      )
+      expect(onRequestCompleted).toHaveBeenNthCalledWith(
+        2,
+        expect.objectContaining({
+          code: 'AUTHENTICATION_FAILED',
+          method: 'session.authenticate',
+          sequence: 2,
+        }),
+      )
+      expect(JSON.stringify(onRequestCompleted.mock.calls)).not.toContain(
+        'sample-private',
+      )
+      expect(diagnostics).toHaveBeenCalledTimes(2)
     } finally {
       client.close()
       server.close()

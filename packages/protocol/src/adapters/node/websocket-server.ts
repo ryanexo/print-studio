@@ -15,6 +15,19 @@ import type {
 import { fromCloseCode, toCloseCode } from '../close-codes'
 import { isOriginAllowed, readRequestOrigin } from './origin'
 
+/**
+ * HTTP 升级校验的固定拒绝原因，不包含请求头或 URL。
+ *
+ * @example
+ * ```ts
+ * const onUpgradeRejected = (reason: WebSocketUpgradeRejection) => {
+ *   console.log(reason)
+ * }
+ * ```
+ */
+export type WebSocketUpgradeRejection =
+  'HOST_MISMATCH' | 'ORIGIN_MISSING' | 'ORIGIN_NOT_ALLOWED' | 'PATH_MISMATCH'
+
 /** 连接服务器选项。 */
 export interface WebSocketServerOptions {
   /** 浏览器来源白名单或判定函数；省略或使用空白名单时拒绝所有来源。 */
@@ -29,6 +42,8 @@ export interface WebSocketServerOptions {
   host?: string
   /** 复用的 HTTP(S) server；省略时内部创建并监听 `port`。 */
   httpServer?: HttpServer
+  /** 升级校验拒绝时通知宿主，回调不能改变拒绝行为。 */
+  onUpgradeRejected?: (reason: WebSocketUpgradeRejection) => void
   /** WebSocket 路径；默认 `/print`。 */
   path?: string
   /** 监听端口；提供 `httpServer` 时忽略。 */
@@ -82,6 +97,24 @@ export function createWebSocketServer(
       response.end('Upgrade Required')
     })
 
+  /** 隔离诊断回调，保证 HTTP 连接仍按校验结果处理。 */
+  function report(message: string, error: unknown): void {
+    try {
+      options.diagnostics?.(message, error)
+    } catch {
+      // 诊断不参与接入决策。
+    }
+  }
+
+  /** 只发布固定原因码，不传递 URL、头值或对端提供的关闭文本。 */
+  function reportRejection(reason: WebSocketUpgradeRejection): void {
+    try {
+      options.onUpgradeRejected?.(reason)
+    } catch (error) {
+      report('Upgrade rejection notification failed', error)
+    }
+  }
+
   const onUpgrade = (
     request: IncomingMessage,
     socket: Socket,
@@ -89,6 +122,7 @@ export function createWebSocketServer(
   ) => {
     if (!request.url || request.url.split('?')[0] !== path) {
       socket.destroy()
+      reportRejection('PATH_MISMATCH')
       return
     }
     const origin = readRequestOrigin(request)
@@ -97,15 +131,19 @@ export function createWebSocketServer(
     try {
       originAllowed = isOriginAllowed(origin, allowed, options.allowNoOrigin)
     } catch (error) {
-      options.diagnostics?.('Origin validation failed', error)
+      report('Origin validation failed', error)
     }
-    if (
-      (options.authority !== undefined &&
-        request.headers.host !== options.authority) ||
-      !originAllowed
-    ) {
+    const hostMismatch =
+      options.authority !== undefined &&
+      request.headers.host !== options.authority
+    if (hostMismatch || !originAllowed) {
       socket.write('HTTP/1.1 403 Forbidden\r\n\r\n')
       socket.destroy()
+      if (hostMismatch) reportRejection('HOST_MISMATCH')
+      else
+        reportRejection(
+          origin === undefined ? 'ORIGIN_MISSING' : 'ORIGIN_NOT_ALLOWED',
+        )
       return
     }
     ws.handleUpgrade(request, socket, head, (client) => {
@@ -164,8 +202,15 @@ function createSocketTransport(client: WebSocket): TextTransport {
     }
     listener?.message(data.toString('utf8'))
   })
-  client.on('close', (code, reason) => {
-    listener?.close(fromCloseCode(code, reason.toString('utf8')))
+  client.on('close', (code) => {
+    if (code === 1000 || code === 1001) {
+      listener?.close()
+      return
+    }
+    const message = `websocket close ${code}`
+    listener?.close(
+      fromCloseCode(code, message) ?? { kind: 'internal', message },
+    )
   })
   client.on('error', () => {
     listener?.close({ kind: 'internal', message: 'transport error' })

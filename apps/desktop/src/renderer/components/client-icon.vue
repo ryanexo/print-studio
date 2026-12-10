@@ -17,7 +17,7 @@ const paths = {
   document:
     'M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8zM14 3v5h5M9 13h6M9 17h6',
   eye: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12ZM15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z',
-  help: 'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3M12 17h.01',
+  help: 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM9.3 9a2.8 2.8 0 1 1 4.15 2.45C12.45 12 12 12.45 12 13.5M12 17h.01',
   home: 'M3 10 12 3l9 7M5 9v11h14V9M9 20v-6h6v6',
   logs: 'M4 5h16M4 10h16M4 15h10M4 20h10',
   maximize: 'M5 5h14v14H5z',
@@ -46,7 +46,7 @@ defineProps<{ name: keyof typeof paths }>()
     stroke="currentColor"
     stroke-linecap="round"
     stroke-linejoin="round"
-    stroke-width="1.6"
+    :stroke-width="name === 'help' ? 2.15 : 1.6"
     viewBox="0 0 24 24"
   >
     <path :d="paths[name]" />

@@ -12,6 +12,7 @@ export function createGeneralPreferences(options: {
     apply(value: LoggingPreferences): void
     prepare(value: LoggingPreferences): LoggingPreferences
     settings(): LoggingPreferences
+    writeFailed(): boolean
   }
   login: { current(): boolean | null; set(value: boolean): void }
   onError(message: string, error: unknown): void
@@ -51,6 +52,7 @@ export function createGeneralPreferences(options: {
       jobRetentionDays: store.jobRetentionDays(),
       launchAtLogin: login.current(),
       logging: logging.settings(),
+      loggingWriteFailed: logging.writeFailed(),
       trayEnabled: tray.enabled(),
     }
   }

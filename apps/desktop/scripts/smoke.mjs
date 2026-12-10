@@ -44,24 +44,13 @@ async function checkUpdateEntry(page) {
   await settingsTabs.getByText('常规', { exact: true }).click()
 }
 
-/** 通过设置界面生成证书、复制根证书路径并核对焦点回归。 */
-async function checkGeneratedTls(page, app) {
+/** 生成 TLS 文件后确认应用仍以原 TLS 开关状态运行。 */
+async function checkGeneratedTls(page) {
   await page.getByRole('button', { exact: true, name: '生成证书' }).click()
-  const trustGuide = page.getByRole('dialog', { name: '证书信任指南' })
-  await trustGuide.getByText(/print-studio-root\.crt/).waitFor()
-  await trustGuide.getByRole('button', { name: '关闭提示' }).click()
-  await trustGuide.waitFor({ state: 'hidden' })
-  const guideButton = page.getByRole('button', {
-    exact: true,
-    name: '证书信任指南',
-  })
-  await guideButton.press('Enter')
-  await trustGuide.getByText(/print-studio-root\.crt/).waitFor()
-  await trustGuide.getByRole('button', { name: '复制根证书路径' }).click()
-  await trustGuide.waitFor({ state: 'hidden' })
-  await page.waitForFunction(
-    (button) => document.activeElement === button,
-    await guideButton.elementHandle(),
+  const guide = page.getByRole('dialog', { name: '证书信任指南' })
+  await guide.getByRole('button', { exact: true, name: '打开根证书' }).waitFor()
+  await finishDialog(guide, () =>
+    guide.getByRole('button', { exact: true, name: '关闭' }).click(),
   )
   const tlsConfig = await page.evaluate(
     async () => (await window.desktop.serverInfo()).config,
@@ -73,13 +62,7 @@ async function checkGeneratedTls(page, app) {
     tlsConfig.tlsEnabled
   ) {
     throw new Error(
-      'Generating TLS files changed the TLS switch or did not save both paths',
-    )
-  }
-  const copied = await app.evaluate(({ clipboard }) => clipboard.readText())
-  if (copied !== tlsConfig.rootCertificatePath) {
-    throw new Error(
-      'The trust guide did not copy the public root certificate path',
+      'Generating TLS files changed the TLS switch or did not save the paths',
     )
   }
 }
@@ -1424,7 +1407,14 @@ try {
   }
   const logDay = new Date().toLocaleDateString('en-CA')
   const dailyLog = join(customLogs, `client-${logDay}.log`)
-  await writeFile(dailyLog, `${new Date().toISOString()} 服务启动：smoke\n`)
+  const logEntry = JSON.stringify({
+    details: { source: 'smoke-diagnostic-fixture' },
+    domain: 'service',
+    level: 'info',
+    message: '服务启动',
+  })
+  const rawLog = `${new Date().toISOString()} ${logEntry}`
+  await writeFile(dailyLog, `${rawLog}\n`)
 
   await desktopMenu.getByRole('button', { exact: true, name: '工作台' }).click()
   await window.getByRole('heading', { exact: true, name: '本地服务' }).waitFor()
@@ -1488,7 +1478,7 @@ try {
   const logTable = window.locator('.logs-table')
   await logSearch.fill('smoke-no-matching-log-entry')
   await checkTableEmptyLayout(logTable.locator('.t-empty'), '没有匹配的日志')
-  await logSearch.fill('服务启动')
+  await logSearch.fill('smoke-diagnostic-fixture')
   await window
     .locator('[data-search-kind="log"]')
     .filter({ hasText: '服务启动' })
@@ -1535,10 +1525,7 @@ try {
   const exportedLogs = (await readFile(logExportPath, 'utf8'))
     .trim()
     .split(/\r?\n/)
-  if (
-    !exportedLogs.length ||
-    exportedLogs.some((entry) => !entry.includes('服务启动：'))
-  ) {
+  if (exportedLogs.length !== 1 || exportedLogs[0] !== rawLog) {
     throw new Error('Diagnostic log export did not respect the search filter')
   }
   await desktopMenu.getByRole('button', { exact: true, name: '设置' }).click()
@@ -1893,7 +1880,7 @@ try {
   })
   await checkSettingsCard(window, '当前监听', 4)
   await checkSettingsCard(window, '网络监听', 1)
-  await checkSettingsCard(window, 'TLS 加密', 3)
+  await checkSettingsCard(window, 'TLS 加密', 4)
   await window
     .getByText('允许的网页来源', { exact: true })
     .waitFor({ state: 'hidden' })
@@ -1915,7 +1902,7 @@ try {
   }, mainWindowId)
   await window.waitForFunction(() => innerWidth === 640)
   await checkSettingsCard(window, '网络监听', 1, true)
-  await checkSettingsCard(window, 'TLS 加密', 3, true)
+  await checkSettingsCard(window, 'TLS 加密', 4, true)
   await app.evaluate(({ BrowserWindow }, id) => {
     BrowserWindow.fromId(id)?.webContents.setZoomFactor(1)
   }, mainWindowId)
@@ -1968,7 +1955,9 @@ try {
       'TLS switch must be disabled before both files are selected',
     )
   }
-  await window.getByText('需同时选择证书和私钥', { exact: true }).waitFor()
+  await window
+    .getByText('请先选择证书和私钥，或生成证书。', { exact: true })
+    .waitFor()
   await window
     .getByRole('button', { name: '清除证书路径' })
     .waitFor({ state: 'hidden' })
@@ -2040,7 +2029,7 @@ try {
       document.querySelector('input[aria-haspopup="dialog"]')?.value === value,
     `127.0.0.1:${candidatePort}`,
   )
-  await checkGeneratedTls(window, app)
+  await checkGeneratedTls(window)
   await desktopMenu
     .getByRole('button', { exact: true, name: '网页配对' })
     .click()

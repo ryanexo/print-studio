@@ -3,6 +3,7 @@ import { onBeforeUnmount, onMounted, ref } from 'vue'
 import type {
   ConnectionConfig,
   DesktopApi,
+  GeneratedTlsStatus,
   PairingApproval,
   ServerAddressInUse,
   ServerInfo,
@@ -19,10 +20,12 @@ export function useWorkspaceConnection(
     DesktopApi,
     | 'completePairingApproval'
     | 'configure'
+    | 'deleteGeneratedTlsCertificates'
     | 'generateTlsCertificate'
     | 'getPairingApproval'
     | 'onPairingApproval'
     | 'onServerChanged'
+    | 'openGeneratedTlsLocation'
     | 'reconnect'
     | 'revokeTrust'
     | 'selectTlsFile'
@@ -42,6 +45,7 @@ export function useWorkspaceConnection(
   const serviceStatus = ref<'loading' | 'running' | 'unavailable'>('loading')
   const serviceIssue = ref<ServerAddressInUse['error']>()
   const savedConfig = ref<ConnectionConfig>()
+  const generatedTls = ref<GeneratedTlsStatus>()
   const configuring = ref(false)
   let refreshVersion = 0
   let refreshError = ''
@@ -79,16 +83,19 @@ export function useWorkspaceConnection(
     if (disposed || version !== refreshVersion) {
       return
     }
+    generatedTls.value =
+      nextInfo.status === 'fulfilled' ? nextInfo.value.generatedTls : undefined
     if (nextInfo.status === 'fulfilled') {
+      const { generatedTls: _generatedTls, ...snapshot } = nextInfo.value
       if (!savedConfig.value) {
-        savedConfig.value = nextInfo.value.config
+        savedConfig.value = snapshot.config
       }
-      if ('error' in nextInfo.value) {
+      if ('error' in snapshot) {
         info.value = undefined
         serviceStatus.value = 'unavailable'
-        serviceIssue.value = nextInfo.value.error
+        serviceIssue.value = snapshot.error
       } else {
-        info.value = nextInfo.value
+        info.value = snapshot
         serviceStatus.value = 'running'
         serviceIssue.value = undefined
       }
@@ -164,9 +171,9 @@ export function useWorkspaceConnection(
   }
 
   /** 在主进程应用新配置期间保留旧配置，结束后刷新连接快照。 */
-  async function updateConfiguration(
-    update: () => Promise<null | ServerInfo>,
-  ): Promise<null | ServerInfo> {
+  async function updateConfiguration<T extends { config: ConnectionConfig }>(
+    update: () => Promise<null | T>,
+  ): Promise<null | T> {
     if (configuring.value) {
       return null
     }
@@ -213,9 +220,13 @@ export function useWorkspaceConnection(
     completePairingApproval,
     configure,
     configuring,
+    deleteGeneratedTlsCertificates: () =>
+      updateConfiguration(desktop.deleteGeneratedTlsCertificates),
+    generatedTls,
     generateTlsCertificate: () =>
       updateConfiguration(desktop.generateTlsCertificate),
     info,
+    openGeneratedTlsLocation: desktop.openGeneratedTlsLocation,
     pairingApproval,
     reconnectService,
     refresh,

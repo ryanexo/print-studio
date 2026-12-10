@@ -115,7 +115,7 @@ try {
 
 ## 通信语义与安全边界
 
-`ServerOptions.onConnectionClosed(session)` 在协议会话终止并取消未完成请求后通知宿主，可用于回收业务资源，不依赖具体传输。拒绝接入的连接不会触发通知。
+`ServerOptions.onConnectionAccepted(session)` 在连接接入后提供会话快照；`ServerOptions.onConnectionClosed(session, reason?)` 在协议会话终止并取消未完成请求后通知宿主，可用于回收业务资源与审计，不依赖具体传输。拒绝接入的连接不会触发这两个通知；Node 适配器的 HTTP 升级校验拒绝通过 `onUpgradeRejected` 观察，协议连接配额等拒绝通过 `onConnectionRejected` 观察。`onRequestCompleted` 可用于诊断握手、认证及扩展请求；它观察服务端结果，不代表对端已经收到或处理响应。
 
 - **帧格式**：协议版本固定为 `1`，全部为 JSON 文本帧：请求 `{ id, method, params }`、响应 `{ id, ok, result | error }`、事件 `{ event, params }`、控制帧 `ctl`（`ping`、`pong`、`cancel-req`）。请求 ID 在单连接内不得重复。
 - **超时与重试**：请求超时、取消或断线**不代表宿主未执行**；宿主可通过 `ProtocolError` 的 `retryable` / `retryAfterMs` 给出重试建议，业务侧不得在结果未知时盲目重放非幂等操作。

@@ -20,7 +20,7 @@ import {
   probeListenerBinding,
 } from '../infrastructure/transport/probe'
 import { createConnectionServer } from '../infrastructure/transport/server'
-import { generateTlsCertificate } from '../infrastructure/transport/tls-certificate'
+import { createGeneratedTlsStorage } from '../infrastructure/transport/tls-certificate'
 import { createPrintPreview } from '../interaction/print-preview'
 import { manageConnection } from '../services/connection'
 import { createPairingApproval } from '../services/pairing-approval'
@@ -37,7 +37,12 @@ function notifyServerChanged({
   try {
     windows.broadcast('server:changed', undefined)
   } catch (error) {
-    diagnostics.record(`连接状态通知失败：${String(error)}`)
+    diagnostics.record({
+      details: { reason: String(error) },
+      domain: 'service',
+      level: 'error',
+      message: '连接状态通知失败',
+    })
   }
 }
 
@@ -61,7 +66,12 @@ export function registerPrintingServices(
       const executor = createElectronExecutor(
         join(root, 'dist', 'ui', 'windows', 'render.html'),
         (error) => {
-          diagnostics.record(`读取默认打印机失败：${String(error)}`)
+          diagnostics.record({
+            details: { reason: String(error) },
+            domain: 'print',
+            level: 'error',
+            message: '读取默认打印机失败',
+          })
           console.error(error)
         },
         windows,
@@ -88,7 +98,12 @@ export function registerPrintingServices(
       try {
         await printerSettings.initialize()
       } catch (error) {
-        diagnostics.record(`初始化客户端默认打印机失败：${String(error)}`)
+        diagnostics.record({
+          details: { reason: String(error) },
+          domain: 'print',
+          level: 'error',
+          message: '初始化客户端默认打印机失败',
+        })
         console.error(error)
       }
       return printerSettings
@@ -116,11 +131,12 @@ export function registerPrintingServices(
           desktop.publish('pairing:approval', request)
         },
       })
-      events.on('workspaceClosed', approval.cancelAll)
+      const onWorkspaceClosed = () => approval.cancelAll('workspace-closed')
+      events.on('workspaceClosed', onWorkspaceClosed)
       return {
         ...approval,
         cancelAll() {
-          events.off('workspaceClosed', approval.cancelAll)
+          events.off('workspaceClosed', onWorkspaceClosed)
           approval.cancelAll()
         },
       }
@@ -142,7 +158,12 @@ export function registerPrintingServices(
     ({ diagnostics }) =>
       openJobStore(join(storageDirectory, storageNames.jobs), {
         onError(error) {
-          diagnostics.record(`任务存储错误：${String(error)}`)
+          diagnostics.record({
+            details: { reason: String(error) },
+            domain: 'print',
+            level: 'error',
+            message: '任务存储错误',
+          })
           console.error(error)
         },
       }),
@@ -165,7 +186,12 @@ export function registerPrintingServices(
           events.emit('jobsChanged', owner)
         },
         onError(error) {
-          diagnostics.record(`队列错误：${String(error)}`)
+          diagnostics.record({
+            details: { reason: String(error) },
+            domain: 'print',
+            level: 'error',
+            message: '队列错误',
+          })
           console.error(error)
         },
         onSubmitted: printerSettings.recordSubmission,
@@ -218,7 +244,7 @@ export function registerPrintingServices(
             approve: (request, signal) =>
               desktop.isAvailable()
                 ? pairingApproval.approve(request, signal)
-                : Promise.resolve(false),
+                : Promise.resolve('unavailable'),
             config,
             limits: options.limits?.service,
             log: diagnostics.record,
@@ -230,11 +256,9 @@ export function registerPrintingServices(
             trust,
             update: update.bind(),
           }),
-        generateTlsFiles: (host) =>
-          generateTlsCertificate(
-            join(storageDirectory, storageNames.tls),
-            host,
-          ),
+        generatedTls: createGeneratedTlsStorage(
+          join(storageDirectory, storageNames.tls),
+        ),
         log: diagnostics.record,
         onChange: publishChange,
         probe: probeListener,

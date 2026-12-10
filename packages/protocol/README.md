@@ -195,7 +195,10 @@ server.close()
 | `limits` | `Partial<ServerLimits>` | 见下表 | 按字段覆盖默认服务端资源预算 |
 | `heartbeat` | `{ intervalMs: number; timeoutMs: number }` | `{ intervalMs: 15000, timeoutMs: 10000 }` | 服务端心跳探测间隔与超时时间（毫秒） |
 | `onAuthenticatedConnectionCountChanged` | `(count: number) => void` | `undefined` | 已认证连接数变化回调；回调异常不会中断连接 |
-| `onConnectionClosed` | `(session: Readonly<SessionInfo>) => void` | `undefined` | 会话终止并取消未完成请求后通知宿主；参数为终止前快照 |
+| `onConnectionAccepted` | `(session: Readonly<SessionInfo>) => void` | `undefined` | 接入后提供会话快照 |
+| `onConnectionClosed` | `(session: Readonly<SessionInfo>, reason?: Readonly<TransportCloseReason>) => void` | `undefined` | 会话终止并取消未完成请求后提供会话快照与关闭原因 |
+| `onConnectionRejected` | `(reason: 'CONNECTION_LIMIT' \| 'SERVICE_CLOSED') => void` | `undefined` | 协议层拒绝接入时提供固定原因码 |
+| `onRequestCompleted` | `(observation: Readonly<RequestObservation>) => void` | `undefined` | 观察服务端请求结果，不含请求参数、响应内容或对端指定的请求 ID |
 | `diagnostics` | `(message: string, error?: unknown) => void` | `undefined` | 内部诊断日志回调 |
 | `timers` | `Timers` | 内置时钟 | 可注入时钟，便于测试控制超时与退避 |
 
@@ -263,6 +266,7 @@ server.close()
 | `allowNoOrigin` | `boolean` | `false` | 是否允许缺失 `Origin` 头的非浏览器客户端接入 |
 | `authority` | `string` | `undefined` | 可选精确 `Host` 头校验 |
 | `diagnostics` | `(message: string, error?: unknown) => void` | `undefined` | 适配器诊断日志 |
+| `onUpgradeRejected` | `(reason: WebSocketUpgradeRejection) => void` | `undefined` | 路径、Host 或来源校验拒绝时提供固定原因码，不携带请求头与 URL |
 
 > 适配器固定禁用 `perMessageDeflate`，将 `maxPayload` 对齐到 `server.limits.maxMessageBytes`，并拒绝二进制帧（关闭码 `1003`）。
 

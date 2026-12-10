@@ -31,7 +31,7 @@ describe('desktop pairing approval', () => {
 
     expect(approval.complete('unknown', true)).toBe(false)
     expect(approval.complete(firstId, true)).toBe(true)
-    await expect(first).resolves.toBe(true)
+    await expect(first).resolves.toBe('approved')
     expect(approval.current()).toMatchObject({ account: 'B' })
     expect(approval.complete(firstId, true)).toBe(false)
     const secondId = approval.current()?.id
@@ -39,7 +39,7 @@ describe('desktop pairing approval', () => {
       throw new Error('Missing second approval')
     }
     expect(approval.complete(secondId, false)).toBe(true)
-    await expect(second).resolves.toBe(false)
+    await expect(second).resolves.toBe('denied')
     expect(approval.current()).toBeNull()
     expect(activate).toHaveBeenCalledTimes(2)
     expect(publish).toHaveBeenLastCalledWith(null)
@@ -60,10 +60,10 @@ describe('desktop pairing approval', () => {
       controller.signal,
     )
 
-    approval.cancelAll()
+    approval.cancelAll('workspace-closed')
 
-    await expect(first).resolves.toBe(false)
-    await expect(second).resolves.toBe(false)
+    await expect(first).resolves.toBe('workspace-closed')
+    await expect(second).resolves.toBe('workspace-closed')
     expect(approval.current()).toBeNull()
   })
 
@@ -81,7 +81,7 @@ describe('desktop pairing approval', () => {
 
     controller.abort()
 
-    await expect(pending).resolves.toBe(false)
+    await expect(pending).resolves.toBe('cancelled')
     expect(approval.current()).toBeNull()
     expect(publish).toHaveBeenLastCalledWith(null)
   })

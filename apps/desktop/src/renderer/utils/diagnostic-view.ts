@@ -1,4 +1,9 @@
-import { isLogDate, localLogDate } from '../../shared/diagnostics'
+import {
+  formatDiagnosticDetails,
+  isLogDate,
+  localLogDate,
+  parseDiagnosticEntry,
+} from '../../shared/diagnostics'
 
 const displayTime = new Intl.DateTimeFormat(undefined, {
   hour: '2-digit',
@@ -7,13 +12,14 @@ const displayTime = new Intl.DateTimeFormat(undefined, {
   second: '2-digit',
 })
 
-/** 已有诊断消息格式可识别的分类。 */
+/** 日志条目的来源域；`other` 只用于旧版无结构前缀的记录。 */
 export const diagnosticKinds = [
-  'service',
+  'app',
   'connection',
-  'pairing',
-  'error',
   'other',
+  'pairing',
+  'print',
+  'service',
 ] as const
 
 /** 工作区日志页支持组合注入的筛选条件，日期使用本地 YYYY-MM-DD。 */
@@ -35,13 +41,8 @@ export function readDiagnosticFilters(
   }
 }
 
-/** 按诊断消息前缀分类，未知消息保持可见。 */
-function diagnosticKind(
-  message: string,
-): NonNullable<DiagnosticFilters['kind']> {
-  if (/^[^：:]*?(失败|错误)[：:]/.test(message)) {
-    return 'error'
-  }
+/** 旧版纯文本记录按消息前缀推断分类。 */
+function legacyKind(message: string): NonNullable<DiagnosticFilters['kind']> {
   if (/^(配对成功|撤销信任)：/.test(message)) {
     return 'pairing'
   }
@@ -54,20 +55,82 @@ function diagnosticKind(
   return 'other'
 }
 
+/** 从结构化前缀或旧版前缀推断来源域与级别。 */
+function entryKind(
+  message: string,
+  domain: string | undefined,
+  level: string | undefined,
+): {
+  kind: NonNullable<DiagnosticFilters['kind']>
+  level: 'error' | 'info' | 'warn'
+} {
+  if (
+    domain === 'app' ||
+    domain === 'connection' ||
+    domain === 'pairing' ||
+    domain === 'print' ||
+    domain === 'service'
+  ) {
+    return {
+      kind: domain,
+      level: level === 'error' || level === 'warn' ? level : 'info',
+    }
+  }
+  // 旧版记录：失败与错误按级别呈现，其余按前缀归类为对应来源域。
+  if (/^[^：:]*?(失败|错误)[：:]/.test(message)) {
+    return { kind: 'other', level: 'error' }
+  }
+  return { kind: legacyKind(message), level: 'info' }
+}
+
+/** 将实际文件字节数换算成便于比较的二进制单位。 */
+export function formatLogSize(bytes: number): string {
+  const KiB = 1024
+  const MiB = KiB * KiB
+  const GiB = MiB * KiB
+  if (bytes < KiB) {
+    return `${bytes} B`
+  }
+  const format = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 })
+  if (bytes < MiB) {
+    return `${format.format(bytes / KiB)} KiB`
+  }
+  if (bytes < GiB) {
+    return `${format.format(bytes / MiB)} MiB`
+  }
+  return `${format.format(bytes / GiB)} GiB`
+}
+
 /** 拆分宿主记录并保留原文供搜索与导出；快照中的重复记录分别占一行。 */
 export function diagnosticRow(raw: string, id: number) {
   const prefix = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z /.exec(raw)?.[0]
   const timestamp = prefix?.trim()
   const instant = timestamp ? new Date(timestamp) : undefined
   const valid = instant && Number.isFinite(instant.getTime())
-  const message = valid && prefix ? raw.slice(prefix.length) : raw
-  const date = valid ? localLogDate(instant) : ''
+  const body = valid && prefix ? raw.slice(prefix.length) : raw
+  const parsed = parseDiagnosticEntry(body)
+  const { kind, level } = entryKind(
+    parsed?.message ?? body,
+    parsed?.domain,
+    parsed?.level,
+  )
   return {
-    date,
+    date: valid ? localLogDate(instant) : '',
     id,
-    kind: diagnosticKind(message),
-    message,
+    kind,
+    level,
+    message: parsed?.message ?? body,
     raw,
+    technical:
+      parsed && (parsed.details || parsed.event || parsed.outcome)
+        ? formatDiagnosticDetails({
+            code: parsed.details?.code,
+            reason: parsed.details?.reason,
+            ...parsed.details,
+            event: parsed.event,
+            outcome: parsed.outcome,
+          })
+        : '',
     time: valid ? displayTime.format(instant) : '',
     timestamp,
   }

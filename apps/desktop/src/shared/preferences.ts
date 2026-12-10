@@ -14,6 +14,8 @@ export interface GeneralPreferences {
   jobRetentionDays: number
   launchAtLogin: boolean | null
   logging: LoggingPreferences
+  /** 诊断日志写入是否处于失败状态；失败期间条目不会落盘。 */
+  loggingWriteFailed: boolean
   trayEnabled: boolean
 }
 

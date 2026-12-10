@@ -25,8 +25,11 @@ const props = defineProps<{
     ReturnType<typeof useDesktopWorkspace>,
     | 'configure'
     | 'configuring'
+    | 'deleteGeneratedTlsCertificates'
+    | 'generatedTls'
     | 'generateTlsCertificate'
     | 'info'
+    | 'openGeneratedTlsLocation'
     | 'reconnectService'
     | 'run'
     | 'savedConfig'
@@ -39,8 +42,11 @@ const props = defineProps<{
 const {
   configure,
   configuring,
+  deleteGeneratedTlsCertificates,
+  generatedTls,
   generateTlsCertificate,
   info,
+  openGeneratedTlsLocation,
   reconnectService,
   run,
   savedConfig,
@@ -275,7 +281,10 @@ async function changePairingMode(
       :apply-config="applyConfig"
       :config="savedConfig"
       :configuring="configuring"
+      :delete-generated-tls-certificates="deleteGeneratedTlsCertificates"
       :generate-tls-certificate="generateTlsCertificate"
+      :generated-tls="generatedTls"
+      :open-generated-tls-location="openGeneratedTlsLocation"
       :select-tls-file="selectTlsFile"
     />
     <settings-section

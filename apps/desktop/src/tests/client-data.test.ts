@@ -81,7 +81,7 @@ it('imports portable data once and resets only the active profile', () => {
       'key',
     )
     const log = createDiagnosticLog(external)
-    log.record('to delete')
+    log.record({ domain: 'app', level: 'info', message: 'to delete' })
     const exported = join(external, 'export.log')
     writeFileSync(exported, 'keep')
     log.clear(external)

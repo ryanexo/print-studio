@@ -23,6 +23,7 @@ import PrinterSelectionDialog from './printer-selection-dialog.vue'
 import PromptDialog from './prompt-dialog.vue'
 import QuickPrintDialog from './quick-print-dialog.vue'
 import ResetDataDialog from './reset-data-dialog.vue'
+import TlsCertificateGuideDialog from './tls-certificate-guide-dialog.vue'
 import UpdateDialog from './update-dialog.vue'
 
 /** 渲染队列当前的工作区弹层，并返回用户操作结果。 */
@@ -111,6 +112,11 @@ void nextTick().then(() => {
       v-else-if="request.kind === 'clear-job-history'"
       @cancel="complete(null)"
       @confirm="complete"
+    />
+    <tls-certificate-guide-dialog
+      v-else-if="request.kind === 'tls-certificate-guide'"
+      :request="request"
+      @close="complete(null)"
     />
     <reset-data-dialog
       v-else-if="request.kind === 'reset-data'"

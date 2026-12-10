@@ -9,6 +9,7 @@ import type {
   ExtensionHandlers,
   Principal,
   RegisteredExtension,
+  RequestObservation,
   SessionInfo,
 } from './types'
 
@@ -36,7 +37,12 @@ type ConnectionOptions = Readonly<{
   maxMethodInFlightRequests: number
   maxSendBufferBytes: number
   onAuthenticated(connection: ServerConnection): void
-  onClose(connection: ServerConnection, session: Readonly<SessionInfo>): void
+  onClose(
+    connection: ServerConnection,
+    session: Readonly<SessionInfo>,
+    reason?: TransportCloseReason,
+  ): void
+  onRequestCompleted?: (observation: Readonly<RequestObservation>) => void
   reserve(method: string, core: boolean): (() => void) | undefined
   timers: Timers
 }>
@@ -60,6 +66,7 @@ export class ServerConnection implements ConnectionHandle {
   private negotiated?: NegotiatedExtensions
   private readonly perMethodLimit: number
   private principal?: Principal
+  private requestSequence = 0
   private unsubscribe?: () => void
 
   constructor(
@@ -81,7 +88,7 @@ export class ServerConnection implements ConnectionHandle {
 
   close(reason?: TransportCloseReason): void {
     if (this.closed) return
-    this.cleanup()
+    this.cleanup(reason)
     try {
       this.transport.close(reason)
     } catch (error) {
@@ -109,7 +116,7 @@ export class ServerConnection implements ConnectionHandle {
     this.unsubscribe = subscribeToTransport(
       this.transport,
       {
-        close: () => this.cleanup(),
+        close: (reason) => this.cleanup(reason),
         message: (text) => this.receive(text),
       },
       () => !this.closed,
@@ -142,7 +149,7 @@ export class ServerConnection implements ConnectionHandle {
     }
   }
 
-  private cleanup(): void {
+  private cleanup(reason?: TransportCloseReason): void {
     if (this.closed) return
     const session = this.session
     this.closed = true
@@ -153,7 +160,7 @@ export class ServerConnection implements ConnectionHandle {
     this.unsubscribe = undefined
     unsubscribe?.()
     this.inFlight.clear((_id, controller) => controller.abort())
-    this.options.onClose(this, session)
+    this.options.onClose(this, session, reason)
   }
 
   private diagnose(message: string, error: unknown): void {
@@ -222,38 +229,14 @@ export class ServerConnection implements ConnectionHandle {
     }
   }
 
-  private receive(text: string): void {
-    if (this.closed) return
-    this.heartbeat.onFrame()
-    if (exceedsByteLimit(text, this.options.limits.maxMessageBytes)) {
-      this.close({ kind: 'policy', message: 'message too large' })
-      return
-    }
-    let value: unknown
-    try {
-      value = JSON.parse(text)
-    } catch {
-      this.close({ kind: 'protocol', message: 'invalid JSON' })
-      return
-    }
-    const message = classifyFrame(value)
-    if (message.kind === 'request') void this.request(message.frame)
-    else if (message.kind === 'control') {
-      if (message.frame.ctl === 'ping')
-        this.sendOrClose({ ctl: 'pong', t: message.frame.t })
-      if (message.frame.ctl === 'cancel-req' && message.frame.id)
-        this.inFlight.get(message.frame.id)?.abort()
-    } else if (message.kind === 'unknown') {
-      const id = readCorrelationId(value)
-      if (id) this.sendErrorResponse(id, new ProtocolError('INVALID_REQUEST'))
-    }
-  }
-
-  private async request(frame: RequestFrame): Promise<void> {
+  /** 完成一次请求，返回实际处理结果的错误码。 */
+  private async processRequest(
+    frame: RequestFrame,
+  ): Promise<string | undefined> {
     const { id, method } = frame
     if (this.inFlight.get(id)) {
       this.close({ kind: 'protocol', message: 'duplicate request id' })
-      return
+      return 'INVALID_REQUEST'
     }
     if (method === 'handshake' && this.negotiated)
       return this.sendErrorResponse(id, new ProtocolError('INVALID_REQUEST'))
@@ -281,11 +264,64 @@ export class ServerConnection implements ConnectionHandle {
     try {
       const result = await this.dispatchRequest(frame, handler, running.signal)
       if (running.signal.aborted) throw new ProtocolError('REQUEST_CANCELLED')
-      if (!this.closed) this.send({ id, ok: true, result })
+      if (this.closed) return 'REQUEST_CANCELLED'
+      return this.sendResult(id, result)
     } catch (error) {
-      if (!this.closed) this.sendErrorResponse(id, error)
+      if (!this.closed) return this.sendErrorResponse(id, error)
+      return running.signal.aborted ? 'REQUEST_CANCELLED' : 'INTERNAL_ERROR'
     } finally {
       running.release()
+    }
+  }
+
+  private receive(text: string): void {
+    if (this.closed) return
+    this.heartbeat.onFrame()
+    if (exceedsByteLimit(text, this.options.limits.maxMessageBytes)) {
+      this.close({ kind: 'policy', message: 'message too large' })
+      return
+    }
+    let value: unknown
+    try {
+      value = JSON.parse(text)
+    } catch {
+      this.close({ kind: 'protocol', message: 'invalid JSON' })
+      return
+    }
+    const message = classifyFrame(value)
+    if (message.kind === 'request') void this.request(message.frame)
+    else if (message.kind === 'control') {
+      if (message.frame.ctl === 'ping')
+        this.sendOrClose({ ctl: 'pong', t: message.frame.t })
+      if (message.frame.ctl === 'cancel-req' && message.frame.id)
+        this.inFlight.get(message.frame.id)?.abort()
+    } else if (message.kind === 'unknown') {
+      const id = readCorrelationId(value)
+      if (id) this.sendErrorResponse(id, new ProtocolError('INVALID_REQUEST'))
+    }
+  }
+
+  /** 只向观察者提供请求元信息，不提供参数或响应负载。 */
+  private async request(frame: RequestFrame): Promise<void> {
+    const observe = this.options.onRequestCompleted
+    const started = observe ? this.options.timers.now() : 0
+    const sequence = observe ? ++this.requestSequence : 0
+    const code = await this.processRequest(frame)
+    if (!observe) return
+    try {
+      observe({
+        code,
+        durationMs: Math.max(0, this.options.timers.now() - started),
+        extensions:
+          !code && frame.method === 'handshake' && this.negotiated
+            ? Object.fromEntries(this.negotiated.extensions)
+            : undefined,
+        method: frame.method,
+        sequence,
+        session: this.session,
+      })
+    } catch (error) {
+      this.diagnose('request observation failed', error)
     }
   }
 
@@ -302,7 +338,7 @@ export class ServerConnection implements ConnectionHandle {
     }
   }
 
-  private sendErrorResponse(id: string, error: unknown): void {
+  private sendErrorResponse(id: string, error: unknown): string {
     const wire =
       error instanceof ProtocolError
         ? error
@@ -310,6 +346,7 @@ export class ServerConnection implements ConnectionHandle {
     if (!(error instanceof ProtocolError))
       this.diagnose('handler failed', error)
     this.sendOrClose({ error: wire.toWire(), id, ok: false })
+    return wire.code
   }
 
   private sendOrClose(frame: unknown): void {
@@ -318,6 +355,16 @@ export class ServerConnection implements ConnectionHandle {
       this.send(frame)
     } catch {
       this.close({ kind: 'internal', message: 'send failed' })
+    }
+  }
+
+  /** 发送失败时保留内部故障码，不把关闭触发的中止误报为请求取消。 */
+  private sendResult(id: string, result: unknown): string | undefined {
+    try {
+      this.send({ id, ok: true, result })
+    } catch (error) {
+      if (!this.closed) return this.sendErrorResponse(id, error)
+      return 'INTERNAL_ERROR'
     }
   }
 

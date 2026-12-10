@@ -1,3 +1,5 @@
+import { shell } from 'electron'
+
 import type { createDiagnosticLog } from '../../infrastructure/diagnostics/log'
 import type { manageConnection } from '../../services/connection'
 import type { createPairingApproval } from '../../services/pairing-approval'
@@ -18,13 +20,29 @@ export function registerConnectionIpc(
   },
 ): void {
   const { connection, diagnostics } = options
-  handle('server:info', connection.info)
+  const recordFailure = (message: string, error: unknown) => {
+    diagnostics.record({
+      details: { reason: String(error) },
+      domain: 'service',
+      level: 'error',
+      message,
+    })
+  }
+  handle('server:info', async () => {
+    const generatedTls = await connection
+      .generatedTlsStatus()
+      .catch((error) => {
+        recordFailure('检查生成的 TLS 文件失败', error)
+        return undefined
+      })
+    return { ...connection.info(), generatedTls }
+  })
   handle('server:test-listener', connection.testListener)
   handle('server:configure', async (value) => {
     try {
       return await connection.configure(value)
     } catch (error) {
-      diagnostics.record(`保存连接配置失败：${String(error)}`)
+      recordFailure('保存连接配置失败', error)
       return null
     }
   })
@@ -33,20 +51,51 @@ export function registerConnectionIpc(
     try {
       return await connection.generateTlsCertificate()
     } catch (error) {
-      diagnostics.record(`生成或应用 TLS 证书失败：${String(error)}`)
+      recordFailure('生成或应用 TLS 证书失败', error)
       return null
+    }
+  })
+  handle('server:delete-generated-tls-certificates', async () => {
+    try {
+      return await connection.deleteGeneratedTlsCertificates()
+    } catch (error) {
+      recordFailure('删除生成的 TLS 证书失败', error)
+      return null
+    }
+  })
+  handle('server:open-generated-tls-location', async (location) => {
+    if (location !== 'certificate' && location !== 'directory') {
+      throw new Error('无效的 TLS 文件打开目标')
+    }
+    try {
+      await connection.openGeneratedTlsLocation(location, (path) =>
+        shell.openPath(path),
+      )
+      return true
+    } catch (error) {
+      recordFailure('打开生成的 TLS 文件失败', error)
+      return false
     }
   })
   handle('server:select-tls-file', async () => {
     try {
       return await options.desktop.selectTlsFile()
     } catch (error) {
-      diagnostics.record(`选择 TLS 文件失败：${String(error)}`)
+      recordFailure('选择 TLS 文件失败', error)
       throw error
     }
   })
   handle('pairing:approval', options.pairingApproval.current)
-  handle('pairing:create', connection.createPairing)
+  handle('pairing:create', () => {
+    const pairing = connection.createPairing()
+    diagnostics.record({
+      details: { expiresAt: pairing.expiresAt },
+      domain: 'pairing',
+      level: 'info',
+      message: '配对码已生成',
+    })
+    return pairing
+  })
   handle('pairing:approval:complete', (value) => {
     if (
       typeof value !== 'object' ||

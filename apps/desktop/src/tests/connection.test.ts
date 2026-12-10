@@ -65,7 +65,12 @@ describe('desktop connection configuration', () => {
     const connection = await manageConnection({
       configStore,
       create,
-      generateTlsFiles,
+      generatedTls: {
+        generate: generateTlsFiles,
+        inspect: async () => {
+          return { discard: [], inUse: false }
+        },
+      },
       log: vi.fn(),
     })
     try {
@@ -109,6 +114,148 @@ describe('desktop connection configuration', () => {
     }
   })
 
+  test('does not replace generated files and only opens the current public root or folder', async () => {
+    const generate = vi.fn()
+    const discard = vi.fn()
+    const open = vi.fn(async (_path: string) => '')
+    const connection = await manageConnection({
+      configStore: { load: () => initial, save: vi.fn() },
+      create: async (config) => createListener(config),
+      generatedTls: {
+        generate,
+        inspect: async () => {
+          return {
+            discard: [discard],
+            guide: {
+              certificatePath: 'generated/root.crt',
+              directory: 'generated',
+            },
+            inUse: true,
+          }
+        },
+      },
+      log: vi.fn(),
+    })
+    try {
+      await expect(connection.generatedTlsStatus()).resolves.toEqual({
+        count: 1,
+        guide: 'root-and-directory',
+        inUse: true,
+      })
+      await expect(connection.generateTlsCertificate()).rejects.toThrow(
+        '请先删除',
+      )
+      await expect(
+        connection.configure({ ...initial, keyPath: 'manual.pem' }),
+      ).rejects.toThrow('须成组管理')
+      await connection.openGeneratedTlsLocation('certificate', open)
+      await connection.openGeneratedTlsLocation('directory', open)
+      expect(open.mock.calls).toEqual([['generated/root.crt'], ['generated']])
+      open.mockResolvedValueOnce('Open failed')
+      await expect(
+        connection.openGeneratedTlsLocation('certificate', open),
+      ).rejects.toThrow('Open failed')
+      expect(generate).not.toHaveBeenCalled()
+      expect(discard).not.toHaveBeenCalled()
+    } finally {
+      await connection.close()
+    }
+  })
+
+  test('requires local listening before deleting active files, and preserves them on switching failure', async () => {
+    const managed = {
+      ...initial,
+      certificatePath: 'server.pem',
+      host: '192.0.2.48',
+      keyPath: 'server-key.pem',
+      rootCertificatePath: 'root.crt',
+      tlsEnabled: true,
+    }
+    const save = vi.fn()
+    const discard = vi.fn(async () => {
+      expect(save).toHaveBeenLastCalledWith(initial)
+    })
+    const create = vi.fn(async (config: ConnectionConfig) =>
+      createListener(config),
+    )
+    const connection = await manageConnection({
+      configStore: { load: () => managed, save },
+      create,
+      generatedTls: {
+        generate: vi.fn(),
+        inspect: async () => {
+          return { discard: [discard], inUse: true }
+        },
+      },
+      log: vi.fn(),
+    })
+    try {
+      await expect(connection.deleteGeneratedTlsCertificates()).rejects.toThrow(
+        '改为本机监听',
+      )
+      expect(create).toHaveBeenCalledOnce()
+      expect(discard).not.toHaveBeenCalled()
+      await connection.configure({ ...managed, host: initial.host })
+      create.mockRejectedValueOnce(new Error('Cannot restart listener'))
+      await expect(connection.deleteGeneratedTlsCertificates()).rejects.toThrow(
+        'Cannot restart listener',
+      )
+      expect(discard).not.toHaveBeenCalled()
+      expect(connection.info().config).toMatchObject({ tlsEnabled: true })
+      await expect(
+        connection.deleteGeneratedTlsCertificates(),
+      ).resolves.toEqual({
+        complete: true,
+        config: initial,
+      })
+      expect(discard).toHaveBeenCalledOnce()
+    } finally {
+      await connection.close()
+    }
+  })
+
+  test('cleans unused files without restarting and reports partial failure for retry', async () => {
+    const config = {
+      ...initial,
+      certificatePath: 'external.pem',
+      keyPath: 'external-key.pem',
+      tlsEnabled: true,
+    }
+    const locked = vi.fn().mockRejectedValueOnce(new Error('Locked'))
+    const stale = vi.fn()
+    const save = vi.fn()
+    const log = vi.fn()
+    const create = vi.fn(async (config: ConnectionConfig) =>
+      createListener(config),
+    )
+    const inspect = vi
+      .fn()
+      .mockResolvedValueOnce({ discard: [locked, stale], inUse: false })
+      .mockResolvedValueOnce({ discard: [locked], inUse: false })
+    const connection = await manageConnection({
+      configStore: { load: () => config, save },
+      create,
+      generatedTls: { generate: vi.fn(), inspect },
+      log,
+    })
+    try {
+      await expect(
+        connection.deleteGeneratedTlsCertificates(),
+      ).resolves.toEqual({ complete: false, config })
+      expect(stale).toHaveBeenCalledOnce()
+      expect(log).toHaveBeenCalledWith(
+        expect.objectContaining({ level: 'error' }),
+      )
+      await expect(
+        connection.deleteGeneratedTlsCertificates(),
+      ).resolves.toEqual({ complete: true, config })
+      expect(create).toHaveBeenCalledOnce()
+      expect(save).not.toHaveBeenCalled()
+    } finally {
+      await connection.close()
+    }
+  })
+
   test('probes only the active configuration and reports a failed probe', async () => {
     const probe = vi
       .fn<(_config: ConnectionConfig) => Promise<void>>()
@@ -126,7 +273,15 @@ describe('desktop connection configuration', () => {
       await connection.configure(updated)
       expect(await connection.testListener()).toBe(false)
       expect(probe.mock.calls).toEqual([[initial], [updated]])
-      expect(log).toHaveBeenCalledWith(expect.stringContaining('unreachable'))
+      expect(log).toHaveBeenCalledWith(
+        expect.objectContaining({
+          details: expect.objectContaining({
+            reason: expect.stringContaining('unreachable'),
+          }),
+          level: 'warn',
+          message: '监听测试失败',
+        }),
+      )
     } finally {
       await connection.close()
     }
@@ -279,7 +434,9 @@ describe('desktop connection lifecycle', () => {
       config: initial,
       error: 'address-in-use',
     })
-    expect(log).toHaveBeenCalledWith(expect.stringContaining('address in use'))
+    expect(log).toHaveBeenCalledWith(
+      expect.objectContaining({ level: 'error', message: '连接服务启动失败' }),
+    )
     await expect(connection.reconnect()).rejects.toBe(occupied)
     expect(connection.info()).toEqual({
       config: initial,
@@ -318,7 +475,9 @@ describe('desktop connection lifecycle', () => {
     await expect(connection.configure(updated)).rejects.toBe(failure)
     expect(connection.info()).toEqual(original.info())
     expect(create).toHaveBeenCalledTimes(1)
-    expect(log).toHaveBeenCalledWith(expect.stringContaining('close failed'))
+    expect(log).toHaveBeenCalledWith(
+      expect.objectContaining({ level: 'error', message: '关闭原监听器失败' }),
+    )
     await connection.close()
     expect(original.close).toHaveBeenCalledTimes(2)
   })
