@@ -205,4 +205,8 @@ console.log('打印任务状态', result.status, result.error)
 
 网页打印端到端测试 `web-print.e2e.ts` 使用 Bridge 浏览器构建产物，默认模拟系统打印队列接收请求。可设置 `PRINT_STUDIO_E2E_EXECUTABLE` 指定已打包的桌面客户端，或设置 `PRINT_STUDIO_E2E_PRINTER` 指定真实系统打印机（会实际向打印机提交任务）。
 
+打印超时压测 `print-stress.e2e.ts` 使用已构建的客户端和 Bridge，覆盖大体积 HTML/PDF、页数与体积上限，以及渲染、提交超时后的恢复。设置 `PRINT_STUDIO_STRESS=1` 后，从仓库根目录执行 `pnpm --filter @printstack/desktop e2e print-stress.e2e.ts --workers 1`。测试记录各阶段耗时和任务终态；默认仅使用 Chromium 生成 PDF 或模拟系统回调，不提交到打印机。若设置 `PRINT_STUDIO_E2E_PRINTER`，负载用例会向指定设备提交多页任务，请只指定专用测试队列。
+
+只跑三张延迟图片的用例时，在上述命令后加 `-g "waits for delayed image bodies"`。该用例分别验证网络图片被隔离会话拦截、受控图片的响应体到齐后才打印，并检查生成的 PDF 包含三张图片；不会向系统打印机提交。
+
 客户端基于 Electron、Vue 3 和 TypeScript：`src/main/` 负责连接、存储、队列和系统打印，`src/preload/` 提供受限的宿主接口，`src/renderer/` 实现工作区和打印界面，`src/shared/` 保存跨进程契约。开发约束和扩展方式见 [AGENTS.md](AGENTS.md)。开发模式可打开独立的开发者工具窗口；打包后可通过环境变量 `PRINT_STUDIO_DEVELOPER=1` 启用。
