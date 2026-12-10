@@ -69,7 +69,7 @@
 - 复合属性包含多个子字段时，使用 `InspectorField.presentation: 'group'`，由通用 `designer-field-group.vue` 渲染分组标题，子项沿用 `DesignerField` 默认标签宽度；需要独立内部布局时使用 `'inset'`，以带边界的容器分隔。手写表单复用同一组件，使用 `variant="plain"` / `"inset"`，不另写局部标题、缩进或标签宽度补丁。
 - `DesignerForm` 的数字、下拉和单行文本控件默认分别使用 `short`、`long`、`text` 宽度档位；`DesignerField` 中通过控件的 `data-control-width` 选择 `short`、`medium`、`long`、`text` 或 `full`，带操作按钮的字段可使用 `control-width` 控制输入和按钮的整体排列。表单或字段宽度不超过 240px 时控件占满可用空间；表达式、长文本等需要空间的场景可保留满宽，组合控件可复用对应的 `--designer-control-width-*` 变量。
 - 新元素复用 `ElementDefinition` 契约，参考 `elements/definitions/rect-element.ts`，在 `elements/index.ts` 注册。
-- 内置元素定义不导入 Vue 预览组件，设计器预览由 `designer/plugins/element-previews.ts` 装配，保证解析器可脱离设计器与 Vue 组件使用。自定义纯解析元素可以省略 `previewComponent`。依赖插件创建的元素通过 `toolEnabled: false` 关闭默认创建工具，由插件在作用域内调用 `ctx.canvas.registerElementTool(type)` 启用。
+- 内置元素定义不导入 Vue 预览组件，设计器预览由 `designer/plugins/element-previews.ts` 装配到各工作区的内部预览注册表，保证元素定义和解析器不暴露 Vue 组件。未绑定内部预览的元素由画布显示通用轮廓。依赖插件创建的元素通过 `toolEnabled: false` 关闭默认创建工具，由插件在作用域内调用 `ctx.canvas.registerElementTool(type)` 启用。
 - 内置元素的专用创建与编辑覆盖层在 `designer/components/stage/use-element-surfaces.ts` 按元素类型装配，由页面组件挂载。
 - 预览组件只定义图形及几何命中区；锁定、草稿及工具模式下的交互权限由 `element-renderer.vue` 统一控制，覆盖子级显式声明的 `pointer-events`，各预览不得重复实现权限判断。
 - 锚定在画布对象上方、需要随画布同比例缩放的控件，统一复用 `designer/components/stage/canvas-control-style.ts` 的 `canvasControlStyle`，以 `pxPerMm` 计算缩放比例，并指定左侧或右侧锚点。控件的基准尺寸及与锚点的间距按 100% 缩放时的 CSS 像素定义；不对设计器面板或固定屏幕尺寸的操作柄应用该规则。

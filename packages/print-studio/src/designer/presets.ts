@@ -1,8 +1,9 @@
 import { cloneDeep } from 'es-toolkit'
 
-import type { DataSource, PageTemplate, PrintDocument } from '../core/types'
+import type { PrintDocument } from '../core/types'
 import type { CommandDefinition } from './commands/types'
-import type { DesignerPlugin } from './plugins/types'
+import type { DesignerPlugin } from './plugins/internal-plugin'
+import type { DesignerPresets } from './types'
 
 import {
   createBlankTemplate,
@@ -10,14 +11,6 @@ import {
   DOCUMENT_VERSION,
 } from '../core/document-model'
 import { trans } from '../locales/runtime'
-
-/** 宿主预置项：启动时可注入的数据源与页面模板。 */
-export interface DesignerPresets {
-  /** 预置数据源列表。 */
-  dataSources?: DataSource[]
-  /** 预置页面模板列表。 */
-  pageTemplates?: PageTemplate[]
-}
 
 /**
  * 创建包含预置项的文档：数据源来自预置配置，页面与模板使用内置初始结构。

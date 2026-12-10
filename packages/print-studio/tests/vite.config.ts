@@ -25,10 +25,6 @@ export default mergeConfig(
           ),
         },
         {
-          find: /^@printstack\/print-studio\/vue$/,
-          replacement: fileURLToPath(new URL('../src/vue.ts', import.meta.url)),
-        },
-        {
           find: '/@sdk-release',
           replacement: fileURLToPath(new URL('../dist/es', import.meta.url)),
         },

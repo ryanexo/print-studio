@@ -15,7 +15,7 @@ import { createDesignerFacade } from './designer/facade/designer-facade'
  * import { createDesigner } from '@printstack/print-studio'
  *
  * const designer = createDesigner({ initialDocument: myDocument })
- * await designer.mount({ container: document.body })
+ * await designer.mount({ el: document.body })
  * ```
  */
 export function createDesigner(options: DesignerOptions = {}): Designer {

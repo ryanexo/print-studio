@@ -7,6 +7,7 @@ import type { Designer } from '../..'
 import { createDesigner, createErrorRuntime } from '../..'
 import { createSeedDocument } from '../../core/document-model'
 import { getDesignerContext } from '../../designer/facade/bindings'
+import { getElementPreview } from '../../designer/services/element-previews'
 
 const studios: Designer[] = []
 
@@ -145,7 +146,9 @@ describe('public designer facade', () => {
       'builtin:template-library',
     ])
     expect(context.commands.get('file.print')).toBeUndefined()
-    expect(context.elements.get('text')?.previewComponent).toBeUndefined()
+    expect(
+      getElementPreview(context.elements, context.elements.get('text')),
+    ).toBeUndefined()
   })
 
   it('designs, exports and reloads a document through the root entry', async () => {

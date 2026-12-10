@@ -6,7 +6,7 @@ import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
 import type { Point } from '../../core/geometry'
 import type { ElementNode } from '../../core/types'
 import type { PenAnchor } from '../../elements/pen/geometry'
-import type { CanvasElementEdit } from '../interactions/canvas-element'
+import type { CanvasElementEdit } from '../interactions/canvas-element-edit'
 import type { PenControl, PenSegmentHit } from './editing-geometry'
 
 import { useClassPrefix } from '../../composables/use-class-prefix'

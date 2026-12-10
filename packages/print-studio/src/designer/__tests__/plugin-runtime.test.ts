@@ -1,12 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { computed, defineComponent, ref } from 'vue'
+import { computed, ref } from 'vue'
 
-import type { PluginContext } from '../plugins/plugin-context'
+import type { PluginContext } from '../plugins/plugin-contract'
 import type { PluginDefinition } from '../plugins/types'
 
 // @vitest-environment jsdom
 import { registerBuiltinElements } from '../../elements'
-import { rectElement } from '../../elements/definitions/rect-element'
 import { createEditorContext } from '../context/editor-context'
 import { createEditorRuntime } from '../context/editor-runtime'
 
@@ -28,7 +27,7 @@ function plugin(
     manifest: {
       apiVersion: '1.0',
       id,
-      permissions: ['commands', 'events', 'panels', 'document:read'],
+      permissions: ['commands', 'events', 'document:read'],
       version: '1.0.0',
     },
     setup,
@@ -43,42 +42,6 @@ afterEach(() => {
 })
 
 describe('plugin runtime', () => {
-  it('removes an element when its owner unloads before its preview provider', () => {
-    const context = editor()
-    const preview = {}
-    const definition = { ...rectElement, type: 'test:scoped-element' }
-    const manifest: Omit<PluginDefinition['manifest'], 'id'> = {
-      apiVersion: '1.0',
-      permissions: ['canvas', 'document:write'],
-      version: '1.0.0',
-    }
-    context.use({
-      manifest: { ...manifest, id: 'test:element-owner' },
-      setup(api) {
-        api.canvas.registerElement(definition)
-      },
-    })
-    context.use({
-      manifest: { ...manifest, id: 'test:preview-owner' },
-      setup(api) {
-        api.canvas.registerElementPreview(definition.type, preview)
-      },
-    })
-    expect(context.elements.get(definition.type)?.previewComponent).toBe(
-      preview,
-    )
-
-    context.plugins.dispose('test:element-owner')
-    expect(context.elements.get(definition.type)).toBeUndefined()
-    expect(
-      context.elements
-        .listCreatable()
-        .some((item) => item.type === definition.type),
-    ).toBe(false)
-    context.plugins.dispose('test:preview-owner')
-    expect(context.elements.get(definition.type)).toBeUndefined()
-  })
-
   it('keeps command titles reactive through plugin registration and metadata access', () => {
     const context = editor()
     const title = ref('Initial title')
@@ -116,19 +79,12 @@ describe('plugin runtime', () => {
         plugin('test:rollback', (api) => {
           api.menu.add({ id: 'file.save', run() {}, title: 'Override' })
           api.events.on('document:renamed', listener)
-          api.panels.register({
-            component: defineComponent({}),
-            icon: 'file',
-            id: 'test-panel',
-            title: () => 'Test',
-          })
           throw new Error('setup failed')
         }),
       ),
     ).toThrow('setup failed')
     expect(context.commands.get('file.save')).toBe(original)
     expect(context.extensions.list('designer.menu')).toEqual([])
-    expect(context.store().panel.definitions['test-panel']).toBeUndefined()
     context.store().document.rename('After rollback')
     expect(listener).not.toHaveBeenCalled()
     expect(context.plugins.has('test:rollback')).toBe(false)

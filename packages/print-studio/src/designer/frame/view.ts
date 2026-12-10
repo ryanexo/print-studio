@@ -1,16 +1,44 @@
 import { createApp, h } from 'vue'
 
-import type { Designer, PreviewDialogOptions } from '../../designer-types'
+import type {
+  Designer,
+  DesignerOptions,
+  PreviewDialogOptions,
+} from '../../designer-types'
 import type { PrintPreviewSource } from '../components/dialogs/print-preview-source'
+import type { EditorContext } from '../context/editor-context'
 import type { StartupWorkspace } from '../startup/bootstrap'
 import type { ThemeMode } from '../stores/types'
-import type { PrintDesignerProps } from '../types'
+import type { DesignerViewOptions } from '../types'
 
 import PrintDesigner from '../print-designer.vue'
 import PrintPreview from '../print-preview.vue'
 
+/** 设计器内部视图的初始化属性。 */
+export interface DesignerViewProps
+  extends
+    DesignerViewOptions,
+    Pick<
+      DesignerOptions,
+      | 'defaultPreferences'
+      | 'elements'
+      | 'initialDocument'
+      | 'onSave'
+      | 'parsers'
+      | 'persistPreferences'
+      | 'preferenceStorage'
+      | 'rendering'
+      | 'resources'
+      | 'storage'
+    > {
+  /** 复用已有的编辑器上下文；缺省时组件自建。 */
+  context?: EditorContext
+  /** 复用已有的设计器门面实例；传入后组件挂载该实例的视图。 */
+  studio?: Designer
+}
+
 /** 设计器 iframe 视图的挂载属性，同时支持完整设计器模式与独立打印预览模式。 */
-export interface DesignerFrameProps extends PrintDesignerProps {
+export interface DesignerFrameProps extends DesignerViewProps {
   /** 文档脏状态变化时触发的回调 */
   'onDirty-change'?: (dirty: boolean) => void
   /** 视图销毁时触发的清理回调 */

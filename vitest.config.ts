@@ -54,18 +54,6 @@ export default mergeConfig(
           ),
         },
         {
-          find: /^@printstack\/print-studio\/ui$/,
-          replacement: fileURLToPath(
-            new URL('./packages/print-studio/src/ui.ts', import.meta.url),
-          ),
-        },
-        {
-          find: /^@printstack\/print-studio\/vue$/,
-          replacement: fileURLToPath(
-            new URL('./packages/print-studio/src/vue.ts', import.meta.url),
-          ),
-        },
-        {
           find: /^@printstack\/print-studio\/design-system\.css$/,
           replacement: fileURLToPath(
             new URL(
@@ -81,7 +69,8 @@ export default mergeConfig(
         ...configDefaults.exclude,
         '**/dist/**',
         '**/.turbo/**',
-        // npm 发布工作流通过 node --test 单独运行此套件。
+        // 发布脚本使用 node:test，由 node --test 单独运行。
+        'apps/desktop/scripts/*.test.mjs',
         'scripts/publish-packages.test.mjs',
       ],
       setupFiles: ['./tests/vitest.setup.ts'],

@@ -1,4 +1,4 @@
-import type { DesignerPlugin } from './types'
+import type { DesignerPlugin } from './internal-plugin'
 
 import { trans } from '../../locales/runtime'
 import ControlPanel from '../components/panels/control-panel.vue'

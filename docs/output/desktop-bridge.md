@@ -191,7 +191,7 @@ try {
 
 ## 与 Print Studio 集成
 
-使用 `@printstack/bridge/studio` 为设计器或纯输出打印器注册 `'desktop'` 目标，同时自动注入 TypeScript 的 `PrintTargetTypes` 类型提示：
+使用 `@printstack/bridge/studio`（支持 Print Studio `^1.2.0`、`^2.0.0` 或 `^3.0.0`）为设计器或纯输出打印器注册 `'desktop'` 目标，同时自动注入 TypeScript 的 `PrintTargetTypes` 类型提示：
 
 ```ts
 import { createDesigner } from '@printstack/print-studio'

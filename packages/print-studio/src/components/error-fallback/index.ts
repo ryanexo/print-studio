@@ -16,4 +16,3 @@ export {
   SilentException,
 } from './exceptions/SilentException'
 export { silentExceptionRule } from './rules/silent-exception'
-export { installVueErrors } from './vue'

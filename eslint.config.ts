@@ -251,10 +251,6 @@ export default defineConfig(
           patterns: [
             {
               group: [
-                '@printstack/print-studio/ui',
-                '@printstack/print-studio/vue',
-                '@printstack/print-studio/ui/**',
-                '@printstack/print-studio/vue/**',
                 '**/packages/print-studio/src',
                 '**/packages/print-studio/src/**',
               ],

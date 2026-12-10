@@ -1,3 +1,9 @@
+/** 默认语言代码（简体中文）。 */
+export const DEFAULT_LOCALE = 'zh-CN'
+
+/** 命名插值参数；位置插值使用参数数组。 */
+export type TranslationParameters = Record<string, unknown>
+
 /** 译文结构：嵌套的键值树，叶子节点为文案字符串。 */
 export interface Translations {
   /** 译文键（命名空间或词条名），值为文案字符串或下级译文对象。 */

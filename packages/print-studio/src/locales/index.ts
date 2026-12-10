@@ -315,4 +315,3 @@ export {
   createLocalLocaleLoader,
   createRemoteLocaleLoader,
 } from './adapters/locale-loaders'
-export { DEFAULT_LOCALE, i18n, trans } from './runtime'

@@ -1,5 +1,5 @@
 import type { EditorContext } from '../context/editor-context'
-import type { DesignerPlugin } from './types'
+import type { DesignerPlugin } from './internal-plugin'
 
 import { installDomainCommands } from '../commands/domain-commands'
 import {

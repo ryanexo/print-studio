@@ -15,7 +15,7 @@ import type { TableBorders } from '../../elements/table/table-style'
  *
  * 卸载时注销注册项，保证插件可 dispose / 热替换。
  */
-import type { DesignerPlugin } from './types'
+import type { DesignerPlugin } from './internal-plugin'
 
 import {
   getSFormComponent,

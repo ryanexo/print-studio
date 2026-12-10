@@ -1,6 +1,4 @@
 <script setup lang="ts">
-import type { Component } from 'vue'
-
 import { computed, ref, watch } from 'vue'
 
 import type { ElementNode, PageNode } from '../../../core/types'
@@ -18,6 +16,7 @@ import {
   useElementRegistryQuery,
 } from '../../context/use-element-definition'
 import { beginMoveDrag } from '../../interactions/move'
+import { getElementPreview } from '../../services/element-previews'
 import { toolOwnsInlineEdit } from '../../tools'
 import InlineTextEditor from './inline-text-editor.vue'
 import { nodeBoxStyle } from './node-style'
@@ -38,8 +37,8 @@ const store = ctx.store()
 const definition = useElementDefinition(() => {
   return props.node.type
 })
-const previewComponent = computed<Component | undefined>(() => {
-  return definition.value?.previewComponent as Component | undefined
+const previewComponent = computed(() => {
+  return getElementPreview(ctx.elements, definition.value)
 })
 const editing = computed(() => {
   return store.selection.editingId === props.node.id
@@ -113,7 +112,7 @@ const wrapperClass = computed(() => {
   }
   if (!interactive.value) {
     classes.push(bem('element-interaction-disabled'), 'pointer-events-none')
-  } else if (pointElement.value) {
+  } else if (pointElement.value && previewComponent.value) {
     // 点驱动元素：外壳不拦截指针，事件来自图形描边命中区并冒泡回外壳
     classes.push('pointer-events-none')
   } else {
@@ -407,6 +406,12 @@ watch(editing, (value) => {
       :hovered="hovered"
       :selected="selected"
     />
+    <div
+      v-else-if="definition && !editing && (!isDraft || pointElement)"
+      data-part="preview-placeholder"
+      class="pointer-events-none absolute inset-0 outline outline-1 outline-dashed outline-ink/50 -outline-offset-1"
+      aria-hidden="true"
+    ></div>
 
     <div
       v-if="editing"

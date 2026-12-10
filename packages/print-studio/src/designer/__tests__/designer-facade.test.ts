@@ -1,26 +1,24 @@
-import { mount } from '@vue/test-utils'
 import { afterEach, describe, expect, expectTypeOf, it, vi } from 'vitest'
-import { defineComponent, effectScope, h, nextTick, provide } from 'vue'
+import { nextTick } from 'vue'
 
 import type {
   PrintTargetId,
   PrintTargetRequest,
 } from '../../runtime/print-target'
 
+import { createDesigner } from '../../create-designer'
 // @vitest-environment jsdom
 import { registerBuiltinElements } from '../../elements'
 import { createEditorContext } from '../context/editor-context'
-import { EditorContextKey } from '../context/editor-runtime'
 import { getDesignerContext } from '../facade/bindings'
 import { createDesignerFacade } from '../facade/designer-facade'
-import { useDesigner } from '../facade/use-designer'
 
 registerBuiltinElements()
 
-const studios: ReturnType<typeof useDesigner>[] = []
+const studios: ReturnType<typeof createDesigner>[] = []
 
-function createStudio(options: Parameters<typeof useDesigner>[0] = {}) {
-  const studio = useDesigner(options)
+function createStudio(options: Parameters<typeof createDesigner>[0] = {}) {
+  const studio = createDesigner(options)
   studios.push(studio)
   return studio
 }
@@ -47,39 +45,6 @@ describe('designer facade', () => {
       expect(() => studio.document.data).toThrow('disposed')
       expect(() => context.store()).not.toThrow()
     } finally {
-      context.dispose?.()
-    }
-  })
-
-  it('uses the injected context and only releases its facade on unmount', () => {
-    const context = createEditorContext()
-    const disposeContext = vi.spyOn(context, 'dispose')
-    let studio: ReturnType<typeof useDesigner> | undefined
-    const Child = defineComponent({
-      setup() {
-        studio = useDesigner()
-        return () => h('div')
-      },
-    })
-    const Parent = defineComponent({
-      setup() {
-        provide(EditorContextKey, context)
-        return () => h(Child)
-      },
-    })
-    const wrapper = mount(Parent)
-    try {
-      expect(studio).toBeDefined()
-      studio?.document.rename('Injected context')
-      expect(context.store().document.data.name).toBe('Injected context')
-      wrapper.unmount()
-      expect(() => studio?.document.data).toThrow('disposed')
-      expect(disposeContext).not.toHaveBeenCalled()
-      expect(() => context.store()).not.toThrow()
-    } finally {
-      if (wrapper.exists()) {
-        wrapper.unmount()
-      }
       context.dispose?.()
     }
   })
@@ -261,30 +226,20 @@ describe('designer facade', () => {
     }
   })
 
-  it('captures failures, respects externally owned contexts, and disposes owned scopes', async () => {
-    const context = createEditorContext()
+  it('captures failures and disposes its owned context explicitly', () => {
+    const studio = createStudio()
+    const context = getDesignerContext(studio)
     const capture = vi
-      .spyOn(context.errors, 'capture')
+      .spyOn(studio.errors, 'capture')
       .mockResolvedValue({ duplicate: false, handled: true })
-    const ps = createStudio({ context })
-    expect(() => ps.document.loadJson('{')).toThrow()
+    const disposeContext = vi.spyOn(context, 'dispose')
+    expect(() => studio.document.loadJson('{')).toThrow()
     expect(capture).toHaveBeenCalled()
     expect(new Set(capture.mock.calls.map(([error]) => error)).size).toBe(1)
-    ps.dispose()
-    expect(() => ps.page.create()).toThrow('disposed')
-    expect(() => context.store()).not.toThrow()
-    context.dispose?.()
-    const scope = effectScope()
-    const scoped = scope.run(() => createStudio())
-    if (!scoped) {
-      throw new Error('Missing scoped studio')
-    }
-    const ownedContext = getDesignerContext(scoped)
-    const disposeOwnedContext = vi.spyOn(ownedContext, 'dispose')
-    scope.stop()
-    expect(() => scoped.document.data).toThrow('disposed')
-    expect(() => ownedContext.store()).toThrow('disposed')
-    scoped.dispose()
-    expect(disposeOwnedContext).toHaveBeenCalledOnce()
+    studio.dispose()
+    studio.dispose()
+    expect(() => studio.page.create()).toThrow('disposed')
+    expect(() => context.store()).toThrow('disposed')
+    expect(disposeContext).toHaveBeenCalledOnce()
   })
 })

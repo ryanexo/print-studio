@@ -1,4 +1,3 @@
-import { mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { h } from 'vue'
 
@@ -10,8 +9,9 @@ import { BLANK_TEMPLATE_ID, createPage } from '../../core/document-model'
 // @vitest-environment jsdom
 import { registerBuiltinElements } from '../../elements'
 import { getDesignerContext } from '../facade/bindings'
-import PrintDesignerFrame from '../frame/print-designer-frame.vue'
 import { attachDesigner } from '../mount-print-designer'
+// 在启动计时测试前预加载模拟的 iframe 视图。
+import '../frame/host'
 
 registerBuiltinElements()
 
@@ -111,6 +111,7 @@ function mountDesigner(
 describe('framework independent designer mounting', () => {
   it('opens a blank document and allows programmatic creation in a mounted designer', async () => {
     const designer = mountDesigner({
+      startup: { showLoading: false },
       storage: { get: () => null, set: vi.fn() },
     })
 
@@ -200,6 +201,7 @@ describe('framework independent designer mounting', () => {
             setup: () => cleanup,
           },
         ],
+        startup: { showLoading: false },
         studio,
       },
       container,
@@ -228,7 +230,10 @@ describe('framework independent designer mounting', () => {
     })
     document.body.dispatchEvent(event)
     expect(event.defaultPrevented).toBe(false)
-    const remounted = mountDesigner({ studio }, container)
+    const remounted = mountDesigner(
+      { startup: { showLoading: false }, studio },
+      container,
+    )
     await vi.advanceTimersByTimeAsync(1300)
     await remounted.ready
     expect(
@@ -238,11 +243,16 @@ describe('framework independent designer mounting', () => {
     ).not.toBeNull()
   })
 
-  it('installs manifest-less host plugins and releases them with the view', async () => {
+  it('installs manifest-bearing host plugins and releases them with the view', async () => {
     const cleanup = vi.fn()
     const setup = vi.fn(() => cleanup)
     const designer = mountDesigner({
-      plugins: [{ name: 'host:plain', setup }],
+      plugins: [
+        {
+          manifest: { apiVersion: '1.0', id: 'host:scoped', version: '1.0.0' },
+          setup,
+        },
+      ],
     })
     await vi.advanceTimersByTimeAsync(1300)
     await designer.ready
@@ -307,7 +317,10 @@ describe('framework independent designer mounting', () => {
           manifest: { apiVersion: '1.0', id: 'test:pending', version: '1.0.0' },
           setup,
         },
-        { name: 'host:next', setup: nextSetup },
+        {
+          manifest: { apiVersion: '1.0', id: 'host:next', version: '1.0.0' },
+          setup: nextSetup,
+        },
       ],
       startup: { onStageChange },
       studio,
@@ -778,65 +791,5 @@ describe('studio unified mounting', () => {
     await expect(studio.mount({ el: container })).rejects.toThrow(
       'Designer has been disposed',
     )
-  })
-})
-
-describe('Vue iframe designer mounting', () => {
-  it('opens a blank document when creating its own context without presets', () => {
-    const wrapper = mount(PrintDesignerFrame, { attachTo: createContainer() })
-    try {
-      expect(wrapper.vm.getDocument().name).toBe('未命名模板')
-    } finally {
-      wrapper.unmount()
-    }
-  })
-
-  it('uses the latest save callback without recreating the owned context', async () => {
-    const originalSave = vi.fn()
-    const updatedSave = vi.fn()
-    const wrapper = mount(PrintDesignerFrame, {
-      attachTo: createContainer(),
-      props: { onSave: originalSave },
-    })
-
-    try {
-      const context = wrapper.vm.context
-      context.store().document.rename('Updated callback')
-      await wrapper.setProps({ onSave: updatedSave })
-      await wrapper.vm.save()
-
-      expect(wrapper.vm.context).toBe(context)
-      expect(originalSave).not.toHaveBeenCalled()
-      expect(updatedSave).toHaveBeenCalledExactlyOnceWith(
-        expect.objectContaining({ name: 'Updated callback' }),
-      )
-      expect(wrapper.vm.isDirty()).toBe(false)
-    } finally {
-      wrapper.unmount()
-    }
-  })
-
-  it('shares the supplied studio and releases the frame without disposing its document', async () => {
-    const studio = createStudio()
-    const ready = vi.fn()
-    const wrapper = mount(PrintDesignerFrame, {
-      attachTo: createContainer(),
-      props: { onReady: ready, studio },
-    })
-    try {
-      await vi.advanceTimersByTimeAsync(1300)
-      expect(ready).toHaveBeenCalledWith(getDesignerContext(studio))
-      const frame = wrapper.get('iframe').element as HTMLIFrameElement
-      expect(getDesignerContext(studio).root?.()?.ownerDocument).toBe(
-        frame.contentDocument,
-      )
-      studio.document.rename('Shared iframe document')
-      expect(wrapper.vm.getDocument().name).toBe('Shared iframe document')
-      expect(wrapper.vm.isDirty()).toBe(true)
-    } finally {
-      wrapper.unmount()
-    }
-    expect(getDesignerContext(studio).root).toBeUndefined()
-    expect(studio.document.data.name).toBe('Shared iframe document')
   })
 })

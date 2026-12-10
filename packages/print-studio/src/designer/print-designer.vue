@@ -9,11 +9,11 @@ import {
 } from 'vue'
 
 import type { PrintDocument } from '../core/types'
+import type { DesignerViewProps } from './frame/view'
 import type {
   DesignerBootstrapOptions,
   StartupWorkspace,
 } from './startup/bootstrap'
-import type { PrintDesignerProps } from './types'
 
 import { ErrorBoundary } from '../components/error-fallback'
 import { PopupContainerKey } from '../components/popup-layer/container'
@@ -33,7 +33,7 @@ import { createDesignerBootstrap } from './startup/bootstrap'
 import { initializeDesigner } from './startup/initialize'
 
 const props = defineProps<
-  PrintDesignerProps &
+  DesignerViewProps &
     DesignerBootstrapOptions & {
       registerWorkspace?: (workspace: StartupWorkspace) => void
     }

@@ -7,15 +7,6 @@ import {
 } from '@printstack/vite-plugins'
 import { defineConfig, mergeConfig } from 'vite'
 
-const externalPackages = [] as const
-
-/** 判断依赖及其子路径是否应由宿主解析。 */
-function isLibExternal(id: string): boolean {
-  return externalPackages.some((name) => {
-    return id === name || id.startsWith(`${name}/`)
-  })
-}
-
 export default defineConfig(({ mode }) => {
   if (mode === 'browser-printer') {
     return mergeConfig(
@@ -76,11 +67,10 @@ export default defineConfig(({ mode }) => {
     createLibraryConfig({
       declarations: {
         copyDtsFiles: true,
-        exclude: ['src/**/__tests__/**', 'src/**/*.test.ts'],
+        exclude: ['src/**/__tests__/**', 'src/**/*.test.ts', 'src/**/*.vue'],
         include: ['src/**/*'],
         processor: 'vue',
       },
-      external: isLibExternal,
       library: {
         cssFileName: 'style',
         entry: {
@@ -88,8 +78,6 @@ export default defineConfig(({ mode }) => {
           index: 'src/index.ts',
           printer: 'src/printer.ts',
           startup: 'src/startup.ts',
-          ui: 'src/ui.ts',
-          vue: 'src/vue.ts',
         },
       },
     }),

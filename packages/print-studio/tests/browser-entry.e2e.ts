@@ -72,19 +72,23 @@ test('keeps element settings select menus styled and clickable in the standalone
 }) => {
   await page.goto('/tests/standalone-print-preview.html')
   await page.evaluate(async (entry) => {
-    const { createDesigner, getDesignerContext }: BrowserSdk = await import(
-      entry
-    )
+    const { createDesigner }: BrowserSdk = await import(entry)
     const studio = createDesigner({ storage: false })
     await studio.mount({ el: '#preview', mode: 'standalone' })
-    const store = getDesignerContext(studio).store()
-    store.document.create()
-    const table = store.element.add('table')
-    if (!table) {
-      throw new Error('Missing table')
-    }
-    store.selection.set([table.id])
-    store.ui.openDialog('element')
+    const table = studio.page.active.elements.add({ type: 'table' })
+    studio.selection.set([table.id])
+    await studio.use({
+      manifest: {
+        apiVersion: '1.0',
+        commands: ['element.openSettings'],
+        id: 'test:open-settings',
+        permissions: ['commands'],
+        version: '1.0.0',
+      },
+      async setup(ctx) {
+        await ctx.commands.execute('element.openSettings')
+      },
+    })
   }, sdkEntry)
 
   const workspace = page.locator('[data-component="settings-workspace"]')
@@ -256,10 +260,10 @@ test('shares container ownership with the SDK and preserves an existing facade',
         throw new Error('Missing preview container')
       }
       const { mountDesigner }: BrowserLoader = await import(loaderEntry)
-      const { attachDesigner, createDesigner, getDesignerContext }: BrowserSdk =
-        await import(sdkEntry)
+      const { attachDesigner, createDesigner }: BrowserSdk = await import(
+        sdkEntry
+      )
       const studio = createDesigner({ storage: false })
-      const context = getDesignerContext(studio)
       studio.document.rename('Before mount')
       try {
         const first = mountDesigner(host, { studio })
@@ -276,7 +280,6 @@ test('shares container ownership with the SDK and preserves an existing facade',
         }
         const result = {
           duplicate: duplicate.status,
-          sameContext: getDesignerContext(mounted.value.studio) === context,
           sameStudio: mounted.value.studio === studio,
           sdkRejected,
           shellCount: host.querySelectorAll('[data-startup-loading]').length,
@@ -310,7 +313,6 @@ test('shares container ownership with the SDK and preserves an existing facade',
   expect(result).toEqual({
     duplicate: 'rejected',
     reentrantRejected: true,
-    sameContext: true,
     sameStudio: true,
     sdkRejected: true,
     shellCount: 0,

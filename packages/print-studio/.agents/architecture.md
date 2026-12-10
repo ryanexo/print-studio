@@ -16,10 +16,15 @@
 - 国际化统一通过 `src/locales/runtime.ts` 使用全局唯一的 vue-i18n 实例；该共享运行时可在未挂载 Vue 应用时使用，不引入设计器或组件依赖。宿主应用独立管理其 vue-i18n 实例和文案。
 - 元素差异通过注册表和能力契约表达，禁止用 `if (type === 'xxx')` 硬编码元素分支。
 
+## 宿主集成边界
+
+- 发布产物内置 Vue 与 Pinia；宿主通过 DOM 挂载 API 操作设计器，不接入宿主 Vue 应用，也不导出可供宿主渲染的组件。
+- 公开插件契约不得接收 Vue 组件、VNode 或响应式对象；内置组件通过设计器内部注册表装配。
+
 ## 桌面客户端集成
 
 - 设计器通过 `designer.print.targets` 注册打印目标，Studio 运行时保留浏览器目标。桌面传输由宿主插件实现。
-- 桌面应用通过 `@printstack/print-studio/ui` 复用表单与按钮组，通过 `@printstack/print-studio/theme.css` 复用配色，组件密度由客户端定义；工作区快捷键能力由桌面应用自行实现。桌面应用的进程与通信边界见[客户端架构](../../../apps/desktop/.agents/architecture.md)。
+- 桌面应用使用自己的 UI 组件，通过 `@printstack/print-studio/theme.css` 复用配色，组件密度由客户端定义；工作区快捷键能力由桌面应用自行实现。桌面应用的进程与通信边界见[客户端架构](../../../apps/desktop/.agents/architecture.md)。
 
 ## 状态管理
 
@@ -76,7 +81,7 @@
 - 全局错误出口唯一：`ctx.errors`（`ErrorRuntime`）。
 - 命令异常经 `command:error` 自动汇入。
 - 组件树错误经 ErrorBoundary / Vue errorHandler 汇入。
-- iframe、独立模式与 Vue 安装入口共用浏览器异常适配器；监听在工作区或应用卸载时释放。
+- iframe 与独立模式共用浏览器异常适配器；监听在工作区卸载时释放。
 - 独立异步任务，如定时器、回调，显式调用 `ctx.errors.capture(...)`。
 - 深异步链中已提示过、无需上报的中止使用 `SilentException`。
 - 展示策略通过规则扩展，不修改内核，具体方式见 [extension-guide.md](extension.md)。

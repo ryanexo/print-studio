@@ -6,9 +6,9 @@ Print Studio 的元素、解析器、命令、面板、工具提示、打印目�
 
 | 扩展需求 | 扩展入口 | 关键 API |
 | --- | --- | --- |
-| 新增自定义打印元素（画布 + HTML + PDF） | 元素注册表 / 共享资源包 | `defineElement()` + `resources` 或插件 `ctx.canvas.registerElement()` |
+| 新增自定义打印元素（可编辑轮廓 + HTML + PDF） | 元素注册表 / 共享资源包 | `defineElement()` + `resources` 或插件 `ctx.canvas.registerElement()` |
 | 新增输出格式（如自定义指令 / ZPL） | 解析器注册表 | `createDesigner({ parsers })` / `createPrinter({ parsers })` |
-| 扩展界面面板、按钮、菜单、快捷键与命令 | 插件系统 | `definePlugin()` + `studio.use()` |
+| 扩展按钮、菜单、快捷键与命令 | 插件系统 | `definePlugin()` + `studio.use()` |
 | 接入企业远程模板库（浏览 / 选用 / 上传 / 更新） | 模板库 Provider | `createRemoteTemplateProvider()` + `ctx.templateLibrary.register()` |
 | 扩展桌面或自定义打印目标 | 打印目标扩展点 | `designer.print.targets` / `createPrinter({ printTargets })` |
 | 注册全局或插件级多语言文案 | 国际化运行时 | `registerLocaleMessages()` / `createPluginLocale()` |
@@ -177,6 +177,6 @@ unregister()
 
 ## 限制与注意事项
 
-- 权限清单必须按需显式声明，例如 `ctx.canvas.registerElement()` 需要同时声明 `'canvas'` 与 `'document:write'`；注册打印目标需要 `'printing'`；注册面板与教程目标需要 `'panels'`。
+- 权限清单必须按需显式声明，例如 `ctx.canvas.registerElement()` 需要同时声明 `'canvas'` 与 `'document:write'`；注册打印目标需要 `'printing'`；注册教程目标需要 `'panels'`。
 - 自定义文本类元素若依赖特定字体，应实现 `getResources()` 返回所需 `FontRequest[]`，并在宿主侧通过 `rendering.fonts` 提供字体 URL。
 - 详细扩展接口、全部权限枚举与 `PluginContext` 成员清单见 [插件与扩展 API](/api/plugins)。

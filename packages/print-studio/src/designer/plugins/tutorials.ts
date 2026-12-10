@@ -1,4 +1,4 @@
-import type { DesignerPlugin } from './types'
+import type { DesignerPlugin } from './internal-plugin'
 
 import { trans } from '../../locales/runtime'
 import { builtinTutorials } from '../tutorials/builtins'

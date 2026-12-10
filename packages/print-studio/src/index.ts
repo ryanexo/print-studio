@@ -5,7 +5,6 @@ export type {
   ErrorRule,
   ErrorRuntime,
 } from './components/error-fallback/core'
-export { installVueErrors } from './components/error-fallback/vue'
 export { convertHiprintTemplate } from './converters/hiprint'
 export type {
   HiprintConversionOptions,
@@ -41,26 +40,22 @@ export { createDesigner } from './create-designer'
 export type * from './designer-types'
 export { attachPrintPreview } from './designer/attach-print-preview'
 export type { AttachPrintPreviewOptions } from './designer/attach-print-preview'
-export { installBuiltinCommands } from './designer/commands/builtins'
-export { getDesignerContext } from './designer/facade/bindings'
 export { attachDesigner } from './designer/mount-print-designer'
-export { PLUGIN_API_VERSION } from './designer/plugins/extension-points'
+export { PLUGIN_API_VERSION } from './designer/plugins/extension-contract'
 export type {
   ExtensionContribution,
   ExtensionEntry,
   ExtensionKind,
   ExtensionPointDefinition,
-} from './designer/plugins/extension-points'
+} from './designer/plugins/extension-contract'
 export type {
   PluginCommand,
   PluginContext,
-  PluginView,
-} from './designer/plugins/plugin-context'
+} from './designer/plugins/plugin-contract'
 export { createSandboxedPlugin } from './designer/plugins/sandbox-plugin'
 export type { SandboxedPluginOptions } from './designer/plugins/sandbox-plugin'
 export { definePlugin } from './designer/plugins/types'
 export type {
-  DesignerPlugin,
   DesignerPluginFactory,
   LazyPlugin,
   PluginDefinition,
@@ -72,7 +67,6 @@ export type {
   PluginResources,
   PluginStatus,
 } from './designer/plugins/types'
-export type { DesignerPresets } from './designer/presets'
 export { createLocalPreferenceStorage } from './designer/services/preference-storage'
 export { loadBuiltinDocument } from './designer/template-library/builtin-templates'
 export { createRemoteTemplateProvider } from './designer/template-library/remote-provider'
@@ -85,6 +79,7 @@ export type {
   TemplateLibraryProvider,
 } from './designer/template-library/types'
 export type {
+  DesignerPresets,
   DesignerStartupOptions,
   DesignerViewOptions,
   MountDesignerOptions,
@@ -101,7 +96,6 @@ export {
   configureAppI18n,
   createLocalLocaleLoader,
   createRemoteLocaleLoader,
-  DEFAULT_LOCALE,
   registerLocaleMessages,
   restoreLocale,
   setLocale,
@@ -112,7 +106,8 @@ export {
   registerPluginLocale,
 } from './locales/plugin-locales'
 export type { PluginLocale } from './locales/plugin-locales'
-export { trans } from './locales/runtime'
+export { trans } from './locales/translate'
+export { DEFAULT_LOCALE } from './locales/types'
 export type { LocaleLoader, LocaleStorage, Translations } from './locales/types'
 export type {
   HtmlParseOptions,

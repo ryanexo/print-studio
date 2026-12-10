@@ -1213,8 +1213,8 @@ test('commits canvas variable text through the shared history and event flow', a
   ).toBe(true)
 })
 
-for (const mode of ['imperative', 'vue', 'imperative-release', 'vue-release']) {
-  test(`isolates tutorial completion, feedback, styles and host input (${mode})`, async ({
+for (const entry of ['source', 'release']) {
+  test(`isolates tutorial completion, feedback, styles and host input (${entry})`, async ({
     page,
   }) => {
     const errors: string[] = []
@@ -1225,9 +1225,8 @@ for (const mode of ['imperative', 'vue', 'imperative-release', 'vue-release']) {
         eventMessages.push(message.text())
       }
     })
-    const source = mode.endsWith('-release') ? '&release' : ''
     await page.goto(
-      `/tests/designer-frame.html?mode=${mode.replace('-release', '')}${source}`,
+      `/tests/designer-frame.html${entry === 'release' ? '?release' : ''}`,
     )
     const frame = page.frameLocator('iframe[title="Print Studio"]')
     await expect(frame.locator('[data-designer-shell]')).toBeVisible()
@@ -1273,7 +1272,7 @@ for (const mode of ['imperative', 'vue', 'imperative-release', 'vue-release']) {
     await page.screenshot({
       animations: 'disabled',
       fullPage: true,
-      path: `test-results/designer-frame-tutorial-${mode}.png`,
+      path: `test-results/designer-frame-tutorial-${entry}.png`,
     })
     await expect(
       frame
@@ -1290,7 +1289,7 @@ for (const mode of ['imperative', 'vue', 'imperative-release', 'vue-release']) {
     await page.screenshot({
       animations: 'disabled',
       fullPage: true,
-      path: `test-results/designer-frame-finish-${mode}.png`,
+      path: `test-results/designer-frame-finish-${entry}.png`,
     })
     await expect(page.locator('[data-dialog-host]')).toHaveCount(0)
     await page.locator('#host-button').click()

@@ -23,7 +23,6 @@ const guideSidebar = [
     text: '业务接入',
     items: [
       { link: '/integration/print-studio', text: '嵌入设计器' },
-      { link: '/integration/vue', text: 'Vue 3 组件集成' },
       { link: '/integration/frameworks', text: '多框架接入实战' },
       { link: '/integration/hiprint-converter', text: 'hiprint 在线转换' },
       { link: '/integration/hiprint-migration', text: 'hiprint 模板迁移' },
@@ -315,7 +314,6 @@ export default defineConfig({
           collapsed: false,
           text: '扩展与类型',
           items: [
-            { link: '/api/vue', text: 'Vue 集成接口' },
             { link: '/api/plugins', text: '插件与扩展接口' },
             { link: '/api/types', text: '核心类型定义' },
           ],

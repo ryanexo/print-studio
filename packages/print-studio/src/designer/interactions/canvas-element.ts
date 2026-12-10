@@ -3,18 +3,9 @@ import { cloneDeep } from 'es-toolkit'
 import type { ElementNode } from '../../core/types'
 import type { ElementPatch } from '../../designer-types'
 import type { EditorStore } from '../stores/editor-store'
+import type { CanvasElementEdit } from './canvas-element-edit'
 
 import { finishElementCreation } from '../tools'
-
-/** 画布元素的交互式临时编辑会话句柄，支持连续预览更新、取消回滚与提交历史。 */
-export interface CanvasElementEdit {
-  /** 取消本次编辑，将已修改的属性回滚至编辑开始前的原始状态 */
-  cancel(): void
-  /** 结束本次编辑；若期间存在属性变更，则向撤销历史提交一条记录 */
-  finish(): void
-  /** 以临时变更方式更新元素属性；编辑已失效、元素被锁定/隐藏或处于数据预览模式时返回 `false` */
-  update(patch: ElementPatch): boolean
-}
 
 export function addCanvasElement(
   store: EditorStore,

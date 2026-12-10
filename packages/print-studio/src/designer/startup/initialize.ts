@@ -19,9 +19,6 @@ export async function initializeDesigner(
     signal.throwIfAborted()
     const plugin =
       'createPlugin' in extension ? extension.createPlugin(options) : extension
-    if (!('manifest' in plugin)) {
-      ctx.plugins.trustHostPlugin(plugin)
-    }
     await ctx.plugins.useScoped(plugin, (dispose) => lifecycle.defer(dispose))
   }
 
@@ -60,7 +57,9 @@ export async function initializeDesigner(
   if (options.zIndex !== undefined) {
     store.zIndex.configure(options.zIndex)
   }
-  await usePlugin(createPresetsPlugin(options.presets ?? {}))
+  const presets = createPresetsPlugin(options.presets ?? {})
+  ctx.plugins.trustHostPlugin(presets)
+  lifecycle.defer(ctx.plugins.useScoped(presets))
   for (const plugin of options.plugins ?? []) {
     await usePlugin(plugin)
   }

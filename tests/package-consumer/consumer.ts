@@ -1,6 +1,8 @@
 import type { PrintJob } from '@printstack/bridge'
 import type {
+  Designer,
   DocumentNormalizationResult,
+  PluginContext,
   PrintDocument,
   Printer,
   PrinterOptions,
@@ -15,8 +17,6 @@ import {
   createPrinter,
   defineElement,
 } from '@printstack/print-studio'
-import { SForm } from '@printstack/print-studio/ui'
-import { useDesigner } from '@printstack/print-studio/vue'
 import { Client } from '@printstack/protocol'
 import { createWebSocketServer } from '@printstack/protocol/node'
 
@@ -31,8 +31,6 @@ export {
   createPrintPlugin,
   createWebSocketServer,
   defineElement,
-  SForm,
-  useDesigner,
 }
 
 declare module '@printstack/print-studio' {
@@ -41,11 +39,19 @@ declare module '@printstack/print-studio' {
   }
 }
 
-// 校验声明在两种模块格式下均保留具体类型。
+// 校验发布声明保留具体类型和公开 API 边界。
 type IsAny<T> = 0 extends 1 & T ? true : false
 type AssertNotAny<T extends false> = T
 type HtmlOutput = Awaited<ReturnType<Printer['toHTML']>>
 type PdfOutput = Awaited<ReturnType<Printer['toPDF']>>
+type AssertNever<T extends never> = T
+export type ComponentBoundary = AssertNever<
+  | Extract<'context' | 'store', keyof Designer>
+  | Extract<'panels' | 'slots' | 'tabs', keyof PluginContext>
+  | Extract<'previewComponent', keyof Parameters<typeof defineElement>[0]>
+  | Extract<'registerElementPreview', keyof PluginContext['canvas']>
+>
+
 export type PublicTypes = [
   AssertNotAny<IsAny<PrintDocument>>,
   AssertNotAny<IsAny<PrinterOptions>>,

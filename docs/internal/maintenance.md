@@ -11,7 +11,7 @@ pnpm docs:dev
 pnpm docs:build
 ```
 
-`pnpm typecheck` 在构建库后对 `docs/designer`、`docs/getting-started/snippets`、`docs/examples`、`docs/playground` 中的 TS / Vue 示例及 `.vitepress/components` 下的组件与测试进行类型检查。示例从 `@printstack/print-studio` 与 `@printstack/print-studio/vue` 公共入口导入，对照当前构建产物验证。
+`pnpm typecheck` 在构建库后对 `docs/designer`、`docs/getting-started/snippets`、`docs/examples`、`docs/playground` 中的 TS / Vue 示例及 `.vitepress/components` 下的组件与测试进行类型检查。示例从 `@printstack/print-studio` 公共入口导入，对照当前构建产物验证。
 
 `docs:build` 先执行上述检查，再构建示例容器和 VitePress 站点。产物为 `docs/dist/`；部署子路径时设置 `DOCS_BASE` 后重新构建。`pnpm build` 包含项目、库与文档站构建。
 

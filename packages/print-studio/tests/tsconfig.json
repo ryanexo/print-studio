@@ -8,13 +8,9 @@
       ],
       "/tests/*": ["./*"],
       "@printstack/print-studio": ["../src/index.ts"],
-      "@printstack/print-studio/ui": ["../src/ui.ts"],
-      "@printstack/print-studio/vue": ["../src/vue.ts"],
       "/@sdk-release/index.js": ["../src/index.ts"],
       "/@sdk-release/core.js": ["../src/core/index.ts"],
-      "/@sdk-release/printer.js": ["../src/printer.ts"],
-      "/@sdk-release/ui.js": ["../src/ui.ts"],
-      "/@sdk-release/vue.js": ["../src/vue.ts"]
+      "/@sdk-release/printer.js": ["../src/printer.ts"]
     }
   },
   "include": [

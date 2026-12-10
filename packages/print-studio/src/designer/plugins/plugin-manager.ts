@@ -1,13 +1,12 @@
 import type { EditorContext } from '../context/editor-context'
+import type { DesignerPlugin, RuntimePluginInput } from './internal-plugin'
 import type {
-  DesignerPlugin,
   DesignerPluginFactory,
   LazyPlugin,
   PluginDefinition,
   PluginDisposer,
-  PluginInput,
   PluginManifest,
-  PluginPermission,
+  PluginPolicy,
   PluginStatus,
 } from './types'
 
@@ -20,7 +19,7 @@ import { PluginScope } from './plugin-scope'
 /** 插件在管理器中的登记记录：清单、定义或加载器、作用域与当前状态。 */
 interface PluginRecord {
   /** 已就绪的插件定义；懒加载插件在首次启用加载成功后填充。 */
-  definition?: PluginInput
+  definition?: RuntimePluginInput
   /** 懒加载插件的定义加载函数。 */
   loader?: LazyPlugin['load']
   /** 插件清单（安装时冻结）。 */
@@ -31,12 +30,6 @@ interface PluginRecord {
   scope?: PluginScope
   /** 当前生命周期状态。 */
   status: PluginStatus
-}
-
-/** 宿主对业务插件的约束策略。 */
-export interface PluginPolicy {
-  /** 宿主授予业务插件的最大权限；清单声明超集时安装失败。 */
-  permissions?: readonly PluginPermission[]
 }
 
 function isPromise<T>(value: Promise<T> | T): value is Promise<T> {
@@ -173,7 +166,7 @@ export class PluginManager {
   /**
    * 安装插件（校验清单与权限，不启用），返回插件 id；已安装同一 id 时直接返回该 id。
    */
-  install(plugin: LazyPlugin | PluginInput): string {
+  install(plugin: LazyPlugin | RuntimePluginInput): string {
     if (this.#closed) {
       throw new Error('Plugin manager has been disposed')
     }
@@ -246,13 +239,13 @@ export class PluginManager {
   /** 安装并启用业务插件定义。 */
   use(plugin: PluginDefinition): Promise<void> | void
   /** 安装并启用任意形态的插件输入。 */
-  use(plugin: PluginInput): Promise<void> | void
+  use(plugin: RuntimePluginInput): Promise<void> | void
   use<Options>(
     factory: DesignerPluginFactory<Options>,
     options?: Options,
   ): Promise<void> | void
   use<Options>(
-    extension: DesignerPluginFactory<Options> | PluginInput,
+    extension: DesignerPluginFactory<Options> | RuntimePluginInput,
     options?: Options,
   ): Promise<void> | void {
     const plugin =
@@ -286,11 +279,11 @@ export class PluginManager {
    */
   useScoped(plugin: DesignerPlugin): PluginDisposer
   useScoped(
-    plugin: PluginInput,
+    plugin: RuntimePluginInput,
     onRegister?: (release: PluginDisposer) => void,
   ): PluginDisposer | Promise<PluginDisposer>
   useScoped(
-    plugin: PluginInput,
+    plugin: RuntimePluginInput,
     onRegister?: (release: PluginDisposer) => void,
   ): PluginDisposer | Promise<PluginDisposer> {
     const id = this.manifestOf(plugin).id
@@ -503,7 +496,7 @@ export class PluginManager {
     record.definition = { manifest: record.manifest, setup: definition.setup }
   }
 
-  private manifestOf(plugin: LazyPlugin | PluginInput): PluginManifest {
+  private manifestOf(plugin: LazyPlugin | RuntimePluginInput): PluginManifest {
     if ('manifest' in plugin) {
       if (!plugin.manifest) {
         throw new Error('Plugins require a manifest')

@@ -1,5 +1,3 @@
-import type { App } from 'vue'
-
 import { inject } from 'vue'
 
 import type { ErrorRuntime } from '../../components/error-fallback/core'
@@ -10,9 +8,6 @@ import type { ZIndexService } from '../../core/z-index'
 import type { EditorStore } from '../stores/editor-store'
 import type { EditorRuntimeOptions } from './editor-runtime'
 
-import { installBrowserErrors } from '../../components/error-fallback/browser'
-import { installVueErrors } from '../../components/error-fallback/vue'
-import { ZIndexKey } from '../../composables/use-z-index'
 import { elementRegistry } from '../../core/element-registry'
 import { getEventBus } from '../../core/events'
 import { parserRegistry } from '../../parser'
@@ -92,10 +87,7 @@ export interface EditorContext {
 let singleton: EditorContext | null = null
 
 /**
- * 创建编辑器上下文并立即安装内置插件。
- *
- * 适合在 Vue 组件或组合式函数中自建上下文（如 `<PrintDesigner>` 的默认行为）；
- * 组件树之外的共享实例可改用 {@link installDesigner}。
+ * 创建编辑器内部视图使用的上下文并立即安装内置插件。
  *
  * @param options - 运行时配置项，见 {@link EditorRuntimeOptions}。
  * @returns 新的编辑器上下文；调用方经 `context.dispose?.()` 释放资源。
@@ -153,36 +145,6 @@ export function getEditorContext(): EditorContext {
   }
   registerBuiltinGuideTargets(ctx)
   singleton = ctx
-  return ctx
-}
-
-/**
- * 设计器安装入口：创建上下文并设为全局单例、provide 给组件树，装配全局错误兜底
- * 与内置插件（事件绑定 + 内置命令），dev 模式下挂 `window.__designer`
- * 供控制台调试与扩展开发。
- *
- * @param app - Vue 应用实例。
- * @param options - 运行时配置项，见 {@link EditorRuntimeOptions}。
- * @returns 创建的编辑器上下文。
- */
-export function installDesigner(
-  app: App,
-  options: EditorRuntimeOptions = {},
-): EditorContext {
-  const ctx = createEditorRuntime(options)
-  singleton = ctx
-  ctx.store().config.configure(options)
-  app.provide(EditorContextKey, ctx)
-  app.provide(ZIndexKey, ctx.zIndex)
-  // 全局兜底装配：Vue 组件树错误 + 浏览器未捕获异常 / 未处理的 rejection
-  // 统一汇入错误运行时（展示策略由 errorHandlingPlugin 的规则决定）
-  app.onUnmount(installVueErrors(app, ctx.errors))
-  app.onUnmount(installBrowserErrors(ctx.errors))
-  // 内置能力以插件形式安装（顺序：错误兜底 → 事件绑定 → 内置命令 → …）
-  installBuiltinPlugins(ctx)
-  if (import.meta.env.DEV) {
-    ;(window as unknown as Record<string, unknown>).__designer = ctx
-  }
   return ctx
 }
 

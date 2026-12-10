@@ -589,9 +589,6 @@ importers:
 
   packages/print-studio:
     dependencies:
-      '@vueuse/core':
-        specifier: ^15.1.0
-        version: 15.1.0(vue@3.5.46(typescript@5.9.3))
       decimal.js:
         specifier: ^10.6.0
         version: 10.6.0
@@ -610,30 +607,15 @@ importers:
       pdf-lib:
         specifier: ^1.17.1
         version: 1.17.1
-      pinia:
-        specifier: ^4.1.0
-        version: 4.1.0(@vue/devtools-api@8.2.1)(typescript@5.9.3)(vue@3.5.46(typescript@5.9.3))
       qrcode:
         specifier: ^1.5.4
         version: 1.5.4
       tailwindcss:
         specifier: ^4.3.5
         version: 4.3.5
-      tdesign-icons-vue-next:
-        specifier: ^0.4.12
-        version: 0.4.12(vue@3.5.46(typescript@5.9.3))
-      tdesign-vue-next:
-        specifier: ^1.20.11
-        version: 1.20.11(vue@3.5.46(typescript@5.9.3))
       uuid:
         specifier: ^14.0.3
         version: 14.0.3
-      vue:
-        specifier: ^3.5.46
-        version: 3.5.46(typescript@5.9.3)
-      vue-i18n:
-        specifier: ^11.4.24
-        version: 11.4.24(vue@3.5.46(typescript@5.9.3))
     devDependencies:
       '@playwright/test':
         specifier: 1.65.0
@@ -662,15 +644,27 @@ importers:
       '@vue/test-utils':
         specifier: ^2.6.0
         version: 2.6.0(@vue/compiler-dom@3.5.46)(@vue/server-renderer@3.5.46)(vue@3.5.46(typescript@5.9.3))
+      '@vueuse/core':
+        specifier: ^15.1.0
+        version: 15.1.0(vue@3.5.46(typescript@5.9.3))
       pdfjs-dist:
         specifier: 6.2.108
         version: 6.2.108
+      pinia:
+        specifier: ^4.1.0
+        version: 4.1.0(@vue/devtools-api@8.2.1)(typescript@5.9.3)(vue@3.5.46(typescript@5.9.3))
       postcss:
         specifier: ^8.5.34
         version: 8.5.34
       postcss-selector-parser:
         specifier: ^7.2.1
         version: 7.2.1
+      tdesign-icons-vue-next:
+        specifier: ^0.4.12
+        version: 0.4.12(vue@3.5.46(typescript@5.9.3))
+      tdesign-vue-next:
+        specifier: ^1.20.11
+        version: 1.20.11(vue@3.5.46(typescript@5.9.3))
       typescript:
         specifier: ~5.9.3
         version: 5.9.3
@@ -686,6 +680,12 @@ importers:
       vitest:
         specifier: ^5.1.2
         version: 5.1.2(@types/node@24.19.4)(jsdom@31.0.1(@napi-rs/canvas@1.2.1)(@noble/hashes@1.8.0))(vite@8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(less@4.9.1(supports-color@7.2.0))(tsx@4.23.15))
+      vue:
+        specifier: ^3.5.46
+        version: 3.5.46(typescript@5.9.3)
+      vue-i18n:
+        specifier: ^11.4.24
+        version: 11.4.24(vue@3.5.46(typescript@5.9.3))
       vue-tsc:
         specifier: ^3.3.14
         version: 3.3.14(typescript@5.9.3)

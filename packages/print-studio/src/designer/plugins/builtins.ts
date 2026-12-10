@@ -6,7 +6,7 @@ import type { EditorContext } from '../context/editor-context'
  * - builtinEventsPlugin：把 store 状态与 action 翻译为全局事件（零侵入 store）
  * - builtinCommandsPlugin：注册全部内置命令（快捷键 / 菜单的唯一数据源）
  */
-import type { DesignerPlugin } from './types'
+import type { DesignerPlugin } from './internal-plugin'
 
 import { trans } from '../../locales/runtime'
 import { installBuiltinCommands } from '../commands/builtins'
