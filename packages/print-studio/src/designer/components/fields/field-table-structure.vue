@@ -20,6 +20,7 @@ import {
   WarningCollector,
 } from '../../../core/data-context'
 import { buildSampleInput } from '../../../core/data-source'
+import { textWrapCss } from '../../../core/render/text-wrap'
 import { ptToPx, PX_PER_MM } from '../../../core/units'
 import { resolveTableCellAppearance } from '../../../elements/table/table-cell-style'
 import { resolveColumnWidthsMm } from '../../../elements/table/table-layout'
@@ -283,13 +284,13 @@ function bodyCellStyle(row: number, col: number): CSSProperties {
   const style = grid.cellAppearance(row, col)
   return {
     ...cellColors(style),
+    ...textWrapCss(tableProps.value.wrapMode, style.wrap),
     fontFamily: `"${style.fontFamily}", sans-serif`,
     fontSize: `${ptToPx(style.fontSize)}px`,
     fontWeight: style.bold ? 700 : 400,
     padding: `${style.paddingMm * PX_PER_MM}px`,
     textAlign: style.align,
     verticalAlign: style.vAlign,
-    whiteSpace: style.wrap ? 'pre-wrap' : 'nowrap',
   }
 }
 
@@ -1210,6 +1211,7 @@ onBeforeUnmount(commitHeaderText)
                           >
                             <div
                               data-component="table-structure__cell-preview"
+                              class="overflow-hidden text-ellipsis"
                               :data-editing="
                                 inlineEditing &&
                                 bodyCell?.row === rowIndex &&
@@ -1219,6 +1221,7 @@ onBeforeUnmount(commitHeaderText)
                               <variable-text-preview
                                 v-if="row[colIndex]?.includes('{{')"
                                 :text="row[colIndex]"
+                                class="overflow-hidden text-ellipsis"
                               />
                               <template v-else>
                                 {{ row[colIndex] || '\u00a0' }}
@@ -1495,21 +1498,8 @@ onBeforeUnmount(commitHeaderText)
   );
 }
 
-[data-component='table-structure__cell-preview'] {
-  overflow: hidden;
-  overflow-wrap: anywhere;
-  text-overflow: ellipsis;
-}
-
 [data-component='table-structure__cell-preview'][data-editing='true'] {
   visibility: hidden;
-}
-
-[data-component='table-structure__cell-preview']
-  :deep([data-test-part='variable-text-preview']) {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: inherit;
 }
 
 [data-component='table-structure__body-cell']

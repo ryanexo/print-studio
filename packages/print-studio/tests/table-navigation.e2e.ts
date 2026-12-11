@@ -1,5 +1,53 @@
 import { expect, test } from '@playwright/test'
 
+test('keeps the column settings path opaque and above cards while scrolling', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.setViewportSize({ height: 760, width: 1440 })
+  await page.goto('/tests/standalone.html')
+  await page.waitForFunction(() => Boolean(window.__designer))
+  await page.evaluate(() => {
+    const store = window.__designer.store()
+    const table = store.element.add('table')
+    if (!table) {
+      throw new Error('Missing table')
+    }
+    store.selection.set([table.id])
+    store.ui.openDialog('element')
+  })
+
+  const workspace = page.locator('[data-component="settings-workspace"]')
+  await workspace.getByRole('button', { name: '结构与尺寸' }).click()
+  await workspace.locator('[data-part="open-column"]').click()
+  const path = workspace.getByRole('navigation', { name: '设置路径' })
+  const title = workspace.getByText('数据与绑定', { exact: true })
+  await expect(title).toBeVisible()
+  await title.evaluate((element) => {
+    element.scrollIntoView({ block: 'start' })
+  })
+
+  const scroller = workspace.locator(
+    '[data-test-part="settings-workspace__scroll"]',
+  )
+  const background = await scroller.evaluate((element) => {
+    return getComputedStyle(element).backgroundColor
+  })
+  expect(background).not.toBe('rgba(0, 0, 0, 0)')
+  await expect(path).toHaveCSS('background-color', background)
+  await expect
+    .poll(() =>
+      title.evaluate((element) => {
+        const { height, width, x, y } = element.getBoundingClientRect()
+        const hit = document.elementFromPoint(x + width / 2, y + height / 2)
+        return Boolean(
+          hit?.closest('[data-component="settings-subpage__header"]'),
+        )
+      }),
+    )
+    .toBe(true)
+})
+
 test('keeps the grid selection across both detail pages, searches a media field, and pastes as one edit', async ({
   page,
 }) => {

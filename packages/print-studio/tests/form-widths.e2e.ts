@@ -79,7 +79,13 @@ test('shares disclosure titles and sizes controls in table settings', async ({
     }
     store.element.updateProps(table.id, {
       mergeRules: [{ columns: [0], fields: [], type: 'fields' }],
-      summary: { columns: { '0': { type: 'sum' } }, enabled: true },
+      summary: {
+        columns: {
+          '0': { type: 'sum' },
+          '1': { text: '合计', type: 'text' },
+        },
+        enabled: true,
+      },
     })
     store.selection.set([table.id])
     store.ui.openDialog('element')
@@ -196,9 +202,10 @@ test('shares disclosure titles and sizes controls in table settings', async ({
   await expect(
     page.getByText('请先绑定行数据源，再选择列字段', { exact: true }),
   ).toBeVisible()
-  const column = workspace
-    .locator('[data-test-part="field-table__summary-column"]')
-    .first()
+  const summaryColumns = workspace.locator(
+    '[data-test-part="field-table__summary-column"]',
+  )
+  const column = summaryColumns.first()
   await expect(column.locator('[data-control-width="long"]').first()).toHaveCSS(
     'max-width',
     '192px',
@@ -207,4 +214,13 @@ test('shares disclosure titles and sizes controls in table settings', async ({
     'max-width',
     '144px',
   )
+  const textColumn = summaryColumns.nth(1)
+  const summaryType = textColumn.locator('.t-select__wrap')
+  const summaryText = textColumn.locator('[data-component="variable-text"]')
+  const typeSize = await summaryType.evaluate((element) => {
+    const { height, width } = getComputedStyle(element)
+    return { height, width }
+  })
+  await expect(summaryText).toHaveCSS('height', typeSize.height)
+  await expect(summaryText).toHaveCSS('width', typeSize.width)
 })

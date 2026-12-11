@@ -10,12 +10,21 @@
 
 <<< @/playground/examples/reference/text/template.json
 
+在元素设置的「文本」中选择「换行规则」。自动换行不改写文本内容；保留手动换行。固定高度容纳不下时会裁切，可开启「自动调整高度」。
+
+| `wrapMode` | 设置项 | 行为 |
+| --- | --- | --- |
+| `overflow`（默认） | 超宽时拆分 | 优先在自然断点换行；连续内容整行也放不下时才拆分，例如长编号。 |
+| `normal` | 仅在自然断点换行 | 不强拆长编号；没有可用断点的超宽内容会被裁切。 |
+| `character` | 逐字符换行 | 可以在任意两个可见字符之间换行，不拆开组合字符。 |
+
 ## 属性参考
 
 <ApiParams
   label="属性"
   :rows="[
     { name: 'text', type: 'string', default: &quot;'文本内容'&quot;, description: '文本内容；支持换行与内嵌绑定表达式' },
+    { name: 'wrapMode', type: 'TextWrapMode', default: &quot;'overflow'&quot;, description: '自动换行的断点规则' },
     { name: 'fontFamily', type: 'string', default: &quot;'Microsoft YaHei'&quot;, description: '字体名称；自定义字体需在 rendering.fonts 中声明' },
     { name: 'fontSize', type: 'number', default: '12', description: '字号（单位 pt）' },
     { name: 'fontWeight', type: 'string', default: &quot;'400'&quot;, description: &quot;字重；可选 '300' | '400' | '500' | '600' | '700' | '900'&quot; },

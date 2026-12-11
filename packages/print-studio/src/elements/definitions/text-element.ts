@@ -18,6 +18,7 @@ import {
   measureTextHeightMm,
   resolveTextContentOffset,
 } from '../shared/text-style'
+import { textWrapField } from '../shared/text-wrap-option'
 
 const weightOptions = [
   {
@@ -76,6 +77,7 @@ export const inspectorSections: InspectorSection[] = [
         },
         type: 'textarea',
       },
+      textWrapField,
     ],
     get title() {
       return trans('elements.textElement.textSection')
@@ -398,6 +400,7 @@ export const textElement = defineElement({
       textDecoration: props.textDecoration,
       verticalAlign: props.verticalAlign,
       width: ctx.node.width,
+      wrapMode: props.wrapMode,
       x: ctx.node.x,
       y: ctx.node.y,
     })

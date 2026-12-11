@@ -6,7 +6,10 @@
  * 自动对应真实尺寸）。
  */
 
+import type { TextWrapMode } from '../../core/render/text-wrap'
+
 import { isNoColor } from '../../core/render/color'
+import { textWrapCss } from '../../core/render/text-wrap'
 import { ptToPx } from '../../core/units'
 
 /**
@@ -63,6 +66,8 @@ export interface TextProps {
   textDecoration: 'line-through' | 'none' | 'underline'
   /** 垂直对齐方式：`'top'` 顶部对齐、`'middle'` 垂直居中、`'bottom'` 底部对齐。 */
   verticalAlign: 'bottom' | 'middle' | 'top'
+  /** 自动换行的断点规则，缺省在超宽时拆分。 */
+  wrapMode?: TextWrapMode
 }
 
 /**
@@ -96,9 +101,8 @@ export function buildTextStyle(
     lineHeight: String(props.lineHeight > 0 ? props.lineHeight : 1.2),
     overflow: 'hidden',
     textAlign: props.textAlign,
-    whiteSpace: 'pre-wrap',
     width: '100%',
-    wordBreak: 'break-word',
+    ...textWrapCss(props.wrapMode),
   }
   if (props.fontStyle === 'italic') {
     style.fontStyle = 'italic'

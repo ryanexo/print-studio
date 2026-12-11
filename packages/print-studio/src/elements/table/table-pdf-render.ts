@@ -143,6 +143,7 @@ export async function renderTablePdf(
         singleLine: !style.wrap,
         text: cell.text,
         verticalAlign: style.vAlign,
+        wrapMode: props.wrapMode,
       })
     } catch (error) {
       ctx.signal?.throwIfAborted()

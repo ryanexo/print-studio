@@ -17,6 +17,7 @@
     "./**/*.ts",
     "./**/*.d.ts",
     "../src/vite-env.d.ts",
+    "../src/core/render/linebreak.d.ts",
     "../src/designer/frame/virtual.d.ts"
   ]
 }

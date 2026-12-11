@@ -653,6 +653,7 @@ useRestoredUiState('section', (section) => {
           :key="frame.key"
           :data-page-transition="direction"
           data-component="settings-subpage"
+          class="isolate"
         >
           <component :is="frame.render" />
         </div>

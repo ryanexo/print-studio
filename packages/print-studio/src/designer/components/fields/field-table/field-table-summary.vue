@@ -328,6 +328,8 @@ function commit(): void {
           :label="trans('designer.fieldTable.summaryTextTitle')"
         >
           <variable-text-field
+            compact
+            data-control-width="long"
             :model-value="summary.columns[String(index)]?.text ?? ''"
             @update:model-value="
               (value: unknown) => {

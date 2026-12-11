@@ -26,6 +26,7 @@ export type {
   PrintFont,
   RenderResources,
 } from './core/render/fonts'
+export type { TextWrapMode } from './core/render/text-wrap'
 export { DEFAULT_IMAGE_LOAD_TIMEOUT_MS } from './core/runtime-config'
 export type { RuntimeConfig, RuntimeConfigOptions } from './core/runtime-config'
 export type {
