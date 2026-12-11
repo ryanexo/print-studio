@@ -238,11 +238,15 @@ describe('follow block editor', () => {
       () => manager.unmount(),
       () => settings.unmount(),
     )
-    const relationshipCell = required(manager.find('tbody tr').findAll('td')[1])
-    expect(relationshipCell.text()).toContain('被跟随的目标元素Source')
-    expect(relationshipCell.text()).toContain('跟随它的元素Footer')
-    expect(relationshipCell.text()).toContain(`所属跟随区块：${block.name}`)
-    expect(manager.text()).toContain('Footer')
+    const relationship = manager.get('[data-part="follow-manager__card"]')
+    expect(relationship.text()).toContain(block.name)
+    expect(relationship.get('button[title$="Source"]').text()).toBe('Source')
+    expect(relationship.text()).not.toContain('Footer')
+    const toggle = relationship.get(
+      '[data-part="follow-member-popup__trigger"]',
+    )
+    expect(toggle.text()).toContain('1 个元素')
+    expect(toggle.attributes('aria-expanded')).toBe('false')
     expect(manager.text()).toContain('2 mm')
     await manager.get('input').setValue('Source')
     await manager.get('button[aria-label="编辑跟随关系"]').trigger('click')
@@ -298,8 +302,8 @@ describe('follow block editor', () => {
     expect(store.element.get(footer.id)).toBeDefined()
   })
 
-  it('opens creation from the manager without a selection and locates individual names', async () => {
-    const { footer, source, store } = createFixture()
+  it('opens creation from the manager without a selection and locates a target', async () => {
+    const { source, store } = createFixture()
     store.selection.clear()
     await ctx.commands.execute('data.manageFollowBlocks')
     const manager = mount(FollowManagerDialog, {
@@ -328,14 +332,6 @@ describe('follow block editor', () => {
     await target.trigger('click')
     await flushPromises()
     expect(store.selection.ids).toEqual([source.id])
-    store.ui.openDialog('follow-manager')
-    await nextTick()
-    const member = required(
-      manager.findAll('button').find((button) => button.text() === 'Footer'),
-    )
-    await member.trigger('click')
-    await flushPromises()
-    expect(store.selection.ids).toEqual([footer.id])
   })
 
   it('leaves mixed multi-selection positions unchanged when creating a follow block', async () => {

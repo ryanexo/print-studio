@@ -22,6 +22,160 @@ test.beforeEach(async ({ page }) => {
   })
 })
 
+test('keeps large follow member lists scrollable without widening dialogs', async ({
+  page,
+}) => {
+  await page.setViewportSize({ height: 640, width: 390 })
+  const { lastMemberId } = await page.evaluate(async () => {
+    const { commands, store: getStore } = window.__designer
+    const store = getStore()
+    const nameSuffix = 'W'.repeat(100)
+    const target = store.element.add('rect', { name: `目标 ${nameSuffix}` })
+    const members = Array.from({ length: 24 }, (_, index) => {
+      const member = store.element.add('text', {
+        name: `成员 ${index} ${nameSuffix}`,
+      })
+      if (!member) {
+        throw new Error('Unable to create a follow member')
+      }
+      return member.id
+    })
+    if (!target) {
+      throw new Error('Unable to create a follow target')
+    }
+    store.followBlock.create(store.page.activeId, members, {
+      id: target.id,
+      kind: 'element',
+    })
+    const otherMember = store.element.add('text', { name: '成员 23（第二组）' })
+    if (!otherMember) {
+      throw new Error('Unable to create another follow block')
+    }
+    store.followBlock.create(store.page.activeId, [otherMember.id], {
+      id: target.id,
+      kind: 'element',
+    })
+    for (let index = 0; index < 24; index++) {
+      store.element.add('text', { name: `候选 ${index} ${nameSuffix}` })
+    }
+    await commands.execute('data.manageFollowBlocks')
+    return { lastMemberId: members.at(-1) }
+  })
+
+  const manager = page.getByRole('dialog', { name: '跟随管理' })
+  const managerList = manager.getByRole('region', { name: '跟随元素' })
+  const search = manager.getByRole('textbox', {
+    name: '搜索名称、成员或跟随目标',
+  })
+  const memberToggle = page.getByRole('button', {
+    name: '跟随元素 24 个元素',
+  })
+  await search.fill('成员 23')
+  const cards = manager.locator('[data-part="follow-manager__card"]')
+  await expect(cards).toHaveCount(2)
+  const firstCard = cards.filter({ has: memberToggle })
+  function readCardLayout() {
+    return cards.evaluateAll((elements: HTMLElement[]) => {
+      return elements.map((element) => [
+        element.offsetTop,
+        element.offsetHeight,
+      ])
+    })
+  }
+  const cardLayout = await readCardLayout()
+  await expect(memberToggle).toHaveAttribute('aria-expanded', 'false')
+  await expect(managerList).toHaveCount(0)
+  await memberToggle.press('Enter')
+  await expect(memberToggle).toHaveAttribute('aria-expanded', 'true')
+  await expectScrollableMemberList(managerList)
+  await expect(managerList).toBeFocused()
+  expect(await readCardLayout()).toEqual(cardLayout)
+  await managerList.press('Escape')
+  await expect(managerList).toBeHidden()
+  await expect(memberToggle).toBeFocused()
+  await memberToggle.click()
+  await expect(managerList).toBeVisible()
+  await search.click()
+  await expect(managerList).toBeHidden()
+  await memberToggle.click()
+  await managerList.getByRole('button', { name: /^成员 23 / }).click()
+  await expect
+    .poll(() => page.evaluate(() => window.__designer.store().selection.ids))
+    .toEqual([lastMemberId])
+  await expect(manager).toBeHidden()
+  await page.evaluate(async () => {
+    await window.__designer.commands.execute('data.manageFollowBlocks')
+  })
+
+  await firstCard.getByRole('button', { name: '编辑跟随关系' }).click()
+  const edit = page.getByRole('dialog', { name: '编辑跟随关系' })
+  const editList = edit.getByRole('region', { name: '跟随元素' })
+  await expectScrollableMemberList(editList)
+  const memberField = edit
+    .locator('[data-component="designer-field"]')
+    .filter({ has: page.getByRole('region', { name: '跟随元素' }) })
+  const label = memberField.getByText('跟随元素', { exact: true })
+  const labelBounds = await label.boundingBox()
+  const listBounds = await editList.boundingBox()
+  expect(
+    labelBounds &&
+      listBounds &&
+      labelBounds.x + labelBounds.width <= listBounds.x,
+  ).toBe(true)
+  expect(
+    labelBounds && listBounds && Math.abs(labelBounds.y - listBounds.y) < 16,
+  ).toBe(true)
+  await expect(edit.getByText('跟随间距')).toBeInViewport()
+  await edit.getByRole('button', { name: '取消' }).click()
+
+  await page.evaluate(() => {
+    const store = window.__designer.store()
+    const candidates = store.page.active.elements.filter((element) =>
+      element.name.startsWith('候选 '),
+    )
+    store.selection.set(candidates.slice(0, 20).map((element) => element.id))
+  })
+  await manager.getByRole('button', { name: '新建跟随' }).click()
+  const create = page.getByRole('dialog', { name: '新建跟随' })
+  const createList = create.getByRole('region', { name: '跟随元素' })
+  await expectScrollableMemberList(createList)
+  await expect(create.getByRole('status')).toHaveText('已选 20 个元素')
+  const memberSearch = create.getByRole('textbox', { name: '搜索元素名称' })
+  const gapInput = create.getByRole('textbox', {
+    exact: true,
+    name: '跟随间距',
+  })
+  await expect(gapInput).toHaveValue('')
+  await gapInput.fill('12')
+  await gapInput.press('Tab')
+  await memberSearch.fill('候选 23')
+  await expect(createList.getByRole('checkbox')).toHaveCount(1)
+  await createList.getByRole('checkbox', { name: /^候选 23 / }).check()
+  await memberSearch.clear()
+  await create.getByText('仅看已选', { exact: true }).click()
+  await expect(create.getByRole('status')).toHaveText('已选 21 个元素')
+  await expect(createList.getByRole('checkbox')).toHaveCount(21)
+  await expect(
+    createList.getByRole('checkbox', { name: /^候选 23 / }),
+  ).toBeChecked()
+  await expect(gapInput).toHaveValue('12')
+  await expect(create.getByText('跟随目标')).toBeInViewport()
+})
+
+async function expectScrollableMemberList(list: Locator): Promise<void> {
+  await expect(list).toBeVisible()
+  const bounds = await list.evaluate((element) => {
+    return {
+      hasHorizontalOverflow: element.scrollWidth > element.clientWidth,
+      hasVerticalOverflow: element.scrollHeight > element.clientHeight,
+      height: element.clientHeight,
+    }
+  })
+  expect(bounds.height).toBeLessThanOrEqual(144)
+  expect(bounds.hasVerticalOverflow).toBe(true)
+  expect(bounds.hasHorizontalOverflow).toBe(false)
+}
+
 test('filters the template library with compact TDesign selects', async ({
   page,
 }) => {
@@ -828,10 +982,9 @@ test('uses customized palette values in the designer and preview', async ({
     'background-color',
     'rgb(36, 57, 75)',
   )
-  await expect(follow.locator('thead')).toHaveCSS(
-    'background-color',
-    'rgb(47, 70, 92)',
-  )
+  await expect(
+    follow.locator('[data-part="follow-manager__filters"]'),
+  ).toHaveCSS('background-color', 'rgb(47, 70, 92)')
   await follow.locator('.t-select').click()
   await expect(
     page.locator('.t-select__dropdown:visible .t-popup__content'),

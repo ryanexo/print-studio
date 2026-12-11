@@ -273,8 +273,10 @@ test('lists out-of-page blocks in follow management when a chain target is itsel
   await expect(dialog).toBeVisible()
   await expect(
     dialog
-      .getByRole('row')
-      .filter({ hasText: '末页签收' })
+      .locator('[data-part="follow-manager__card"]')
+      .filter({
+        has: page.getByRole('heading', { exact: true, name: '末页签收' }),
+      })
       .getByText('超出设计页', { exact: true }),
   ).toBeVisible()
 })
