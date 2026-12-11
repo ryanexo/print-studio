@@ -1,17 +1,25 @@
 <script setup lang="ts">
+import type { Rect } from '../../../core/geometry'
 import type { FollowBlock, PageNode } from '../../../core/types'
 import type { ContextMenuItem } from '../../commands/menu-types'
 
 import { useClassPrefix } from '../../../composables/use-class-prefix'
-import { resolveLayoutTarget } from '../../../core/follow-block'
-import { getLayoutBounds } from '../../../core/layout-bounds'
+import {
+  layoutTargetKey,
+  resolveLayoutTarget,
+} from '../../../core/follow-block'
 import { trans } from '../../../locales/runtime'
 import { commandMenuItems } from '../../commands/menu-adapter'
 import { useEditorContext } from '../../context/editor-context'
 import { useElementRegistryQuery } from '../../context/use-element-definition'
 import { beginMoveDrag } from '../../interactions/move'
+import {
+  getFollowBlockGeometry,
+  getVisibleTargetBounds,
+} from '../../services/follow-overflow'
 import Icon from '../ui/icon.vue'
 import { blockBadgeStyle } from './block-badge-style'
+import FollowOverflowBadge from './follow-overflow-badge.vue'
 
 const bem = useClassPrefix()
 
@@ -22,36 +30,50 @@ const blocks = useElementRegistryQuery((elements) => {
     .store()
     .followBlock.getByPage(props.page.id)
     .map((block) => {
+      const target = resolveLayoutTarget(
+        ctx.store().document.data,
+        block.pageId,
+        block.target,
+      )
+      const targetIds = new Set(target?.elementIds ?? [])
       return {
         block,
-        bounds: getLayoutBounds(
-          props.page.elements.filter((node) =>
-            block.elementIds.includes(node.id),
-          ),
-          elements,
+        ...getFollowBlockGeometry(props.page, block, elements),
+        targetName: target?.name ?? trans('designer.followBlock.missingTarget'),
+        targetNodes: props.page.elements.filter((node) =>
+          targetIds.has(node.id),
         ),
       }
     })
 })
-
-function targetNodes(block: FollowBlock) {
-  const target = resolveLayoutTarget(
-    ctx.store().document.data,
-    block.pageId,
-    block.target,
-  )
-  const ids = new Set(target?.elementIds ?? [])
-  return props.page.elements.filter((node) => ids.has(node.id))
-}
-
-function targetName(block: FollowBlock): string {
-  const target = resolveLayoutTarget(
-    ctx.store().document.data,
-    block.pageId,
-    block.target,
-  )
-  return target?.name ?? trans('designer.followBlock.missingTarget')
-}
+const overflowTargets = useElementRegistryQuery((elements) => {
+  const targets = new Map<
+    string,
+    { blocks: FollowBlock[]; bounds: Rect; name: string }
+  >()
+  const hiddenTargets = new Set<string>()
+  for (const { block, overflow, targetName, targetNodes } of blocks.value) {
+    if (!overflow) {
+      continue
+    }
+    const key = layoutTargetKey(block.target)
+    if (hiddenTargets.has(key)) {
+      continue
+    }
+    const entry = targets.get(key)
+    if (entry) {
+      entry.blocks.push(block)
+      continue
+    }
+    const bounds = getVisibleTargetBounds(targetNodes, props.page, elements)
+    if (bounds) {
+      targets.set(key, { blocks: [block], bounds, name: targetName })
+    } else {
+      hiddenTargets.add(key)
+    }
+  }
+  return [...targets.entries()]
+})
 
 function isSelected(block: FollowBlock): boolean {
   return block.elementIds.some((id) => ctx.store().selection.has(id))
@@ -110,7 +132,10 @@ function moveGroup(event: PointerEvent, block: FollowBlock): void {
 </script>
 
 <template>
-  <template v-for="{ block, bounds } in blocks" :key="block.id">
+  <template
+    v-for="{ block, bounds, targetName, targetNodes } in blocks"
+    :key="block.id"
+  >
     <div
       v-if="bounds"
       class="pointer-events-none absolute border-dashed"
@@ -128,7 +153,7 @@ function moveGroup(event: PointerEvent, block: FollowBlock): void {
       }"
     ></div>
     <div
-      v-for="node in isSelected(block) ? targetNodes(block) : []"
+      v-for="node in isSelected(block) ? targetNodes : []"
       :key="node.id"
       class="pointer-events-none absolute z-canvas-repeat outline outline-2 outline-warning"
       :style="{
@@ -144,7 +169,7 @@ function moveGroup(event: PointerEvent, block: FollowBlock): void {
       class="cursor-move absolute z-canvas-repeat-label flex h-4.5 max-w-90 items-center gap-1 rounded-sm bg-follow px-1.5 text-caption text-on-follow"
       :class="bem('follow-overlay__badge')"
       :style="blockBadgeStyle(bounds, pxPerMm)"
-      :title="`${block.name} · ${trans('designer.followBlock.targetBadge', { name: targetName(block) })} — ${trans('designer.followBlock.selectGroupTitle')}`"
+      :title="`${block.name} · ${trans('designer.followBlock.targetBadge', { name: targetName })} — ${trans('designer.followBlock.selectGroupTitle')}`"
       @pointerdown.stop="moveGroup($event, block)"
       @click.stop
       @contextmenu.stop.prevent="onGroupContextMenu($event, block)"
@@ -154,10 +179,19 @@ function moveGroup(event: PointerEvent, block: FollowBlock): void {
         {{
           trans('designer.followBlock.groupBadge', {
             group: block.name,
-            target: targetName(block),
+            target: targetName,
           })
         }}
       </span>
     </div>
   </template>
+  <follow-overflow-badge
+    v-for="[key, target] in overflowTargets"
+    :key="key"
+    :blocks="target.blocks"
+    :bounds="target.bounds"
+    :px-per-mm="pxPerMm"
+    :target-name="target.name"
+    @group-context-menu="onGroupContextMenu"
+  />
 </template>

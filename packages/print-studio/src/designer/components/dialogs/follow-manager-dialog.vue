@@ -11,6 +11,8 @@ import { resolveLayoutTarget } from '../../../core/follow-block'
 import { trans } from '../../../locales/runtime'
 import { useDialogSession } from '../../composables/use-dialog-session'
 import { useEditorContext } from '../../context/editor-context'
+import { useElementRegistryQuery } from '../../context/use-element-definition'
+import { getFollowBlockGeometry } from '../../services/follow-overflow'
 import EmptyState from '../ui/empty-state.vue'
 import Icon from '../ui/icon.vue'
 
@@ -32,20 +34,30 @@ const pageOptions = computed(() => {
     }),
   ]
 })
-const blocks = computed(() => {
+const blocks = useElementRegistryQuery((elements) => {
   const query = search.value.trim().toLocaleLowerCase()
-  return store.followBlock.list
-    .map((block) => {
-      return { ...block, targetDisplay: resolveTarget(block) }
-    })
-    .filter((block) => {
-      return (
-        (!pageId.value || block.pageId === pageId.value) &&
-        `${block.name} ${memberNames(block)} ${block.targetDisplay.kind} ${block.targetDisplay.name}`
-          .toLocaleLowerCase()
-          .includes(query)
-      )
-    })
+  return store.followBlock.list.flatMap((block) => {
+    if (pageId.value && block.pageId !== pageId.value) {
+      return []
+    }
+    const targetDisplay = resolveTarget(block)
+    const members = memberNames(block)
+    const description = `${block.name} ${members} ${targetDisplay.kind} ${targetDisplay.name}`
+    if (!description.toLocaleLowerCase().includes(query)) {
+      return []
+    }
+    const page = store.page.get(block.pageId)
+    return [
+      {
+        ...block,
+        members,
+        overflow: page
+          ? getFollowBlockGeometry(page, block, elements).overflow
+          : false,
+        targetDisplay,
+      },
+    ]
+  })
 })
 function memberNames(block: FollowBlock): string {
   return store.element
@@ -181,9 +193,19 @@ function execute(id: string, ...args: unknown[]): void {
               class="border-b border-edge hover:bg-panel-2"
             >
               <td class="px-3 py-2">
-                <div class="truncate" :title="block.name">{{ block.name }}</div>
-                <div class="truncate text-ink-dim" :title="memberNames(block)">
-                  {{ memberNames(block) }}
+                <div class="flex min-w-0 items-center gap-1">
+                  <span class="truncate" :title="block.name">
+                    {{ block.name }}
+                  </span>
+                  <span
+                    v-if="block.overflow"
+                    class="shrink-0 rounded-sm bg-warning-surface px-1 text-caption text-warning"
+                  >
+                    {{ trans('designer.followBlock.overflowLabel') }}
+                  </span>
+                </div>
+                <div class="truncate text-ink-dim" :title="block.members">
+                  {{ block.members }}
                 </div>
               </td>
               <td class="px-3 py-2">
@@ -230,7 +252,7 @@ function execute(id: string, ...args: unknown[]): void {
                       </div>
                       <div
                         class="break-words font-medium text-ink"
-                        :title="memberNames(block)"
+                        :title="block.members"
                       >
                         <template
                           v-for="(node, index) in store.element.getMany(

@@ -25,6 +25,7 @@ import {
   DesktopIcon,
   DownloadIcon,
   EditIcon,
+  ErrorTriangleIcon,
   FileIcon,
   FilterIcon,
   FlipToBackIcon,
@@ -163,6 +164,7 @@ export const ICON_COMPONENTS: Readonly<Partial<Record<string, Component>>> = {
   unlink: LinkUnlinkIcon,
   unlock: LockOffIcon,
   upload: UploadIcon,
+  warning: ErrorTriangleIcon,
   zoom: ZoomInIcon,
   'zoom-out': ZoomOutIcon,
 }

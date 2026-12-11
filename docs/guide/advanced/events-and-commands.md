@@ -158,6 +158,7 @@ await studio.use(commandPlugin)
 | 页面 | `page.add`、`page.copy`、`page.remove`、`page.applyTemplate`、`page.detachTemplate` | — | 页面增删与页面模板关联 |
 | 布局 | `element.align.{mode}`、`element.distribute.{mode}`、`element.distributeSpacing.{h\|v}`、`element.group`、`element.ungroup`、`element.bringFront`、`element.sendBack`、`element.toggleLock`、`element.toggleVisibility` | — | 对齐、分布、成组、图层与锁定显隐 |
 | 数据 | `data.manage`、`data.createRepeat`、`data.createFollow`、`data.manageRepeatGroups`、`data.manageFollowBlocks` | — | 数据源、循环区块与跟随块管理 |
+| 数据 | `data.selectFollow` | — | 选中指定跟随块的成员，不主动滚动画布；省略 ID 时使用当前选中的跟随块 |
 | 视图 | `view.zoomIn`、`view.zoomOut`、`view.zoomFit`、`view.zoomActual`、`view.centerPages`、`view.toggleRulers/Grid/Guides/Margins`、`view.theme.light/dark/system`、`view.resetPanels` | — | 画布缩放、辅助线、主题切换与面板复位 |
 | 输出 | `export.preview`、`export.print`、`export.html`、`export.pdf`、`export.pause/resume/cancel` | — | 预览、打印、HTML/PDF 导出与批量进度控制 |
 | 工具切换 | `tool.use.<toolId>`（如 `tool.use.select`、`tool.use.element:text`） | 各元素快捷键 | 切换交互工具或元素创建工具 |

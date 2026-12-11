@@ -196,6 +196,26 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
       : editor.followBlock.selected
   }
 
+  /** 激活指定页面并选中跟随关系涉及的元素，不主动滚动画布。 */
+  function selectFollowElements(pageId: string, ids: string[]): void {
+    const editor = store()
+    editor.scope.activate(pageId)
+    editor.selection.set([...ids])
+  }
+
+  /** 返回文档画布并定位跟随关系涉及的元素。 */
+  async function locateFollowElements(
+    pageId: string,
+    ids: string[],
+  ): Promise<void> {
+    const editor = store()
+    editor.navigation.reset()
+    editor.template.exitEdit()
+    selectFollowElements(pageId, ids)
+    await nextTick()
+    centerElements(ids)
+  }
+
   /** 当前选区是否满足合并为跟随块的条件。 */
   function canJoinFollow(): boolean {
     const editor = store()
@@ -887,12 +907,7 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
         if (!editor.page.get(pageId) || !ids.length) {
           return
         }
-        editor.navigation.reset()
-        editor.template.exitEdit()
-        editor.scope.activate(pageId)
-        editor.selection.set(ids)
-        await nextTick()
-        centerElements(ids)
+        await locateFollowElements(pageId, ids)
       },
       get title() {
         return trans('designer.repeatManager.locateLabel')
@@ -910,6 +925,20 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
       },
     },
     {
+      enabled: (...args) => Boolean(resolveFollowBlock(...args)),
+      icon: 'select',
+      id: 'data.selectFollow',
+      run: (_context, ...args) => {
+        const block = resolveFollowBlock(...args)
+        if (block) {
+          selectFollowElements(block.pageId, block.elementIds)
+        }
+      },
+      get title() {
+        return trans('designer.followBlock.selectTitle')
+      },
+    },
+    {
       icon: 'locate',
       id: 'data.locateFollow',
       run: async (context, ...args) => {
@@ -918,12 +947,7 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
         if (!block || !editor.page.get(block.pageId)) {
           return
         }
-        editor.navigation.reset()
-        editor.template.exitEdit()
-        editor.scope.activate(block.pageId)
-        editor.selection.set([...block.elementIds])
-        await nextTick()
-        centerElements(block.elementIds)
+        await locateFollowElements(block.pageId, block.elementIds)
       },
       get title() {
         return trans('designer.repeatManager.locateLabel')
