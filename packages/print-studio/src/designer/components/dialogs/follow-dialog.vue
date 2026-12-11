@@ -11,7 +11,6 @@ import type { DialogSession } from '../../stores/types'
 
 import { BaseDialog } from '../../../components/base-dialog'
 import { ButtonGroup } from '../../../components/button-group'
-import { PopupLayerSelect } from '../../../components/popup-layer/popup-layer-select'
 import {
   getFollowBlockIssue,
   layoutTargetKey,
@@ -23,6 +22,7 @@ import { useEditorContext } from '../../context/editor-context'
 import DesignerField from '../forms/designer-field.vue'
 import DesignerForm from '../forms/designer-form.vue'
 import Icon from '../ui/icon.vue'
+import FollowMemberList from './follow-member-list.vue'
 
 const props = defineProps<{ session?: DialogSession }>()
 const ctx = useEditorContext()
@@ -31,13 +31,35 @@ const { cancel, confirm, dialog, isActive, sessionId } = useDialogSession(
   ['follow', 'follow-join'],
   () => props.session,
 )
+let hasCustomGap = false
 const values = ref<SFormValues>({ gap: 2, name: '', target: '' })
 const meta = ref({ elementIds: [] as string[], id: '', pageId: '' })
 const targetPopupVisible = ref(false)
-const memberOptions = computed(() => {
-  return availableMembers(meta.value.pageId).map((node) => {
-    return { label: node.name, value: node.id }
+const memberSearch = ref('')
+const showSelectedMembers = ref(false)
+const selectedMemberIds = computed(() => new Set(meta.value.elementIds))
+const members = computed(() => {
+  return meta.value.id
+    ? store.element.getMany(meta.value.elementIds)
+    : availableMembers(meta.value.pageId)
+})
+const visibleMembers = computed(() => {
+  if (meta.value.id) {
+    return members.value
+  }
+  const query = memberSearch.value.trim().toLocaleLowerCase()
+  return members.value.filter((member) => {
+    return (
+      (!showSelectedMembers.value || selectedMemberIds.value.has(member.id)) &&
+      member.name.toLocaleLowerCase().includes(query)
+    )
   })
+})
+const memberListEmptyMessage = computed(() => {
+  if (!members.value.length) {
+    return trans('designer.followBlock.noMembers')
+  }
+  return trans('designer.followBlock.noMatchingMembers')
 })
 const isJoining = computed(() => dialog.value.name === 'follow-join')
 const joinableBlocks = computed(() =>
@@ -109,6 +131,7 @@ const schema = computed<SFormSchema>(() => {
       },
     ]
   }
+  const gapLabel = trans('designer.followBlock.gapLabel')
   return [
     {
       field: 'name',
@@ -135,9 +158,10 @@ const schema = computed<SFormSchema>(() => {
     },
     {
       field: 'gap',
-      label: trans('designer.followBlock.gapLabel'),
+      label: gapLabel,
       props: {
         allowEmpty: true,
+        ariaLabel: gapLabel,
         placeholder: '',
         step: 0.5,
         suffix: 'mm',
@@ -181,6 +205,28 @@ function availableMembers(pageId: string) {
   return (store.page.get(pageId)?.elements ?? []).filter(
     (node) => !unavailable.has(node.id) && !node.locked,
   )
+}
+
+/** 切换草稿成员；仅随成员数量更新未手动填写的默认间距。 */
+function toggleMember(id: string): void {
+  const ids = selectedMemberIds.value.has(id)
+    ? meta.value.elementIds.filter((memberId) => memberId !== id)
+    : [...meta.value.elementIds, id]
+  meta.value.elementIds = ids
+  if (!hasCustomGap) {
+    values.value = { ...values.value, gap: getDefaultGap(ids.length) }
+  }
+}
+
+function getDefaultGap(memberCount: number): number | undefined {
+  return memberCount > 1 ? undefined : 2
+}
+
+function updateFormValues(next: SFormValues): void {
+  if (next.gap !== values.value.gap) {
+    hasCustomGap = true
+  }
+  values.value = next
 }
 
 function joinSelectedElements(): void {
@@ -287,7 +333,7 @@ async function onFooterClick(event: ButtonGroupClickContext): Promise<void> {
 
 useRestoredUiState('values', (restored) => {
   if (restored && isActive.value) {
-    values.value = { ...values.value, ...restored }
+    updateFormValues({ ...values.value, ...restored })
   }
 })
 useRestoredUiState('select', (field) => {
@@ -301,6 +347,9 @@ watch(
     if (dialog.value.name !== 'follow' && !isJoining.value) {
       return
     }
+    hasCustomGap = false
+    memberSearch.value = ''
+    showSelectedMembers.value = false
     const { groupId } = dialog.value
     const block = store.followBlock.find(groupId ?? '')
     if (groupId && !block) {
@@ -325,7 +374,7 @@ watch(
           pageId: store.scope.active.id,
         }
     values.value = {
-      gap: block?.gap ?? (meta.value.elementIds.length > 1 ? undefined : 2),
+      gap: block?.gap ?? getDefaultGap(meta.value.elementIds.length),
       name: block?.name ?? trans('designer.followBlock.defaultName'),
       target: block ? layoutTargetKey(block.target) : '',
     }
@@ -335,15 +384,6 @@ watch(
   },
   { immediate: true },
 )
-
-watch(
-  () => meta.value.elementIds.length,
-  (count) => {
-    if (!meta.value.id && count > 1 && values.value.gap !== undefined) {
-      values.value = { ...values.value, gap: undefined }
-    }
-  },
-)
 </script>
 
 <template>
@@ -351,30 +391,68 @@ watch(
     :key="store.ui.restoreRevision"
     :visible="isActive"
     :title="title"
-    :width="430"
+    :width="460"
+    :body-padding="false"
     @close="cancel"
   >
-    <designer-field
-      v-if="!isJoining"
-      :label="trans('designer.followBlock.membersLabel')"
-    >
-      <popup-layer-select
-        v-if="!meta.id"
-        v-model="meta.elementIds"
-        multiple
-        :options="memberOptions"
-        :aria-label="trans('designer.followBlock.membersLabel')"
+    <div class="min-h-0 space-y-3 overflow-y-auto px-4 py-3">
+      <designer-field
+        v-if="!isJoining"
+        :stacked="!meta.id"
+        :label="trans('designer.followBlock.membersLabel')"
+      >
+        <div class="min-w-0 space-y-2">
+          <t-input
+            v-if="!meta.id"
+            v-model="memberSearch"
+            clearable
+            :aria-label="trans('designer.followBlock.memberSearchPlaceholder')"
+            :placeholder="trans('designer.followBlock.memberSearchPlaceholder')"
+          />
+          <div
+            v-if="!meta.id"
+            class="flex flex-wrap items-center justify-between gap-x-2 text-xs leading-5 text-ink-dim"
+          >
+            <span role="status">
+              {{
+                trans('designer.followBlock.selectedMembersCount', {
+                  count: selectedMemberIds.size,
+                })
+              }}
+            </span>
+            <t-checkbox v-model="showSelectedMembers">
+              {{ trans('designer.followBlock.showSelectedMembers') }}
+            </t-checkbox>
+          </div>
+          <follow-member-list
+            :class="{ 'h-36': !meta.id }"
+            :members="visibleMembers"
+            :empty-message="memberListEmptyMessage"
+          >
+            <template v-if="!meta.id" #default="{ member }">
+              <label
+                class="flex min-w-0 cursor-pointer items-center gap-2 px-2 py-1 hover:bg-panel-2"
+              >
+                <input
+                  type="checkbox"
+                  class="size-3.5 shrink-0 accent-accent"
+                  :checked="selectedMemberIds.has(member.id)"
+                  @change="toggleMember(member.id)"
+                />
+                <span class="truncate" :title="member.name">
+                  {{ member.name }}
+                </span>
+              </label>
+            </template>
+          </follow-member-list>
+        </div>
+      </designer-field>
+      <designer-form
+        :model-value="values"
+        :schema="schema"
+        @update:model-value="updateFormValues"
       />
-      <div v-else class="break-words text-xs leading-4.5">
-        {{
-          store.element
-            .getMany(meta.elementIds)
-            .map((node) => node.name)
-            .join('、')
-        }}
-      </div>
-    </designer-field>
-    <designer-form v-model="values" :schema="schema" />
+    </div>
     <template #footer>
       <button-group :actions="footerActions" @click="onFooterClick" />
     </template>
