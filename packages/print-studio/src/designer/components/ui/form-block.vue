@@ -1,15 +1,19 @@
 <script setup lang="ts">
+import { provide, useTemplateRef } from 'vue'
+
 import { useClassPrefix } from '../../../composables/use-class-prefix'
+import { formBlockActionsKey } from './form-block-actions'
+import HintText from './hint-text.vue'
+
 /**
  * 统一表单区块：父级 sticky 标题条，嵌套子级使用轻量标题与分隔线。
  * 区块标题与内容内边距在此收口，调用方不再手工组合标题条与内边距 div；
  * 头部相对最近的滚动容器吸附；flush 供调用方自管内边距的场景（如整栏布局）。
  */
-import HintText from './hint-text.vue'
-
 defineOptions({ inheritAttrs: false })
 
 const bem = useClassPrefix()
+const actionsTarget = useTemplateRef<HTMLElement>('actionsTarget')
 
 withDefaults(
   defineProps<{
@@ -18,15 +22,19 @@ withDefaults(
     /** 标题下方的区块级说明文字 */
     hint?: string
     title: string
+    variant?: 'card' | 'section' | 'subsection'
   }>(),
-  { flush: false, hint: '' },
+  { flush: false, hint: '', variant: 'section' },
 )
+
+provide(formBlockActionsKey, actionsTarget)
 </script>
 
 <template>
   <div
     v-bind="$attrs"
     data-component="form-block"
+    :data-variant="variant"
     class="flex min-w-0 shrink-0 flex-col"
     :class="bem('form-block')"
   >
@@ -45,9 +53,9 @@ withDefaults(
       </span>
       <!-- 右侧操作区（可选）：标题行内嵌的小按钮等 -->
       <div
-        v-if="$slots.actions"
+        ref="actionsTarget"
         data-test-part="form-block__actions"
-        class="flex shrink-0 items-center gap-2 ml-auto"
+        class="flex shrink-0 items-center gap-2 ml-auto empty:hidden"
         :class="bem('form-block__actions')"
       >
         <slot name="actions" />
@@ -59,7 +67,13 @@ withDefaults(
       class="px-3 pt-2"
       :class="bem('form-block__hint')"
     >
-      <hint-text class="whitespace-pre-line" :text="hint" />
+      <p
+        v-if="variant === 'card'"
+        class="whitespace-pre-line text-ink-dim [font:var(--td-font-body-medium)]"
+      >
+        {{ hint }}
+      </p>
+      <hint-text v-else class="whitespace-pre-line" :text="hint" />
     </div>
     <!-- flush：纵向整栏布局并铺满剩余空间，供内部自带滚动的面板使用 -->
     <div
@@ -85,7 +99,10 @@ withDefaults(
   --form-block-sticky-offset: 0px;
 }
 [data-component='form-block']
-  :deep([data-component='form-block'] > [data-component='form-block__header']) {
+  :deep(
+    [data-component='form-block'][data-variant='section']
+      > [data-component='form-block__header']
+  ) {
   position: static;
   z-index: auto;
   min-height: 26px;
@@ -98,12 +115,49 @@ withDefaults(
   font-weight: 500;
 }
 [data-component='form-block']
-  :deep([data-component='form-block'] > [data-component='form-block__hint']),
+  :deep(
+    [data-component='form-block'][data-variant='section']
+      > [data-component='form-block__hint']
+  ),
 [data-component='form-block']
   :deep(
-    [data-component='form-block'] > [data-component='form-block__content']
+    [data-component='form-block'][data-variant='section']
+      > [data-component='form-block__content']
   ) {
   padding-right: 0;
   padding-left: 0;
+}
+[data-variant='subsection'] > [data-component='form-block__header'] {
+  position: static;
+  min-height: 0;
+  padding: 0 0 8px;
+  border: 0;
+  background: transparent;
+  font: var(--td-font-body-medium);
+  font-weight: 600;
+}
+[data-variant='subsection'] > [data-component='form-block__content'] {
+  padding: 0;
+}
+[data-variant='card'] {
+  --form-block-sticky-offset: 0px;
+  border: 1px solid var(--color-edge);
+  border-radius: var(--td-radius-default);
+  background: var(--color-panel);
+}
+[data-variant='card'] > [data-component='form-block__header'] {
+  position: static;
+  min-height: 0;
+  padding: 8px 16px;
+  border-top: 0;
+  border-bottom: 1px solid var(--color-edge);
+  background: transparent;
+  font-size: var(--td-font-size-body-large);
+}
+[data-variant='card'] > [data-component='form-block__hint'] {
+  padding: 10px 16px 0;
+}
+[data-variant='card'] > [data-component='form-block__content'] {
+  padding: 12px 16px 16px;
 }
 </style>

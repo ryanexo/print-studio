@@ -31,8 +31,21 @@ export type InspectorControlFactory = (
   nodes?: readonly ElementNode[],
 ) => SFormSchemaItem
 
+/** 复合控件的搜索结果使用控件自己解析的路径；undefined 表示当前字段不提供子页。 */
+export type InspectorControlSearch = (
+  field: InspectorField,
+  node: ElementNode,
+  elements: ElementRegistry,
+  matches: (label: string) => boolean,
+) => undefined | { label: string; path: readonly string[] }[]
+
+interface InspectorControl {
+  factory: InspectorControlFactory
+  search?: InspectorControlSearch
+}
+
 const controls = shallowReactive(
-  new Map<InspectorFieldType, InspectorControlFactory>(),
+  new Map<InspectorFieldType, InspectorControl>(),
 )
 
 function createVariableTextControl(
@@ -149,17 +162,19 @@ const builtinControls = {
 } satisfies Partial<Record<InspectorFieldType, InspectorControlFactory>>
 
 for (const [type, factory] of Object.entries(builtinControls)) {
-  controls.set(type as InspectorFieldType, factory)
+  controls.set(type as InspectorFieldType, { factory })
 }
 
 export function registerInspectorControl(
   type: InspectorFieldType,
   factory: InspectorControlFactory,
+  search?: InspectorControlSearch,
 ): () => void {
   const previous = controls.get(type)
-  controls.set(type, factory)
+  const control = { factory, search }
+  controls.set(type, control)
   return function () {
-    if (controls.get(type) !== factory) {
+    if (controls.get(type) !== control) {
       return
     }
     if (previous) {
@@ -168,6 +183,13 @@ export function registerInspectorControl(
       controls.delete(type)
     }
   }
+}
+
+/** 查询指定字段的子页，不创建控件实例。 */
+export function searchInspectorControl(
+  ...args: Parameters<InspectorControlSearch>
+): ReturnType<InspectorControlSearch> {
+  return controls.get(args[0].type)?.search?.(...args)
 }
 
 export function createInspectorSchema(
@@ -183,7 +205,7 @@ export function createInspectorSchema(
     status?: SFormSchemaItem['status']
   } = {},
 ): SFormSchemaItem[] {
-  const factory = controls.get(field.type)
+  const factory = controls.get(field.type)?.factory
   if (!factory) {
     throw new Error(`Unregistered inspector control: ${field.type}`)
   }

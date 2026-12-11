@@ -48,7 +48,9 @@ const html = computed(() => {
     return renderTableLayoutHtml(
       tableProps,
       options,
-      buildTableGrid(tableProps, options),
+      tableProps.columns.some((column) => column.display)
+        ? buildTableLayout(tableProps, options)
+        : buildTableGrid(tableProps, options),
     )
   }
 

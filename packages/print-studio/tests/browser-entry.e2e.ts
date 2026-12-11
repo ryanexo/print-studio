@@ -92,22 +92,23 @@ test('keeps element settings select menus styled and clickable in the standalone
   }, sdkEntry)
 
   const workspace = page.locator('[data-component="settings-workspace"]')
-  await workspace.getByRole('button', { name: '表格结构' }).click()
+  await workspace.getByRole('button', { name: '结构与尺寸' }).click()
   await workspace
     .locator('[data-component="table-structure__column-button"]')
     .first()
     .click()
+  await workspace.locator('[data-part="open-column"]').click()
   const bodyStyle = workspace.getByRole('group', { name: '表体样式' })
   await bodyStyle.getByText('独立设置', { exact: true }).click()
   await bodyStyle.getByText('边框', { exact: true }).click()
   const borderFields = bodyStyle.locator('[data-component="field-borders"]')
   const borderMode = borderFields
-    .locator('[data-part="field-borders__row"]')
-    .filter({ hasText: '边框模式' })
+    .locator('[aria-label="边框模式"]')
     .locator('.t-select')
   const outerLineStyle = borderFields
     .locator('[data-part="field-borders__group"]')
-    .filter({ hasText: '外边框' })
+    .getByText('线型', { exact: true })
+    .locator('xpath=ancestor::*[@data-component="designer-field"][1]')
     .locator('.t-select')
   const previewZoom = workspace.locator(
     '[data-component="settings-workspace__toolbar"] .t-select',

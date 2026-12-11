@@ -34,6 +34,7 @@ import {
   inspectorSectionGroupName,
 } from './element-settings'
 import ElementSettingsWorkspace from './element-settings-workspace.vue'
+import WorkspaceTransform from './workspace-transform.vue'
 
 const props = defineProps<{ session?: DialogSession }>()
 const ctx = useEditorContext()
@@ -72,6 +73,12 @@ const workspaceLayout = computed(() => {
 
 const nameValues = ref<SFormValues>({ name: '' })
 const activeTab = ref(BASIC_TAB_VALUE)
+const lockedRatio = ref<number>()
+const headerActions = ref<HTMLElement>()
+const cardsLayout = computed(
+  () =>
+    workspaceLayout.value && !!definition.value?.settingsDialog?.groups?.length,
+)
 const nameSchema = computed<SFormSchema>(() => {
   return [
     {
@@ -99,8 +106,12 @@ const sections = computed<InspectorSection[]>((previous) => {
   }
 
   const selectionSections = nodes.value.map((selected) => {
+    const base = definition.value?.inspectorSections ?? []
+    const configured = cardsLayout.value
+      ? (definition.value?.settingsDialog?.sections?.(base) ?? base)
+      : base
     const contextSections = getContextInspectorSections(
-      definition.value?.inspectorSections ?? [],
+      configured,
       store.document.data,
       selected,
       ctx.elements,
@@ -160,6 +171,12 @@ function finishPreview(keep: boolean): void {
 }
 
 function resetPreview(): void {
+  const reset = workspaceLayout.value && definition.value?.settingsDialog?.reset
+  if (reset && node.value && definition.value) {
+    const defaults = definition.value.createProps()
+    store.element.update(node.value.id, reset(node.value, defaults))
+    return
+  }
   store.document.resetPreview()
 }
 
@@ -210,6 +227,13 @@ watch(
 )
 
 watch(
+  () => node.value?.id,
+  () => {
+    lockedRatio.value = undefined
+  },
+)
+
+watch(
   () => {
     return node.value?.name
   },
@@ -248,6 +272,7 @@ onBeforeUnmount(() => {
     :title="isBatch ? trans('designer.elementDialog.defaultTitle') : node?.name"
     :width="workspaceLayout ? '94%' : 720"
     :height="workspaceLayout ? '92%' : 640"
+    :data-workspace-dialog="cardsLayout ? 'cards' : undefined"
     :body-padding="false"
     :destroy-on-close="!session"
     @cancel="cancelDialog"
@@ -255,33 +280,95 @@ onBeforeUnmount(() => {
     @confirm="confirmDialog"
   >
     <template #footer>
-      <div class="flex w-full items-center gap-2">
-        <t-button variant="outline" @click="resetPreview">
-          {{ trans('designer.elementDialog.resetButton') }}
-        </t-button>
-        <div class="flex-1"></div>
-        <t-button variant="outline" @click="cancelDialog">
-          {{ trans('components.baseDialog.cancelButton') }}
-        </t-button>
-        <t-button theme="primary" @click="confirmDialog">
-          {{ trans('designer.elementDialog.confirmButton') }}
-        </t-button>
+      <div class="flex w-full flex-wrap items-center justify-between gap-2">
+        <div class="flex min-w-0 flex-wrap items-center gap-2">
+          <t-button variant="outline" @click="resetPreview">
+            {{
+              trans(
+                cardsLayout
+                  ? 'designer.elementWorkspace.defaults'
+                  : 'designer.elementDialog.resetButton',
+              )
+            }}
+          </t-button>
+          <span
+            v-if="cardsLayout"
+            data-part="settings-dialog__status"
+            class="[font:var(--td-font-body-medium)] text-ink-dim"
+          >
+            {{ trans('designer.elementWorkspace.applied') }}
+          </span>
+        </div>
+        <div class="ml-auto flex shrink-0 items-center gap-2">
+          <t-button variant="outline" @click="cancelDialog">
+            {{ trans('components.baseDialog.cancelButton') }}
+          </t-button>
+          <t-button theme="primary" @click="confirmDialog">
+            {{
+              trans(
+                cardsLayout
+                  ? 'designer.elementWorkspace.save'
+                  : 'designer.elementDialog.confirmButton',
+              )
+            }}
+          </t-button>
+        </div>
       </div>
     </template>
     <template #header>
-      <icon :name="definition?.icon ?? 'dots'" class="h-4 w-4 text-accent" />
-      <span class="max-w-55 truncate text-xs text-ink" :title="node?.name">
-        {{
-          isBatch
-            ? trans('designer.controlPanel.selectionSummary', {
-                count: nodes.length,
-              })
-            : node?.name
-        }}
-      </span>
-      <span class="text-caption text-ink-dim/70">
-        {{ definition?.label ?? node?.type }}
-      </span>
+      <div
+        v-if="cardsLayout"
+        data-part="settings-dialog__identity"
+        class="flex min-w-0 items-center gap-2"
+      >
+        <span
+          data-part="settings-dialog__symbol"
+          aria-hidden="true"
+          class="grid size-(--td-comp-size-xl) flex-none place-items-center rounded-(--td-radius-default) bg-accent-soft leading-none text-brand-ink"
+        >
+          <icon :name="definition?.icon ?? 'dots'" />
+        </span>
+        <span
+          data-part="settings-dialog__name"
+          class="min-w-0 truncate text-sm font-semibold text-ink"
+          :title="node?.name"
+        >
+          {{ node?.name }}
+        </span>
+        <span
+          data-part="settings-dialog__tag"
+          class="[font:var(--td-font-body-medium)] shrink-0 whitespace-nowrap rounded-(--td-radius-default) bg-accent-soft px-2 py-0.5 text-brand-ink"
+        >
+          {{
+            trans('designer.elementWorkspace.root', { name: definition?.label })
+          }}
+        </span>
+      </div>
+      <template v-else>
+        <icon
+          :name="definition?.icon ?? 'dots'"
+          class="size-4 shrink-0 text-brand-ink"
+        />
+        <span
+          class="max-w-55 truncate text-sm font-semibold text-ink"
+          :title="node?.name"
+        >
+          {{
+            isBatch
+              ? trans('designer.controlPanel.selectionSummary', {
+                  count: nodes.length,
+                })
+              : node?.name
+          }}
+        </span>
+        <span class="shrink-0 text-caption text-ink-dim/70">
+          {{ definition?.label ?? node?.type }}
+        </span>
+      </template>
+    </template>
+
+    <template v-if="cardsLayout" #header-actions>
+      <div ref="headerActions" class="min-w-0 w-full"></div>
     </template>
 
     <!-- 内容区：与侧栏同一套 Schema 驱动字段，修改即时写回文档 -->
@@ -292,7 +379,23 @@ onBeforeUnmount(() => {
         :node="node"
         :basic-tab="definition?.settingsDialog?.basicTab"
         :sections="sections"
+        :toolbar-target="headerActions"
       >
+        <template #info>
+          <designer-form
+            :form-props="{ labelAlign: 'top' }"
+            :model-value="nameValues"
+            :schema="nameSchema"
+            @update:model-value="updateName"
+          />
+        </template>
+        <template #transform>
+          <workspace-transform
+            v-model="lockedRatio"
+            :node="node"
+            :fields="transformFields"
+          />
+        </template>
         <div class="h-full overflow-y-auto">
           <form-block
             v-if="!isBatch"

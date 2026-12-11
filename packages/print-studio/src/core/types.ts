@@ -559,4 +559,12 @@ export interface InspectorSection {
   tab?: string
   /** 分区标题。 */
   title: string
+  /** 卡片工作区的稳定分组、预览区域及搜索别名。 */
+  workspace?: {
+    choices?: { key: string; options: { label: string; value: string }[] }
+    group: string
+    id?: string
+    keywords?: string[]
+    region?: string
+  }
 }

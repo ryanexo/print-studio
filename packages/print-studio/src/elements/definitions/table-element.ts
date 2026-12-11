@@ -71,7 +71,11 @@ import {
 } from '../table/table-preview'
 import { renderTableHtml } from '../table/table-render'
 import {
+  asTableProps,
   normalizeTableProps,
+  resolveHeaderHeightMm,
+  resolveSummaryHeightMm,
+  resolveTableBorderHeightMm,
   resolveTableNaturalHeightMm,
   withSummaryValues,
 } from '../table/table-style'
@@ -267,6 +271,7 @@ const inspectorSections: InspectorSection[] = [
     get title() {
       return trans('elements.tableElement.overflowSection')
     },
+    workspace: { group: 'print', region: 'table' },
   },
   {
     advanced: true,
@@ -310,6 +315,11 @@ const inspectorSections: InspectorSection[] = [
     get title() {
       return trans('elements.tableElement.basicSection')
     },
+    workspace: {
+      group: 'structure',
+      id: 'size',
+      region: 'body',
+    },
   },
   {
     advanced: true,
@@ -328,6 +338,32 @@ const inspectorSections: InspectorSection[] = [
     },
     get title() {
       return trans('elements.tableElement.emptyValueSection')
+    },
+    get workspace() {
+      const blank = trans('designer.tableWorkspace.emptyWord')
+      return {
+        choices: {
+          key: 'nullText',
+          options: [
+            { label: trans('designer.tableWorkspace.keepEmpty'), value: '' },
+            {
+              label: trans('designer.tableWorkspace.showPlaceholder', {
+                placeholder: '-',
+              }),
+              value: '-',
+            },
+            {
+              label: trans('designer.tableWorkspace.showPlaceholder', {
+                placeholder: blank,
+              }),
+              value: blank,
+            },
+          ],
+        },
+        group: 'basic',
+        id: 'empty',
+        region: 'empty',
+      }
     },
   },
   {
@@ -356,6 +392,7 @@ const inspectorSections: InspectorSection[] = [
     get title() {
       return trans('elements.tableElement.columnsLabel')
     },
+    workspace: { group: 'structure', id: 'columns', region: 'table' },
   },
   {
     advanced: true,
@@ -376,6 +413,7 @@ const inspectorSections: InspectorSection[] = [
     get title() {
       return trans('elements.tableElement.mergeRulesLabel')
     },
+    workspace: { group: 'structure', region: 'body' },
   },
   {
     advanced: true,
@@ -425,6 +463,7 @@ const inspectorSections: InspectorSection[] = [
     get title() {
       return trans('elements.tableElement.headerHeightSection')
     },
+    workspace: { group: 'structure', region: 'header' },
   },
   {
     advanced: true,
@@ -506,6 +545,7 @@ const inspectorSections: InspectorSection[] = [
     get title() {
       return trans('elements.tableElement.headerTextStyleSection')
     },
+    workspace: { group: 'appearance', region: 'header' },
   },
   {
     advanced: true,
@@ -598,6 +638,7 @@ const inspectorSections: InspectorSection[] = [
     get title() {
       return trans('elements.tableElement.headerLayoutSection')
     },
+    workspace: { group: 'appearance', region: 'header' },
   },
   {
     advanced: true,
@@ -617,6 +658,7 @@ const inspectorSections: InspectorSection[] = [
     get title() {
       return trans('elements.tableElement.headerBordersSection')
     },
+    workspace: { group: 'appearance', region: 'header' },
   },
   {
     advanced: true,
@@ -639,6 +681,7 @@ const inspectorSections: InspectorSection[] = [
     get title() {
       return trans('elements.tableElement.headerPaginationSection')
     },
+    workspace: { group: 'print', region: 'header' },
   },
   {
     fields: [
@@ -667,6 +710,16 @@ const inspectorSections: InspectorSection[] = [
     },
     get title() {
       return trans('elements.tableElement.appearanceSection')
+    },
+    get workspace() {
+      return {
+        group: 'appearance',
+        keywords: [
+          trans('designer.tableWorkspace.borderKeywords'),
+          trans('designer.tableWorkspace.borderMode'),
+        ],
+        region: 'table',
+      }
     },
   },
   {
@@ -700,6 +753,10 @@ const inspectorSections: InspectorSection[] = [
     },
     get title() {
       return trans('elements.tableElement.textStyleSection')
+    },
+    workspace: {
+      group: 'appearance',
+      region: 'table',
     },
   },
   {
@@ -785,6 +842,7 @@ const inspectorSections: InspectorSection[] = [
     get title() {
       return trans('elements.tableElement.bodyStyleSection')
     },
+    workspace: { group: 'appearance', region: 'body' },
   },
   {
     advanced: true,
@@ -811,6 +869,7 @@ const inspectorSections: InspectorSection[] = [
     get title() {
       return trans('elements.tableElement.cellStyleSection')
     },
+    workspace: { group: 'structure', region: 'body' },
   },
   {
     advanced: true,
@@ -838,6 +897,13 @@ const inspectorSections: InspectorSection[] = [
     },
     get title() {
       return trans('elements.tableElement.stripedLabel')
+    },
+    get workspace() {
+      return {
+        group: 'appearance',
+        keywords: [trans('designer.tableWorkspace.stripeKeywords')],
+        region: 'body',
+      }
     },
   },
   {
@@ -963,6 +1029,11 @@ const inspectorSections: InspectorSection[] = [
     get title() {
       return trans('elements.tableElement.printTab')
     },
+    workspace: {
+      group: 'print',
+      id: 'pagination',
+      region: 'table',
+    },
   },
   {
     advanced: true,
@@ -990,6 +1061,7 @@ const inspectorSections: InspectorSection[] = [
     get title() {
       return trans('elements.tableElement.summaryColumnsLabel')
     },
+    workspace: { group: 'structure', id: 'summary', region: 'summary' },
   },
   {
     advanced: true,
@@ -1037,6 +1109,7 @@ const inspectorSections: InspectorSection[] = [
     get title() {
       return trans('elements.tableElement.summaryLayoutSection')
     },
+    workspace: { group: 'appearance', region: 'summary' },
   },
   {
     advanced: true,
@@ -1150,6 +1223,7 @@ const inspectorSections: InspectorSection[] = [
     get title() {
       return trans('elements.tableElement.summaryStyleSection')
     },
+    workspace: { group: 'appearance', region: 'summary' },
   },
   {
     advanced: true,
@@ -1169,6 +1243,7 @@ const inspectorSections: InspectorSection[] = [
     get title() {
       return trans('elements.tableElement.summaryBordersSection')
     },
+    workspace: { group: 'appearance', region: 'summary' },
   },
 ]
 
@@ -1203,10 +1278,6 @@ function createContinuationField(field: InspectorField): InspectorField {
       },
     },
   }
-}
-
-function asTableProps(props: Record<string, unknown>): TableProps {
-  return normalizeTableProps(props) as unknown as TableProps
 }
 
 /** 按画布布局测量最小高度：静态表格包含全部单元格，动态表格保留一行占位。 */
@@ -1268,6 +1339,29 @@ function* paginateTable(
       contentRect.y + contentRect.height - getChunkY(chunkIndex)
     return Math.max(0, Math.min(boxHeightMm, remainingHeightMm))
   }
+  if (
+    tableProps.columns.some((column) => column.display && !column.rowNumber) &&
+    (tableProps.heightMode === 'fixed' || !tableProps.pagination.crossPage)
+  ) {
+    const available = getAvailableHeight(0)
+    if (tableProps.heightMode === 'fixed') {
+      return [{ height: Math.min(node.height, available), props }]
+    }
+    const reserved =
+      resolveHeaderHeightMm(tableProps) +
+      (tableProps.summary.enabled ? resolveSummaryHeightMm(tableProps) : 0) +
+      resolveTableBorderHeightMm(tableProps)
+    const limited = {
+      ...tableProps,
+      mediaRowLimitMm: Math.max(0, available - reserved),
+    }
+    return [
+      {
+        height: Math.min(available, measureTableOutput(node, limited)),
+        props: { ...props, mediaRowLimitMm: limited.mediaRowLimitMm },
+      },
+    ]
+  }
   const chunks = yield* splitTableChunkSteps(
     tableProps,
     getAvailableHeight(0),
@@ -1311,6 +1405,7 @@ function* paginateTable(
         ...tableProps,
         blankCells: chunk.blankCells,
         headerVisible: chunk.showHeader,
+        mediaRowLimitMm: chunk.mediaRowLimitMm,
         resolvedMerges: sliceTableMerges(
           merges,
           chunk.startRow,
@@ -1511,6 +1606,7 @@ export const tableElement = defineElement({
       ...tableProps,
       boxHeightMm: tableProps.boxHeightMm ?? node.height,
     } as unknown as Record<string, unknown>
+    delete props.staticBody
     const rowsBinding = node.bindings?.rows
     const rowOffset = tableProps.rowOffset ?? 0
     if (!rowsBinding) {
@@ -1570,7 +1666,7 @@ export const tableElement = defineElement({
       props.heightMode !== 'auto' &&
       !asTableProps(props).overflow.enabled &&
       rows.length > 0 &&
-      resolveTableNaturalHeightMm(props as unknown as TableProps, rows.length) >
+      resolveTableNaturalHeightMm(tableProps, rows.length, false) >
         node.height + 0.5
     ) {
       warnings.add(trans('elements.tableElement.fixedHeightWarning'))
@@ -1591,7 +1687,160 @@ export const tableElement = defineElement({
     get basicTab() {
       return trans('elements.tableElement.settingsBasicTab')
     },
+    get groups() {
+      return [
+        {
+          icon: 'grid',
+          id: 'basic',
+          label: trans('designer.tableWorkspace.basic'),
+        },
+        {
+          icon: 'table',
+          id: 'structure',
+          label: trans('designer.tableWorkspace.structure'),
+        },
+        {
+          icon: 'palette',
+          id: 'appearance',
+          label: trans('designer.tableWorkspace.appearance'),
+        },
+        {
+          icon: 'printer',
+          id: 'print',
+          label: trans('elements.tableElement.printTab'),
+        },
+      ]
+    },
     layout: 'workspace',
+    preview(ctx, mode) {
+      return renderTableHtml(asTableProps(ctx.props), {
+        elementHeightMm: ctx.node.height,
+        elementWidthMm: ctx.node.width,
+        onWarning: ctx.onWarning,
+        settingsPreview: mode,
+      })
+    },
+    reset(node, defaults) {
+      const current = asTableProps(node.props)
+      const base = asTableProps(defaults)
+      return {
+        opacity: 1,
+        props: {
+          ...defaults,
+          cellOverrides: current.cellOverrides,
+          columns: current.columns,
+          mergeRules: current.mergeRules,
+          merges: current.merges,
+          overflow: current.overflow,
+          rows: current.rows,
+          staticBody: current.staticBody,
+          summary: { ...base.summary, columns: current.summary.columns },
+        },
+        rotation: 0,
+      }
+    },
+    sections(sections) {
+      const cards = sections.map((section) => {
+        return {
+          ...section,
+          fields: section.fields.map((field) => {
+            if (field.key === 'borders') {
+              return {
+                ...field,
+                controlProps: { ...field.controlProps, presets: true },
+                label: '',
+                presentation: undefined,
+              }
+            }
+            if (field.controlProps?.tableMode === 'structure') {
+              return {
+                ...field,
+                controlProps: {
+                  ...field.controlProps,
+                  quickRatio: true,
+                  showHeaderSwitch: false,
+                  showSource: false,
+                },
+              }
+            }
+            return field
+          }),
+        }
+      })
+      const displayFields = cards
+        .flatMap((section) => section.fields)
+        .filter((field) => {
+          return (
+            field.key === 'headerVisible' || field.key === 'summary.enabled'
+          )
+        })
+        .map((field) => {
+          return { ...field, showIf: undefined }
+        })
+      for (const card of cards) {
+        card.fields = card.fields.filter(
+          (field) => !displayFields.some((entry) => entry.key === field.key),
+        )
+      }
+      const pagination = cards.find(
+        (card) => card.workspace?.id === 'pagination',
+      )
+      if (pagination) {
+        pagination.hint = () => trans('designer.tableWorkspace.keepRows')
+      }
+      const size = cards.find((card) => card.workspace?.id === 'size')
+      const padding = cards.find((card) =>
+        card.fields.some((field) => field.key === 'padding'),
+      )
+      if (size && padding) {
+        size.title = trans('designer.tableWorkspace.size')
+        size.fields.push(...padding.fields)
+        padding.fields = []
+      }
+      return [
+        {
+          fields: [
+            {
+              controlProps: { tableMode: 'source' },
+              key: 'rows',
+              label: '',
+              stacked: true,
+              type: 'table',
+              value: tableValue,
+            },
+          ],
+          title: trans('designer.elementWorkspace.info'),
+          workspace: {
+            group: 'basic',
+            id: 'info',
+            keywords: [
+              trans('designer.elementDialog.nameLabel'),
+              trans('designer.fieldTable.dataSourceLabel'),
+            ],
+            region: 'table',
+          },
+        },
+        {
+          fields: displayFields,
+          title: trans('designer.tableWorkspace.regions'),
+          workspace: { group: 'structure', id: 'regions', region: 'table' },
+        },
+        ...(size ? [size] : []),
+        ...cards
+          .filter((card) => card !== size)
+          .sort((left, right) => {
+            const priority = (section: InspectorSection) =>
+              section.fields.some(
+                (field) =>
+                  field.key === 'borders' ||
+                  field.key === 'pagination.crossPage',
+              )
+                ? 0
+                : 1
+            return priority(left) - priority(right)
+          }),
+      ]
+    },
   },
   shortcut: 'g',
   snapResizeHeight({ height, node, page, threshold, width }) {

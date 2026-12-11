@@ -32,8 +32,10 @@ const bem = useClassPrefix()
 
 const props = defineProps<{
   field: InspectorField
+  hideStaticHelp?: boolean
   node: ElementNode
   nodes?: ElementNode[]
+  stacked?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -74,6 +76,7 @@ const fieldVisible = computed(() => {
 const stacked = computed(() => {
   return (
     Boolean(props.field.presentation) ||
+    props.stacked ||
     (props.field.stacked ?? props.field.type === 'textarea')
   )
 })
@@ -281,7 +284,7 @@ watch(
     v-if="fieldVisible"
     :data-inspector-key="field.key"
     :label="field.label"
-    :help="feedback?.help ?? field.help"
+    :help="feedback?.help ?? (hideStaticHelp ? undefined : field.help)"
     v-bind="presentationProps"
   >
     <div

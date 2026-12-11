@@ -8,7 +8,7 @@ withDefaults(
   defineProps<{
     help?: string
     label?: string
-    variant?: 'inset' | 'plain'
+    variant?: 'bare' | 'inset' | 'plain'
   }>(),
   { help: '', label: '', variant: 'plain' },
 )
@@ -28,7 +28,10 @@ withDefaults(
       v-if="label"
       data-component="designer-field-group__title"
       class="max-w-full pr-2 text-xs font-medium text-ink wrap-anywhere [line-height:20px]"
-      :class="bem('designer-field-group__title')"
+      :class="[
+        bem('designer-field-group__title'),
+        { 'sr-only': variant === 'bare' },
+      ]"
     >
       {{ label }}
     </legend>
@@ -47,6 +50,12 @@ withDefaults(
 </template>
 
 <style scoped>
+[data-component='designer-field-group'][data-variant='bare'] {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
 [data-component='designer-field-group'][data-variant='inset'] {
   padding: 8px 12px 12px;
   border: 1px solid var(--color-edge);

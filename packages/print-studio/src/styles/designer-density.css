@@ -59,6 +59,22 @@ html:root[theme-mode='dark'] {
   font-size: 14px;
 }
 
+/* 选择器外层容器按内联盒模型渲染时会多出约 2px 基线空隙，
+   使同一行的选择器比输入框 / 按钮更高；改为弹性布局后与控件同高。 */
+:root .t-select__wrap {
+  display: flex;
+}
+
+:root .t-select__wrap > .t-select-input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* 取色触发器为 TDesign 固定 26px，与 24px 控件混排时行内高低不一。 */
+:root .t-color-picker__trigger {
+  height: var(--td-comp-size-m);
+}
+
 :root .t-alert .t-alert__message {
   align-items: center;
   gap: 8px;

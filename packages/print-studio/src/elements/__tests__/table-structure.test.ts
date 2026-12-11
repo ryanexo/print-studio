@@ -3,8 +3,10 @@ import { describe, expect, it } from 'vitest'
 import type { TableProps } from '../table/table-style'
 
 import { tableElement } from '../definitions/table-element'
+import { resolveColumnWidthsMm } from '../table/table-layout'
 import { renderTableHtml } from '../table/table-render'
 import {
+  appendTableColumn,
   changeTableHeaderMode,
   reindexTableColumns,
   reindexTableRows,
@@ -136,6 +138,24 @@ describe('safe column reordering', () => {
     expect(reindexTableColumns(props, [0, 1])?.headerMerges).toEqual(merges)
   })
 
+  it('remaps the inactive static body without leaking static values into the dynamic rows', () => {
+    const props = createProps()
+    props.rows = []
+    props.staticBody = {
+      cellOverrides: { '0:1': { bold: true } },
+      merges,
+      rows: [['A', 'B', 'C']],
+    }
+    const next = reindexTableColumns(props, [2, 0, 1])
+    expect(next?.rows).toEqual([])
+    expect(next?.staticBody).toEqual({
+      cellOverrides: { '0:2': { bold: true } },
+      merges: [{ ...merges[0], col: 1 }],
+      rows: [['C', 'A', 'B']],
+    })
+    expect(reindexTableColumns(props, [1, 2])).toBeNull()
+  })
+
   it('also protects merged data cells from unsafe reordering', () => {
     const props = createProps()
     props.merges = merges
@@ -149,6 +169,55 @@ describe('header range selection', () => {
       { col: 0, colspan: 2, row: 0, rowspan: 2 },
     ])
     expect(range).toEqual({ col: 0, colspan: 3, row: 0, rowspan: 2 })
+  })
+})
+
+describe('column addition', () => {
+  it('keeps existing width settings when the added weight column has room', () => {
+    const props = createProps()
+    const added = appendTableColumn(props, 120, 'New')
+    expect(added?.columns).toEqual([
+      ...props.columns,
+      { title: 'New', width: 1 },
+    ])
+  })
+
+  it('shares width with a new column when fixed and percentage columns fill the table', () => {
+    const props = createProps()
+    props.columns = [
+      { minWidthMm: 55, title: 'A', width: 60, widthMode: 'fixed' },
+      { title: 'B', width: 50, widthMode: 'percent' },
+    ]
+    props.rows = [['A', 'B']]
+    const added = appendTableColumn(props, 120, 'New')
+    expect(added).not.toBeNull()
+    if (!added) {
+      throw new Error('Missing new column')
+    }
+    expect(added.rows).toEqual([['A', 'B', '']])
+    expect(added.columns.map((column) => column.widthMode)).toEqual([
+      'fixed',
+      'percent',
+      'fixed',
+    ])
+    const widths = resolveColumnWidthsMm(added, 120)
+    expect(widths[0]).toBeGreaterThanOrEqual(55)
+    expect(widths[2]).toBe(40)
+    expect(widths.reduce((sum, width) => sum + width, 0)).toBeCloseTo(120)
+    expect(resolveColumnWidthsMm(props, 120)).toEqual([60, 60])
+  })
+
+  it('gives the new column usable width even if existing columns cannot shrink', () => {
+    const props = createProps()
+    props.columns = [
+      { minWidthMm: 60, title: 'A', width: 60, widthMode: 'fixed' },
+      { minWidthMm: 60, title: 'B', width: 60, widthMode: 'fixed' },
+    ]
+    const added = appendTableColumn(props, 120, 'New')
+    expect(added?.columns).toEqual([
+      ...props.columns,
+      { title: 'New', width: 40, widthMode: 'fixed' },
+    ])
   })
 })
 

@@ -5,6 +5,12 @@
 import JsBarcode from 'jsbarcode'
 
 import type { Rect } from '../geometry'
+import type { PdfDraw } from './pdf-draw'
+
+import { mmToPt } from '../units'
+
+/** 编码器的原始单模块宽度（CSS px），用于计算输出后的物理宽度。 */
+export const BARCODE_MODULE_PX = 2
 
 /** 条形码绘制参数。 */
 export interface BarcodeOptions {
@@ -57,7 +63,7 @@ function barcodeRenderOptions(options: BarcodeOptions) {
     lineColor: options.lineColor,
     margin: Math.max(2, options.margin * 3.78),
     textMargin: 1,
-    width: 2,
+    width: BARCODE_MODULE_PX,
   }
 }
 
@@ -200,5 +206,42 @@ export function renderBarcodeCanvas(
     return canvas
   } catch {
     return null
+  }
+}
+
+/** 将条纹和可读标签等比绘入目标区域。 */
+export async function drawBarcodeLayout(
+  draw: PdfDraw,
+  layout: BarcodeLayout,
+  bounds: Rect,
+  options: BarcodeOptions,
+): Promise<void> {
+  const scale = Math.min(
+    bounds.width / layout.width,
+    bounds.height / layout.height,
+  )
+  const left = bounds.x + (bounds.width - layout.width * scale) / 2
+  const top = bounds.y + (bounds.height - layout.height * scale) / 2
+  draw.rect(bounds.x, bounds.y, bounds.width, bounds.height, {
+    fill: options.background,
+  })
+  const bars = layout.bars.map(({ height, width, x, y }) => {
+    return {
+      height: height * scale,
+      width: width * scale,
+      x: left + x * scale,
+      y: top + y * scale,
+    }
+  })
+  draw.fillRects(bars, options.lineColor)
+  for (const label of layout.labels) {
+    await draw.codeLabel({
+      align: label.align,
+      color: options.lineColor,
+      fontSizePt: mmToPt(label.fontSize * scale),
+      text: label.text,
+      x: left + label.x * scale,
+      y: top + label.y * scale,
+    })
   }
 }

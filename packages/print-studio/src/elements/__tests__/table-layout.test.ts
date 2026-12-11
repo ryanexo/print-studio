@@ -146,6 +146,50 @@ describe('table summary', () => {
 })
 
 describe('table border sizing', () => {
+  it('keeps only the perimeter horizontals and header divider in three-line mode', () => {
+    const props = normalizeTableProps({
+      ...createProps(),
+      borders: { mode: 'threeLine' },
+    }) as unknown as TableProps
+    const options = { elementHeightMm: 40, elementWidthMm: 120 }
+    const [header, firstBody, lastBody] = buildTableLayout(props, options).rows
+    expect(props.borders.mode).toBe('threeLine')
+    expect(header.cells[0].edges).toEqual({
+      bottom: props.borders.inner,
+      left: null,
+      right: null,
+      top: props.borders.outer,
+    })
+    expect(firstBody.cells[0].edges.bottom).toBeNull()
+    expect(lastBody.cells[0].edges.bottom).toEqual(props.borders.outer)
+    const [firstWithoutHeader] = buildTableLayout(props, {
+      ...options,
+      showHeader: false,
+    }).rows
+    expect(firstWithoutHeader.cells[0].edges.top).toEqual(props.borders.outer)
+    expect(firstWithoutHeader.cells[0].edges.bottom).toBeNull()
+  })
+
+  it('adds region and placeholder markup only to settings previews', () => {
+    const props = createProps()
+    props.columns[0].bind = 'item.name'
+    const options = { elementHeightMm: 40, elementWidthMm: 120 }
+    expect(renderTableHtml(props, options)).not.toContain('data-settings-')
+    const sample = renderTableHtml(props, {
+      ...options,
+      settingsPreview: 'sample',
+    })
+    expect(sample).toContain('data-settings-empty="true"')
+    expect(sample).toContain('data-settings-row="body"')
+    expect(sample).toContain(props.rows[0][0])
+    const wireframe = renderTableHtml(props, {
+      ...options,
+      settingsPreview: 'wireframe',
+    })
+    expect(wireframe).not.toContain(props.rows[0][0])
+    expect(wireframe).toContain('item.name')
+  })
+
   it('resolves every column header override across layout and HTML without changing body styles', async () => {
     const props = createProps()
     props.headerBold = true

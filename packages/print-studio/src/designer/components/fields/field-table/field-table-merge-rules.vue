@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { computed, ref, useId, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 
 import type {
   TableColumn,
   TableMergeRule,
 } from '../../../../elements/table/table-style'
 
+import PopupLayerTooltip from '../../../../components/popup-layer/popup-layer-tooltip.vue'
 import { useClassPrefix } from '../../../../composables/use-class-prefix'
 import { normalizeTableMergeRules } from '../../../../elements/table/table-style'
 import { trans } from '../../../../locales/runtime'
@@ -13,9 +14,11 @@ import { useEditorContext } from '../../../context/editor-context'
 import BindingPicker from '../../binding/binding-picker.vue'
 import DesignerField from '../../forms/designer-field.vue'
 import { parseNumberDraft, validateNumber } from '../../forms/number-validation'
+import FormBlockAction from '../../ui/form-block-action.vue'
 import FormBlock from '../../ui/form-block.vue'
 import HintText from '../../ui/hint-text.vue'
 import Icon from '../../ui/icon.vue'
+import SectionDisclosure from '../../ui/section-disclosure.vue'
 
 const bem = useClassPrefix()
 const props = defineProps<{
@@ -28,7 +31,6 @@ const emit = defineEmits<{
   'update:propsObject': [value: Record<string, unknown>]
 }>()
 const store = useEditorContext().store()
-const ruleId = useId()
 const mergeRules = ref<TableMergeRule[]>([])
 const mergeColumnInputs = ref<string[]>([])
 const mergeColumnErrors = ref<(string | undefined)[]>([])
@@ -40,6 +42,14 @@ const columns = computed(() => {
 })
 const rowsBinding = computed(() => {
   return props.bindings?.rows
+})
+
+const mergeBindingHint = computed(() => {
+  return trans(
+    rowsBinding.value
+      ? 'designer.fieldTable.pickFieldButtonTitle'
+      : 'designer.fieldTable.bindRowsFirstTitle',
+  )
 })
 
 const sectionProps = computed(() => {
@@ -93,8 +103,12 @@ function removeMergeRule(index: number): void {
   commit()
 }
 
-function toggleMergeRule(index: number): void {
-  expandedRuleIndex.value = expandedRuleIndex.value === index ? null : index
+function setMergeRuleOpen(index: number, open: boolean): void {
+  if (open) {
+    expandedRuleIndex.value = index
+  } else if (expandedRuleIndex.value === index) {
+    expandedRuleIndex.value = null
+  }
 }
 
 function ruleSummary(rule: TableMergeRule): string {
@@ -193,65 +207,32 @@ watch(() => props.propsObject, syncFromProps, { immediate: true })
 
 <template>
   <component :is="embedded ? 'div' : FormBlock" v-bind="sectionProps">
-    <div class="flex justify-end">
+    <form-block-action>
       <t-button variant="outline" size="small" @click="addMergeRule">
         <template #icon><icon name="plus" class="h-3.5 w-3.5" /></template>
         {{ trans('elements.tableElement.mergeAddLabel') }}
       </t-button>
-    </div>
+    </form-block-action>
     <div
       data-component="field-table__merge-rules"
       class="flex flex-col gap-2 min-w-0"
       :class="bem('field-table__merge-rules')"
     >
-      <div
+      <section-disclosure
         v-for="(rule, ruleIndex) in mergeRules"
         :key="ruleIndex"
         data-test-part="field-table__merge-rule"
-        class="min-w-0 border-b border-edge"
         :class="bem('field-table__merge-rule')"
+        :open="expandedRuleIndex === ruleIndex"
+        :title="
+          trans('elements.tableElement.mergeRuleTitle', {
+            number: ruleIndex + 1,
+          })
+        "
+        :summary="ruleSummary(rule)"
+        @update:open="setMergeRuleOpen(ruleIndex, $event)"
       >
-        <div
-          data-test-part="field-table__merge-toolbar"
-          class="flex items-center gap-2 min-w-0"
-          :class="bem('field-table__merge-toolbar')"
-        >
-          <button
-            data-component="field-table__merge-toggle"
-            type="button"
-            class="flex flex-1 items-center gap-2 min-w-0 border-0 bg-transparent text-ink text-left cursor-pointer min-h-9 [padding:6px_0] focus-visible:[outline:2px_solid_var(--td-brand-color)] focus-visible:[outline-offset:-2px]"
-            :class="bem('field-table__merge-toggle')"
-            :aria-expanded="expandedRuleIndex === ruleIndex"
-            :aria-controls="`${ruleId}-${ruleIndex}`"
-            @click="toggleMergeRule(ruleIndex)"
-          >
-            <icon
-              :name="
-                expandedRuleIndex === ruleIndex
-                  ? 'chevron-down'
-                  : 'chevron-right'
-              "
-              class="h-3.5 w-3.5 shrink-0"
-            />
-            <span
-              data-component="field-table__merge-title"
-              :class="bem('field-table__merge-title')"
-            >
-              {{
-                trans('elements.tableElement.mergeRuleTitle', {
-                  number: ruleIndex + 1,
-                })
-              }}
-            </span>
-            <span
-              data-test-part="field-table__merge-summary"
-              class="min-w-0 overflow-hidden whitespace-nowrap text-ink-dim text-compact text-ellipsis"
-              :class="bem('field-table__merge-summary')"
-              :title="ruleSummary(rule)"
-            >
-              {{ ruleSummary(rule) }}
-            </span>
-          </button>
+        <template #actions>
           <t-button
             data-component="field-table__merge-remove"
             :class="bem('field-table__merge-remove')"
@@ -264,14 +245,8 @@ watch(() => props.propsObject, syncFromProps, { immediate: true })
           >
             <template #icon><icon name="trash" class="h-3.5 w-3.5" /></template>
           </t-button>
-        </div>
-        <div
-          v-show="expandedRuleIndex === ruleIndex"
-          :id="`${ruleId}-${ruleIndex}`"
-          data-test-part="field-table__merge-content"
-          class="flex flex-col gap-3 [padding:8px_0_12px]"
-          :class="bem('field-table__merge-content')"
-        >
+        </template>
+        <div class="flex min-w-0 flex-col gap-3">
           <div
             data-component="field-table__merge-fields"
             class="grid [grid-template-columns:minmax(0,_1fr)] [gap:12px_16px]"
@@ -307,24 +282,30 @@ watch(() => props.propsObject, syncFromProps, { immediate: true })
                 @blur="applyMergeFields(ruleIndex)"
               />
               <template #actions>
-                <t-button
-                  variant="text"
-                  shape="square"
-                  :disabled="!rowsBinding"
-                  :title="
-                    rowsBinding
-                      ? trans('designer.fieldTable.pickFieldButtonTitle')
-                      : trans('designer.fieldTable.bindRowsFirstTitle')
-                  "
-                  :aria-label="
-                    trans('designer.fieldTable.pickFieldButtonTitle')
-                  "
-                  @click="openMergeFieldBinding(ruleIndex)"
-                >
-                  <template #icon>
-                    <icon name="link" class="h-3.5 w-3.5" />
-                  </template>
-                </t-button>
+                <popup-layer-tooltip :content="mergeBindingHint" :delay="0">
+                  <span
+                    data-part="field-table__merge-binding-trigger"
+                    class="inline-flex"
+                  >
+                    <t-button
+                      variant="text"
+                      shape="square"
+                      :class="{ 'pointer-events-none': !rowsBinding }"
+                      :disabled="!rowsBinding"
+                      :aria-description="
+                        rowsBinding ? undefined : mergeBindingHint
+                      "
+                      :aria-label="
+                        trans('designer.fieldTable.pickFieldButtonTitle')
+                      "
+                      @click="openMergeFieldBinding(ruleIndex)"
+                    >
+                      <template #icon>
+                        <icon name="link" class="h-3.5 w-3.5" />
+                      </template>
+                    </t-button>
+                  </span>
+                </popup-layer-tooltip>
               </template>
             </designer-field>
           </div>
@@ -333,7 +314,7 @@ watch(() => props.propsObject, syncFromProps, { immediate: true })
             :text="trans('elements.tableElement.mergeFieldsWarning')"
           />
         </div>
-      </div>
+      </section-disclosure>
     </div>
     <binding-picker
       v-if="pickingMergeRuleIndex !== null"
@@ -350,15 +331,6 @@ watch(() => props.propsObject, syncFromProps, { immediate: true })
 <style scoped>
 [data-component='field-table__merge-rules'] {
   container: merge-rules / inline-size;
-}
-
-[data-component='field-table__merge-toggle'] {
-  font: inherit;
-}
-
-[data-component='field-table__merge-title'],
-[data-component='field-table__merge-remove'] {
-  flex-shrink: 0;
 }
 
 [data-component='field-table__merge-fields']

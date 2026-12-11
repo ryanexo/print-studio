@@ -103,6 +103,42 @@ function rows(document: PrintDocument, index: number): string[][] {
 }
 
 describe('overflow detail layouts', () => {
+  it('preserves the original merged media value and appearance across the overflow cutoff', () => {
+    const { document, table } = fixture('remaining')
+    const columns = table.props.columns as TableProps['columns']
+    columns[0].display = {
+      color: '#123456',
+      heightMm: 12,
+      level: 'H',
+      type: 'qrcode',
+    }
+    table.props.merges = [{ col: 0, colspan: 1, row: 7, rowspan: 3 }]
+    const expanded = expandDocument(document, input(10)).document
+    const home = expanded.pages[0].elements[0]
+    const detail = expanded.pages[1].elements.find(
+      (node) => node.type === 'table',
+    )
+    if (!detail) {
+      throw new Error('Missing detail table')
+    }
+    const grid = buildTableLayout(detail.props as unknown as TableProps, {
+      elementHeightMm: detail.height,
+      elementWidthMm: detail.width,
+    })
+    expect(
+      grid.rows.find((row) => row.kind === 'body')?.cells[0],
+    ).toMatchObject({
+      media: { display: columns[0].display, value: '商品8' },
+      rowSpan: 2,
+    })
+    expect(
+      renderTableHtml(home.props as unknown as TableProps, {
+        elementHeightMm: home.height,
+        elementWidthMm: home.width,
+      }),
+    ).toContain('以明细为准')
+  })
+
   it('resolves inherited backgrounds when materializing detail pages', () => {
     const { document, layout } = fixture()
     const base = createTemplate('Base layout')

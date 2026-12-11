@@ -1,0 +1,136 @@
+/* 卡片工作区：分区负责层级，关联字段从起点按控件宽度档排列。 */
+[data-workspace-dialog='cards'] [data-component='base-dialog__content'] {
+  container: settings-dialog / inline-size;
+}
+
+[data-workspace-dialog='cards'] .t-dialog__header-content {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+[data-workspace-dialog='cards'] [data-component='base-dialog__heading'] {
+  flex: 1 1 15rem;
+}
+
+[data-workspace-dialog='cards'] [data-component='base-dialog__header-actions'] {
+  flex: 1 1 24rem;
+  max-inline-size: 42rem;
+  min-inline-size: 0;
+}
+
+[data-workspace-dialog='cards']
+  .t-dialog__header
+  [data-part='settings-dialog__symbol']
+  > svg {
+  display: block;
+  inline-size: calc(var(--spacing) * 4);
+  block-size: calc(var(--spacing) * 4);
+  margin: 0;
+}
+
+[data-layout='cards']
+  [data-card='info']
+  > [data-component='form-block__content'] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: calc(var(--spacing) * 3);
+}
+
+[data-layout='cards']
+  [data-card='info']
+  > [data-component='form-block__content']
+  > :first-child:not([data-inspector-key]) {
+  max-inline-size: var(--designer-control-width-text);
+}
+
+[data-layout='cards'] [data-component='form-block__content'] > :last-child {
+  margin-block-end: 0;
+}
+
+[data-layout='cards']
+  [data-component='designer-field-group'][data-variant='inset'] {
+  border-width: 1px 0 0;
+  border-radius: 0;
+  padding-inline: 0;
+  background: transparent;
+}
+
+[data-layout='cards']
+  [data-component='designer-field-group'][data-variant='inset']
+  > legend {
+  padding-inline: 0 calc(var(--spacing) * 2);
+}
+
+[data-part='settings-field-row'],
+[data-part='settings-workspace__choices'] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  column-gap: calc(var(--spacing) * 4);
+  row-gap: calc(var(--spacing) * 2);
+  min-inline-size: 0;
+}
+
+[data-part='settings-workspace__choices'] {
+  align-items: center;
+}
+
+[data-part='settings-field-row'] > [data-field-width],
+[data-part='workspace-transform__dimension-pair'] > [data-field-width] {
+  inline-size: var(--settings-field-width, max-content);
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
+[data-field-width='short'] {
+  --settings-field-width: var(--designer-control-width-short);
+}
+[data-field-width='medium'] {
+  --settings-field-width: var(--designer-control-width-medium);
+}
+[data-field-width='long'] {
+  --settings-field-width: var(--designer-control-width-long);
+}
+[data-field-width='text'] {
+  --settings-field-width: var(--designer-control-width-text);
+}
+
+[data-part='settings-workspace__choices'] > [data-inspector-key] {
+  inline-size: var(--designer-control-width-text);
+  max-inline-size: 100%;
+  margin-block-end: 0;
+}
+
+[data-part='settings-field-row'] > [data-component='designer-field'],
+[data-part='workspace-transform__dimension-pair']
+  > [data-component='designer-field'],
+[data-part='settings-workspace__choices'] > [data-inspector-key] {
+  margin-block-end: 0;
+}
+
+[data-part='settings-field-row'] .t-form__label--top,
+[data-part='workspace-transform__dimension-pair'] .t-form__label--top {
+  padding-block-end: calc(var(--spacing) * 1);
+}
+
+/* 子页：吸附顶部的路径标题栏，取代独立面包屑与返回行。
+   top 取滚动区顶部内边距的负值，吸顶时与滚动口上缘齐平。 */
+[data-component='settings-subpage__header'] {
+  top: calc(-1 * var(--settings-scroll-top));
+  margin-inline: calc(-1 * var(--settings-scroll-inline));
+  padding-inline: var(--settings-scroll-inline);
+}
+
+[data-layout='cards'] [data-component='settings-subpage'] {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: calc(var(--spacing) * 3);
+  min-inline-size: 0;
+}
+
+[data-layout='cards']
+  [data-component='settings-subpage']
+  [data-component='field-table'] {
+  gap: calc(var(--spacing) * 3);
+}

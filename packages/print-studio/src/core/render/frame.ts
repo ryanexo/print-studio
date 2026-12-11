@@ -213,9 +213,13 @@ function replaceFailedImage(
   if (!image.parentNode) {
     return
   }
-  const message = trans('core.image.loadFailed', {
-    imageUrl: image.currentSrc || image.getAttribute('src') || '',
-  })
+  const context = image.closest<HTMLElement>('[data-print-resource-context]')
+    ?.dataset.printResourceContext
+  const message = context
+    ? `${context}: ${trans('core.image.loadFailedHint')}`
+    : trans('core.image.loadFailed', {
+        imageUrl: image.currentSrc || image.getAttribute('src') || '',
+      })
   const placeholder = image.ownerDocument.createElement('div')
   placeholder.dataset.printImageFailure = ''
   placeholder.style.cssText = image.style.cssText

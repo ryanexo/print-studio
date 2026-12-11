@@ -74,12 +74,18 @@ export function resolveTableOverflow({
   }
   const content = getPageContentRect(page)
   const available = content.y + content.height - node.y
-  if (
-    resolveTableNaturalHeightMm(
-      props,
-      Math.min(props.rows.length, settings.threshold),
-    ) > available
-  ) {
+  const retainedCount = Math.min(props.rows.length, settings.threshold)
+  const naturalHeight = props.columns.some((column) => column.display)
+    ? buildTableLayout(
+        {
+          ...props,
+          heightMode: 'auto',
+          rows: props.rows.slice(0, retainedCount),
+        },
+        { elementHeightMm: node.height, elementWidthMm: node.width },
+      ).heightMm
+    : resolveTableNaturalHeightMm(props, retainedCount)
+  if (naturalHeight > available) {
     warnings.add(trans('elements.tableElement.overflowCapacityWarning'))
   }
   if (props.rows.length <= settings.threshold) {
@@ -101,6 +107,7 @@ export function resolveTableOverflow({
     cellOverrides,
     heightFill: {
       bodyRow: homeRows.length,
+      message: true,
       minHeightMm: boxHeightMm,
     },
     heightMode: 'auto' as const,

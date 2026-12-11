@@ -2,22 +2,64 @@ import type { TableProps } from '../../../elements/table/table-style'
 
 import { buildTableLayout } from '../../../elements/table/table-layout'
 
-export const MINIMUM_PREVIEW_COLUMN_WIDTH = 80
-const DEFAULT_PREVIEW_COLUMN_WIDTH = 120
+const PREVIEW_PIXELS_PER_MM = 4
+const PREVIEW_AVERAGE_COLUMN_WIDTH = 160
 
-/** 每列预留操作空间，其余空间按实际列宽分配；总宽度不依赖最窄列。 */
+/** 按输出列宽分配网格空间，并在视口放不下时保留基础缩放比例。 */
 export function resolveTablePreviewLayout(widthsMm: readonly number[]) {
   const totalMm = widthsMm.reduce((sum, value) => sum + value, 0) || 1
-  const reservedWidth = widthsMm.length * MINIMUM_PREVIEW_COLUMN_WIDTH
   return {
     columnRatios: widthsMm.map((value) => value / totalMm),
-    minimumWidth: Math.max(280, widthsMm.length * DEFAULT_PREVIEW_COLUMN_WIDTH),
+    minimumWidth: Math.max(
+      totalMm * PREVIEW_PIXELS_PER_MM,
+      widthsMm.length * PREVIEW_AVERAGE_COLUMN_WIDTH,
+    ),
     pixelsPerMm(renderedWidth: number) {
-      return (renderedWidth - reservedWidth) / totalMm
+      return renderedWidth / totalMm
     },
-    reservedWidth,
   }
 }
+
+/** 将可能重叠的列宽拖柄分配到同一表头内的不同高度。 */
+export function resolveTableResizeBands(
+  columnWidthsPx: readonly number[],
+  handleWidth: number,
+): (undefined | { bottom: number; top: number })[] {
+  const bands: (undefined | { bottom: number; top: number })[] = []
+  const lastHandle = columnWidthsPx.length - 2
+  let start = 0
+  while (start <= lastHandle) {
+    const lastPositions: number[] = [0]
+    const lanes = [0]
+    let x = 0
+    let end = start + 1
+    // 相邻边界留有足够间隔时，可与其他分组各自占用表头高度。
+    while (end <= lastHandle && columnWidthsPx[end] < handleWidth) {
+      x += columnWidthsPx[end]
+      const freeLane = lastPositions.findIndex(
+        (last) => x - last >= handleWidth,
+      )
+      const lane = freeLane >= 0 ? freeLane : lastPositions.length
+      lastPositions[lane] = x
+      lanes.push(lane)
+      end++
+    }
+    const height = 100 / lastPositions.length
+    for (const lane of lanes) {
+      bands.push(
+        lastPositions.length === 1
+          ? undefined
+          : {
+              bottom: 100 - (lane + 1) * height,
+              top: lane * height,
+            },
+      )
+    }
+    start = end
+  }
+  return bands
+}
+
 /** 构造结构网格的只读表体：动态模式固定两行，列宽模式保留输出合并。 */
 export function buildTablePreviewRows(
   table: TableProps,

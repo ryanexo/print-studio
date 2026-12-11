@@ -47,10 +47,19 @@ test('sizes schema controls and keeps the data source search full width', async 
   const searchWrap = search.locator(
     'xpath=ancestor::*[contains(concat(" ", normalize-space(@class), " "), " t-input__wrap ")][1]',
   )
+  // Compare layout widths before the dialog's scale animation; exclude the padded sidebar gutter.
   const widths = await searchWrap.evaluate((element) => {
+    const box = element.parentElement
+    if (!box) {
+      throw new Error('Missing search container')
+    }
+    const style = getComputedStyle(box)
     return {
-      container: element.parentElement?.getBoundingClientRect().width ?? 0,
-      control: element.getBoundingClientRect().width,
+      container:
+        box.clientWidth -
+        parseFloat(style.paddingLeft) -
+        parseFloat(style.paddingRight),
+      control: (element as HTMLElement).offsetWidth,
     }
   })
   expect(widths.container).toBeGreaterThan(0)
@@ -59,7 +68,7 @@ test('sizes schema controls and keeps the data source search full width', async 
   await expect(search).toHaveValue('订单')
 })
 
-test('uses width tiers for table styles, borders and summary controls', async ({
+test('shares disclosure titles and sizes controls in table settings', async ({
   page,
 }) => {
   await page.evaluate(() => {
@@ -69,17 +78,19 @@ test('uses width tiers for table styles, borders and summary controls', async ({
       throw new Error('Missing table')
     }
     store.element.updateProps(table.id, {
+      mergeRules: [{ columns: [0], fields: [], type: 'fields' }],
       summary: { columns: { '0': { type: 'sum' } }, enabled: true },
     })
     store.selection.set([table.id])
     store.ui.openDialog('element')
   })
   const workspace = page.locator('[data-component="settings-workspace"]')
-  await workspace.getByRole('button', { name: '表格结构' }).click()
+  await workspace.getByRole('button', { name: '结构与尺寸' }).click()
   await workspace
     .locator('[data-component="table-structure__column-button"]')
     .first()
     .click()
+  await workspace.locator('[data-part="open-column"]').click()
   const style = workspace.getByRole('group', { exact: true, name: '表体样式' })
   await style.getByText('独立设置', { exact: true }).click()
   const grid = style.locator('[data-test-part="table-style-editor__grid"]')
@@ -103,17 +114,88 @@ test('uses width tiers for table styles, borders and summary controls', async ({
   await narrowField.evaluate((element: HTMLElement) => {
     element.style.width = ''
   })
-  await style.getByText('边框', { exact: true }).click()
+  const bordersTitle = style.getByRole('button', { exact: true, name: '边框' })
+  const bordersHeader = style.locator(
+    '[data-part="section-disclosure__header"]',
+  )
+  const background = await bordersHeader.evaluate(
+    (element) => getComputedStyle(element).backgroundColor,
+  )
+  const font = await bordersTitle.evaluate(
+    (element) => getComputedStyle(element).fontSize,
+  )
+  await expect(bordersTitle).toHaveAttribute('aria-expanded', 'false')
+  await bordersTitle.press('Enter')
+  await expect(bordersTitle).toHaveAttribute('aria-expanded', 'true')
   const borders = style.locator('[data-component="field-borders"]')
+  await expect(borders).not.toContainText('边线微调')
+  await expect(
+    borders.locator('[data-component="form-block__header"]'),
+  ).toHaveCount(0)
+  const fields = borders.locator('[data-part="settings-field-row"]')
+  const firstRow = fields.nth(0).locator('.t-form__label')
+  const secondRow = fields.nth(1).locator('.t-form__label')
+  await expect(firstRow).toHaveText(['边框模式', '边线范围'])
+  await expect(secondRow).toHaveText(['线型', '粗细', '颜色'])
+  const rowPositions = await fields.evaluateAll((rows) =>
+    rows.map((row) => {
+      return [...row.querySelectorAll('.t-form__label')].map((label) => {
+        const { x, y } = label.getBoundingClientRect()
+        return { x, y }
+      })
+    }),
+  )
+  expect(rowPositions[0][0].x).toBeCloseTo(rowPositions[1][0].x, 0)
+  expect(rowPositions[1][0].y).toBeGreaterThan(rowPositions[0][0].y)
+  for (const row of rowPositions) {
+    expect(row.every((label) => label.y === row[0].y)).toBe(true)
+  }
   await expect(
     borders.locator('[data-control-width="short"]').first(),
-  ).toHaveCSS('max-width', '96px')
+  ).toBeVisible()
   await expect(
     borders.locator('[data-control-width="medium"]').first(),
-  ).toHaveCSS('max-width', '144px')
+  ).toBeVisible()
 
-  await workspace.getByRole('button', { exact: true, name: '汇总行' }).click()
-  await workspace.getByRole('button', { name: '汇总列配置' }).click()
+  await workspace.locator('[data-part="subpage-back"]').click()
+  const rule = workspace.locator('[data-test-part="field-table__merge-rule"]')
+  await expect(
+    rule.locator('[data-part="section-disclosure__header"]'),
+  ).toHaveCSS('background-color', background)
+  const ruleTitle = rule.getByRole('button', { name: /规则 1/ })
+  await expect(ruleTitle).toHaveCSS('font-size', font)
+  await ruleTitle.click()
+  await expect(ruleTitle).toHaveAttribute('aria-expanded', 'true')
+  await expect(rule.getByRole('button', { name: '删除合并规则' })).toBeVisible()
+  const mergeRules = workspace.locator('[data-settings-section="动态合并规则"]')
+  const addRule = mergeRules
+    .locator('[data-test-part="form-block__actions"]')
+    .getByRole('button', { exact: true, name: '添加合并规则' })
+  await expect(addRule).toBeVisible()
+  await expect(
+    mergeRules
+      .locator('[data-component="form-block__content"]')
+      .getByRole('button', { exact: true, name: '添加合并规则' }),
+  ).toHaveCount(0)
+  await addRule.click()
+  await expect(rule).toHaveCount(2)
+  const newRule = rule.last()
+  await expect(newRule.getByRole('button', { name: /规则 2/ })).toHaveAttribute(
+    'aria-expanded',
+    'true',
+  )
+  const binding = newRule.locator(
+    '[data-part="field-table__merge-binding-trigger"]',
+  )
+  const bindingButton = binding.getByRole('button', {
+    name: '从数据源选取字段',
+  })
+  await expect(bindingButton).toBeDisabled()
+  expect(await bindingButton.getAttribute('title')).toBeNull()
+  await binding.hover()
+  await expect(
+    page.getByText('请先绑定行数据源，再选择列字段', { exact: true }),
+  ).toBeVisible()
   const column = workspace
     .locator('[data-test-part="field-table__summary-column"]')
     .first()

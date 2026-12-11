@@ -42,14 +42,58 @@ const samples = [
 }[]
 
 /** 从真实导出 PDF 的页面像素读取条码与二维码，并保留 PDF 供实机打样。 */
-export async function scanPdfCodes() {
+export async function scanPdfCodes(inTable = false) {
   const printer = createPrinter()
   let rendered
   try {
-    const pages = samples.map((sample) => {
+    const pages = samples.map((sample, index) => {
       const page = createPage(60, 40)
       const { format, height, rotation, value, width } = sample
       const isQrCode = format === 'QRCode'
+      if (inTable) {
+        const display = isQrCode
+          ? {
+              borderColor: '#64748b',
+              borderWidth: 0.1,
+              color: '#152339',
+              heightMm: index % 2 === 0 ? height : 160,
+              level: 'H',
+              logo: document.createElement('canvas').toDataURL(),
+              logoSize: 10,
+              margin: 3,
+              type: 'qrcode',
+              version: 6,
+            }
+          : {
+              background: '#ffffff',
+              color: '#152339',
+              fontSize: 8,
+              format: format.toUpperCase(),
+              heightMm: index % 2 === 0 ? height : 160,
+              margin: format === 'ITF' ? 5 : 2,
+              type: 'barcode',
+            }
+        page.elements.push(
+          createElement(
+            'table',
+            {
+              bindings: { rows: `items${index}` },
+              height: 32,
+              props: {
+                columns: [{ bind: 'value', display, title: 'Code', width: 1 }],
+                headerVisible: false,
+                merges: [{ col: 0, colspan: 1, row: 0, rowspan: 3 }],
+                pagination: { fixedRows: true, rowsPerPage: 1 },
+              },
+              width: 56,
+              x: 2,
+              y: 2,
+            },
+            printer.elements,
+          ),
+        )
+        return page
+      }
       page.elements.push(
         createElement(
           isQrCode ? 'qrcode' : 'barcode',
@@ -70,7 +114,16 @@ export async function scanPdfCodes() {
     })
     rendered = await printer.toPDF(
       { name: 'PDF code print samples', pages, version: '1.0' },
-      {},
+      Object.fromEntries(
+        samples.map((sample, index) => [
+          `items${index}`,
+          [
+            { value: sample.value },
+            { value: 'covered-1' },
+            { value: 'covered-2' },
+          ],
+        ]),
+      ),
     )
   } finally {
     printer.dispose()
@@ -83,7 +136,13 @@ export async function scanPdfCodes() {
   const readings = []
   try {
     const pdf = await loading.promise
-    for (const [index, sample] of samples.entries()) {
+    const expected = samples.flatMap((sample) =>
+      Array.from({ length: inTable ? 3 : 1 }, () => sample),
+    )
+    if (pdf.numPages !== expected.length) {
+      throw new Error(`Unexpected PDF page count: ${pdf.numPages}`)
+    }
+    for (const [index, sample] of expected.entries()) {
       const page = await pdf.getPage(index + 1)
       for (const dpi of [203, 300]) {
         const viewport = page.getViewport({ scale: dpi / 72 })
@@ -116,4 +175,54 @@ export async function scanPdfCodes() {
     await loading.destroy()
   }
   return { bytes: Array.from(bytes), readings, warnings: rendered.warnings }
+}
+
+/** 在真实 PDF 页面上量取纯红色测试图片的边界，单位 mm，同时验证 cover 裁剪。 */
+export async function measureRedImages(blob: Blob) {
+  GlobalWorkerOptions.workerSrc = pdfWorkerUrl
+  const loading = getDocument({
+    data: new Uint8Array(await blob.arrayBuffer()),
+    useWasm: false,
+  })
+  try {
+    const pdf = await loading.promise
+    const boxes = []
+    for (let index = 1; index <= pdf.numPages; index++) {
+      const page = await pdf.getPage(index)
+      const viewport = page.getViewport({ scale: (4 * 25.4) / 72 })
+      const canvas = document.createElement('canvas')
+      canvas.width = Math.ceil(viewport.width)
+      canvas.height = Math.ceil(viewport.height)
+      await page.render({ canvas, viewport }).promise
+      const ctx = canvas.getContext('2d')
+      if (!ctx) {
+        throw new Error('Missing canvas context')
+      }
+      const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height)
+      let bottom = -1,
+        left = canvas.width,
+        right = -1,
+        top = canvas.height
+      for (let y = 0; y < canvas.height; y++) {
+        for (let x = 0; x < canvas.width; x++) {
+          const i = (y * canvas.width + x) * 4
+          if (data[i] > 200 && data[i + 1] < 50 && data[i + 2] < 50) {
+            left = Math.min(left, x)
+            right = Math.max(right, x)
+            top = Math.min(top, y)
+            bottom = Math.max(bottom, y)
+          }
+        }
+      }
+      boxes.push({
+        height: (bottom - top + 1) / 4,
+        width: (right - left + 1) / 4,
+        x: left / 4,
+        y: top / 4,
+      })
+    }
+    return boxes
+  } finally {
+    await loading.destroy()
+  }
 }

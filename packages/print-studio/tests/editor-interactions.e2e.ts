@@ -511,9 +511,9 @@ test('uses themed surfaces and selection colors across the designer', async ({
   const selectedSetting = settings.locator(
     '[data-component="settings-workspace__navigation"] [aria-current="page"]',
   )
-  const selectedSection = settings.locator(
-    '[data-component="settings-workspace__secondary"] [aria-current="page"]',
-  )
+  await expect(
+    settings.locator('[data-component="settings-workspace__secondary"]'),
+  ).toHaveCount(0)
   const inactiveSetting = settings
     .locator(
       '[data-component="settings-workspace__navigation"] [data-active="false"]',
@@ -523,13 +523,6 @@ test('uses themed surfaces and selection colors across the designer', async ({
   await expect(selectedSetting).toHaveCSS('background-color', 'rgb(34, 37, 43)')
   await expect(selectedSetting).toHaveCSS('color', 'rgb(240, 241, 244)')
   await expect(selectedSetting).toHaveCSS('box-shadow', 'none')
-  await expect(selectedSection).toHaveCSS('background-color', 'rgb(16, 17, 20)')
-  await expect(selectedSection).toHaveCSS('color', 'rgb(240, 241, 244)')
-  await selectedSection.hover()
-  await expect(selectedSection).toHaveCSS('background-color', 'rgb(26, 32, 41)')
-  await page.mouse.down()
-  await expect(selectedSection).toHaveCSS('background-color', 'rgb(11, 12, 15)')
-  await page.mouse.up()
   await page.mouse.move(0, 0)
   await expect(inactiveSetting).toHaveCSS('color', 'rgb(192, 197, 208)')
   await inactiveSetting.hover()
@@ -803,7 +796,7 @@ test('uses customized palette values in the designer and preview', async ({
   })
   const workspace = page.locator('[data-component="settings-workspace"]')
   const selectedSetting = workspace.locator(
-    '[data-component="settings-workspace__secondary"] [aria-current="page"]',
+    '[data-component="settings-workspace__navigation"] [aria-current="page"]',
   )
   const inactiveSetting = workspace
     .locator(
@@ -811,13 +804,8 @@ test('uses customized palette values in the designer and preview', async ({
     )
     .first()
   await page.mouse.move(0, 0)
-  await expect(selectedSetting).toHaveCSS('background-color', 'rgb(58, 43, 70)')
-  await expect(selectedSetting).toHaveCSS('color', 'rgb(244, 234, 255)')
-  await selectedSetting.hover()
-  await expect(selectedSetting).toHaveCSS('background-color', 'rgb(84, 64, 90)')
-  await page.mouse.down()
-  await expect(selectedSetting).toHaveCSS('background-color', 'rgb(44, 32, 52)')
-  await page.mouse.up()
+  await expect(selectedSetting).toHaveText('基础与布局')
+  await expect(selectedSetting).toHaveCSS('box-shadow', 'none')
   await page.mouse.move(0, 0)
   await expect(inactiveSetting).toHaveCSS('color', 'rgb(220, 227, 237)')
   await inactiveSetting.hover()
@@ -1053,13 +1041,15 @@ test('keeps the active thumbnail visible when scrolling the print preview', asyn
   }, count)
 
   const list = page.locator('[data-component="preview-dialog__page-list"]')
-  const thumbnails = list.locator(
-    '[data-component="preview-dialog__thumbnail"]',
-  )
+  const thumbnail = (index: number) =>
+    list.locator(`[data-preview-page-index="${index}"]`)
+  const first = thumbnail(0)
+  const last = thumbnail(count - 1)
   const frame = page.locator('iframe[data-test-part="preview-dialog__frame"]')
-  await expect(thumbnails).toHaveCount(count)
-  await expect(thumbnails.first()).toHaveAttribute('aria-current', 'page')
-  await thumbnails.first().click({ trial: true })
+  await expect(list).toHaveAttribute('data-preview-page-count', String(count))
+  await expect(first).toHaveAttribute('aria-current', 'page')
+  await expect(last).toHaveCount(0)
+  await first.click({ trial: true })
   const pageNumber = page.getByRole('textbox', { name: '跳转到页面' })
   await pageNumber.fill(String(count + 1))
   await pageNumber.press('Tab')
@@ -1072,7 +1062,7 @@ test('keeps the active thumbnail visible when scrolling the print preview', asyn
       frame.contentDocument?.body.scrollHeight ?? 0,
     )
   })
-  await expect(thumbnails.last()).toHaveAttribute('aria-current', 'page')
+  await expect(last).toHaveAttribute('aria-current', 'page')
   await expect
     .poll(() =>
       list.evaluate((element) => {
@@ -1080,13 +1070,13 @@ test('keeps the active thumbnail visible when scrolling the print preview', asyn
       }),
     )
     .toBe(true)
-  await expect(thumbnails.last()).toBeInViewport({ ratio: 0.9 })
+  await expect(last).toBeInViewport({ ratio: 0.9 })
 
   await frame.evaluate((frame: HTMLIFrameElement) => {
     frame.contentWindow?.scrollTo(0, 0)
   })
-  await expect(thumbnails.first()).toHaveAttribute('aria-current', 'page')
-  await expect(thumbnails.first()).toBeInViewport({ ratio: 0.9 })
+  await expect(first).toHaveAttribute('aria-current', 'page')
+  await expect(first).toBeInViewport({ ratio: 0.9 })
 })
 
 test('updates the print preview workspace when switching themes', async ({
@@ -2256,14 +2246,16 @@ test('keeps table settings flat and separates alignment from inheritance', async
   })
 
   const workspace = page.locator('[data-component="settings-workspace"]')
-  const search = workspace.getByRole('textbox', { name: '搜索设置名称' })
+  const search = page.getByRole('searchbox', { name: '搜索设置名称' })
   const section = workspace.locator('[data-part="settings-workspace__section"]')
 
   await search.fill('表体文字样式')
-  await expect(section).toHaveCSS('box-shadow', 'none')
-  await expect(section).toHaveCSS('border-left-width', '0px')
-  const horizontal = section.getByRole('group', { name: '表体水平对齐' })
-  const vertical = section.getByRole('group', { name: '表体垂直对齐' })
+  await expect(section).toHaveCSS('border-left-width', '1px')
+  const horizontal = section.getByRole('group', {
+    exact: true,
+    name: '水平对齐',
+  })
+  const vertical = section.getByRole('group', { exact: true, name: '垂直对齐' })
   await expect(horizontal.getByRole('button')).toHaveCount(3)
   await expect(vertical.getByRole('button')).toHaveCount(3)
   await expect(

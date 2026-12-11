@@ -1,24 +1,20 @@
-import type {
-  TableColumn,
-  TableProps,
-} from '../../../elements/table/table-style'
+import type { TableProps } from '../../../elements/table/table-style'
 
-import { reindexTableColumns } from '../../../elements/table/table-structure'
+import {
+  appendTableColumn,
+  reindexTableColumns,
+} from '../../../elements/table/table-structure'
+import { trans } from '../../../locales/runtime'
 
 interface TableColumnEditingOptions {
-  createColumn: (number: number) => TableColumn
+  getElementWidthMm: () => number | undefined
   getProps: () => TableProps
   onBlocked: () => void
   write: (value: TableProps) => void
 }
 
 export function useTableColumns(options: TableColumnEditingOptions) {
-  function applyOrder(order: number[], insertedColumn?: TableColumn): boolean {
-    const result = reindexTableColumns(
-      options.getProps(),
-      order,
-      insertedColumn,
-    )
+  function apply(result: null | TableProps): boolean {
     if (!result) {
       options.onBlocked()
       return false
@@ -28,13 +24,21 @@ export function useTableColumns(options: TableColumnEditingOptions) {
   }
 
   function addColumn(): boolean {
-    const order = columnOrder()
-    order.push(-1)
-    return applyOrder(order, options.createColumn(order.length))
+    const props = options.getProps()
+    return apply(
+      appendTableColumn(
+        props,
+        options.getElementWidthMm() ?? 120,
+        trans('designer.fieldTable.defaultColumnTitle', {
+          columnNumber: props.columns.length + 1,
+        }),
+      ),
+    )
   }
 
   function removeColumn(index: number): boolean {
-    return applyOrder(columnOrder().filter((entry) => entry !== index))
+    const order = columnOrder().filter((entry) => entry !== index)
+    return apply(reindexTableColumns(options.getProps(), order))
   }
 
   function moveColumn(from: number, to: number): boolean {
@@ -50,7 +54,7 @@ export function useTableColumns(options: TableColumnEditingOptions) {
     }
     const [moved] = order.splice(from, 1)
     order.splice(to, 0, moved)
-    return applyOrder(order)
+    return apply(reindexTableColumns(options.getProps(), order))
   }
 
   function columnOrder(): number[] {
