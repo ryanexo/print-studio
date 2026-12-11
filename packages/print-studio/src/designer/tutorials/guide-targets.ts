@@ -497,13 +497,25 @@ export function registerBuiltinGuideTargets(ctx: EditorContext): () => void {
     },
     disposers,
   )
+  for (const part of ['open-column', 'subpage-back']) {
+    const selector = `[data-part="${part}"]`
+    register(
+      ctx,
+      {
+        getElement: (context) => dialogQuery(context, selector),
+        id: `dialog.${part}`,
+        selector: `$dialog ${selector}`,
+      },
+      disposers,
+    )
+  }
   register(
     ctx,
     {
       getElement: (context) =>
-        dialogQuery(context, '[data-table-entry-body] input'),
+        dialogQuery(context, '[data-part="column-binding"] input'),
       id: 'dialog.field-table-input',
-      selector: '$dialog [data-table-entry-body] input',
+      selector: '$dialog [data-part="column-binding"] input',
     },
     disposers,
   )

@@ -22,8 +22,10 @@ import {
   TABLE_BLANK_CELL_FONT_SIZE_PT,
   TABLE_BLANK_CELL_PADDING_MM,
 } from './table-cell-style'
+import { createCellRect } from './table-geometry'
+import { tableMediaHtml } from './table-media'
 import { isVisibleColor, resolveTableBorderHeightMm } from './table-style'
-import { reportTableCellFailure } from './table-warning'
+import { reportTableCellFailure, tableCellKey } from './table-warning'
 
 function borderCss(
   side: 'bottom' | 'left' | 'right' | 'top',
@@ -96,6 +98,7 @@ export function renderTableLayoutHtml(
   layout: TableLayout,
   pxPerMm: number = PX_PER_MM,
   mutedBodyRowsFrom?: number,
+  measure = false,
 ): string {
   const totalWidthMm =
     layout.widthMm > 0 ? layout.widthMm : Math.max(0.1, options.elementWidthMm)
@@ -110,6 +113,7 @@ export function renderTableLayoutHtml(
   const sections: string[] = []
   let currentKind: null | TableRowKind = null
   let rowsHtml = ''
+  const cellRect = createCellRect(layout, { x: 0, y: 0 })
   for (const row of layout.rows) {
     if (row.kind !== currentKind) {
       if (currentKind !== null) {
@@ -129,7 +133,53 @@ export function renderTableLayoutHtml(
         return renderUnit(
           () => {
             const style = cellStyleCss(props, cell, pxPerMm)
-            return `<${tag}${span} style="${styleToString(style)}">${escapeHtml(cell.text)}</${tag}>`
+            let content = escapeHtml(cell.text)
+            const empty =
+              row.kind === 'body' &&
+              !cell.column.rowNumber &&
+              ((options.rows ?? props.rows)[cell.sourceRowIndex]?.[cell.col] ??
+                '') === ''
+            if (
+              options.settingsPreview === 'wireframe' &&
+              row.kind === 'body' &&
+              !empty
+            ) {
+              content = cell.column.bind ? escapeHtml(cell.column.bind) : '•'
+            } else if (
+              cell.media &&
+              !cell.blank &&
+              options.settingsPreview !== 'wireframe'
+            ) {
+              style.position = 'relative'
+              const media = cell.media
+              content = renderUnit(
+                () =>
+                  tableMediaHtml(
+                    cell,
+                    media,
+                    cellRect(cell),
+                    resolveTableCellStyle(props, cell),
+                    pxPerMm,
+                    measure,
+                    {
+                      bottom: options.elementHeightMm,
+                      right: options.elementWidthMm,
+                    },
+                  ),
+                (error) =>
+                  reportTableCellFailure(cell, error, options.onWarning),
+                () => '',
+              )
+            }
+            const context =
+              cell.media && !measure
+                ? ` data-print-resource-context="${tableCellKey(cell)}"`
+                : ''
+            const marker =
+              options.settingsPreview && empty
+                ? ' data-settings-empty="true"'
+                : ''
+            return `<${tag}${span}${context}${marker} style="${styleToString(style)}">${content}</${tag}>`
           },
           (error) => reportTableCellFailure(cell, error, options.onWarning),
           () => {
@@ -150,7 +200,10 @@ export function renderTableLayoutHtml(
     if (muted) {
       style.opacity = '0.35'
     }
-    rowsHtml += `<tr style="${styleToString(style)}">${cells}</tr>`
+    const region = options.settingsPreview
+      ? ` data-settings-row="${row.kind}"`
+      : ''
+    rowsHtml += `<tr${region} style="${styleToString(style)}">${cells}</tr>`
   }
   if (currentKind !== null) {
     sections.push(

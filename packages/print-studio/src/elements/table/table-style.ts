@@ -11,6 +11,7 @@ import type {
   DecimalDisplayFormat,
   DecimalDisplayOptions,
 } from '../../core/binding-number-formats'
+import type { BarcodeProps, QrCodeProps } from '../shared/media-appearance'
 
 import { resolveDecimalDisplay } from '../../core/binding-number-formats'
 import { isPlainObject } from '../../core/data-context'
@@ -22,6 +23,42 @@ import {
   resolveTableBodyStyle,
   resolveTableHeaderStyle,
 } from './table-cell-style'
+
+/** 表体媒体列；省略 display 即为常规文本列。 */
+export interface TableMediaDisplay extends Partial<
+  Omit<BarcodeProps & QrCodeProps, 'value'>
+> {
+  /** 是否显示一维条码的可读文字；默认显示。 */
+  displayValue?: boolean
+  /** 图片填充方式，同独立图片元素。 */
+  fit?: 'contain' | 'cover' | 'fill'
+  /** 一维条码码制，默认 CODE128。 */
+  format?: string
+  /** 图片或条码高度；二维码为含静区的边长，单位 mm。 */
+  heightMm?: number
+  /** 编码内容允许的最小码元宽度（mm）；低于阈值不绘制。 */
+  minModuleMm?: number
+  /** 媒体的显示方式。 */
+  type: 'barcode' | 'image' | 'qrcode'
+  /** 图片外接框宽度，省略时随列宽（mm）。 */
+  widthMm?: number
+}
+
+/** 码元尺寸的模板下限，不代表任何具体设备的可扫保证。 */
+export function minModuleMm(display: TableMediaDisplay): number {
+  const size = display.minModuleMm
+  return typeof size === 'number' && Number.isFinite(size) && size > 0
+    ? size
+    : 0.15
+}
+
+/** 读取媒体在测量与绘制时共同使用的物理高度。 */
+export function mediaHeightMm(display: TableMediaDisplay): number {
+  const size = display.heightMm
+  return typeof size === 'number' && Number.isFinite(size) && size > 0
+    ? size
+    : 16
+}
 
 /** 单元格、表头与汇总行的水平对齐方式：`'left'` 左对齐、`'center'` 居中、`'right'` 右对齐。 */
 export type TableHAlign = 'center' | 'left' | 'right'
@@ -84,8 +121,9 @@ export interface TableBorders {
    * - `'vertical'`：仅绘制内部竖线。
    * - `'outer'`：仅绘制外框，不绘制内部线。
    * - `'none'`：不绘制内部分隔线。
+   * - `'threeLine'`：绘制顶线、表头下分隔线及底线。
    */
-  mode: 'all' | 'horizontal' | 'none' | 'outer' | 'vertical'
+  mode: 'all' | 'horizontal' | 'none' | 'outer' | 'threeLine' | 'vertical'
   /** 四边外框的默认边框样式。 */
   outer: TableBorderStyle
   /** 右侧外框覆盖样式；缺省时沿用 `outer`。 */
@@ -165,6 +203,8 @@ export interface TableColumn {
   bold?: boolean
   /** 列文本颜色（CSS 颜色字符串）。 */
   color?: string
+  /** 表体显示方式，不改变数据绑定与汇总语义。 */
+  display?: TableMediaDisplay
   /** 列字号，单位 pt。 */
   fontSize?: number
   /** 单元格内容格式化配置（金额、日期、数字等）。 */
@@ -400,11 +440,15 @@ export interface TableProps {
   heightFill?: {
     /** 吸收剩余高度的表体行索引（从 0 开始）。 */
     bodyRow: number
+    /** 溢出提示行始终按文本绘制。 */
+    message?: boolean
     /** 表格目标最小总高度，单位 mm。 */
     minHeightMm: number
   }
   /** 表格高度模式：`'auto'` 按自然行高展开并支持跨页、`'fixed'` 压缩表体行高填满定界框；默认为 `'auto'`。 */
   heightMode: 'auto' | 'fixed'
+  /** 分页恢复派生的媒体行高上限，不写回模板。 */
+  mediaRowLimitMm?: number
   /** 按字段值动态合并单元格的规则列表。 */
   mergeRules?: TableMergeRule[]
   /** 表体静态手动合并区域列表，行索引对应静态数据行。 */
@@ -427,6 +471,8 @@ export interface TableProps {
   rows: string[][]
   /** 绑定求值后的原始行数据对象数组，供 `mergeRules.fields` 字段值合并读取。 */
   sourceRows?: unknown[]
+  /** 从静态切到动态后保留的表体，切回静态时还原，不参与输出。 */
+  staticBody?: Pick<TableProps, 'cellOverrides' | 'merges' | 'rows'>
   /** 是否启用斑马纹（奇偶数据行交替底色）。 */
   stripe: boolean
   /** 斑马纹奇数行背景颜色（CSS 颜色字符串）。 */
@@ -509,7 +555,7 @@ function toBorders(raw: unknown): TableBorders {
     inner,
     left: source.left ? toBorderStyle(source.left, outer) : undefined,
     mode: (
-      ['all', 'horizontal', 'none', 'outer', 'vertical'] as const
+      ['all', 'horizontal', 'none', 'outer', 'threeLine', 'vertical'] as const
     ).includes(source.mode as TableBorders['mode'])
       ? (source.mode as TableBorders['mode'])
       : 'all',
@@ -788,6 +834,11 @@ export function normalizeTableProps(
           : toHorizontalAlign(column.align),
       bind: legacyRowNumber ? undefined : column.bind,
       bodyStyle: toColumnStyle(column.bodyStyle),
+      display: ['barcode', 'image', 'qrcode'].includes(
+        column.display?.type ?? '',
+      )
+        ? column.display
+        : undefined,
       headerStyle: toColumnStyle(column.headerStyle),
       rowNumber:
         (column.rowNumber ?? legacyRowNumber) === true ? true : undefined,
@@ -802,6 +853,11 @@ export function normalizeTableProps(
     }
   })
   return props
+}
+
+/** 读取已归一化的表格属性，用于结构编辑、预览和输出。 */
+export function asTableProps(raw: Record<string, unknown>): TableProps {
+  return normalizeTableProps(raw) as unknown as TableProps
 }
 
 /** 生效边框宽度（mm）：边框模型的内线宽度。 */
@@ -849,11 +905,20 @@ function resolveTextHeightMm(fontSize: number, padding: number): number {
 }
 
 /** 表体自然行高（mm）：取实际列样式的最大内容高度，再计入边框和最小行高。 */
-export function resolveRowHeightMm(props: TableProps): number {
+export function resolveRowHeightMm(
+  props: TableProps,
+  includeMedia = true,
+): number {
   let contentHeight = resolveTextHeightMm(props.fontSize, props.padding)
   if (props.columns.length > 0) {
     contentHeight = props.columns.reduce((height, column) => {
       const { fontSize, paddingMm } = resolveTableBodyStyle(props, column)
+      if (!column.rowNumber && column.display) {
+        return Math.max(
+          height,
+          (includeMedia ? mediaHeightMm(column.display) : 0.5) + paddingMm * 2,
+        )
+      }
       return Math.max(height, resolveTextHeightMm(fontSize, paddingMm))
     }, 0)
   }
@@ -916,6 +981,7 @@ export function resolveSummaryHeightMm(props: TableProps): number {
 export function resolveTableNaturalHeightMm(
   props: TableProps,
   rowCount: number,
+  includeMedia = true,
 ): number {
   const summaryHeight = props.summary?.enabled
     ? resolveSummaryHeightMm(props)
@@ -923,7 +989,7 @@ export function resolveTableNaturalHeightMm(
   const borderHeight = resolveTableBorderHeightMm(props)
   return (
     resolveHeaderHeightMm(props) +
-    rowCount * resolveRowHeightMm(props) +
+    rowCount * resolveRowHeightMm(props, includeMedia) +
     summaryHeight +
     borderHeight
   )

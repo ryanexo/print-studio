@@ -22,6 +22,7 @@ defineProps<{
   appearance: TableCellOverride
   inherited: boolean
   inheritLabel: string
+  insideCard?: boolean
   label: string
 }>()
 const emit = defineEmits<{
@@ -39,9 +40,11 @@ function update(patch: TableCellOverride): void {
   <designer-field-group
     :class="bem('table-style-editor')"
     :label="label"
-    variant="inset"
+    :variant="insideCard ? 'bare' : 'inset'"
   >
+    <!-- 列子页可即时退出，使用不依赖延迟测量高亮滑块的按钮样式。 -->
     <field-inheritance-mode
+      variant="outline"
       :model-value="inherited"
       :inherit-label="inheritLabel"
       @update:model-value="emit('update:inherited', $event)"

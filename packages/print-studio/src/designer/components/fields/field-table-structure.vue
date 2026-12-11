@@ -2,11 +2,14 @@
 import type { DropdownOption } from 'tdesign-vue-next'
 import type { CSSProperties } from 'vue'
 
-import { computed, nextTick, onBeforeUnmount, ref } from 'vue'
+import { computed, h, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 
 import type { ElementNode } from '../../../core/types'
 import type { TableRowArea } from '../../../elements/table/table-structure'
-import type { TableProps } from '../../../elements/table/table-style'
+import type {
+  TableMediaDisplay,
+  TableProps,
+} from '../../../elements/table/table-style'
 
 import { PopupLayerDropdown } from '../../../components/popup-layer/popup-layer-dropdown'
 import { usePopupLayer } from '../../../components/popup-layer/use-popup-layer'
@@ -25,12 +28,13 @@ import {
   removeTableRow,
 } from '../../../elements/table/table-structure'
 import {
+  asTableProps,
   isVisibleColor,
-  normalizeTableProps,
 } from '../../../elements/table/table-style'
 import { trans } from '../../../locales/runtime'
 import { useRestoredUiState } from '../../composables/use-restored-ui-state'
 import { useEditorContext } from '../../context/editor-context'
+import { useWorkspacePages } from '../dialogs/workspace-pages'
 import DesignerField from '../forms/designer-field.vue'
 import FormBlock from '../ui/form-block.vue'
 import Icon from '../ui/icon.vue'
@@ -39,10 +43,12 @@ import VariableTextPreview from '../variable-text/variable-text-preview.vue'
 import FieldBoolean from './field-boolean.vue'
 import FieldTable from './field-table.vue'
 import FieldTableCellStyle from './field-table/field-table-cell-style.vue'
+import FieldTableColumnDisplay from './field-table/field-table-column-display.vue'
+import { mediaPageTitle } from './field-table/media-sections'
 import {
   buildTablePreviewRows,
-  MINIMUM_PREVIEW_COLUMN_WIDTH,
   resolveTablePreviewLayout,
+  resolveTableResizeBands,
 } from './table-preview-layout'
 import { useTableAxisDrag } from './use-table-axis-drag'
 import { useTableColumnResize } from './use-table-column-resize'
@@ -53,29 +59,58 @@ import { useTableHeaders } from './use-table-headers'
 
 const bem = useClassPrefix()
 const ROW_GUTTER_WIDTH = 52
+const RESIZE_HANDLE_WIDTH = 14
 const props = defineProps<{
   bindings?: Record<string, string>
+  hideHeaderSwitch?: boolean
   node?: ElementNode
+  quickRatio?: boolean
   widthOnly?: boolean
+  workspaceField?: string
 }>()
 const model = defineModel<Record<string, unknown>>({ required: true })
 const emit = defineEmits<{ commit: [] }>()
 const ctx = useEditorContext()
 const store = ctx.store()
+const pages = useWorkspacePages()
 const selectedColumn = ref(0)
 const previewColumns = ref<HTMLTableColElement>()
 const gridElement = ref<HTMLTableElement>()
 const viewport = ref<HTMLElement>()
 const tableProps = computed(() => {
-  return normalizeTableProps(model.value) as unknown as TableProps
+  return asTableProps(model.value)
 })
 const dynamic = computed(() => Boolean(props.bindings?.rows))
 const bodyEditable = computed(() => !props.widthOnly && !dynamic.value)
 const columnWidths = computed(() => {
   return resolveColumnWidthsMm(tableProps.value, props.node?.width ?? 120)
 })
+const quickRatio = computed(() => {
+  const columns = tableProps.value.columns
+  if (
+    !props.quickRatio ||
+    columns.length !== 2 ||
+    columns.some(
+      (column) =>
+        column.widthMode !== 'weight' ||
+        column.minWidthMm !== undefined ||
+        column.maxWidthMm !== undefined,
+    )
+  ) {
+    return undefined
+  }
+  const [first, second] = columns
+  return Math.round((first.width / (first.width + second.width)) * 100)
+})
 const previewLayout = computed(() => {
   return resolveTablePreviewLayout(columnWidths.value)
+})
+const resizeHandleBands = computed(() => {
+  const { columnRatios, minimumWidth } = previewLayout.value
+  return resolveTableResizeBands(
+    columnRatios.map((ratio) => ratio * minimumWidth),
+    RESIZE_HANDLE_WIDTH,
+  )
 })
 const previewTable = computed(() => {
   let resolved = tableProps.value
@@ -92,7 +127,7 @@ const previewTable = computed(() => {
       context,
       warnings,
     )
-    resolved = normalizeTableProps(node.props) as unknown as TableProps
+    resolved = asTableProps(node.props)
   }
   return resolved
 })
@@ -138,12 +173,21 @@ const {
   bodyCell,
   commitText,
   editBodyCell,
+  editorShortcuts,
   inlineEditing,
+  pasteCells,
   resetEditing,
   scrollSelection,
   selectBodyCell,
   setInlineEditor,
-} = useTableGridEditor({ bodyEditable, grid, table: gridElement })
+} = useTableGridEditor({
+  appendBodyRow: (col) => insertRow('body', undefined, col),
+  bodyEditable,
+  grid,
+  rejectPaste: () =>
+    store.ui.toast(trans('designer.tableStructure.pasteBounds')),
+  table: gridElement,
+})
 const { commitText: commitHeaderText, setText: setHeaderText } =
   useTableHeaders({
     commit,
@@ -157,14 +201,7 @@ const {
   moveColumn: reorderColumn,
   removeColumn: deleteColumn,
 } = useTableColumns({
-  createColumn(number) {
-    return {
-      title: trans('designer.fieldTable.defaultColumnTitle', {
-        columnNumber: number,
-      }),
-      width: 1,
-    }
-  },
+  getElementWidthMm: () => props.node?.width,
   getProps: () => tableProps.value,
   onBlocked: showMergeProtected,
   write(value) {
@@ -194,14 +231,6 @@ const { popupProps } = usePopupLayer(
   () => blockedColumn.value !== null,
 )
 const gutterWidth = computed(() => (props.widthOnly ? 0 : ROW_GUTTER_WIDTH))
-const gridDimensions = computed(() => {
-  return trans(
-    bodyEditable.value
-      ? 'designer.tableStructure.gridDimensions'
-      : 'designer.tableStructure.gridColumnCount',
-    { columns: tableProps.value.columns.length, rows: bodyRows.value.length },
-  )
-})
 const styleAddress = computed(() => {
   const range = localRange.value
   if (!range) {
@@ -297,6 +326,102 @@ function updateProps(patch: Record<string, unknown>): void {
   model.value = { ...model.value, ...patch }
 }
 
+/** 修改整列显示方式，不改行值、选区与合并模型。 */
+function setDisplay(index: number, display?: TableMediaDisplay): void {
+  changeStructure(() => {
+    updateProps({
+      columns: tableProps.value.columns.map((column, i) =>
+        i === index ? { ...column, display } : column,
+      ),
+    })
+    commit()
+  })
+}
+
+function openColumnPage(
+  kind: 'column' | 'media',
+  index = selectedColumnIndex.value,
+  field?: string,
+): void {
+  if (!pages || props.widthOnly) {
+    return
+  }
+  // 列没有持久 ID：历史恢复改变其他列的位置时退出详情，避免沿用失效索引。
+  const siblings = () =>
+    JSON.stringify(
+      tableProps.value.columns.map((column, i) =>
+        i === index ? null : [column.title, column.bind, column.rowNumber],
+      ),
+    )
+  const originalSiblings = siblings()
+  const count = tableProps.value.columns.length
+  const read = () => tableProps.value.columns[index]
+  const displayType = read()?.display?.type
+  if (!read() || (kind === 'media' && !displayType)) {
+    return
+  }
+  const originIsGrid = !pages.frames.value.length
+  const name = () => read()?.title || columnLabel(index)
+  changeStructure(() => {
+    pages.open({
+      key: `${kind}:${index}`,
+      label: () => {
+        const display = read()?.display
+        if (kind === 'column' || !display) {
+          return name()
+        }
+        return originIsGrid
+          ? `${name()} · ${mediaPageTitle(ctx.elements, display)}`
+          : mediaPageTitle(ctx.elements, display)
+      },
+      render: () =>
+        kind === 'column'
+          ? h(FieldTable, {
+              bindings: props.bindings,
+              columnIndex: index,
+              detailPage: true,
+              embedded: true,
+              onCommit: commit,
+              onOpenMedia: () => openColumnPage('media', index),
+              'onUpdate:propsObject': updateProps,
+              propsObject: model.value,
+              tableMode: 'columns',
+            })
+          : h(FieldTableColumnDisplay, {
+              display: read()?.display,
+              onChange: (display) => setDisplay(index, display),
+              view: 'detail',
+            }),
+      returnFocus: originIsGrid
+        ? () => gridElement.value?.focus({ preventScroll: true })
+        : undefined,
+      valid: () =>
+        tableProps.value.columns.length === count &&
+        !!read() &&
+        siblings() === originalSiblings &&
+        (kind === 'column' ||
+          (!read().rowNumber && read().display?.type === displayType)),
+    })
+    if (field) {
+      void nextTick(() => {
+        const editor = gridElement.value
+          ?.closest('[data-component="settings-workspace"]')
+          ?.querySelector<HTMLElement>(
+            `[data-component="settings-subpage"] [data-media-field="${CSS.escape(field)}"]`,
+          )
+        const disclosure = editor?.closest('details')
+        if (disclosure) {
+          disclosure.open = true
+        }
+        editor?.scrollIntoView({ block: 'nearest' })
+        editor
+          ?.querySelector<HTMLElement>('input,button,select')
+          ?.focus({ preventScroll: true })
+      })
+    }
+  })
+}
+
 function showMergeProtected(): void {
   store.ui.toast(trans('designer.tableStructure.mergeProtected'))
 }
@@ -384,6 +509,18 @@ function commit(): void {
   emit('commit')
 }
 
+function changeQuickRatio(event: Event): void {
+  if (!(event.target instanceof HTMLInputElement)) {
+    return
+  }
+  const percent = event.target.valueAsNumber
+  updateProps({
+    columns: tableProps.value.columns.map((column, index) => {
+      return { ...column, width: index === 0 ? percent : 100 - percent }
+    }),
+  })
+}
+
 function setHeaderVisible(visible: boolean | undefined): void {
   if (visible === undefined) {
     return
@@ -432,6 +569,7 @@ function rowsIn(area: TableRowArea): string[][] {
 function updateRowOrder(
   area: TableRowArea,
   editOrder: (order: number[]) => number | undefined,
+  bodyColumn = 0,
 ): void {
   changeStructure(() => {
     const order = rowsIn(area).map((_, index) => index)
@@ -450,7 +588,7 @@ function updateRowOrder(
     void nextTick(() => {
       grid.select(
         area === 'header' ? target : headerCount.value + target,
-        area === 'header' ? selectedColumnIndex.value : 0,
+        area === 'header' ? selectedColumnIndex.value : bodyColumn,
       )
       scrollSelection()
       gridElement.value?.focus({ preventScroll: true })
@@ -458,12 +596,16 @@ function updateRowOrder(
   })
 }
 
-function insertRow(area: TableRowArea, index?: number): void {
-  updateRowOrder(area, (order) => {
-    const target = index ?? order.length
-    order.splice(target, 0, -1)
-    return target
-  })
+function insertRow(area: TableRowArea, index?: number, col = 0): void {
+  updateRowOrder(
+    area,
+    (order) => {
+      const target = index ?? order.length
+      order.splice(target, 0, -1)
+      return target
+    },
+    col,
+  )
 }
 
 function moveRow(area: TableRowArea, from: number, to: number): void {
@@ -549,6 +691,32 @@ function runRowAction(
   }
 }
 
+watch(
+  () => pages?.destination.value,
+  (target) => {
+    if (
+      !pages ||
+      props.widthOnly ||
+      !target ||
+      target.fieldKey !== props.workspaceField
+    ) {
+      return
+    }
+    const [kind, column, field] = target.path
+    const index = Number(column)
+    if (
+      (kind !== 'column' && kind !== 'media') ||
+      !tableProps.value.columns[index]
+    ) {
+      return
+    }
+    pages.destination.value = undefined
+    selectedColumn.value = index
+    openColumnPage(kind, index, field)
+  },
+  { flush: 'post', immediate: true },
+)
+
 useRestoredUiState('column', (column) => {
   selectedColumn.value = column ?? 0
 })
@@ -564,26 +732,20 @@ onBeforeUnmount(commitHeaderText)
     data-table-structure
   >
     <div data-component="table-structure__workspace">
-      <form-block
+      <component
+        :is="widthOnly ? FormBlock : 'div'"
+        data-part="table-structure__editor"
         :title="
-          trans(
-            widthOnly
-              ? 'designer.tableStructure.headerSection'
-              : 'designer.tableStructure.gridSection',
-          )
+          widthOnly ? trans('designer.tableStructure.headerSection') : undefined
         "
       >
-        <template #actions>
-          <span v-if="!widthOnly" class="text-ink-dim font-normal tabular-nums">
-            {{ gridDimensions }}
-          </span>
-        </template>
         <div class="flex min-w-0 flex-col gap-2">
           <div
-            v-if="!widthOnly"
+            v-if="!widthOnly && (!hideHeaderSwitch || dynamic)"
             class="flex flex-wrap items-center justify-between gap-2"
           >
             <designer-field
+              v-if="!hideHeaderSwitch"
               :label="trans('elements.tableElement.showHeaderLabel')"
             >
               <field-boolean
@@ -599,6 +761,25 @@ onBeforeUnmount(commitHeaderText)
               {{ trans('designer.tableStructure.sampleHint') }}
             </p>
           </div>
+          <designer-field
+            v-if="quickRatio !== undefined"
+            :label="trans('designer.tableWorkspace.firstColumnRatio')"
+            stacked
+          >
+            <div data-part="settings-workspace__range">
+              <input
+                type="range"
+                min="1"
+                max="99"
+                :aria-label="trans('designer.tableWorkspace.firstColumnRatio')"
+                :aria-valuetext="`${quickRatio}% : ${100 - quickRatio}%`"
+                :value="quickRatio"
+                @input="changeQuickRatio"
+                @change="commit"
+              />
+              <output>{{ quickRatio }}% : {{ 100 - quickRatio }}%</output>
+            </div>
+          </designer-field>
           <div
             data-component="table-structure__frame"
             class="overflow-hidden rounded-[var(--td-radius-default)] border border-edge"
@@ -677,9 +858,9 @@ onBeforeUnmount(commitHeaderText)
                   :style="{
                     '--table-preview-minimum-width': `${previewLayout.minimumWidth + gutterWidth}px`,
                     '--table-preview-gutter-width': `${gutterWidth}px`,
-                    '--table-preview-minimum-column-width': `${MINIMUM_PREVIEW_COLUMN_WIDTH}px`,
-                    '--table-preview-reserved-width': `${previewLayout.reservedWidth}px`,
+                    '--table-preview-resize-handle-width': `${RESIZE_HANDLE_WIDTH}px`,
                   }"
+                  @paste.capture="pasteCells"
                 >
                   <colgroup ref="previewColumns">
                     <col
@@ -714,11 +895,11 @@ onBeforeUnmount(commitHeaderText)
                         @dragleave="columnDrag.leave($event, index)"
                         @drop="columnDrag.drop(index)"
                       >
-                        <div class="flex min-w-0 items-center">
+                        <div class="flex min-w-0 items-center overflow-clip">
                           <button
                             data-component="table-structure__column-button"
                             type="button"
-                            class="flex min-w-0 flex-1 flex-wrap items-center gap-x-1 text-ink text-left bg-transparent border-0 wrap-anywhere"
+                            class="flex min-w-0 flex-1 flex-col justify-center text-ink text-left bg-transparent border-0"
                             :class="[
                               bem('table-structure__column-button'),
                               widthOnly ? 'cursor-pointer' : 'cursor-grab',
@@ -735,17 +916,19 @@ onBeforeUnmount(commitHeaderText)
                             @dragstart="!widthOnly && columnDrag.start(index)"
                             @dragend="columnDrag.end"
                           >
-                            <span>{{ columnLabel(index) }}</span>
+                            <span class="truncate">
+                              {{ columnLabel(index) }}
+                            </span>
                             <span
                               v-if="column.rowNumber"
-                              class="w-full text-ink-dim text-compact"
+                              class="w-full truncate text-ink-dim text-compact"
                               :class="bem('table-structure__binding')"
                             >
                               {{ trans('designer.fieldTable.rowNumberLabel') }}
                             </span>
                             <span
                               v-else-if="column.bind"
-                              class="w-full text-ink-dim text-compact"
+                              class="w-full truncate text-ink-dim text-compact"
                               :class="bem('table-structure__binding')"
                             >
                               {{ column.bind }}
@@ -783,7 +966,11 @@ onBeforeUnmount(commitHeaderText)
                           <button
                             data-test-part="table-structure__resize"
                             type="button"
-                            class="absolute h-full border-0 text-ink-dim bg-transparent top-0 -right-1.75 [z-index:1] w-3.5 p-0 cursor-col-resize touch-none"
+                            class="absolute -right-[calc(var(--table-preview-resize-handle-width)/2)] z-1 w-(--table-preview-resize-handle-width) cursor-col-resize touch-none border-0 bg-transparent p-0 text-ink-dim"
+                            :style="{
+                              bottom: `${resizeHandleBands[index]?.bottom ?? 0}%`,
+                              top: `${resizeHandleBands[index]?.top ?? 0}%`,
+                            }"
                             :class="bem('table-structure__resize')"
                             :aria-label="
                               trans('designer.tableStructure.resizeColumn')
@@ -794,7 +981,10 @@ onBeforeUnmount(commitHeaderText)
                             @pointerdown.stop="resizeColumn($event, index)"
                             @click="selectColumn(index)"
                           >
-                            <icon name="drag" class="h-3.5 w-3.5" />
+                            <icon
+                              name="drag"
+                              class="pointer-events-none size-3.5 max-h-full"
+                            />
                           </button>
                         </t-popup>
                       </th>
@@ -1042,7 +1232,7 @@ onBeforeUnmount(commitHeaderText)
                               bodyCell?.col === colIndex
                             "
                             data-component="table-structure__cell-editor"
-                            class="pointer-events-none absolute inset-0 flex items-center [padding:inherit]"
+                            class="pointer-events-none absolute inset-0 flex items-center"
                             @pointerdown.stop
                             @click.stop
                             @dblclick.stop
@@ -1050,6 +1240,9 @@ onBeforeUnmount(commitHeaderText)
                             <variable-text-field
                               :ref="setInlineEditor"
                               v-model="activeText"
+                              compact
+                              multiline
+                              :shortcuts="editorShortcuts"
                               class="pointer-events-auto flex min-h-(--table-preview-editor-height) items-center"
                               :aria-label="
                                 trans('designer.fieldTable.cellContent')
@@ -1096,13 +1289,15 @@ onBeforeUnmount(commitHeaderText)
                         <button
                           data-component="table-structure__data"
                           type="button"
-                          class="flex items-center gap-2 w-full text-left bg-transparent border-0 cursor-pointer wrap-anywhere"
+                          class="flex items-center gap-2 w-full overflow-clip text-left bg-transparent border-0 cursor-pointer"
                           :class="bem('table-structure__data')"
                           :aria-label="columnLabel(cell.col)"
                           @click="selectColumn(cell.col)"
                         >
                           <icon name="table" class="h-3.5 w-3.5 shrink-0" />
-                          {{ cell.text || '\u00a0' }}
+                          <span class="min-w-0 truncate">
+                            {{ cell.text || '\u00a0' }}
+                          </span>
                         </button>
                       </td>
                     </tr>
@@ -1132,7 +1327,7 @@ onBeforeUnmount(commitHeaderText)
             </button>
           </div>
         </div>
-      </form-block>
+      </component>
       <field-table-cell-style
         v-if="styleCells.length"
         :key="styleAddress"
@@ -1142,7 +1337,33 @@ onBeforeUnmount(commitHeaderText)
         @update:override="grid.setSelectionStyle"
       />
       <form-block
-        v-if="tableProps.columns.length"
+        v-if="pages && !widthOnly && tableProps.columns.length"
+        :title="`${columnLabel(selectedColumnIndex)} · ${tableProps.columns[selectedColumnIndex].title}`"
+        data-part="table-column-quick"
+      >
+        <template #actions>
+          <t-button
+            data-part="open-column"
+            size="small"
+            variant="text"
+            @click="openColumnPage('column')"
+          >
+            <span class="inline-flex items-center gap-1">
+              {{ trans('designer.tableStructure.advancedColumn') }}
+              <icon name="chevron-right" class="h-3.5 w-3.5" />
+            </span>
+          </t-button>
+        </template>
+        <field-table-column-display
+          v-if="!tableProps.columns[selectedColumnIndex].rowNumber"
+          view="picker"
+          :display="tableProps.columns[selectedColumnIndex].display"
+          @change="setDisplay(selectedColumnIndex, $event)"
+          @open="openColumnPage('media')"
+        />
+      </form-block>
+      <form-block
+        v-if="(!pages || widthOnly) && tableProps.columns.length"
         :title="trans('designer.tableStructure.columnSection')"
       >
         <div
@@ -1173,6 +1394,19 @@ onBeforeUnmount(commitHeaderText)
   gap: 16px;
 }
 
+/* 列快速设置：两行设置保持一致节奏，避免与标题条贴得过近。 */
+[data-part='table-column-quick']
+  > :deep([data-component='form-block__content']) {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--spacing) * 3);
+  padding-block: calc(var(--spacing) * 3);
+}
+
+[data-part='table-column-quick'] :deep([data-component='designer-field']) {
+  margin-block-end: 0;
+}
+
 [data-part='table-structure__viewport'] {
   max-height: 420px;
   overflow: auto;
@@ -1186,8 +1420,7 @@ onBeforeUnmount(commitHeaderText)
   );
   --table-preview-cell-padding: var(--spacing);
   --table-preview-columns-width: calc(
-    var(--table-preview-width) - var(--table-preview-border-width) -
-      var(--table-preview-gutter-width)
+    var(--table-preview-width) - var(--table-preview-gutter-width)
   );
   --table-preview-width: max(100cqi, var(--table-preview-minimum-width));
   width: var(--table-preview-width);
@@ -1198,11 +1431,7 @@ onBeforeUnmount(commitHeaderText)
 [data-component='table-structure__table']
   col:not([data-component='table-structure__gutter-col']) {
   width: calc(
-    var(--table-preview-minimum-column-width) +
-      (
-        var(--table-preview-columns-width) - var(--table-preview-reserved-width)
-      ) *
-      var(--table-preview-column-ratio)
+    var(--table-preview-columns-width) * var(--table-preview-column-ratio)
   );
 }
 
@@ -1304,9 +1533,19 @@ onBeforeUnmount(commitHeaderText)
 
 [data-component='table-structure__table'] th,
 [data-component='table-structure__table'] td {
-  padding: var(--table-preview-cell-padding);
+  padding-block: var(--table-preview-cell-padding);
+  padding-inline: 0;
   border: var(--table-preview-border-width) solid var(--color-edge);
   font-weight: normal;
+}
+[data-component='table-structure__header'],
+[data-component='table-structure__body-cell'] {
+  overflow: clip;
+}
+[data-component='table-structure__header-input'],
+[data-component='table-structure__cell-preview'],
+[data-component='table-structure__cell-editor'] {
+  padding-inline: min(var(--table-preview-cell-padding), 5%);
 }
 [data-component='table-structure__column-button'],
 [data-component='table-structure__data'] {

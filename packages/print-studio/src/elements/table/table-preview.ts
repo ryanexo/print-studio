@@ -80,7 +80,10 @@ export function measureTablePreview(preview: TableProps, widthMm: number) {
   })
   return {
     baseHeightMm: layout.heightMm,
-    rowHeightMm: resolveRowHeightMm(preview),
+    rowHeightMm: preview.columns.some((column) => column.display)
+      ? (layout.rows.find((row) => row.kind === 'body')?.heightMm ??
+        resolveRowHeightMm(preview))
+      : resolveRowHeightMm(preview),
   }
 }
 

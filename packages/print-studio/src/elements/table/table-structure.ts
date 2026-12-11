@@ -1,9 +1,30 @@
 import type { TableCellMerge, TableColumn, TableProps } from './table-style'
 
 import { round } from '../../core/units'
+import {
+  MINIMUM_TABLE_COLUMN_WIDTH_MM,
+  resolveColumnWidthsMm,
+} from './table-layout'
 
 type TableAxis = 'col' | 'row'
 export type TableRowArea = 'body' | 'header'
+
+/** 绑定动态数据时只保存原来的静态表体，避免静态合并影响动态明细。 */
+export function suspendStaticBody(
+  props: Record<string, unknown>,
+): Record<string, unknown> {
+  return {
+    ...props,
+    cellOverrides: {},
+    merges: [],
+    rows: [],
+    staticBody: {
+      cellOverrides: props.cellOverrides ?? {},
+      merges: props.merges ?? [],
+      rows: props.rows ?? [],
+    },
+  }
+}
 
 /** 表头行文本：headerRows 存在时直接返回，否则由列标题派生单行。 */
 export function tableHeaderRows(props: TableProps): string[][] {
@@ -133,7 +154,7 @@ export function removeTableRow(
 }
 
 function remapCellOverrides(
-  props: TableProps,
+  props: Pick<TableProps, 'cellOverrides'>,
   order: number[],
   axis: TableAxis,
 ): NonNullable<TableProps['cellOverrides']> {
@@ -150,6 +171,63 @@ function remapCellOverrides(
   return cellOverrides
 }
 
+/** 在表尾添加列。按权重分配不足时，在已有列的宽度约束内为新列腾出空间。 */
+export function appendTableColumn(
+  props: TableProps,
+  elementWidthMm: number,
+  title: string,
+): null | TableProps {
+  const order = [...props.columns.map((_, index) => index), -1]
+  const column: TableColumn = { title, width: 1 }
+  const evenWidth = elementWidthMm / order.length
+  const appended = { ...props, columns: [...props.columns, column] }
+  const initialWidth =
+    resolveColumnWidthsMm(appended, elementWidthMm).at(-1) ?? 0
+  if (initialWidth >= evenWidth / 2) {
+    return reindexTableColumns(props, order, column)
+  }
+
+  const width = Math.max(MINIMUM_TABLE_COLUMN_WIDTH_MM, round(evenWidth, 2))
+  const columns = makeRoomForColumn(props, elementWidthMm, width)
+  return reindexTableColumns({ ...props, columns }, order, {
+    ...column,
+    width,
+    widthMode: 'fixed',
+  })
+}
+
+/** 从各列的可缩减部分按比例腾出空间，保留现有列宽模式与约束。 */
+function makeRoomForColumn(
+  props: TableProps,
+  elementWidthMm: number,
+  newWidthMm: number,
+): TableColumn[] {
+  const widths = resolveColumnWidthsMm(props, elementWidthMm)
+  const needed =
+    widths.reduce((sum, width) => sum + width, newWidthMm) - elementWidthMm
+  const shrinkable = props.columns.map((column, index) => {
+    const minimum = Math.max(
+      MINIMUM_TABLE_COLUMN_WIDTH_MM,
+      column.minWidthMm ?? 0,
+    )
+    return Math.max(0, widths[index] - minimum)
+  })
+  const total = shrinkable.reduce((sum, width) => sum + width, 0)
+  if (needed <= 0 || total <= 0) {
+    return props.columns
+  }
+
+  const fraction = Math.min(1, needed / total)
+  return props.columns.map((column, index) => {
+    const widthMm = widths[index] - fraction * shrinkable[index]
+    const width =
+      column.widthMode === 'percent'
+        ? (widthMm / elementWidthMm) * 100
+        : widthMm
+    return { ...column, width }
+  })
+}
+
 /**
  * 按新列顺序重排表格的全部列相关状态：列定义、表头行、手动合并、
  * 字段值合并规则、汇总列配置、单元格覆盖与行数据。
@@ -164,8 +242,13 @@ export function reindexTableColumns(
 ): null | TableProps {
   const headerMerges = remapTableMerges(props.headerMerges ?? [], order)
   const merges = remapTableMerges(props.merges ?? [], order)
-  if (!headerMerges || !merges) {
+  const inactive = props.staticBody
+  const inactiveMerges = remapTableMerges(inactive?.merges ?? [], order)
+  if (!headerMerges || !merges || !inactiveMerges) {
     return null
+  }
+  function reorderRows(rows: string[][]): string[][] {
+    return rows.map((row) => order.map((index) => row[index] ?? ''))
   }
   const columns = order.map((index) => {
     const column = props.columns[index] ?? insertedColumn
@@ -183,6 +266,15 @@ export function reindexTableColumns(
   })
   return {
     ...props,
+    ...(inactive
+      ? {
+          staticBody: {
+            cellOverrides: remapCellOverrides(inactive, order, 'col'),
+            merges: inactiveMerges,
+            rows: reorderRows(inactive.rows),
+          },
+        }
+      : {}),
     cellOverrides: remapCellOverrides(props, order, 'col'),
     columns,
     headerMerges,
@@ -208,11 +300,7 @@ export function reindexTableColumns(
         return rule.columns.length > 0
       }),
     merges,
-    rows: props.rows.map((row) => {
-      return order.map((index) => {
-        return row[index] ?? ''
-      })
-    }),
+    rows: reorderRows(props.rows),
     summary: { ...props.summary, columns: summaryColumns, values: undefined },
   }
 }

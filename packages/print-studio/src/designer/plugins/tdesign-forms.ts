@@ -31,6 +31,7 @@ import FieldImage from '../components/fields/field-image.vue'
 import FieldTableBorders from '../components/fields/field-table-borders.vue'
 import FieldTableContinuationLayout from '../components/fields/field-table-continuation-layout.vue'
 import FieldTableInheritedStyle from '../components/fields/field-table-inherited-style.vue'
+import { searchTableSettings } from '../components/fields/field-table/search-table-settings'
 import CollectionPickerField from '../components/forms/collection-picker-field.vue'
 import IconChoiceField from '../components/forms/icon-choice-field.vue'
 import { registerInspectorControl } from '../components/forms/inspector-schema'
@@ -155,19 +156,24 @@ export const tdesignFormsPlugin: DesignerPlugin = {
           }
         },
       ),
-      registerInspectorControl('table', (field, commit, node) => {
-        return {
-          field: 'value',
-          props: {
-            ...field.controlProps,
-            // 节点级数据绑定整体下发，控件自行取用（列绑定相对 bindings.rows 解析）
-            bindings: node.bindings ?? {},
-            node,
-            onCommit: commit,
-          },
-          type: 'tableField',
-        }
-      }),
+      registerInspectorControl(
+        'table',
+        (field, commit, node) => {
+          return {
+            field: 'value',
+            props: {
+              ...field.controlProps,
+              // 节点级数据绑定整体下发，控件自行取用（列绑定相对 bindings.rows 解析）
+              bindings: node.bindings ?? {},
+              node,
+              onCommit: commit,
+              workspaceField: field.key,
+            },
+            type: 'tableField',
+          }
+        },
+        searchTableSettings,
+      ),
       registerInspectorControl('tableInheritedStyle', (field, commit, node) => {
         const fallbackKey = field.controlProps?.fallbackKey
         const kind = field.controlProps?.kind

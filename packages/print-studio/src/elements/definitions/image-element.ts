@@ -5,7 +5,11 @@ import type { InspectorSection } from '../../core/types'
  */
 
 import { defineElement } from '../../core/element-registry'
-import { imageToDataUrl, loadImageElement } from '../../core/render/image'
+import {
+  drawFittedImage,
+  imageToDataUrl,
+  loadImageElement,
+} from '../../core/render/image'
 import { trans } from '../../locales/runtime'
 import { imageFileDrop } from '../shared/image-drop'
 
@@ -125,34 +129,7 @@ export const imageElement = defineElement({
       )
       return
     }
-    const scale =
-      fit === 'cover'
-        ? Math.max(ctx.node.width / image.width, ctx.node.height / image.height)
-        : Math.min(ctx.node.width / image.width, ctx.node.height / image.height)
-    const drawWidth = image.width * scale
-    const drawHeight = image.height * scale
-    const offsetX = (ctx.node.width - drawWidth) / 2
-    const offsetY = (ctx.node.height - drawHeight) / 2
-    if (fit === 'cover') {
-      await ctx.draw.image(
-        dataUrl,
-        null,
-        ctx.node.x + offsetX,
-        ctx.node.y + offsetY,
-        drawWidth,
-        drawHeight,
-        ctx.node,
-      )
-      return
-    }
-    await ctx.draw.image(
-      dataUrl,
-      null,
-      ctx.node.x + offsetX,
-      ctx.node.y + offsetY,
-      drawWidth,
-      drawHeight,
-    )
+    await drawFittedImage(ctx.draw, dataUrl, image, ctx.node, fit)
   },
   type: 'image',
 })

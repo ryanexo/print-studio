@@ -222,6 +222,45 @@ export function useTableGrid(options: {
     commit()
   }
 
+  /** 先检查整个矩阵再写入，一次提交；仅在尾部扩展数据行，不移动合并锚点。 */
+  function pasteBodyBlock(
+    top: number,
+    left: number,
+    values: string[][],
+  ): boolean {
+    if (
+      !bodyEditable.value ||
+      !values.length ||
+      top < 0 ||
+      left < 0 ||
+      values.some((line, dy) =>
+        line.some((_, dx) => {
+          const col = left + dx,
+            key = mergeKey(top + dy, col)
+          return (
+            col >= columnCount.value ||
+            bodyMap.value.covered.has(key) ||
+            bodyMap.value.spans.has(key)
+          )
+        }),
+      )
+    ) {
+      return false
+    }
+    const rows = bodyRows.value.slice()
+    values.forEach((line, i) => {
+      const target =
+        rows[top + i]?.slice() ?? Array<string>(columnCount.value).fill('')
+      line.forEach((v, j) => {
+        target[left + j] = v
+      })
+      rows[top + i] = target
+    })
+    write({ rows })
+    commit()
+    return true
+  }
+
   /** 按属性更新选区内的可见数据单元格；省略补丁时清除这些单元格的覆盖。 */
   function setSelectionStyle(patch?: TableCellOverride): void {
     if (!styleCells.value.length) {
@@ -259,6 +298,7 @@ export function useTableGrid(options: {
     headerRows,
     localRange,
     mergeSelection,
+    pasteBodyBlock,
     region,
     rowCount,
     selectionAppearance,

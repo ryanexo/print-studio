@@ -67,6 +67,9 @@
 ## 元素与解析器
 
 - 复合属性包含多个子字段时，使用 `InspectorField.presentation: 'group'`，由通用 `designer-field-group.vue` 渲染分组标题，子项沿用 `DesignerField` 默认标签宽度；需要独立内部布局时使用 `'inset'`，以带边界的容器分隔。手写表单复用同一组件，使用 `variant="plain"` / `"inset"`，不另写局部标题、缩进或标签宽度补丁。
+- 表单区块通过 `FormBlock` 的 `actions` 插槽放置标题栏操作。操作逻辑由区块内的控件持有时，用 `form-block-action.vue` 将按钮挂到最近的区块标题栏。
+- 复合表单控件通过 `registerInspectorControl` 的可选搜索回调贡献子页结果；工作区只分发字段键及路径，由对应控件解析。
+- 可展开的表单子区标题统一复用 `designer/components/ui/section-disclosure.vue`。摘要通过 `summary` 传入，删除等独立操作放在 `actions` 插槽中；需要协调多个子区的展开状态时，绑定 `open`。
 - `DesignerForm` 的数字、下拉和单行文本控件默认分别使用 `short`、`long`、`text` 宽度档位；`DesignerField` 中通过控件的 `data-control-width` 选择 `short`、`medium`、`long`、`text` 或 `full`，带操作按钮的字段可使用 `control-width` 控制输入和按钮的整体排列。表单或字段宽度不超过 240px 时控件占满可用空间；表达式、长文本等需要空间的场景可保留满宽，组合控件可复用对应的 `--designer-control-width-*` 变量。
 - 新元素复用 `ElementDefinition` 契约，参考 `elements/definitions/rect-element.ts`，在 `elements/index.ts` 注册。
 - 内置元素定义不导入 Vue 预览组件，设计器预览由 `designer/plugins/element-previews.ts` 装配到各工作区的内部预览注册表，保证元素定义和解析器不暴露 Vue 组件。未绑定内部预览的元素由画布显示通用轮廓。依赖插件创建的元素通过 `toolEnabled: false` 关闭默认创建工具，由插件在作用域内调用 `ctx.canvas.registerElementTool(type)` 启用。

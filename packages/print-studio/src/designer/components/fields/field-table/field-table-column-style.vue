@@ -13,11 +13,13 @@ import {
   resolveTableHeaderStyle,
 } from '../../../../elements/table/table-cell-style'
 import { trans } from '../../../../locales/runtime'
+import SectionDisclosure from '../../ui/section-disclosure.vue'
 import FieldTableBorders from '../field-table-borders.vue'
 import FieldTableStyleEditor from './field-table-style-editor.vue'
 
 const props = defineProps<{
   column: TableColumn
+  insideCard?: boolean
   kind: 'body' | 'header'
   tableProps: TableProps
 }>()
@@ -85,20 +87,22 @@ function updateBorders(value: unknown): void {
   <field-table-style-editor
     data-test-part="table-column-style"
     :appearance="style"
+    :inside-card="insideCard"
     :inherit-label="inheritLabel"
     :inherited="!model"
     :label="label"
     @patch="update"
     @update:inherited="setInherited"
   >
-    <details class="mt-2 border-t border-edge pt-2">
-      <summary class="cursor-pointer text-ink">
-        {{ trans('elements.tableElement.bordersLabel') }}
-      </summary>
+    <section-disclosure
+      data-part="table-column-style__borders"
+      class="mt-3"
+      :title="trans('elements.tableElement.bordersLabel')"
+    >
       <field-table-borders
         :model-value="borders"
         @update:model-value="updateBorders"
       />
-    </details>
+    </section-disclosure>
   </field-table-style-editor>
 </template>

@@ -30,12 +30,12 @@ test('mounts only the selected column settings without browser layout errors', a
 
   const workspace = page.locator('[data-component="settings-workspace"]')
   const entries = workspace.locator('[data-component="field-table__entry"]')
-  await workspace.getByRole('button', { name: '表格结构' }).click()
+  await workspace.getByRole('button', { name: '结构与尺寸' }).click()
+  await workspace.locator('[data-part="open-column"]').click()
   await expect(entries.getByText('第 1 列', { exact: true })).toBeVisible()
-  const grid = workspace.locator('[data-test-part="table-structure__viewport"]')
   const measureHorizontalBounds = () => {
     return Promise.all(
-      [grid, entries].map((locator) => {
+      [scroller, entries].map((locator) => {
         return locator.evaluate((element) => {
           const { width, x } = element.getBoundingClientRect()
           return { width, x }
@@ -50,6 +50,14 @@ test('mounts only the selected column settings without browser layout errors', a
     return scroller.evaluate((element) => element.scrollHeight)
   }
   const inheritedHeight = await measureScrollHeight()
+  await entries.evaluate((el) =>
+    Promise.all(
+      el
+        .closest('[data-component="settings-subpage"]')
+        ?.getAnimations()
+        .map((animation) => animation.finished) ?? [],
+    ),
+  )
   const inheritedBounds = await measureHorizontalBounds()
   const bodyStyle = entries
     .locator('[data-test-part="table-column-style"]')
@@ -71,12 +79,16 @@ test('mounts only the selected column settings without browser layout errors', a
     })
     .toBeGreaterThan(0)
   await expect.poll(measureHorizontalBounds).toEqual(inheritedBounds)
+  await workspace.locator('[data-part="subpage-back"]').click()
   await workspace.locator('[data-table-column-button="1"]').click()
+  await workspace.locator('[data-part="open-column"]').click()
   await expect(entries.getByText('第 2 列', { exact: true })).toBeVisible()
   await expect(independentFields).toHaveCount(0)
   await expect.poll(measureScrollHeight).toBe(inheritedHeight)
   await expect.poll(measureHorizontalBounds).toEqual(inheritedBounds)
+  await workspace.locator('[data-part="subpage-back"]').click()
   await workspace.locator('[data-table-column-button="0"]').click()
+  await workspace.locator('[data-part="open-column"]').click()
   await expect(independentFields).toBeVisible()
   await expect.poll(measureScrollHeight).toBeGreaterThan(inheritedHeight)
   await expect.poll(measureHorizontalBounds).toEqual(inheritedBounds)

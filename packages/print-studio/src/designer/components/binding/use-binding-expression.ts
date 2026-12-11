@@ -2,6 +2,7 @@ import { computed, ref, watch } from 'vue'
 
 import type { DataSource, DataSourceField } from '../../../core/types'
 
+import { sourceAsField } from '../../../core/data-source'
 import { findBindingField } from '../../../core/data-source-path'
 import { documentVariableRegistry } from '../../../core/document-variables'
 import { bindingPresets, listPresetsForType } from './binding-presets'
@@ -14,6 +15,7 @@ export function useBindingExpression(
     sources: DataSource[]
   },
   onSourceSelect: (source: DataSource) => void,
+  getActiveSource: () => DataSource | null,
 ) {
   const selectedPath = ref('')
   const selectedField = ref<DataSourceField | null>(null)
@@ -70,6 +72,17 @@ export function useBindingExpression(
   function initializeSelection(value: string): void {
     rejectedHintKey.value = ''
     const normalized = value.trim().replace(/^\{\{\s*|\s*\}\}$/g, '')
+    rejectedField.value = null
+    const activeSource = getActiveSource()
+    if (
+      !normalized &&
+      options.mode === 'collection' &&
+      !options.relativeTo &&
+      activeSource?.type === 'array'
+    ) {
+      onSelect(activeSource.key, sourceAsField(activeSource))
+      return
+    }
     const [path = '', ...formats] = normalized.split('|')
     selectedPath.value = path.trim()
     const format = formats.join('|').trim()

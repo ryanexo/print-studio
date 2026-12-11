@@ -10,6 +10,7 @@ import type {
 } from './types'
 
 import { inferSourceSchema } from '../../core/data-source'
+import { suspendStaticBody } from '../../elements/table/table-structure'
 import { trans } from '../../locales/runtime'
 import { finishElementCreation } from '../tools'
 import {
@@ -189,11 +190,13 @@ export function buildTutorialOperations(
     scene.closeUi()
   }
 
-  function confirmElementSettings(): void {
+  function confirmElementSettings(
+    key = 'designer.elementDialog.confirmButton',
+  ): void {
     click(
       {
         ...dialog('footer-button', {
-          text: trans('designer.elementDialog.confirmButton'),
+          text: trans(key),
         }),
       },
       trans('designer.tutorialPlayback.confirmHint'),
@@ -349,7 +352,7 @@ export function buildTutorialOperations(
     )
     click(commandTarget('element.openSettings'))
     scene.updateUi({ dialog: { name: 'element' }, tab: undefined })
-    selectWorkspaceGroup(trans('elements.tableElement.columnsTab'))
+    selectWorkspaceGroup(trans('designer.tableWorkspace.basic'))
     click(
       dialog('dynamic-rows'),
       trans('designer.tutorialPlayback.tableDataTabHint'),
@@ -381,11 +384,11 @@ export function buildTutorialOperations(
       const node = store.element.get(TUTORIAL_TABLE_ID)
       store.element.update(TUTORIAL_TABLE_ID, {
         bindings: { rows: 'bill.items' },
-        props: { ...node?.props, cellOverrides: {}, merges: [], rows: [] },
+        props: suspendStaticBody(node?.props ?? {}),
       })
     })
-    scene.updateUi({ binding: undefined })
-    scene.updateUi({ section: undefined })
+    scene.updateUi({ binding: undefined, section: undefined })
+    selectWorkspaceGroup(trans('designer.tableWorkspace.structure'))
     const columnInputs: NonNullable<TutorialOperation['inputs']> = []
     tutorialTableColumns.forEach((column, index) => {
       columnInputs.push(
@@ -399,10 +402,12 @@ export function buildTutorialOperations(
         {
           target: dialog('column-button', { index }),
         },
+        { target: dialog('open-column') },
         {
           target: { ...dialog('field-table-input'), input: true },
           value: column.bind,
         },
+        { target: dialog('subpage-back') },
       )
     })
     add(
@@ -419,7 +424,7 @@ export function buildTutorialOperations(
       })
     })
     scene.updateUi({ column: tutorialTableColumns.length - 1 })
-    confirmElementSettings()
+    confirmElementSettings('designer.elementWorkspace.save')
   }
 
   function rememberTableColumn(

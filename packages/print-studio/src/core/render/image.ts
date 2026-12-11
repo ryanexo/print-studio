@@ -1,3 +1,6 @@
+import type { Rect } from '../geometry'
+import type { PdfDraw } from './pdf-draw'
+
 import { trans } from '../../locales/runtime'
 import { DEFAULT_IMAGE_LOAD_TIMEOUT_MS } from '../runtime-config'
 
@@ -123,4 +126,31 @@ function detectAlpha(
     }
   }
   return false
+}
+
+/** 将已解码图片按完整显示、等比填满或拉伸绘入目标框，cover 不越过框边界。 */
+export async function drawFittedImage(
+  draw: PdfDraw,
+  data: string,
+  source: { height: number; width: number },
+  box: Rect,
+  fit: string,
+): Promise<void> {
+  if (fit === 'fill') {
+    await draw.image(data, null, box.x, box.y, box.width, box.height)
+    return
+  }
+  const scale = (fit === 'cover' ? Math.max : Math.min)(
+    box.width / source.width,
+    box.height / source.height,
+  )
+  const width = source.width * scale
+  const height = source.height * scale
+  const x = box.x + (box.width - width) / 2
+  const y = box.y + (box.height - height) / 2
+  if (fit === 'cover') {
+    await draw.image(data, null, x, y, width, height, box)
+  } else {
+    await draw.image(data, null, x, y, width, height)
+  }
 }

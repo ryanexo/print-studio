@@ -16,18 +16,21 @@
 
 样式优先级遵循：**单元格覆盖（`cellOverrides`） > 列独立样式（`columns[].headerStyle` / `bodyStyle`） > 表格全局表头/表体样式**。共用边框存在多侧覆盖时，优先取较宽可见线（等宽取先出现的边）。
 
-使用静态数据时，在「表格结构 → 行与列」的网格中点击数据单元格，或拖动、按住 Shift 点击选中一片数据单元格，再在「单元格样式」中修改样式。每次修改只更新选区内对应的属性，其他属性保留原有覆盖或继续继承；合并单元格按一格处理。「跟随列样式」会清除选区内所有单元格的覆盖。网格即时显示生效的样式；双击编辑数据单元格时，编辑框在单元格内垂直居中，输入行在编辑框内垂直居中；单元格原有的显示对齐方式不变。
+使用静态数据时，在「结构与尺寸 → 行与列」的网格中点击数据单元格，或拖动、按住 Shift 点击选中一片数据单元格，再在「单元格样式」中修改样式。每次修改只更新选区内对应的属性，其他属性保留原有覆盖或继续继承；合并单元格按一格处理。「跟随列样式」会清除选区内所有单元格的覆盖。网格即时显示生效的样式；双击编辑数据单元格时，编辑框在单元格内垂直居中，输入行在编辑框内垂直居中；单元格原有的显示对齐方式不变。
+
+静态数据格双击或按 F2 进入编辑，Tab / Shift+Tab 横向换格；编辑中 Enter 向下换行，Shift+Enter 在格内换行。在网格选中起始格，可粘贴以制表符和换行分隔的矩阵：不足的行从底部补齐，超出列数或命中合并格时整次粘贴取消。
 
 通过表头行或静态数据行旁的「⋮」菜单，可以在上方或下方插入空行、上下移动或删除。静态数据行也可以拖动行号旁的手柄排序，单元格样式随行移动。若插入或移动会破坏已有的合并范围，请先拆分相关单元格。
 
 网格的内容单元格以白色为底，设有背景色时显示生效颜色；行号、列标题等操作区跟随设计器主题。
 
-在元素设置中，表体直接显示生效的对齐方向，未设置时为左对齐、垂直居中。表头水平对齐可单独选择「跟随列」；各列方向不同时，方向组不选中任何按钮。汇总行和溢出提示可分别在水平、垂直方向上选择「跟随表体」。点击方向按钮会设为独立对齐，即使该方向与继承结果相同。
+在「外观样式」中，表体直接显示生效的对齐方向，未设置时为左对齐、垂直居中。表头水平对齐可单独选择「跟随列」；各列方向不同时，方向组不选中任何按钮。汇总行和溢出提示可分别在水平、垂直方向上选择「跟随表体」。点击方向按钮会设为独立对齐，即使该方向与继承结果相同。
 
 <ApiParams
   label="属性"
   :rows="[
     { name: 'columns', type: 'TableColumn[]', required: true, default: '预置 3 列（名称 / 数量 / 备注）', description: '列定义数组，见下文 TableColumn' },
+    { name: 'staticBody', type: 'object', description: '从静态切入动态时保留的 rows、merges、cellOverrides，随列结构重排；切回静态时恢复，不参与打印输出' },
     { name: 'rows', type: 'string[][]', default: &quot;[['示例数据 1', '2', ''], ['示例数据 2', '1', '']]&quot;, description: '静态行二维文本数组；动态数组数据通过 bindings.rows 绑定（不以静态 rows 作为回退）' },
     { name: 'heightMode', type: 'string', default: &quot;'auto'&quot;, description: &quot;行高模式；'auto' 按内容自然行高（支持跨页）/ 'fixed' 压缩行高填满定界框&quot; },
     { name: 'fontFamily', type: 'string', default: &quot;'Microsoft YaHei'&quot;, description: '默认字体' },
@@ -56,6 +59,18 @@
 
 ## 列与边框类型
 
+在「结构与尺寸 → 行与列」中选列或数据单元格，可在网格下方切换整列的「显示方式」。点击媒体设置单独调整该类型的外观。「更多列设置」按数据与绑定、列宽与布局、单元格显示和样式分卡编辑。网格按实际列宽比例显示，超出视口时可横向滚动。子页顶部有吸附的路径标题栏，通过其中的返回按钮退出会保留网格选区。静态行填写图片地址或码值，动态行绑定当前项的字段。同一字段可以同时用于文本列和条码列；带前导零的 SKU 请传字符串。表头、序号、汇总和溢出提示仍显示文本；媒体列的空值留空，不应用文本格式或 `nullText`。
+
+| 显示方式 | 内容与尺寸 | 外观设置 |
+| --- | --- | --- |
+| 图片 | 行值为图片地址或 data URL。图片宽度留空随列宽，配置宽高定义外接框 | 完整显示（默认）、等比填满（裁剪）、拉伸填满 |
+| 二维码 | 行值为编码内容；边长包含静默区 | 纠错级别、版本（0 为自动）、静默区（模块）、Logo 与占比、外框、码点色、背景色 |
+| 条形码 | 行值为编码内容；可用列宽与条形码高度包含码下文字 | 码制、显示数值、数值字号、静默区、条色、背景色 |
+
+外接框超过单元格净宽时等比缩小，缩后尺寸参与自动行高。允许跨页时，页尾放不下的行优先续排；单行在完整分页区域仍放不下时，媒体再按可用高度缩小。纵向合并跨页时，每个页面片段各显示一次合并起始格内容，不把图片或码切成两半。固定高度或禁止跨页时只使用可见空间。码元小于列的下限、没有可绘制空间或编码失败时，该格告警留空，不主动阻断整单。
+
+HTML 导出保留图片引用；PDF 需能读取图片数据，离线输出可传 PNG/JPEG data URL。关键码请检查输出 `warnings` 并用目标打印机、纸张和扫码器打样；Logo、低对比度和过小的静默区都不适合仅凭屏幕预览验收。
+
 ```ts
 interface TableColumn {
   title: string
@@ -67,6 +82,25 @@ interface TableColumn {
   bold?: boolean
   bodyStyle?: TableColumnStyle
   headerStyle?: TableColumnStyle
+  display?: {
+    type: 'image' | 'qrcode' | 'barcode'
+    heightMm?: number // 默认 16；二维码为包含静区的边长
+    widthMm?: number // 仅图片，省略时随列宽
+    fit?: 'contain' | 'cover' | 'fill' // 仅图片，默认 contain
+    color?: string // 码点色或条色
+    background?: string
+    margin?: number // 二维码按模块，条形码按元素的 mm 设置
+    level?: 'L' | 'M' | 'Q' | 'H' // 以下为二维码设置
+    version?: number
+    logo?: string
+    logoSize?: number // 百分比，10–30
+    borderColor?: string
+    borderWidth?: number // mm
+    fontSize?: number // 仅一维条码的数值字号（pt）
+    minModuleMm?: number // 二维码和条形码的最小码元宽度，默认 0.15 mm；不足时告警留空
+    format?: string // 仅一维条码，默认 CODE128，码制同条形码元素
+    displayValue?: boolean // 仅一维条码，默认显示码下文字
+  }
   format?: TableCellFormat
   mergeSame?: boolean // 相邻行取值相同时按列纵向合并
   nullText?: string
@@ -97,7 +131,7 @@ interface TableCellFormat {
 }
 
 interface TableBorders {
-  mode: 'all' | 'horizontal' | 'none' | 'outer' | 'vertical'
+  mode: 'all' | 'horizontal' | 'none' | 'outer' | 'threeLine' | 'vertical'
   outer: TableBorderStyle
   inner: TableBorderStyle
   top?: TableBorderStyle
@@ -129,6 +163,8 @@ interface TableBorderStyle {
     { name: 'positionMode', type: 'string', default: &quot;'fixed'&quot;, description: &quot;'fixed' 固定位置 | 'flow' 后续内容上移跟随&quot; },
   ]"
 />
+
+「外观样式」中的边框预设修改表格默认边框，不覆盖表头、汇总行、列或单元格的独立样式。`threeLine` 绘制顶线、表头下分隔线和底线；关闭表头时不绘制表头分隔线。需要「仅横线」或「仅竖线」时，点击预设旁的「更多线条模式」，直接在弹出的菜单中选择；仅横线（`horizontal`）仍保留各数据行之间的横线。设置单列边框时，在「更多列设置」的「表头样式」或「表体样式」中启用「独立设置」，再展开「边框」。
 
 ## 汇总行 summary
 
@@ -162,7 +198,7 @@ interface TableBorderStyle {
 
 ## 注意事项
 
-- 编辑动态合并规则时，列序号从 1 开始；任一序号无效，失焦后会提示并恢复整份列序号列表。
+- 在「动态合并规则」标题栏点击「添加合并规则」。列序号从 1 开始；任一序号无效，失焦后会提示并恢复整份列序号列表。绑定行数据源后，可通过「分组字段」旁的按钮选取字段。
 - 表格动态绑定路径未解析为数组时显示空表并记录告警，不会回退静态 `rows`。
 - 输出时单个单元格若无法安全容纳在目标页内，会保留格位留空并记录告警；分页异常且恢复失败仅跳过该表格，不影响同页其他元素。
 - 动态增删或修改列时，需通过 `elements.updateProps(ref, { columns: newColumns })` 整体提交新数组。

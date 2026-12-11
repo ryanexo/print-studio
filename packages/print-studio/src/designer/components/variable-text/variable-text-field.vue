@@ -13,6 +13,7 @@ import {
   watch,
 } from 'vue'
 
+import type { KeyboardShortcut } from '../../../composables/use-keyboard-shortcuts'
 import type { BindingVariable } from '../../../core/binding-expression'
 
 import { usePopupLayer } from '../../../components/popup-layer/use-popup-layer'
@@ -38,6 +39,8 @@ const bem = useClassPrefix()
 const props = defineProps<{
   actionsStyle?: CSSProperties
   ariaLabel?: string
+  /** 多行编辑时仍使用紧凑的输入高度与操作区。 */
+  compact?: boolean
   disabled?: boolean
   elementId?: string
   inline?: boolean
@@ -46,6 +49,8 @@ const props = defineProps<{
   readonly?: boolean
   /** 相对模式：变量路径相对该数组路径解析（循环 / 表格行内字段） */
   relativeTo?: string
+  /** 局部编辑器快捷键，优先于文本输入的默认键位。 */
+  shortcuts?: KeyboardShortcut[]
   title?: string
 }>()
 
@@ -260,7 +265,8 @@ function insertVariable(path: string): void {
 }
 
 useKeyboardShortcuts(
-  [
+  () => [
+    ...(props.shortcuts ?? []),
     { run: editor.insertLineBreak, shortcut: ['Enter', 'Shift+Enter'] },
     {
       preventDefault: false,
@@ -338,6 +344,7 @@ onBeforeUnmount(() => {
     v-bind="$attrs"
     ref="wrapperRef"
     data-component="variable-text"
+    :data-compact="compact"
     :data-disabled="disabled"
     :data-editable="editable"
     :data-inline="inline"
@@ -458,7 +465,8 @@ onBeforeUnmount(() => {
 }
 
 [data-component='variable-text'][data-multiline='true']:not(
-    [data-inline='true']
+    [data-inline='true'],
+    [data-compact='true']
   )
   [data-component='variable-text__editor'] {
   min-height: 72px;
@@ -486,7 +494,8 @@ onBeforeUnmount(() => {
 }
 
 [data-component='variable-text'][data-multiline='true']:not(
-    [data-component='variable-text'][data-inline='true']
+    [data-inline='true'],
+    [data-compact='true']
   )
   [data-component='variable-text__actions'] {
   bottom: auto;

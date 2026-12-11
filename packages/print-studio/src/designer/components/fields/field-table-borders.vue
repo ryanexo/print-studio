@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 
 import type {
   TableBorders,
@@ -9,9 +9,11 @@ import type {
 import { PopupLayerSelect } from '../../../components/popup-layer/popup-layer-select'
 import { useClassPrefix } from '../../../composables/use-class-prefix'
 import { isPlainObject } from '../../../core/data-context'
-import { defaultTableBorderStyle } from '../../../elements/table/table-style'
+import {
+  defaultTableBorderStyle,
+  isVisibleColor,
+} from '../../../elements/table/table-style'
 import { trans } from '../../../locales/runtime'
-import { useInspectorLayout } from '../../context/inspector-layout'
 import DesignerField from '../forms/designer-field.vue'
 import ValidatedNumberField from '../forms/validated-number-field.vue'
 import FormBlock from '../ui/form-block.vue'
@@ -26,6 +28,7 @@ const bem = useClassPrefix()
 const props = defineProps<{
   inheritable?: boolean
   inheritedBorders?: TableBorders
+  presets?: boolean
   /** 单边模式：只编辑一个 TableBorderStyle 对象 */
   sideMode?: string
 }>()
@@ -35,7 +38,17 @@ const emit = defineEmits<{
 }>()
 
 const model = defineModel<unknown>()
-const layout = useInspectorLayout()
+type Target =
+  | 'all'
+  | 'bottom'
+  | 'headerBottom'
+  | 'inner'
+  | 'left'
+  | 'outer'
+  | 'right'
+  | 'top'
+const target = ref<Target>('all')
+const perimeter = ['top', 'bottom', 'left', 'right'] as const
 
 const modeOptions = computed(() => {
   return [
@@ -49,7 +62,15 @@ const modeOptions = computed(() => {
       label: trans('designer.fieldBorders.modeVerticalOption'),
       value: 'vertical',
     },
-    { label: trans('designer.fieldBorders.modeNoneOption'), value: 'none' },
+    ...(props.presets || borders.value.mode === 'threeLine'
+      ? [
+          {
+            label: trans('designer.tableWorkspace.threeLine'),
+            value: 'threeLine',
+          },
+        ]
+      : []),
+    { label: trans('designer.tableWorkspace.noInnerEdges'), value: 'none' },
   ]
 })
 
@@ -93,357 +114,312 @@ const borders = computed<TableBorders>(() => {
   }
 })
 
-const sideEntries = computed(() => {
-  return [
-    {
-      key: 'top' as const,
-      label: trans('elements.tableElement.topAlignOption'),
-    },
-    {
-      key: 'bottom' as const,
-      label: trans('elements.tableElement.bottomAlignOption'),
-    },
-    {
-      key: 'left' as const,
-      label: trans('designer.fieldTable.leftAlignOption'),
-    },
-    {
-      key: 'right' as const,
-      label: trans('designer.fieldTable.rightAlignOption'),
-    },
-  ]
+const targetOptions = computed(() => [
+  { label: trans('designer.tableWorkspace.allEdges'), value: 'all' },
+  { label: trans('designer.tableWorkspace.outerEdges'), value: 'outer' },
+  { label: trans('designer.tableWorkspace.innerEdges'), value: 'inner' },
+  { label: trans('elements.tableElement.topAlignOption'), value: 'top' },
+  { label: trans('elements.tableElement.bottomAlignOption'), value: 'bottom' },
+  { label: trans('designer.fieldTable.leftAlignOption'), value: 'left' },
+  { label: trans('designer.fieldTable.rightAlignOption'), value: 'right' },
+  ...(props.presets
+    ? [
+        {
+          label: trans('designer.tableWorkspace.headerEdge'),
+          value: 'headerBottom',
+        },
+      ]
+    : []),
+])
+const presetOptions = computed(
+  () =>
+    [
+      {
+        label: trans('designer.fieldBorders.modeAllOption'),
+        path: 'M4 4h16v16H4z M4 12h16 M12 4v16',
+        value: 'all',
+      },
+      {
+        label: trans('designer.fieldBorders.modeOuterOption'),
+        path: 'M4 4h16v16H4z',
+        value: 'outer',
+      },
+      {
+        label: trans('designer.tableWorkspace.threeLine'),
+        path: 'M4 4h16 M4 9h16 M4 20h16',
+        value: 'threeLine',
+      },
+      {
+        label: trans('designer.fieldBorders.modeNoneOption'),
+        path: 'M4 4h16v16H4z',
+        value: 'none',
+      },
+    ] as const,
+)
+const currentPreset = computed(() => {
+  const value = borders.value
+  if (perimeter.some((side) => value[side]) || value.headerBottom) {
+    return undefined
+  }
+  if (value.mode === 'none' && isVisibleColor(value.outer.color)) {
+    return undefined
+  }
+  return value.mode
 })
+const editKeys = computed<Exclude<Target, 'all'>[]>(() => {
+  const value = borders.value
+  const outerKeys = perimeter.filter((side) => {
+    return (
+      value[side] &&
+      (value.mode !== 'threeLine' || side === 'top' || side === 'bottom')
+    )
+  })
+  const hasInner = ['all', 'horizontal', 'threeLine', 'vertical'].includes(
+    value.mode,
+  )
+  const innerKeys: Exclude<Target, 'all'>[] = []
+  if (hasInner || target.value === 'inner') {
+    innerKeys.push('inner')
+  }
+  if (value.headerBottom) {
+    innerKeys.push('headerBottom')
+  }
+  switch (target.value) {
+    case 'all':
+      return ['outer', ...outerKeys, ...innerKeys]
+    case 'inner':
+      return innerKeys
+    case 'outer':
+      return ['outer', ...outerKeys]
+    default:
+      return [target.value]
+  }
+})
+const styles = computed(() =>
+  props.sideMode ? [single.value] : editKeys.value.map(readStyle),
+)
+const common = computed(() => {
+  const first = styles.value[0] ?? fallback
+  return {
+    color: styles.value.every((style) => style.color === first.color)
+      ? first.color
+      : undefined,
+    style: styles.value.every((style) => style.style === first.style)
+      ? first.style
+      : undefined,
+    width: styles.value.every((style) => style.width === first.width)
+      ? first.width
+      : undefined,
+  }
+})
+
+function readStyle(key: Exclude<Target, 'all'>): TableBorderStyle {
+  const value = borders.value
+  return value[key] ?? (key === 'headerBottom' ? value.inner : value.outer)
+}
 
 function commitModel(value: unknown): void {
   model.value = value
   emit('commit')
 }
 
-function updateSingle(patch: Partial<TableBorderStyle>): void {
-  commitModel({ ...single.value, ...patch })
+function update(patch: Partial<TableBorderStyle>): void {
+  if (props.sideMode) {
+    commitModel({ ...single.value, ...patch })
+    return
+  }
+  const result = { ...borders.value }
+  for (const key of editKeys.value) {
+    result[key] = { ...readStyle(key), ...patch }
+  }
+  commitModel(result)
 }
 
-function updateBorders(patch: Partial<TableBorders>): void {
-  commitModel({ ...borders.value, ...patch })
-}
-
-function updateSide(
-  key: 'bottom' | 'left' | 'right' | 'top',
-  patch: Partial<TableBorderStyle>,
+function applyPreset(
+  mode: (typeof presetOptions.value)[number]['value'],
 ): void {
-  const current = borders.value[key] ?? borders.value.outer
-  commitModel({ ...borders.value, [key]: { ...current, ...patch } })
+  const { inner, outer } = borders.value
+  const baseColor = isVisibleColor(outer.color) ? outer.color : inner.color
+  const restoredColor = isVisibleColor(baseColor) ? baseColor : fallback.color
+  commitModel({
+    inner: {
+      ...inner,
+      color: isVisibleColor(inner.color) ? inner.color : fallback.color,
+    },
+    mode,
+    outer: {
+      ...outer,
+      color: mode === 'none' ? 'transparent' : restoredColor,
+    },
+  })
+  target.value = 'all'
 }
 </script>
 
 <template>
-  <!-- 单边模式（如表头底部边框）：仅 颜色 / 粗细 / 线型 -->
   <div
-    v-if="sideMode"
-    class="flex flex-col gap-2 w-full min-w-0"
-    :class="[bem('field-borders--single'), bem('field-borders')]"
-  >
-    <designer-field
-      data-part="field-borders__row"
-      :class="bem('field-borders__row')"
-      :label="trans('designer.fieldBorders.colorTitle')"
-    >
-      <field-color
-        :model-value="single.color"
-        :reset-value="fallback.color"
-        allow-none
-        @update:model-value="updateSingle({ color: String($event) })"
-        @commit="emit('commit')"
-      />
-    </designer-field>
-    <designer-field
-      data-part="field-borders__row"
-      :class="bem('field-borders__row')"
-      :label="trans('designer.fieldBorders.widthTitle')"
-    >
-      <validated-number-field
-        data-control-width="short"
-        :model-value="single.width"
-        theme="normal"
-        :min="0.05"
-        :max="3"
-        :step="0.05"
-        :suffix="trans('elements.tableElement.distanceUnit')"
-        @update:model-value="updateSingle({ width: Number($event) || 0.2 })"
-        @blur="emit('commit')"
-      />
-    </designer-field>
-    <designer-field
-      data-part="field-borders__row"
-      :class="bem('field-borders__row')"
-      :label="trans('designer.fieldBorders.styleTitle')"
-    >
-      <popup-layer-select
-        data-control-width="medium"
-        :model-value="single.style"
-        :options="lineStyleOptions"
-        @update:model-value="
-          updateSingle({ style: String($event) as TableBorderStyle['style'] })
-        "
-        @change="emit('commit')"
-      />
-    </designer-field>
-  </div>
-
-  <!-- 完整模式：模式 + 外框 + 内线 + 四边独立 -->
-  <div
-    v-else
     data-component="field-borders"
-    :data-layout="layout"
-    class="flex flex-col gap-2 w-full min-w-0"
-    :class="[
-      bem('field-borders'),
-      { [bem('field-borders--wide')]: layout === 'wide' },
-    ]"
+    class="flex flex-col gap-3 w-full min-w-0"
+    :class="bem('field-borders')"
   >
     <field-inheritance-mode
-      v-if="inheritable"
-      data-component="field-borders__inherit"
-      :class="bem('field-borders__inherit')"
+      v-if="inheritable && !sideMode"
       :inherit-label="trans('designer.elementWorkspace.inheritBorders')"
       :model-value="!model"
       @update:model-value="commitModel($event ? undefined : borders)"
     />
-    <template v-if="!inheritable || model">
-      <designer-field
-        data-part="field-borders__row"
-        :class="bem('field-borders__row')"
-        :label="trans('designer.fieldBorders.modeTitle')"
-      >
-        <popup-layer-select
-          data-control-width="medium"
-          :model-value="borders.mode"
-          :options="modeOptions"
-          @update:model-value="
-            updateBorders({ mode: String($event) as TableBorders['mode'] })
-          "
-          @change="emit('commit')"
-        />
-      </designer-field>
+    <template v-if="sideMode || !inheritable || model">
       <form-block
-        data-part="field-borders__group"
-        :class="bem('field-borders__group')"
-        :title="trans('designer.fieldBorders.outerSection')"
+        v-if="presets && !sideMode"
+        variant="subsection"
+        :title="trans('designer.tableWorkspace.borderPresets')"
       >
-        <designer-field
-          data-part="field-borders__row"
-          :class="bem('field-borders__row')"
-          :label="trans('designer.fieldBorders.colorTitle')"
-        >
-          <field-color
-            :model-value="borders.outer.color"
-            :reset-value="fallback.color"
-            @update:model-value="
-              updateBorders({
-                outer: { ...borders.outer, color: String($event) },
-              })
-            "
-            @commit="emit('commit')"
-          />
-        </designer-field>
-        <designer-field
-          data-part="field-borders__row"
-          :class="bem('field-borders__row')"
-          :label="trans('designer.fieldBorders.widthTitle')"
-        >
-          <validated-number-field
-            data-control-width="short"
-            :model-value="borders.outer.width"
-            theme="normal"
-            :min="0.05"
-            :max="3"
-            :step="0.05"
-            :suffix="trans('elements.tableElement.distanceUnit')"
-            @update:model-value="
-              updateBorders({
-                outer: { ...borders.outer, width: Number($event) || 0.2 },
-              })
-            "
-            @blur="emit('commit')"
-          />
-        </designer-field>
-        <designer-field
-          data-part="field-borders__row"
-          :class="bem('field-borders__row')"
-          :label="trans('designer.fieldBorders.styleTitle')"
-        >
-          <popup-layer-select
-            data-control-width="medium"
-            :model-value="borders.outer.style"
-            :options="lineStyleOptions"
-            @update:model-value="
-              updateBorders({
-                outer: {
-                  ...borders.outer,
-                  style: String($event) as TableBorderStyle['style'],
-                },
-              })
-            "
-            @change="emit('commit')"
-          />
-        </designer-field>
+        <div class="flex flex-wrap items-center gap-2">
+          <button
+            v-for="preset in presetOptions"
+            :key="preset.value"
+            type="button"
+            :aria-pressed="currentPreset === preset.value"
+            data-part="field-borders__preset"
+            class="flex items-center justify-center gap-1.5 min-h-(--td-comp-size-m) px-2 border border-edge rounded-(--td-radius-default) text-ink [font:var(--td-font-body-medium)]"
+            @click="applyPreset(preset.value)"
+          >
+            <svg viewBox="0 0 24 24" class="size-4 shrink-0" aria-hidden="true">
+              <path
+                :d="preset.path"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.5"
+                :stroke-dasharray="preset.value === 'none' ? '2 2' : undefined"
+              />
+            </svg>
+            {{ preset.label }}
+          </button>
+          <div class="w-max min-w-0 max-w-full">
+            <popup-layer-select
+              data-part="field-borders__more-modes"
+              auto-width
+              :model-value="borders.mode"
+              :options="modeOptions"
+              :title="
+                modeOptions.find((option) => option.value === borders.mode)
+                  ?.label
+              "
+              :aria-label="trans('designer.tableWorkspace.borderMode')"
+              @update:model-value="commitModel({ ...borders, mode: $event })"
+            >
+              <template #valueDisplay>
+                <span
+                  data-part="field-borders__mode-label"
+                  class="whitespace-nowrap"
+                >
+                  {{ trans('designer.tableWorkspace.borderMode') }}
+                </span>
+              </template>
+            </popup-layer-select>
+          </div>
+        </div>
       </form-block>
-      <form-block
+      <div
         data-part="field-borders__group"
-        :class="bem('field-borders__group')"
-        :title="trans('designer.fieldBorders.innerSection')"
+        class="flex min-w-0 gap-x-4 gap-y-2"
+        :class="presets && !sideMode ? 'flex-wrap' : 'flex-col'"
       >
-        <designer-field
-          data-part="field-borders__row"
-          :class="bem('field-borders__row')"
-          :label="trans('designer.fieldBorders.colorTitle')"
-        >
-          <field-color
-            :model-value="borders.inner.color"
-            :reset-value="fallback.color"
-            allow-none
-            @update:model-value="
-              updateBorders({
-                inner: { ...borders.inner, color: String($event) },
-              })
-            "
-            @commit="emit('commit')"
-          />
-        </designer-field>
-        <designer-field
-          data-part="field-borders__row"
-          :class="bem('field-borders__row')"
-          :label="trans('designer.fieldBorders.widthTitle')"
-        >
-          <validated-number-field
-            data-control-width="short"
-            :model-value="borders.inner.width"
-            theme="normal"
-            :min="0.05"
-            :max="3"
-            :step="0.05"
-            :suffix="trans('elements.tableElement.distanceUnit')"
-            @update:model-value="
-              updateBorders({
-                inner: { ...borders.inner, width: Number($event) || 0.2 },
-              })
-            "
-            @blur="emit('commit')"
-          />
-        </designer-field>
-        <designer-field
-          data-part="field-borders__row"
-          :class="bem('field-borders__row')"
-          :label="trans('designer.fieldBorders.styleTitle')"
-        >
-          <popup-layer-select
-            data-control-width="medium"
-            :model-value="borders.inner.style"
-            :options="lineStyleOptions"
-            @update:model-value="
-              updateBorders({
-                inner: {
-                  ...borders.inner,
-                  style: String($event) as TableBorderStyle['style'],
-                },
-              })
-            "
-            @change="emit('commit')"
-          />
-        </designer-field>
-      </form-block>
-      <form-block
-        v-for="side in sideEntries"
-        :key="side.key"
-        data-part="field-borders__group"
-        :class="bem('field-borders__group')"
-        :title="side.label"
-      >
-        <designer-field
-          data-part="field-borders__row"
-          :class="bem('field-borders__row')"
-          :label="trans('designer.fieldBorders.colorTitle')"
-        >
-          <field-color
-            :model-value="borders[side.key]?.color ?? borders.outer.color"
-            :reset-value="borders.outer.color"
-            allow-none
-            @update:model-value="
-              updateSide(side.key, { color: String($event) })
-            "
-            @commit="emit('commit')"
-          />
-        </designer-field>
-        <designer-field
-          data-part="field-borders__row"
-          :class="bem('field-borders__row')"
-          :label="trans('designer.fieldBorders.widthTitle')"
-        >
-          <validated-number-field
-            data-control-width="short"
-            :model-value="borders[side.key]?.width ?? borders.outer.width"
-            theme="normal"
-            :min="0.05"
-            :max="3"
-            :step="0.05"
-            :suffix="trans('elements.tableElement.distanceUnit')"
-            @update:model-value="
-              updateSide(side.key, { width: Number($event) || 0.2 })
-            "
-            @blur="emit('commit')"
-          />
-        </designer-field>
-        <designer-field
-          data-part="field-borders__row"
-          :class="bem('field-borders__row')"
-          :label="trans('designer.fieldBorders.styleTitle')"
-        >
-          <popup-layer-select
-            data-control-width="medium"
-            :model-value="borders[side.key]?.style ?? borders.outer.style"
-            :options="lineStyleOptions"
-            @update:model-value="
-              updateSide(side.key, {
-                style: String($event) as TableBorderStyle['style'],
-              })
-            "
-            @change="emit('commit')"
-          />
-        </designer-field>
-      </form-block>
+        <div v-if="!sideMode" data-part="settings-field-row">
+          <designer-field
+            v-if="!presets"
+            data-field-width="medium"
+            stacked
+            :label="trans('designer.fieldBorders.modeTitle')"
+          >
+            <popup-layer-select
+              :model-value="borders.mode"
+              :options="modeOptions"
+              :aria-label="trans('designer.fieldBorders.modeTitle')"
+              @update:model-value="commitModel({ ...borders, mode: $event })"
+            />
+          </designer-field>
+          <designer-field
+            data-field-width="medium"
+            stacked
+            :label="trans('designer.tableWorkspace.borderTarget')"
+          >
+            <popup-layer-select
+              :model-value="target"
+              :options="targetOptions"
+              :aria-label="trans('designer.tableWorkspace.borderTarget')"
+              @update:model-value="target = $event as Target"
+            />
+          </designer-field>
+        </div>
+        <div data-part="settings-field-row">
+          <designer-field
+            data-field-width="medium"
+            stacked
+            :label="trans('designer.fieldBorders.styleTitle')"
+          >
+            <popup-layer-select
+              data-control-width="medium"
+              :model-value="common.style"
+              :options="lineStyleOptions"
+              @update:model-value="
+                update({ style: $event as TableBorderStyle['style'] })
+              "
+            />
+          </designer-field>
+          <designer-field
+            data-field-width="short"
+            stacked
+            :label="trans('designer.fieldBorders.widthTitle')"
+          >
+            <validated-number-field
+              data-control-width="short"
+              :model-value="common.width"
+              theme="normal"
+              :min="0.05"
+              :max="3"
+              :step="0.05"
+              :suffix="trans('elements.tableElement.distanceUnit')"
+              @update:model-value="
+                update({ width: Number($event) || fallback.width })
+              "
+              @blur="emit('commit')"
+            />
+          </designer-field>
+          <designer-field
+            data-field-width="medium"
+            stacked
+            :label="trans('designer.fieldBorders.colorTitle')"
+          >
+            <field-color
+              :model-value="common.color"
+              :mixed="common.color === undefined"
+              :reset-value="fallback.color"
+              allow-none
+              @update:model-value="update({ color: String($event) })"
+              @commit="emit('commit')"
+            />
+          </designer-field>
+        </div>
+      </div>
     </template>
   </div>
 </template>
 
 <style scoped>
-[data-part='field-borders__row'] {
-  margin-bottom: 0;
+[data-part='field-borders__preset']:hover {
+  background: var(--color-navigation-hover);
 }
-[data-component='field-borders__inherit'] {
-  margin-bottom: 0;
+[data-part='field-borders__preset'][aria-pressed='true'] {
+  background: var(--color-accent-soft);
+  border-color: var(--color-selection-border);
+  color: var(--color-brand-ink);
 }
-[data-part='field-borders__group'] {
-  min-width: 0;
+[data-part='field-borders__preset']:focus-visible {
+  outline: 2px solid var(--color-focus-border);
+  outline-offset: 1px;
 }
-[data-part='field-borders__group']
-  :deep([data-component='form-block__content']) {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-[data-component='field-borders'][data-layout='wide'] {
-  display: grid;
-  grid-template-columns: repeat(
-    auto-fit,
-    minmax(min(100%, max(254px, 40%)), 1fr)
-  );
-  align-items: start;
-  gap: 12px;
-}
-[data-component='field-borders'][data-layout='wide']
-  > [data-part='field-borders__row'],
-[data-component='field-borders'][data-layout='wide']
-  > [data-component='field-borders__inherit'] {
-  grid-column: 1 / -1;
+[data-part='settings-field-row'] > [data-component='designer-field'] {
+  margin: 0;
 }
 </style>

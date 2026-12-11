@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 import { mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
-import { h } from 'vue'
+import { h, nextTick } from 'vue'
 
+import FormBlockAction from '../components/ui/form-block-action.vue'
 import FormBlock from '../components/ui/form-block.vue'
 
 describe('form block', () => {
@@ -40,15 +41,41 @@ describe('form block', () => {
     wrapper.unmount()
   })
 
-  it('omits an empty action container and preserves flush content layout', () => {
+  it('moves actions declared by content into its own header', async () => {
+    const wrapper = mount(FormBlock, {
+      props: { title: 'Section title' },
+      slots: {
+        default: function () {
+          return h(FormBlockAction, null, {
+            default: () => h('button', { type: 'button' }, 'Add'),
+          })
+        },
+      },
+    })
+    await nextTick()
+    expect(
+      wrapper.get('[data-test-part="form-block__actions"] button').text(),
+    ).toBe('Add')
+    expect(
+      wrapper
+        .get('[data-component="form-block__content"]')
+        .find('button')
+        .exists(),
+    ).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('keeps the action target empty and preserves flush content layout', () => {
     const wrapper = mount(FormBlock, {
       props: { flush: true, title: 'Section title' },
       slots: { default: '<div data-content />' },
     })
 
     expect(
-      wrapper.find('[data-test-part="form-block__actions"]').exists(),
-    ).toBe(false)
+      wrapper
+        .get('[data-test-part="form-block__actions"]')
+        .element.matches(':empty'),
+    ).toBe(true)
     expect(
       wrapper.get('[data-component="form-block__content"]').classes(),
     ).not.toContain('py-2')

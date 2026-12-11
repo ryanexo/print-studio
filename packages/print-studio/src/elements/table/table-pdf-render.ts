@@ -1,42 +1,19 @@
 import type { PdfElementContext } from '../../core/element-registry'
 import type { Rect } from '../../core/geometry'
 import type { PdfDraw } from '../../core/render/pdf-draw'
-import type { TableLayout, TableLayoutCell } from './table-layout'
+import type { TableLayoutCell } from './table-layout'
 import type { TableBorderStyle, TableProps } from './table-style'
 
 import { resolveTableCellStyle } from './table-cell-style'
+import { createCellRect } from './table-geometry'
 import { buildTableLayout } from './table-layout'
+import { drawTableMedia } from './table-media'
 import {
   isVisibleColor,
   lineDashPatternMm,
   TABLE_LINE_HEIGHT,
 } from './table-style'
 import { reportTableCellFailure } from './table-warning'
-
-function cumulativePositions(start: number, sizes: number[]): number[] {
-  const positions = [start]
-  for (const size of sizes) {
-    positions.push(positions[positions.length - 1] + size)
-  }
-  return positions
-}
-
-function createCellRect(layout: TableLayout, origin: { x: number; y: number }) {
-  const columns = cumulativePositions(origin.x, layout.colWidthsMm)
-  const rows = cumulativePositions(
-    origin.y,
-    layout.rows.map((row) => row.heightMm),
-  )
-
-  return function cellRect(cell: TableLayoutCell): Rect {
-    return {
-      height: rows[cell.row + cell.rowSpan] - rows[cell.row],
-      width: columns[cell.col + cell.colSpan] - columns[cell.col],
-      x: columns[cell.col],
-      y: rows[cell.row],
-    }
-  }
-}
 
 function createEdgeDrawer(draw: PdfDraw) {
   const drawn = new Set<string>()
@@ -144,11 +121,15 @@ export async function renderTablePdf(
   }
   for (const cell of cells) {
     ctx.signal?.throwIfAborted()
-    if (!cell.text) {
+    if (cell.blank || (!cell.text && !cell.media)) {
       continue
     }
     try {
       const style = resolveTableCellStyle(props, cell)
+      if (cell.media) {
+        await drawTableMedia(ctx, cell, cell.media, cellRect(cell), style)
+        continue
+      }
       await draw.text({
         ...cellRect(cell),
         align: style.align,

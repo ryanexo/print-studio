@@ -66,7 +66,7 @@ const {
   selectedPath,
   selectPreset,
   unsupportedFormat,
-} = useBindingExpression(props, setActiveSource)
+} = useBindingExpression(props, setActiveSource, () => activeSource.value)
 const { previewMessageKey, previewValue, sampleValue } = useBindingPreview({
   expression,
   getRelativeTo: () => props.relativeTo,
@@ -274,6 +274,34 @@ function onConfirmClick(context: ButtonGroupClickContext): void {
       class="flex flex-1 flex-col min-h-0 min-w-0"
       :class="bem('binding-picker')"
     >
+      <div
+        v-if="confirmingReplace"
+        data-test-part="binding-picker__confirmation"
+        class="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 border-b border-edge bg-panel-2 px-4 py-3"
+        :class="bem('binding-picker__confirmation')"
+      >
+        <div
+          class="flex min-w-0 grow basis-72 items-start gap-2 text-ink [font:var(--td-font-body-medium)]"
+          role="alert"
+        >
+          <span class="flex h-[1lh] shrink-0 items-center text-danger">
+            <icon name="swap" class="size-4" />
+          </span>
+          <span class="min-w-0 wrap-anywhere" :title="currentContent">
+            {{
+              replaceWarning ??
+              trans('designer.bindingPicker.replaceWarning', {
+                content: currentContentDisplay,
+              })
+            }}
+          </span>
+        </div>
+        <button-group
+          class="ml-auto"
+          :actions="confirmActions"
+          @click="onConfirmClick"
+        />
+      </div>
       <div
         data-component="binding-picker__main"
         class="grid flex-1 min-h-0"
@@ -654,25 +682,10 @@ function onConfirmClick(context: ButtonGroupClickContext): void {
         </div>
       </div>
       <div
+        v-if="!confirmingReplace"
         data-component="binding-picker__actions"
         :class="bem('binding-picker__actions')"
       >
-        <div
-          v-if="confirmingReplace"
-          class="flex flex-wrap gap-2.5 w-full p-2.5 wrap-anywhere rounded [border:1px_solid_var(--color-danger)]"
-          :class="bem('binding-picker__confirmation')"
-        >
-          <icon name="swap" class="h-3.5 w-3.5 shrink-0 text-danger" />
-          <span class="min-w-0 text-compact text-ink" :title="currentContent">
-            {{
-              replaceWarning ??
-              trans('designer.bindingPicker.replaceWarning', {
-                content: currentContentDisplay,
-              })
-            }}
-          </span>
-          <button-group :actions="confirmActions" @click="onConfirmClick" />
-        </div>
         <div
           data-component="binding-picker__action-buttons"
           :class="bem('binding-picker__action-buttons')"

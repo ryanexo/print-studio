@@ -7,6 +7,7 @@ import { usePopupLayer } from './use-popup-layer'
  */
 defineProps<{
   content: string
+  delay?: number
   disabled?: boolean
 }>()
 
@@ -14,7 +15,12 @@ const { popupProps } = usePopupLayer()
 </script>
 
 <template>
-  <t-tooltip v-bind="popupProps" :content="content" :disabled="disabled">
+  <t-tooltip
+    v-bind="popupProps"
+    :content="content"
+    :delay="delay"
+    :disabled="disabled"
+  >
     <slot />
   </t-tooltip>
 </template>

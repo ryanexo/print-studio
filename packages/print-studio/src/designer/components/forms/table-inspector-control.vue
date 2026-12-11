@@ -17,9 +17,21 @@ const props = withDefaults(
     /** 节点数据绑定（表格控件据此派生行绑定状态与相对绑定根路径） */
     bindings?: Record<string, string>
     node?: ElementNode
-    tableMode?: 'columns' | 'layout' | 'mergeRules' | 'structure' | 'summary'
+    quickRatio?: boolean
+    showHeaderSwitch?: boolean
+    showSource?: boolean
+    tableMode?:
+      'columns' | 'layout' | 'mergeRules' | 'source' | 'structure' | 'summary'
+    workspaceField?: string
   }>(),
-  { bindings: undefined, node: undefined, tableMode: 'structure' },
+  {
+    bindings: undefined,
+    node: undefined,
+    showHeaderSwitch: true,
+    showSource: true,
+    tableMode: 'structure',
+    workspaceField: undefined,
+  },
 )
 
 const model = defineModel<Record<string, unknown>>({
@@ -59,17 +71,24 @@ function commit(): void {
 <template>
   <div class="min-w-0 w-full" :class="bem('table-inspector-control')">
     <field-table-data-source
-      v-if="node && tableMode === 'structure'"
+      v-if="
+        node &&
+        (tableMode === 'source' || (tableMode === 'structure' && showSource))
+      "
       :node="node"
       :props-object="model"
+      :stacked="tableMode === 'source'"
       @commit="commit"
     />
     <field-table-structure
       v-if="tableMode === 'structure' || tableMode === 'layout'"
       v-model="structureModel"
       :width-only="tableMode === 'layout'"
+      :hide-header-switch="!showHeaderSwitch"
+      :quick-ratio="quickRatio"
       :bindings="tableMode === 'layout' ? structureNode?.bindings : bindings"
       :node="structureNode"
+      :workspace-field="workspaceField"
       @commit="commit"
     />
     <field-table-merge-rules
@@ -80,9 +99,10 @@ function commit(): void {
       @commit="commit"
     />
     <field-table
-      v-else
+      v-else-if="tableMode !== 'source'"
       v-model:props-object="model"
       :bindings="bindings"
+      :element-width-mm="node?.width"
       :table-mode="tableMode"
       @commit="commit"
     />

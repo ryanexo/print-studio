@@ -21,6 +21,12 @@
   margin-right: 0;
 }
 
+/* 末位字段不再保留行距，避免面板与卡片尾部出现多余空白。 */
+[data-component='designer-form'] .t-form__item:last-child,
+[data-component='designer-field'].t-form__item:last-child {
+  margin-bottom: 0;
+}
+
 [data-component='designer-form'] .t-form__label,
 [data-component='designer-field'] > .t-form__label {
   display: flex;

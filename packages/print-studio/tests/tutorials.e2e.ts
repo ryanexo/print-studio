@@ -569,10 +569,26 @@ test('plays every delivery operation with the Pages panel initially collapsed', 
               continue
             }
 
-            finalInputs.set(JSON.stringify(input.target), input)
             inputCount += 1
+            if (input.target.id === 'dialog.field-table-input') {
+              // 列子页已关闭，验证所有列保存的绑定，而不是寻找最后一个输入框。
+              continue
+            }
+            finalInputs.set(JSON.stringify(input.target), input)
           }
 
+          const bindings = inputs.filter(
+            (input) => input.target.id === 'dialog.field-table-input',
+          )
+          if (bindings.length) {
+            const columns = store.selection.nodes[0]?.props.columns
+            if (
+              !Array.isArray(columns) ||
+              bindings.some((input, i) => columns[i]?.bind !== input.value)
+            ) {
+              throw new Error('Saved column bindings do not match the tutorial')
+            }
+          }
           for (const input of finalInputs.values()) {
             const element = resolveTutorialTarget(ctx, root, input.target)
             if (!element || getTextInput(element)?.read() !== input.value) {

@@ -6,12 +6,15 @@ import { Alert, ColorPicker, RadioGroup, Select } from 'tdesign-vue-next'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { h, nextTick } from 'vue'
 
+import type { InspectorSection } from '../../core/types'
+
 import { ErrorBoundary } from '../../components/error-fallback'
 // @vitest-environment jsdom
 import { registerBuiltinElements } from '../../elements'
 import { qrcodeElement } from '../../elements/definitions/qrcode-element'
 import { tableElement } from '../../elements/definitions/table-element'
 import ToolOptionField from '../components/bars/tool-option-field.vue'
+import { findSettingsDestinations } from '../components/dialogs/settings-destinations'
 import FieldBoolean from '../components/fields/field-boolean.vue'
 import FieldColor from '../components/fields/field-color.vue'
 import FieldImage from '../components/fields/field-image.vue'
@@ -19,6 +22,7 @@ import FieldTableBorders from '../components/fields/field-table-borders.vue'
 import FieldTable from '../components/fields/field-table.vue'
 import DesignerFieldGroup from '../components/forms/designer-field-group.vue'
 import DesignerField from '../components/forms/designer-field.vue'
+import { registerInspectorControl } from '../components/forms/inspector-schema'
 import InspectorField from '../components/panels/inspector-field.vue'
 import FormBlock from '../components/ui/form-block.vue'
 import HintText from '../components/ui/hint-text.vue'
@@ -55,6 +59,47 @@ afterEach(() => {
 })
 
 describe('designer form controls', () => {
+  it('collects subpage search results from the registered control and removes them on disposal', () => {
+    const node = ctx.store().element.add('text')
+    if (!node) {
+      throw new Error('Missing text element')
+    }
+    const sections: InspectorSection[] = [
+      {
+        fields: [{ key: 'fontFamily', label: '字体', type: 'string' }],
+        title: '文本',
+      },
+    ]
+    const search = () =>
+      findSettingsDestinations(sections, node, ctx.elements, 'Advanced Font')
+    const unregister = registerInspectorControl(
+      'string',
+      () => {
+        return { field: 'value', type: 'input' }
+      },
+      (_field, _node, _elements, matches) => {
+        return matches('Font — Advanced')
+          ? [{ label: 'Font — Advanced', path: ['font', 'advanced'] }]
+          : []
+      },
+    )
+    try {
+      expect(search()).toEqual({
+        delegated: new Set(sections),
+        entries: [
+          {
+            destination: { fieldKey: 'fontFamily', path: ['font', 'advanced'] },
+            label: '文本 › Font — Advanced',
+            section: sections[0],
+          },
+        ],
+      })
+    } finally {
+      unregister()
+    }
+    expect(search().entries).toEqual([])
+  })
+
   it('restores an invalid number on blur and shows the form item error', async () => {
     const store = ctx.store()
     const node = store.element.add('text')
@@ -501,16 +546,33 @@ describe('designer form controls', () => {
     },
   )
 
-  it('uses section headers for border groups and keeps single-side controls compact', () => {
+  it('only gives the preset controls a subsection title', () => {
+    const wrapper = mount(FieldTableBorders, { props: { presets: true } })
+    wrappers.push(wrapper)
+    expect(
+      wrapper.findAllComponents(FormBlock).map((section) => {
+        return [section.props('title'), section.props('variant')]
+      }),
+    ).toEqual([['快捷边框预设', 'subsection']])
+    expect(
+      wrapper.get('[data-part="field-borders__group"]').text(),
+    ).not.toContain('边线微调')
+  })
+
+  it('edits each border scope through one group and keeps single-side controls compact', () => {
     const wrapper = mount(FieldTableBorders)
     wrappers.push(wrapper)
-    const sections = wrapper.findAllComponents(FormBlock)
+    expect(wrapper.findComponent(FormBlock).exists()).toBe(false)
     expect(
-      sections.map((section) => {
-        return section.props('title')
-      }),
-    ).toEqual(['外边框', '内部边框', '顶部', '底部', '左', '右'])
-    expect(wrapper.findAllComponents(DesignerField)).toHaveLength(19)
+      wrapper
+        .get('[data-part="field-borders__group"]')
+        .findAll('[data-part="settings-field-row"]'),
+    ).toHaveLength(2)
+    expect(
+      wrapper
+        .findAllComponents(DesignerField)
+        .map((field) => field.props('label')),
+    ).toEqual(['边框模式', '边线范围', '线型', '粗细', '颜色'])
     expect(wrapper.find('.field-borders__label').exists()).toBe(false)
     expect(
       wrapper.findAllComponents(DesignerField).every((field) => {
@@ -531,7 +593,7 @@ describe('designer form controls', () => {
       single
         .findAllComponents(DesignerField)
         .map((field) => field.props('label')),
-    ).toEqual(['颜色', '粗细', '线型'])
+    ).toEqual(['线型', '粗细', '颜色'])
   })
 
   it('switches between inherited and independent table borders', async () => {
@@ -544,7 +606,9 @@ describe('designer form controls', () => {
     expect(mode.text()).toContain('跟随表格')
     expect(mode.text()).toContain('独立设置')
     expect(mode.props('modelValue')).toBe('inherit')
-    expect(wrapper.findComponent(FormBlock).exists()).toBe(false)
+    expect(wrapper.find('[data-part="field-borders__group"]').exists()).toBe(
+      false,
+    )
 
     mode.vm.$emit('update:modelValue', 'custom')
     const independentBorders = wrapper.emitted('update:modelValue')?.[0]?.[0]
@@ -553,13 +617,17 @@ describe('designer form controls', () => {
 
     await wrapper.setProps({ modelValue: independentBorders })
     expect(mode.props('modelValue')).toBe('custom')
-    expect(wrapper.findComponent(FormBlock).exists()).toBe(true)
+    expect(wrapper.find('[data-part="field-borders__group"]').exists()).toBe(
+      true,
+    )
 
     mode.vm.$emit('update:modelValue', 'inherit')
     expect(wrapper.emitted('update:modelValue')?.[1]).toEqual([undefined])
     expect(wrapper.emitted('commit')).toHaveLength(2)
     await wrapper.setProps({ modelValue: undefined })
-    expect(wrapper.findComponent(FormBlock).exists()).toBe(false)
+    expect(wrapper.find('[data-part="field-borders__group"]').exists()).toBe(
+      false,
+    )
   })
 
   it.each(['string', 'textarea'] as const)(

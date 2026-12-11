@@ -314,8 +314,19 @@ export interface ElementDefinition {
   settingsDialog?: {
     /** 自定义「基础」设置页的 Tab 标题。 */
     basicTab?: string
+    /** 声明后使用单级卡片导航，顺序由元素定义提供。 */
+    groups?: readonly { icon: string; id: string; label: string }[]
     /** 弹窗布局模式：`'workspace'` 以宽幅工作区形态打开。 */
     layout: 'workspace'
+    /** 工作区的专属预览；复用输出布局，可附带结构视图信息。 */
+    preview?: (ctx: HtmlElementContext, mode: 'sample' | 'wireframe') => string
+    /** 恢复默认设置时生成的补丁，不替换节点或文档。 */
+    reset?: (
+      node: ElementNode,
+      defaults: Record<string, unknown>,
+    ) => Partial<ElementNode>
+    /** 按需调整工作区字段；不影响属性侧栏和批量设置。 */
+    sections?: (sections: InspectorSection[]) => InspectorSection[]
   }
   /** 主工具快捷键（无修饰键的单键标识）。 */
   shortcut?: string

@@ -11,6 +11,7 @@ import type {
   TableCellMerge,
   TableCellOverride,
   TableColumn,
+  TableMediaDisplay,
   TableProps,
   TableSummaryPrecision,
 } from './table-style'
@@ -30,6 +31,7 @@ import { renderUnit } from '../../core/render/render-unit'
 import { ptToMm, PX_PER_MM, round } from '../../core/units'
 import { trans } from '../../locales/runtime'
 import { resolveTableCellStyle } from './table-cell-style'
+import { fitTableMedia, mediaInsets } from './table-geometry'
 import { renderTableLayoutHtml } from './table-html'
 import { resolveTableMerges, sliceTableMerges } from './table-merges'
 import {
@@ -46,6 +48,8 @@ import { reportTableCellFailure, tableCellKey } from './table-warning'
 /* ------------------------------------------------------------------ */
 /* 列宽                                                                */
 /* ------------------------------------------------------------------ */
+
+export const MINIMUM_TABLE_COLUMN_WIDTH_MM = 0.1
 
 function positiveWidth(column: TableColumn): number {
   return column.width > 0 ? column.width : 1
@@ -89,7 +93,7 @@ export function resolveColumnWidthsMm(
     if ((column.maxWidthMm ?? 0) > 0) {
       width = Math.min(width, column.maxWidthMm as number)
     }
-    return Math.max(0.1, width)
+    return Math.max(MINIMUM_TABLE_COLUMN_WIDTH_MM, width)
   })
 }
 
@@ -278,6 +282,8 @@ export interface TableLayoutCell {
   edges: TableEdgeSet
   /** 所属行的类型。 */
   kind: TableRowKind
+  /** 表体媒体描述和未经文本格式化的绑定值。 */
+  media?: { display: TableMediaDisplay; value: string }
   /** 单元格级样式覆盖（汇总行样式或 `cellOverrides`），优先级最高。 */
   override?: TableCellOverride
   /** 单元格在最终布局网格中的起始行索引（从 0 开始）。 */
@@ -326,6 +332,8 @@ export interface TableLayoutOptions {
   onWarning?: (message: string) => void
   /** 覆盖参与布局的表体数据行（用于分页块）；缺省时使用 `props.rows`。 */
   rows?: string[][]
+  /** 设置工作区预览使用的 HTML 视图；不改变排版。 */
+  settingsPreview?: 'sample' | 'wireframe'
   /** 是否输出表头；缺省时跟随 `props.headerVisible`。 */
   showHeader?: boolean
   /** 是否输出汇总行；缺省时跟随 `props.summary.enabled`。 */
@@ -365,7 +373,7 @@ export function buildTableGrid(
   const widthMm = colWidths.reduce((sum, width) => sum + width, 0)
   const headerHeightMm = showHeader ? resolveHeaderHeightMm(props) : 0
   const summaryHeightMm = showSummary ? resolveSummaryHeightMm(props) : 0
-  const rowHeightMm = resolveRowHeightMm(props)
+  const rowHeightMm = resolveRowHeightMm(props, false)
   const headerRows = props.headerRows?.length
     ? props.headerRows
     : [
@@ -499,7 +507,21 @@ export function buildTableGrid(
             if (kind === 'summary') {
               return String(summaryValues[col] ?? '')
             }
-            return resolveCellText(rows[bodyIndex]?.[col], column, props)
+            const value = rows[bodyIndex]?.[col]
+            if (
+              props.heightFill?.message &&
+              bodyIndex === props.heightFill.bodyRow
+            ) {
+              return String(value ?? '')
+            }
+            if (column.display && !column.rowNumber) {
+              cell.media = {
+                display: column.display,
+                value: String(value ?? ''),
+              }
+              return ''
+            }
+            return resolveCellText(value, column, props)
           },
           (error) => reportTableCellFailure(cell, error, options.onWarning),
           () => {
@@ -539,6 +561,28 @@ export function buildTableGrid(
     widthMm: round(widthMm, 3),
   }
   resetBlankRowHeights(props, layout)
+  if (props.heightMode === 'auto' && columns.some((column) => column.display)) {
+    // 合并格只对其跨越的行提出一次高度要求，不给每一行重复预留整张图片。
+    for (const row of layout.rows) {
+      for (const cell of row.cells) {
+        if (!cell.media || cell.blank) {
+          continue
+        }
+        const span = layout.rows.slice(cell.row, cell.row + cell.rowSpan)
+        const occupied = span.reduce((sum, item) => sum + item.heightMm, 0)
+        const need = mediaCellHeight(props, layout, cell)
+        const extra = Math.max(0, need - occupied) / span.length
+        for (const item of span) {
+          item.heightMm += extra
+        }
+      }
+    }
+    layout.heightMm = round(
+      layout.rows.reduce((sum, r) => sum + r.heightMm, 0) +
+        resolveTableBorderHeightMm(props),
+      3,
+    )
+  }
   return layout
 }
 
@@ -550,7 +594,12 @@ export function buildTableLayout(
   const layout = buildTableGrid(props, options)
   measureTableLayout(props, options, layout)
 
-  if (options.maxCellHeightMm !== undefined) {
+  // 媒体已按分页预算缩放；整块已容纳时不要再逐格恢复而误清正常表头。
+  if (
+    options.maxCellHeightMm !== undefined &&
+    (props.mediaRowLimitMm === undefined ||
+      layout.heightMm > options.maxCellHeightMm)
+  ) {
     recoverOversizedCells(props, options, layout)
   }
 
@@ -570,6 +619,28 @@ export function buildTableLayout(
   return layout
 }
 
+/** 按合并后的净宽和本页可用高度测量媒体，不依赖图片加载。 */
+function mediaCellHeight(
+  props: TableProps,
+  layout: TableLayout,
+  cell: TableLayoutCell,
+): number {
+  if (!cell.media) {
+    return 0
+  }
+  const inset = mediaInsets(cell, resolveTableCellStyle(props, cell).paddingMm)
+  const width = layout.colWidthsMm
+    .slice(cell.col, cell.col + cell.colSpan)
+    .reduce((a, b) => a + b, 0)
+  const cap = props.mediaRowLimitMm ?? Infinity
+  const size = fitTableMedia(
+    cell.media.display,
+    width - inset.left - inset.right,
+    cap - inset.top - inset.bottom,
+  )
+  return size.height + inset.top + inset.bottom
+}
+
 function resetBlankRowHeights(props: TableProps, layout: TableLayout): void {
   for (const row of layout.rows) {
     if (row.cells.some((cell) => cell.blank)) {
@@ -580,6 +651,9 @@ function resetBlankRowHeights(props: TableProps, layout: TableLayout): void {
             return 0.5
           }
           const style = resolveTableCellStyle(props, cell)
+          if (cell.media) {
+            return mediaCellHeight(props, layout, cell)
+          }
           return ptToMm(style.fontSizePt) * 1.25 + style.paddingMm * 2
         }),
       )
@@ -603,7 +677,7 @@ function recoverOversizedCells(
     const reserved = layout.rows
       .filter((row) => row.kind !== kind)
       .reduce((sum, row) => {
-        let minimum = resolveRowHeightMm(props)
+        let minimum = resolveRowHeightMm(props, false)
         if (row.kind === 'header') {
           minimum =
             resolveHeaderHeightMm(props) /
@@ -620,7 +694,7 @@ function recoverOversizedCells(
     let changed = false
     for (const row of layout.rows.filter((entry) => entry.kind === kind)) {
       for (const cell of row.cells) {
-        if (cell.blank || !cell.text) {
+        if (cell.blank || (!cell.text && !cell.media)) {
           continue
         }
         const height = measureCellHeight(props, options, layout, cell)
@@ -632,6 +706,7 @@ function recoverOversizedCells(
           )
           cell.blank = true
           cell.text = ''
+          delete cell.media
           changed = true
         }
       }
@@ -650,6 +725,9 @@ function measureCellHeight(
   cell: TableLayoutCell,
 ): number {
   const style = resolveTableCellStyle(props, cell)
+  if (cell.media) {
+    return mediaCellHeight(props, layout, cell)
+  }
   if (typeof document === 'undefined' || !document.body) {
     return ptToMm(style.fontSizePt) * 1.25 + style.paddingMm * 2
   }
@@ -686,7 +764,14 @@ function measureTableLayout(
   }
   const host = document.createElement('div')
   host.style.cssText = `position:fixed;left:-100000px;top:0;visibility:hidden;width:${options.elementWidthMm * PX_PER_MM}px;height:${options.elementHeightMm * PX_PER_MM}px`
-  host.innerHTML = renderTableLayoutHtml(props, options, layout)
+  host.innerHTML = renderTableLayoutHtml(
+    props,
+    options,
+    layout,
+    PX_PER_MM,
+    undefined,
+    true,
+  )
   document.body.appendChild(host)
   try {
     const table = host.querySelector('table')
@@ -810,6 +895,18 @@ function applyColumnBorders(rows: TableLayoutRow[]): void {
   }
 }
 
+function sideLine(
+  borders: TableProps['borders'],
+  side: 'left' | 'right',
+  exterior: boolean,
+  props: TableProps,
+): null | TableBorderStyle {
+  if (borders.mode === 'threeLine') {
+    return null
+  }
+  return exterior ? edgeStyle(borders[side] ?? borders.outer) : vLine(props)
+}
+
 function resolveCellEdges(
   props: TableProps,
   rowKinds: TableRowKind[],
@@ -833,12 +930,13 @@ function resolveCellEdges(
       bottom: lastInRegion
         ? edgeStyle(regionBorders.bottom ?? outer)
         : hLine(regionProps),
-      left:
-        col === 0 ? edgeStyle(regionBorders.left ?? outer) : vLine(regionProps),
-      right:
-        colEnd === colCount - 1
-          ? edgeStyle(regionBorders.right ?? outer)
-          : vLine(regionProps),
+      left: sideLine(regionBorders, 'left', col === 0, regionProps),
+      right: sideLine(
+        regionBorders,
+        'right',
+        colEnd === colCount - 1,
+        regionProps,
+      ),
       top: firstInRegion
         ? edgeStyle(regionBorders.top ?? outer)
         : hLine(regionProps),
@@ -846,7 +944,9 @@ function resolveCellEdges(
   }
   const borders = props.borders
   const outer = borders?.outer
-  const headerBottom = borders?.headerBottom
+  const headerBottom =
+    borders?.headerBottom ??
+    (borders.mode === 'threeLine' ? borders.inner : undefined)
   const bottomRow = rowKinds[rowEnd]
   let top: null | TableBorderStyle
   if (row === 0) {
@@ -864,9 +964,8 @@ function resolveCellEdges(
   } else {
     bottom = hLine(props)
   }
-  const left = col === 0 ? edgeStyle(borders.left ?? outer) : vLine(props)
-  const right =
-    colEnd === colCount - 1 ? edgeStyle(borders.right ?? outer) : vLine(props)
+  const left = sideLine(borders, 'left', col === 0, props)
+  const right = sideLine(borders, 'right', colEnd === colCount - 1, props)
   const previousKind = rowKinds[row - 1]
   let previousBorders
   if (previousKind === 'header') {
@@ -895,6 +994,8 @@ export interface TableChunk {
   blankCells?: string[]
   /** 本块表格总高度，单位 mm。 */
   heightMm: number
+  /** 仅在完整分页片段仍容不下媒体时设置。 */
+  mediaRowLimitMm?: number
   /** 本块输出的表体行矩阵（包含空白补行）。 */
   rows: string[][]
   /** 本块是否显示表头。 */
@@ -943,7 +1044,21 @@ export function* splitTableChunkSteps(
   const rows = Array.isArray(props.rows) ? props.rows : []
   const columns = Array.isArray(props.columns) ? props.columns : []
   const summaryEnabled = props.summary?.enabled === true
-  const rowHeightMm = resolveRowHeightMm(props)
+  const hasMedia = columns.some((column) => column.display && !column.rowNumber)
+  const rowHeightMm =
+    hasMedia && props.pagination.fillEmptyRows
+      ? buildTableGrid(
+          {
+            ...props,
+            headerVisible: false,
+            merges: [],
+            resolvedMerges: [],
+            rows: [columns.map(() => '')],
+            summary: { ...props.summary, enabled: false },
+          },
+          { elementHeightMm: 0, elementWidthMm },
+        ).rows[0].heightMm
+      : resolveRowHeightMm(props)
   const merges = resolveTableMerges(props)
   const measureOptions = { elementHeightMm: 0, elementWidthMm, onWarning }
   const bodyHeights: number[] = []
@@ -1026,9 +1141,21 @@ export function* splitTableChunkSteps(
     const showSummary =
       summaryEnabled && (props.summary?.scope === 'eachPage' || isLast)
     const chunkHeaderHeightMm = showHeader ? headerHeightMm : 0
+    const mediaRowLimitMm =
+      recoveryHeightMm !== undefined && hasMedia
+        ? Math.max(
+            0,
+            recoveryHeightMm -
+              chunkHeaderHeightMm -
+              (showSummary ? summaryHeightMm : 0) -
+              borderHeightMm -
+              0.1,
+          )
+        : undefined
     const chunkProps: TableProps = {
       ...props,
       headerVisible: showHeader,
+      mediaRowLimitMm,
       resolvedMerges: sliceTableMerges(merges, startRow, padded.length),
       rowOffset: (props.rowOffset ?? 0) + startRow,
       rows: padded,
@@ -1061,7 +1188,7 @@ export function* splitTableChunkSteps(
       blankCells: chunkProps.blankCells,
       heightMm: Math.max(
         layout.heightMm,
-        recoveryHeightMm !== undefined
+        recoveryHeightMm !== undefined || (merges.length > 0 && hasMedia)
           ? layout.heightMm
           : round(
               chunkHeaderHeightMm +
@@ -1072,6 +1199,7 @@ export function* splitTableChunkSteps(
               3,
             ),
       ),
+      mediaRowLimitMm,
       rows: padded,
       showHeader,
       showSummary,
@@ -1171,6 +1299,24 @@ export function* splitTableChunkSteps(
       )
     }
     if (!Number.isFinite(chunk.heightMm) || chunk.heightMm > heightLimit) {
+      if (hasMedia && isFirst && getHeightLimit(1) > heightLimit) {
+        chunks.push({
+          heightMm: 0,
+          rows: [],
+          showHeader: false,
+          showSummary: false,
+          startRow: 0,
+        })
+        continue
+      }
+      if (
+        hasMedia &&
+        end === rows.length &&
+        summaryEnabled &&
+        reserved + summaryHeightMm < heightLimit
+      ) {
+        isLast = true
+      }
       chunk = buildChunk(
         rows.slice(start, end),
         firstDataChunk,
@@ -1214,6 +1360,7 @@ export function* splitTableChunkSteps(
   if (
     chunks.length === 1 &&
     chunks[0].rows.length === rows.length &&
+    chunks[0].mediaRowLimitMm === undefined &&
     !chunks[0].blankCells?.length
   ) {
     return null

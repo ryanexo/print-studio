@@ -180,7 +180,8 @@ describe('inspector presentation', () => {
       }
       for (const field of originalFields) {
         expect(dialogKeys.includes(field.key)).toBe(
-          field.showIf?.(node.props) ?? true,
+          (type === 'table' && field.key === 'headerVisible') ||
+            (field.showIf?.(node.props) ?? true),
         )
       }
       dialog.unmount()
@@ -241,9 +242,8 @@ describe('inspector presentation', () => {
       }
       await group.trigger('click')
       const tab = workspace.props('modelValue')
-      const search = workspace.findComponent({ name: 'TInput' })
-      search.vm.$emit('update:modelValue', 'header')
-      await nextTick()
+      const search = workspace.get<HTMLInputElement>('input[type=search]')
+      await search.setValue('header')
       const scroll = workspace.get(
         '[data-test-part="settings-workspace__scroll"]',
       ).element
@@ -282,7 +282,7 @@ describe('inspector presentation', () => {
           workspace.element,
       ).toBe(true)
       expect(workspace.props('modelValue')).toBe(tab)
-      expect(search.attributes('modelvalue')).toBe('header')
+      expect(search.element.value).toBe('header')
       expect(scroll.scrollTop).toBe(120)
       expect(store.selection.ids).toEqual([source.id])
       store.ui.closeDialog()
@@ -414,7 +414,7 @@ describe('inspector presentation', () => {
     }
 
     try {
-      expect(sectionTitles()).toContain('汇总列配置')
+      expect(sectionTitles()).toContain('表格区域构成')
       expect(sectionTitles()).not.toContain('汇总行排版')
       expect(sectionTitles()).not.toContain('汇总行样式')
       store.element.updateProps(node.id, {
@@ -438,7 +438,7 @@ describe('inspector presentation', () => {
         },
       })
       await nextTick()
-      expect(sectionTitles()).toContain('汇总列配置')
+      expect(sectionTitles()).toContain('表格区域构成')
       expect(sectionTitles()).not.toContain('汇总行排版')
       expect(sectionTitles()).not.toContain('汇总行样式')
       expect(sectionTitles()).not.toContain('表头高度')

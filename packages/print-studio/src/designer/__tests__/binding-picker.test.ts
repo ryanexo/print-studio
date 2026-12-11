@@ -305,7 +305,7 @@ describe('binding picker', () => {
     expect(wrapper.emitted('apply')?.[0]).toEqual(['orders', 'replace'])
   })
 
-  it('can apply an array source without a field schema', async () => {
+  it('can immediately apply the default array source without a field schema', async () => {
     const wrapper = mountPicker({
       mode: 'collection',
       sources: [{ key: 'items', label: '明细', type: 'array' }],
@@ -313,10 +313,7 @@ describe('binding picker', () => {
     expect(
       wrapper.find('[data-test-part="binding-picker__search"]').exists(),
     ).toBe(false)
-    expect(wrapper.get('#replace').attributes('disabled')).toBeDefined()
-    await wrapper
-      .get('[data-component="binding-picker__source"]')
-      .trigger('click')
+    expect(wrapper.get('#replace').attributes('disabled')).toBeUndefined()
     await clickButton(wrapper, '应用')
     expect(wrapper.emitted('apply')?.[0]).toEqual(['items', 'replace'])
   })
@@ -333,6 +330,7 @@ describe('binding picker', () => {
         },
       ],
     })
+    expect(wrapper.get('#replace').attributes('disabled')).toBeDefined()
     await wrapper
       .get('[data-component="binding-picker__source"]')
       .trigger('click')
@@ -351,7 +349,14 @@ describe('binding picker', () => {
     })
     await clickButton(wrapper, '替换')
     expect(wrapper.emitted('apply')).toBeUndefined()
-    expect(wrapper.text()).toContain('旧内容')
+    const picker = wrapper.get('[data-test-part="binding-picker"]')
+    expect(picker.element.firstElementChild).toBe(
+      wrapper.get('[data-test-part="binding-picker__confirmation"]').element,
+    )
+    expect(wrapper.get('[role="alert"]').text()).toContain('旧内容')
+    await clickButton(wrapper, '取消')
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+    await clickButton(wrapper, '替换')
     await clickButton(wrapper, '确认替换')
     expect(wrapper.emitted('apply')?.[0]).toEqual([
       'orders[0].amount',

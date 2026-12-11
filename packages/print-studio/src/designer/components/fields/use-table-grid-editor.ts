@@ -2,15 +2,19 @@ import type { Ref } from 'vue'
 
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 
+import type { KeyboardShortcut } from '../../../composables/use-keyboard-shortcuts'
 import type VariableTextField from '../variable-text/variable-text-field.vue'
 import type { useTableGrid } from './use-table-grid'
 
 import { useKeyboardShortcuts } from '../../../composables/use-keyboard-shortcuts'
+import { parseGridClipboard } from './table-clipboard'
 
 /** 统一网格的键盘导航与静态数据单元格编辑。 */
 export function useTableGridEditor(options: {
+  appendBodyRow: (col: number) => void
   bodyEditable: Ref<boolean>
   grid: ReturnType<typeof useTableGrid>
+  rejectPaste: () => void
   table: Ref<HTMLTableElement | undefined>
 }) {
   const { bodyEditable, grid, table } = options
@@ -32,7 +36,7 @@ export function useTableGridEditor(options: {
       draftText.value = value
     },
   })
-  const shortcuts = [
+  const shortcuts: KeyboardShortcut[] = [
     ...[
       { col: -1, key: 'ArrowLeft', row: 0 },
       { col: 1, key: 'ArrowRight', row: 0 },
@@ -47,6 +51,15 @@ export function useTableGridEditor(options: {
       })
     }),
     { run: () => startEditing(), shortcut: ['Enter', 'F2'] },
+    { preventDefault: false, run: advanceCell, shortcut: ['Tab', 'Shift+Tab'] },
+  ]
+  const editorShortcuts: KeyboardShortcut[] = [
+    {
+      preventDefault: false,
+      run: advanceCell,
+      shortcut: ['Enter', 'Tab', 'Shift+Tab'],
+    },
+    { run: finishEditing, shortcut: 'Escape' },
   ]
 
   function commitText(): boolean {
@@ -174,7 +187,87 @@ export function useTableGridEditor(options: {
     })
   }
 
-  function finishEditing(): void {
+  /** 编辑状态下连续录入；Shift+Enter 仍交给变量编辑器换行，边界 Tab 保持原生焦点顺序。 */
+  function advanceCell(event: KeyboardEvent): void {
+    if (event.keyCode === 229 || !bodyEditable.value || !bodyCell.value) {
+      return
+    }
+    const editing = inlineEditing.value && event.target !== table.value
+    const { col, colspan, row, rowspan } = bodyCell.value
+    let c = col,
+      r = row
+    if (event.key === 'Enter') {
+      r += rowspan
+    } else {
+      const step = event.shiftKey ? -1 : 1
+      let at =
+        row * grid.columnCount.value + col + (event.shiftKey ? -1 : colspan)
+      while (
+        at >= 0 &&
+        at < grid.bodyRows.value.length * grid.columnCount.value
+      ) {
+        r = Math.floor(at / grid.columnCount.value)
+        c = at % grid.columnCount.value
+        if (!grid.bodyMap.value.covered.has(`${r}:${c}`)) {
+          break
+        }
+        at += step
+      }
+      if (at < 0 || at >= grid.bodyRows.value.length * grid.columnCount.value) {
+        return
+      }
+    }
+    event.preventDefault()
+    event.stopPropagation()
+    resetEditing()
+    void nextTick(() => {
+      if (r >= grid.bodyRows.value.length) {
+        options.appendBodyRow(c)
+        return
+      }
+      grid.select(grid.headerCount.value + r, c)
+      focusGrid()
+      scrollSelection()
+      if (editing) {
+        startEditing()
+      }
+    })
+  }
+
+  function pasteCells(event: ClipboardEvent): void {
+    const cell = bodyCell.value
+    if (!bodyEditable.value || !cell || !event.clipboardData) {
+      return
+    }
+    const text = event.clipboardData.getData('text/plain')
+    const inEditor =
+      inlineEditing.value &&
+      event.target instanceof HTMLElement &&
+      event.target.isContentEditable
+    if (event.target !== table.value && !inEditor) {
+      return
+    }
+    if (!text || (inEditor && !text.includes('\t'))) {
+      return
+    }
+    event.preventDefault()
+    event.stopPropagation()
+    const values = parseGridClipboard(text)
+    if (!grid.pasteBodyBlock(cell.row, cell.col, values)) {
+      options.rejectPaste()
+      return
+    }
+    draftText.value = undefined
+    inlineEditing.value = false
+    void nextTick(() => {
+      grid.select(grid.headerCount.value + cell.row, cell.col)
+      focusGrid()
+      scrollSelection()
+    })
+  }
+
+  function finishEditing(event: KeyboardEvent): void {
+    event.stopPropagation()
     resetEditing()
     void nextTick(focusGrid)
   }
@@ -184,11 +277,6 @@ export function useTableGridEditor(options: {
     isolate: true,
     onTextInput: (event) => startEditing(event.key),
     target: table,
-  })
-  useKeyboardShortcuts([{ run: finishEditing, shortcut: 'Escape' }], {
-    enabled: inlineEditing,
-    isolate: true,
-    target: () => editor.value?.$el,
   })
 
   watch(
@@ -209,7 +297,9 @@ export function useTableGridEditor(options: {
     bodyCell,
     commitText,
     editBodyCell,
+    editorShortcuts,
     inlineEditing,
+    pasteCells,
     resetEditing,
     scrollSelection,
     selectBodyCell,

@@ -42,17 +42,15 @@ function createQrModules(options: QrCodeOptions) {
   }
 }
 
-/** 将二维码每行相邻的深色模块合并，返回含静默区的页面矩形坐标（mm）。 */
-export function layoutQrCode(
+/** 返回含静区的整数模块坐标，供矢量输出使用。 */
+export function qrModuleRuns(
   options: QrCodeOptions,
-  bounds: Rect,
-): null | Rect[] {
+): null | { runs: Rect[]; size: number } {
   const modules = createQrModules(options)
   if (!modules) {
     return null
   }
   const { data, size } = modules
-  const cell = bounds.width / (size + options.margin * 2)
   const rectangles: Rect[] = []
   for (let row = 0; row < size; row++) {
     let start = -1
@@ -63,16 +61,36 @@ export function layoutQrCode(
         }
       } else if (start >= 0) {
         rectangles.push({
-          height: cell,
-          width: (col - start) * cell,
-          x: bounds.x + (options.margin + start) * cell,
-          y: bounds.y + (options.margin + row) * cell,
+          height: 1,
+          width: col - start,
+          x: options.margin + start,
+          y: options.margin + row,
         })
         start = -1
       }
     }
   }
-  return rectangles
+  return { runs: rectangles, size: size + options.margin * 2 }
+}
+
+/** 将模块坐标映射到页面上的正方形区域（mm）。 */
+export function layoutQrCode(
+  options: QrCodeOptions,
+  bounds: Rect,
+): null | Rect[] {
+  const modules = qrModuleRuns(options)
+  if (!modules) {
+    return null
+  }
+  const step = bounds.width / modules.size
+  return modules.runs.map((r) => {
+    return {
+      height: step,
+      width: r.width * step,
+      x: bounds.x + r.x * step,
+      y: bounds.y + r.y * step,
+    }
+  })
 }
 
 /**

@@ -6,6 +6,7 @@ import { Dropdown } from 'tdesign-vue-next'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { nextTick, toRaw } from 'vue'
 
+import PopupLayerTooltip from '../../components/popup-layer/popup-layer-tooltip.vue'
 import { readInspectorValue } from '../../core/inspector'
 // @vitest-environment jsdom
 import { registerBuiltinElements } from '../../elements'
@@ -25,7 +26,6 @@ import FieldTableMergeRules from '../components/fields/field-table/field-table-m
 import { createInspectorSchema } from '../components/forms/inspector-schema'
 import TableInspectorControl from '../components/forms/table-inspector-control.vue'
 import InspectorField from '../components/panels/inspector-field.vue'
-import FormBlock from '../components/ui/form-block.vue'
 import VariableTextField from '../components/variable-text/variable-text-field.vue'
 import { getEditorContext } from '../context/editor-context'
 import { tdesignFormsPlugin } from '../plugins/tdesign-forms'
@@ -73,7 +73,7 @@ function mountStructureWorkspace() {
     attachTo: document.body,
     global: { stubs: { BaseDialog: true } },
     props: {
-      modelValue: '表格结构',
+      modelValue: 'structure',
       node,
       sections: tableElement.inspectorSections,
     },
@@ -396,7 +396,7 @@ describe('table settings', () => {
     await nextTick()
     const picker = sourceEditor.getComponent({ name: 'binding-picker' })
     expect(picker.props('mode')).toBe('collection')
-    expect(picker.props('replaceWarning')).toContain('清除静态数据行')
+    expect(picker.props('replaceWarning')).toContain('切回静态数据时恢复')
     picker.vm.$emit('apply', 'orders')
     await nextTick()
     await editor.setProps({ bindings: node.bindings, modelValue: node.props })
@@ -414,6 +414,8 @@ describe('table settings', () => {
     radio.vm.$emit('change', 'static')
     await nextTick()
     expect(node.bindings).toEqual({ name: 'title' })
+    expect(node.props.rows).toEqual(originalRows)
+    expect(node.props.staticBody).toBeUndefined()
     ctx.store().history.undo()
     expect(ctx.store().element.get(node.id)?.bindings?.rows).toBe('orders')
     ctx.store().history.undo()
@@ -760,6 +762,34 @@ describe('table settings', () => {
     })
   })
 
+  it('changes the display independently of the column binding and text format', async () => {
+    const column = {
+      bind: 'sku',
+      format: { type: 'upper' },
+      title: 'SKU',
+      width: 1,
+    }
+    const editor = mount(FieldTable, {
+      props: { propsObject: { columns: [column] }, tableMode: 'columns' },
+    })
+    wrappers.push(editor)
+    await getButton(editor, '更多列设置').trigger('click')
+    const controls = editor.getComponent({ name: 'FieldTableColumnDisplay' })
+    controls
+      .getComponent({ name: 'TSelect' })
+      .vm.$emit('update:modelValue', 'barcode')
+    await nextTick()
+    expect(editor.emitted('update:propsObject')?.at(-1)?.[0]).toMatchObject({
+      columns: [{ ...column, display: { type: 'barcode' } }],
+    })
+    expect(editor.find('[data-part="column-format"]').exists()).toBe(false)
+    controls
+      .getComponent({ name: 'TSelect' })
+      .vm.$emit('update:modelValue', 'text')
+    await nextTick()
+    expect(editor.find('[data-part="column-format"]').exists()).toBe(true)
+  })
+
   it('filters formats when a column changes binding or becomes a row number', async () => {
     const store = ctx.store()
     store.dataSource.upsert({
@@ -793,7 +823,9 @@ describe('table settings', () => {
     wrappers.push(editor)
     await getButton(editor, '更多列设置').trigger('click')
     const advanced = editor.get('[data-component="field-table__advanced"]')
-    const format = advanced.getComponent({ name: 'TSelect' })
+    const format = advanced
+      .get('[data-part="column-format"]')
+      .getComponent({ name: 'TSelect' })
     const bindingInput = editor.get(
       '[data-component="field-table__entry-body"] input[spellcheck="false"]',
     )
@@ -865,7 +897,7 @@ describe('table settings', () => {
     wrappers.push(editor)
     await getButton(editor, '更多列设置').trigger('click')
     const format = editor
-      .get('[data-component="field-table__advanced"]')
+      .get('[data-part="column-format"]')
       .getComponent({ name: 'TSelect' })
     const options = format.props('options') as { value: string }[]
     expect(options.map(({ value }) => value)).toEqual(expected)
@@ -912,7 +944,7 @@ describe('table settings', () => {
     ).toBe(false)
   })
 
-  it('shows column styles and merge rules in separate categories', async () => {
+  it('shows columns and merge rules in separate cards and keeps column styles in details', async () => {
     const { wrapper } = mountStructureWorkspace()
     await wrapper
       .get('[data-component="table-structure__column-button"]')
@@ -924,26 +956,36 @@ describe('table settings', () => {
       sections.map((section) =>
         section.get('[data-test-part="form-block__title"]').text(),
       ),
-    ).toEqual(['行与列'])
+    ).toEqual(expect.arrayContaining(['行与列', '动态合并规则']))
     expect(
       sections[0].find('[data-test-part="table-structure__viewport"]').exists(),
     ).toBe(true)
     expect(sections[0].findComponent(FieldTableMergeRules).exists()).toBe(false)
-    const columnStyles = sections[0]
+    expect(
+      sections[0].find('[data-test-part="table-column-style"]').exists(),
+    ).toBe(false)
+    await wrapper.get('[data-part="open-column"]').trigger('click')
+    const columnStyles = wrapper
+      .get('[data-component="settings-subpage"]')
       .findAll('[data-test-part="table-column-style"]')
       .filter((group) => group.isVisible())
     expect(columnStyles.map((group) => group.get('legend').text())).toEqual([
       '表头样式',
       '表体样式',
     ])
-    await getButton(wrapper, '动态合并规则').trigger('click')
-    const rules = wrapper.get('[data-part="settings-workspace__section"]')
+    await wrapper.get('[data-part="subpage-back"]').trigger('click')
+    const rules = wrapper.get('[data-settings-section="动态合并规则"]')
     expect(
       rules
         .find('[data-component="form-block"] [data-component="form-block"]')
         .exists(),
     ).toBe(false)
-    expect(getButton(rules, '添加合并规则').exists()).toBe(true)
+    expect(
+      getButton(
+        rules.get('[data-test-part="form-block__actions"]'),
+        '添加合并规则',
+      ).exists(),
+    ).toBe(true)
   })
 
   it('keeps column settings visible while selecting columns, headers and cells', async () => {
@@ -993,10 +1035,10 @@ describe('table settings', () => {
     wrappers.push(rulesEditor)
     ctx.store().history.reset()
     const toggles = rulesEditor.findAll(
-      '[data-component="field-table__merge-toggle"]',
+      '[data-part="section-disclosure__toggle"]',
     )
     const contents = rulesEditor.findAll(
-      '[data-test-part="field-table__merge-content"]',
+      '[data-part="section-disclosure__content"]',
     )
     expect(toggles[0].text()).toContain('规则 1')
     expect(toggles[0].text()).toContain('第 1, 2 列 · orderId, customer')
@@ -1024,9 +1066,12 @@ describe('table settings', () => {
 
   it('rejects the whole merge column list when a column number is invalid', async () => {
     const { node, wrapper } = mountStructureWorkspace()
-    await getButton(wrapper, '动态合并规则').trigger('click')
     const rulesEditor = wrapper.getComponent(FieldTableMergeRules)
-    await getButton(rulesEditor, '添加合并规则').trigger('click')
+    await nextTick()
+    const actions = wrapper
+      .get('[data-settings-section="动态合并规则"]')
+      .get('[data-test-part="form-block__actions"]')
+    await getButton(actions, '添加合并规则').trigger('click')
     const input = rulesEditor.get(
       'input[placeholder="列序号，从 1 开始，用逗号分隔"]',
     )
@@ -1045,18 +1090,21 @@ describe('table settings', () => {
 
   it('opens newly added rules and keeps the correct rule open after deleting an earlier rule', async () => {
     const { node, wrapper } = mountStructureWorkspace()
-    await getButton(wrapper, '动态合并规则').trigger('click')
     const rulesEditor = wrapper.getComponent(FieldTableMergeRules)
-    await getButton(rulesEditor, '添加合并规则').trigger('click')
-    await getButton(rulesEditor, '添加合并规则').trigger('click')
+    await nextTick()
+    const actions = wrapper
+      .get('[data-settings-section="动态合并规则"]')
+      .get('[data-test-part="form-block__actions"]')
+    await getButton(actions, '添加合并规则').trigger('click')
+    await getButton(actions, '添加合并规则').trigger('click')
     let rules = rulesEditor.findAll(
       '[data-test-part="field-table__merge-rule"]',
     )
     expect(
-      rules[0].get('[data-test-part="field-table__merge-content"]').isVisible(),
+      rules[0].get('[data-part="section-disclosure__content"]').isVisible(),
     ).toBe(false)
     expect(
-      rules[1].get('[data-test-part="field-table__merge-content"]').isVisible(),
+      rules[1].get('[data-part="section-disclosure__content"]').isVisible(),
     ).toBe(true)
 
     const input = rules[1].get(
@@ -1065,10 +1113,10 @@ describe('table settings', () => {
     await input.setValue('customer')
     await input.trigger('blur')
     expect(
-      rules[1].get('[data-test-part="field-table__merge-summary"]').text(),
+      rules[1].get('[data-part="section-disclosure__summary"]').text(),
     ).toContain('customer')
     expect(
-      rules[1].get('[data-test-part="field-table__merge-content"]').isVisible(),
+      rules[1].get('[data-part="section-disclosure__content"]').isVisible(),
     ).toBe(true)
 
     await rules[0]
@@ -1078,7 +1126,7 @@ describe('table settings', () => {
     expect(rules).toHaveLength(1)
     expect(
       rules[0]
-        .get('[data-component="field-table__merge-toggle"]')
+        .get('[data-part="section-disclosure__toggle"]')
         .attributes('aria-expanded'),
     ).toBe('true')
     expect(node.props.mergeRules).toMatchObject([{ fields: ['customer'] }])
@@ -1088,11 +1136,9 @@ describe('table settings', () => {
     expect(
       rulesEditor.findAll('[data-test-part="field-table__merge-rule"]'),
     ).toHaveLength(0)
-    await getButton(rulesEditor, '添加合并规则').trigger('click')
+    await getButton(actions, '添加合并规则').trigger('click')
     expect(
-      rulesEditor
-        .get('[data-test-part="field-table__merge-content"]')
-        .isVisible(),
+      rulesEditor.get('[data-part="section-disclosure__content"]').isVisible(),
     ).toBe(true)
   })
 
@@ -1270,10 +1316,10 @@ describe('table settings', () => {
     const { editor, node, wrapper } = mountStructure()
     const originalRows = structuredClone(toRaw(node.props.rows))
     ctx.store().history.reset()
-    const headerStructure = editor.getComponent(FormBlock)
-    expect(
-      headerStructure.findAllComponents({ name: 'TRadioGroup' }),
-    ).toHaveLength(0)
+    const gridEditor = editor.get('[data-part="table-structure__editor"]')
+    expect(gridEditor.find('.t-radio-group').exists()).toBe(false)
+    expect(gridEditor.text()).not.toContain('表格网格')
+    expect(gridEditor.text()).not.toMatch(/\d+\s*列\s*×\s*\d+\s*数据行/)
     await setHeaderValue(editor.get('[data-header-col="0"]'), '自定义标题')
     await editor.get('[data-header-col="0"] [role="textbox"]').trigger('focus')
     await chooseGridAction(editor, '表头第 1 行操作', 'below')
@@ -1464,7 +1510,7 @@ describe('table settings', () => {
     wrappers.push(editor)
     await getButton(editor, '添加合并规则').trigger('click')
     const rule = editor.get('[data-test-part="field-table__merge-rule"]')
-    const toolbar = rule.get('[data-test-part="field-table__merge-toolbar"]')
+    const toolbar = rule.get('[data-part="section-disclosure__header"]')
     expect(toolbar.text()).toContain('规则 1')
     expect(toolbar.findComponent({ name: 'TSelect' }).exists()).toBe(false)
     expect(
@@ -1593,7 +1639,10 @@ describe('table settings', () => {
       '[data-test-part="field-table__merge-rule"] button[aria-label="从数据源选取字段"]',
     )
     expect(button.attributes('disabled')).toBeDefined()
-    expect(button.attributes('title')).toContain('绑定行数据源')
+    expect(button.attributes('title')).toBeUndefined()
+    const tooltip = editor.getComponent(PopupLayerTooltip)
+    expect(tooltip.props('content')).toContain('绑定行数据源')
+    expect(tooltip.props('delay')).toBe(0)
     expect(
       editor.find('input[placeholder="字段路径，多个字段用逗号分隔"]').exists(),
     ).toBe(true)
