@@ -26,7 +26,6 @@ const segments = computed(() => {
 <template>
   <div
     data-test-part="variable-text-preview"
-    class="whitespace-pre-wrap wrap-anywhere"
     :class="bem('variable-text-preview')"
   >
     <template v-for="(segment, index) in segments" :key="index">

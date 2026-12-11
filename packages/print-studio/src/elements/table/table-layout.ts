@@ -42,6 +42,7 @@ import {
   resolveSummaryHeightMm,
   resolveTableBorderHeightMm,
   resolveTableDecimalDisplay,
+  TABLE_LINE_HEIGHT,
 } from './table-style'
 import { reportTableCellFailure, tableCellKey } from './table-warning'
 
@@ -654,7 +655,9 @@ function resetBlankRowHeights(props: TableProps, layout: TableLayout): void {
           if (cell.media) {
             return mediaCellHeight(props, layout, cell)
           }
-          return ptToMm(style.fontSizePt) * 1.25 + style.paddingMm * 2
+          return (
+            ptToMm(style.fontSizePt) * TABLE_LINE_HEIGHT + style.paddingMm * 2
+          )
         }),
       )
     }
@@ -729,12 +732,13 @@ function measureCellHeight(
     return mediaCellHeight(props, layout, cell)
   }
   if (typeof document === 'undefined' || !document.body) {
-    return ptToMm(style.fontSizePt) * 1.25 + style.paddingMm * 2
+    return ptToMm(style.fontSizePt) * TABLE_LINE_HEIGHT + style.paddingMm * 2
   }
   const widths = layout.colWidthsMm.slice(cell.col, cell.col + cell.colSpan)
   const isolated: TableLayout = {
     colWidthsMm: widths,
-    heightMm: ptToMm(style.fontSizePt) * 1.25 + style.paddingMm * 2,
+    heightMm:
+      ptToMm(style.fontSizePt) * TABLE_LINE_HEIGHT + style.paddingMm * 2,
     rows: [
       {
         cells: [{ ...cell, col: 0, row: 0, rowSpan: 1 }],

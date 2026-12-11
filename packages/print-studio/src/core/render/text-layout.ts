@@ -1,11 +1,16 @@
+import LineBreaker from 'linebreak'
+
+import type { TextWrapMode } from './text-wrap'
+
 import { trans } from '../../locales/runtime'
 import { createRenderCanvas, getRenderContext } from './canvas'
+import { resolveTextWrapMode } from './text-wrap'
+
 /**
  * 文本排版：字体样式构建、测量、换行。
  *
  * HTML 端由浏览器排版；PDF 端需要自行换行后逐行绘制（原生矢量文本）
- * 或在 Canvas 上光栅化（如中文文本），两端使用同一套测量逻辑，
- * 保证所见即所得。
+ * 或在 Canvas 上光栅化（如中文文本）。
  */
 
 /** 文本元素可选字体族列表：`label` 为本地化显示名，`value` 为 CSS font-family 值。 */
@@ -199,63 +204,96 @@ export function ellipsizeTextLine(
   return '…'
 }
 
+const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' })
+
+function* graphemeChunks(text: string): Iterable<string> {
+  for (const { segment } of graphemes.segment(text)) {
+    yield segment
+  }
+}
+
+function* lineBreakChunks(text: string): Iterable<string> {
+  const breaks = new LineBreaker(text)
+  const segments = graphemes.segment(text)[Symbol.iterator]()
+  let boundary = segments.next()
+  let start = 0
+  for (let next = breaks.nextBreak(); next; next = breaks.nextBreak()) {
+    while (!boundary.done && boundary.value.index < next.position) {
+      boundary = segments.next()
+    }
+    if (boundary.done || boundary.value.index === next.position) {
+      yield text.slice(start, next.position)
+      start = next.position
+    }
+  }
+}
+
+function trimLineEnd(value: string): string {
+  // pre-wrap 的行尾空格可悬挂；不裁掉不换行空格等其他字符。
+  return value.replace(/[ \t]+$/, '')
+}
+
 /**
- * 贪心换行：以"单词"为单位填充（兼容中英文混排），超宽的单词按字符硬拆。
- * 显式换行符始终生效。返回的行数组用于 HTML 之外的 PDF / Canvas 渲染。
+ * 按自然或逐字断点换行；超宽模式只拆分整行也放不下的片段。
+ *
+ * @param maxWidthPx - 内容区宽度（CSS 像素）。
+ * @returns 按绘制顺序排列的各行，空行用空字符串表示。
+ * @example
+ * ```ts
+ * wrapTextLines('编号：\nA001', '12px sans-serif', 100)
+ * ```
  */
 export function wrapTextLines(
   text: string,
   fontCss: string,
   maxWidthPx: number,
   letterSpacingPx = 0,
+  wrapMode?: TextWrapMode,
 ): string[] {
-  const ctx = getMeasureContext()
-  ctx.font = fontCss
-  const widthOf = (value: string) =>
-    measureTextWidth(value, fontCss, letterSpacingPx)
-  const result: string[] = []
+  const mode = resolveTextWrapMode(wrapMode)
+  const fits = (value: string) =>
+    measureTextWidth(trimLineEnd(value), fontCss, letterSpacingPx) <= maxWidthPx
+  return text
+    .split(/\r\n|[\n\r\v\f\u0085\u2028\u2029]/)
+    .flatMap((paragraph) => Array.from(wrapParagraph(paragraph, mode, fits)))
+}
 
-  for (const rawLine of text.split('\n')) {
-    if (rawLine === '') {
-      result.push('')
+function* wrapParagraph(
+  paragraph: string,
+  mode: TextWrapMode,
+  fits: (text: string) => boolean,
+): Iterable<string> {
+  if (fits(paragraph)) {
+    yield trimLineEnd(paragraph)
+    return
+  }
+
+  const chunks =
+    mode === 'character'
+      ? graphemeChunks(paragraph)
+      : lineBreakChunks(paragraph)
+  let line = ''
+  for (const chunk of chunks) {
+    const candidate = line + chunk
+    if (fits(candidate)) {
+      line = candidate
       continue
     }
-    if (widthOf(rawLine) <= maxWidthPx) {
-      result.push(rawLine)
+    if (line !== '') {
+      yield trimLineEnd(line)
+    }
+    if (mode !== 'overflow' || fits(chunk)) {
+      line = chunk
       continue
     }
-    // 超出宽度才逐词换行
-    let line = ''
-    for (const token of rawLine.match(/\s+|[^\s]+/g) ?? [rawLine]) {
-      const candidate = line + token
-      if (widthOf(candidate) <= maxWidthPx || line === '') {
-        // 单个超长 token 需要按字符硬拆
-        if (
-          line === '' &&
-          widthOf(token) > maxWidthPx &&
-          token.trim().length > 1
-        ) {
-          let piece = ''
-          for (const ch of token) {
-            if (widthOf(piece + ch) > maxWidthPx && piece !== '') {
-              result.push(piece)
-              piece = ch
-            } else {
-              piece += ch
-            }
-          }
-          line = piece
-          continue
-        }
-        line = candidate
-      } else {
-        result.push(line.replace(/\s+$/, ''))
-        line = token.replace(/^\s+/, '')
+    line = ''
+    for (const grapheme of graphemeChunks(chunk)) {
+      if (line !== '' && !fits(line + grapheme)) {
+        yield trimLineEnd(line)
+        line = ''
       }
-    }
-    if (line !== '' || result.length === 0) {
-      result.push(line)
+      line += grapheme
     }
   }
-  return result
+  yield trimLineEnd(line)
 }

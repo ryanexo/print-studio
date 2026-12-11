@@ -195,6 +195,7 @@ describe('table border sizing', () => {
     props.headerBold = true
     props.headerWrap = true
     props.headerPaddingMm = 2
+    props.wrapMode = 'character'
     const headerStyle = {
       align: 'right' as const,
       background: '#aabbcc',
@@ -228,6 +229,7 @@ describe('table border sizing', () => {
     )
     const html = renderTableHtml(props, options)
     expect(html).toContain('#aabbcc')
+    expect(html).toContain('line-break: anywhere')
     expect(html).toContain(`font-size: ${ptToPx(22)}px`)
     const text = vi.fn()
     await tableElement.toPdf({
@@ -240,7 +242,11 @@ describe('table border sizing', () => {
       fontFamily: 'Arial',
       fontSizePt: 22,
       fontWeight: '400',
+      singleLine: true,
     })
+    expect(text).toHaveBeenCalledWith(
+      expect.objectContaining({ singleLine: false, wrapMode: 'character' }),
+    )
     props.columns[0].headerStyle = undefined
     expect(resolveTableHeaderStyle(props, props.columns[0])).toMatchObject({
       bold: true,

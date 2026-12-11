@@ -38,6 +38,7 @@ import {
   horizontalAlignOptions,
   verticalAlignOptions,
 } from '../shared/alignment-options'
+import { textWrapField } from '../shared/text-wrap-option'
 import {
   resolveTableBodyStyle,
   resolveTableCellStyle,
@@ -747,6 +748,7 @@ const inspectorSections: InspectorSection[] = [
           return trans('elements.tableElement.fontSizeUnit')
         },
       },
+      textWrapField,
     ],
     get tab() {
       return trans('elements.tableElement.tableStyleTab')

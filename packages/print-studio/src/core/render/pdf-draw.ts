@@ -7,6 +7,7 @@ import type { Color, PDFDocument, PDFFont, PDFPage } from 'pdf-lib'
 
 import type { Rect } from '../geometry'
 import type { ElementNode } from '../types'
+import type { TextWrapMode } from './text-wrap'
 
 import { clamp, mmToPt, ptToMm, ptToPx, PX_PER_MM } from '../units'
 import { isNoColor, parseCssColor } from './color'
@@ -62,6 +63,8 @@ export interface PdfTextOptions {
   verticalAlign: 'bottom' | 'middle' | 'top'
   /** 文本盒宽度（mm）。 */
   width: number
+  /** 自动换行的断点规则；单行模式下忽略。 */
+  wrapMode?: TextWrapMode
   /** 文本盒左上角横坐标（mm）。 */
   x: number
   /** 文本盒左上角纵坐标（mm）。 */
@@ -224,20 +227,7 @@ export class PdfDraw {
       imageFormat === 'JPEG' || imageFormat === 'JPG'
         ? await this.pdf.embedJpg(data)
         : await this.pdf.embedPng(data)
-    if (clip) {
-      this.page.pushOperators(
-        this.pdfLib.pushGraphicsState(),
-        this.pdfLib.rectangle(
-          mmToPt(clip.x),
-          this.page.getHeight() - mmToPt(clip.y + clip.height),
-          mmToPt(clip.width),
-          mmToPt(clip.height),
-        ),
-        this.pdfLib.clip(),
-        this.pdfLib.endPath(),
-      )
-    }
-    try {
+    await this.withClip(clip, () => {
       this.page.drawImage(image, {
         height: mmToPt(height),
         opacity: this.elementOpacity,
@@ -245,11 +235,7 @@ export class PdfDraw {
         x: mmToPt(x),
         y: this.page.getHeight() - mmToPt(y + height),
       })
-    } finally {
-      if (clip) {
-        this.page.pushOperators(this.pdfLib.popGraphicsState())
-      }
-    }
+    })
   }
 
   /** 绘制线段，无色或宽度为 0 时跳过。 */
@@ -385,8 +371,11 @@ export class PdfDraw {
     const padding = options.paddingMm ?? 0
     const boxX = options.x + padding
     const boxY = options.y + padding
-    const boxW = Math.max(2, options.width - padding * 2)
-    const boxH = Math.max(2, options.height - padding * 2)
+    const boxW = options.width - padding * 2
+    const boxH = options.height - padding * 2
+    if (boxW <= 0 || boxH <= 0) {
+      return
+    }
     const fontSizePt = Math.max(1, options.fontSizePt)
     const letterSpacingPx = ptToPx(options.letterSpacingPt)
     const lineHeight = options.lineHeight > 0 ? options.lineHeight : 1.2
@@ -402,7 +391,13 @@ export class PdfDraw {
     const maxWidthPx = boxW * PX_PER_MM
     const lines = options.singleLine
       ? [ellipsizeTextLine(options.text, fontCss, maxWidthPx, letterSpacingPx)]
-      : wrapTextLines(options.text, fontCss, maxWidthPx, letterSpacingPx)
+      : wrapTextLines(
+          options.text,
+          fontCss,
+          maxWidthPx,
+          letterSpacingPx,
+          options.wrapMode,
+        )
     const useNative =
       lines.every((line) => isLatinOnly(line) && !/[\t\r\n]/.test(line)) &&
       !isCjkFamily(options.fontFamily) &&
@@ -419,15 +414,17 @@ export class PdfDraw {
     )
 
     if (useNative) {
-      await this.drawTextNative(
-        options,
-        lines,
-        boxX,
-        boxW,
-        fontSizePt,
-        startY,
-        lineAdvMm,
-        baselineOffsetMm,
+      await this.withClip(options, () =>
+        this.drawTextNative(
+          options,
+          lines,
+          boxX,
+          boxW,
+          fontSizePt,
+          startY,
+          lineAdvMm,
+          baselineOffsetMm,
+        ),
       )
     } else {
       await this.drawTextRaster(
@@ -695,6 +692,33 @@ export class PdfDraw {
         : 0,
       color: fill?.value,
       opacity: fill?.opacity,
+    }
+  }
+
+  /** 在绘制期间限制可见区域，结束后恢复调用方的图形状态。 */
+  private async withClip(
+    clip: Rect | undefined,
+    draw: () => Promise<void> | void,
+  ): Promise<void> {
+    if (!clip) {
+      await draw()
+      return
+    }
+    this.page.pushOperators(
+      this.pdfLib.pushGraphicsState(),
+      this.pdfLib.rectangle(
+        mmToPt(clip.x),
+        this.page.getHeight() - mmToPt(clip.y + clip.height),
+        mmToPt(clip.width),
+        mmToPt(clip.height),
+      ),
+      this.pdfLib.clip(),
+      this.pdfLib.endPath(),
+    )
+    try {
+      await draw()
+    } finally {
+      this.page.pushOperators(this.pdfLib.popGraphicsState())
     }
   }
 }

@@ -16,6 +16,7 @@ import type { TableBorderStyle, TableProps } from './table-style'
 
 import { escapeHtml, styleToString } from '../../core/render/html'
 import { renderUnit } from '../../core/render/render-unit'
+import { textWrapCss } from '../../core/render/text-wrap'
 import { ptToPx, PX_PER_MM } from '../../core/units'
 import {
   resolveTableCellStyle,
@@ -24,7 +25,11 @@ import {
 } from './table-cell-style'
 import { createCellRect } from './table-geometry'
 import { tableMediaHtml } from './table-media'
-import { isVisibleColor, resolveTableBorderHeightMm } from './table-style'
+import {
+  isVisibleColor,
+  resolveTableBorderHeightMm,
+  TABLE_LINE_HEIGHT,
+} from './table-style'
 import { reportTableCellFailure, tableCellKey } from './table-warning'
 
 function borderCss(
@@ -55,19 +60,17 @@ function cellStyleCss(
     fontSize: `${ptToPx(Math.max(2, resolved.fontSizePt)) * (pxPerMm / PX_PER_MM)}px`,
     fontWeight: resolved.bold ? '700' : '400',
     // 显式行高：浏览器默认 line-height 随字体浮动，会导致行高不可预测
-    lineHeight: String(1.25),
+    lineHeight: String(TABLE_LINE_HEIGHT),
     overflow: 'hidden',
     padding: `${Math.max(0, resolved.paddingMm) * pxPerMm}px`,
     textAlign: resolved.align,
     verticalAlign: resolved.vAlign,
+    ...textWrapCss(props.wrapMode, resolved.wrap),
   }
   if (isVisibleColor(resolved.background)) {
     style.background = resolved.background
   }
-  if (resolved.wrap) {
-    style.wordBreak = 'break-word'
-  } else {
-    style.whiteSpace = 'nowrap'
+  if (!resolved.wrap) {
     style.textOverflow = 'ellipsis'
   }
   return style

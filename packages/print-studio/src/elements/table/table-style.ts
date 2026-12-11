@@ -11,6 +11,7 @@ import type {
   DecimalDisplayFormat,
   DecimalDisplayOptions,
 } from '../../core/binding-number-formats'
+import type { TextWrapMode } from '../../core/render/text-wrap'
 import type { BarcodeProps, QrCodeProps } from '../shared/media-appearance'
 
 import { resolveDecimalDisplay } from '../../core/binding-number-formats'
@@ -479,6 +480,8 @@ export interface TableProps {
   stripeColor: string
   /** 汇总行配置。 */
   summary: TableSummary
+  /** 全表文本断点规则，仅对开启自动换行的单元格生效；缺省在超宽时拆分。 */
+  wrapMode?: TextWrapMode
 }
 
 /** 单元格行高倍数：预览与 PDF 输出一致，行最小高度据此可确定计算 */

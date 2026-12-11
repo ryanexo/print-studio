@@ -2,7 +2,11 @@ import type { ElementNode, PrintDocument } from '../../core/types'
 import type { TableProps } from './table-style'
 
 import { isPlainObject } from '../../core/data-context'
-import { cloneElement, createId, createTemplate } from '../../core/document-model'
+import {
+  cloneElement,
+  createId,
+  createTemplate,
+} from '../../core/document-model'
 import { getPropsPath, writePropsPatch } from '../../core/inspector'
 import { trans } from '../../locales/runtime'
 import { defaultTablePagination, normalizeTableProps } from './table-style'
@@ -57,6 +61,7 @@ export const CONTINUATION_PRESENTATION_KEYS: ReadonlySet<string> = new Set([
   'summary.style.paddingMm',
   'summary.style.vAlign',
   'summary.style.wrap',
+  'wrapMode',
 ])
 
 /**

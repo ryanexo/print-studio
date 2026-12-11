@@ -39,7 +39,7 @@ const bem = useClassPrefix()
 const props = defineProps<{
   actionsStyle?: CSSProperties
   ariaLabel?: string
-  /** 多行编辑时仍使用紧凑的输入高度与操作区。 */
+  /** 单行时匹配表单控件高度，多行时使用紧凑的输入与操作区。 */
   compact?: boolean
   disabled?: boolean
   elementId?: string
@@ -365,8 +365,15 @@ onBeforeUnmount(() => {
     <div
       ref="editorRef"
       data-component="variable-text__editor"
-      class="box-border border-0 bg-transparent text-ink text-xs whitespace-nowrap overflow-hidden [min-height:calc(var(--td-comp-size-m)_-_2px)] [padding:4px_8px] [line-height:22px] outline-none [cursor:text]"
-      :class="bem('variable-text__editor')"
+      class="box-border cursor-text overflow-hidden border-0 bg-transparent px-(--td-comp-paddingLR-m) text-xs text-ink outline-none min-h-[calc(var(--td-comp-size-m)-2px)]"
+      :class="[
+        bem('variable-text__editor'),
+        compact && !multiline
+          ? 'py-0 leading-[calc(var(--td-comp-size-m)-2px)]'
+          : 'py-1 leading-[22px]',
+        multiline ? 'overflow-y-auto whitespace-pre-wrap' : 'whitespace-nowrap',
+        multiline && !inline && 'wrap-anywhere',
+      ]"
       role="textbox"
       spellcheck="false"
       :contenteditable="editable"
@@ -457,13 +464,6 @@ onBeforeUnmount(() => {
   [data-component='variable-text__editor'] {
   width: calc(100% - 32px);
 }
-[data-component='variable-text'][data-multiline='true']
-  [data-component='variable-text__editor'] {
-  overflow-y: auto;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
 [data-component='variable-text'][data-multiline='true']:not(
     [data-inline='true'],
     [data-compact='true']

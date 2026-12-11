@@ -26,6 +26,8 @@
 
 在「外观样式」中，表体直接显示生效的对齐方向，未设置时为左对齐、垂直居中。表头水平对齐可单独选择「跟随列」；各列方向不同时，方向组不选中任何按钮。汇总行和溢出提示可分别在水平、垂直方向上选择「跟随表体」。点击方向按钮会设为独立对齐，即使该方向与继承结果相同。
 
+在「外观样式 → 默认文字样式」中可设置全表的「换行规则」，取值同[文本元素](./text#基本用法)。规则适用于开启「自动换行」的表头、表体与汇总文本；关闭自动换行的单元格仍单行省略。自动行高与分页会按换行后的高度计算。
+
 <ApiParams
   label="属性"
   :rows="[
@@ -42,6 +44,7 @@
     { name: 'bodyAlign', type: 'string', default: &quot;''&quot;, description: &quot;表体统一水平对齐；'' 默认左对齐，可选 'left' | 'center' | 'right'&quot; },
     { name: 'bodyVAlign', type: 'string', default: &quot;''&quot;, description: &quot;表体统一垂直对齐；'' 默认居中，可选 'top' | 'middle' | 'bottom'&quot; },
     { name: 'bodyBold', type: 'boolean', description: '表体统一加粗，省略时不加粗' },
+    { name: 'wrapMode', type: 'TextWrapMode', default: &quot;'overflow'&quot;, description: '全表文本的自动换行断点规则' },
     { name: 'bodyWrap', type: 'boolean', description: '表体统一自动换行，省略时开启' },
     { name: 'headerVisible', type: 'boolean', default: 'true', description: '是否显示表头' },
     { name: 'headerBackground', type: 'string', default: &quot;'#f0f0f0'&quot;, description: '表头背景色' },
