@@ -27,8 +27,8 @@ export function beginCanvasElementEdit(
   const node = store.element.get(id)
   if (
     !node ||
-    node.locked ||
-    !node.visible ||
+    store.selection.isLocked(node) ||
+    !store.selection.isVisible(node) ||
     store.view.settings.previewWithData
   ) {
     return undefined
@@ -62,8 +62,8 @@ export function beginCanvasElementEdit(
     update(patch) {
       if (
         !isCurrentEdit() ||
-        node.locked ||
-        !node.visible ||
+        store.selection.isLocked(node) ||
+        !store.selection.isVisible(node) ||
         store.view.settings.previewWithData
       ) {
         return false

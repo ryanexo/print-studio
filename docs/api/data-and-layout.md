@@ -75,6 +75,10 @@ await studio.mount({ el: '#designer' })
   ]"
 />
 
+## 组的共享字段
+
+普通图层组、跟随块和循环区块支持可选 `visible`、`locked` 和 `color`。组显隐与组锁不覆盖子元素的字段；`visible: false` 会隐藏整组成员的画布和打印内容，`color` 使用 `#RRGGBB`，仅用于图层标记。选区使用组键时，原有选中元素 API 仍返回相应的成员，`selection:changed` 的 `targetIds` 则区分直接选中的组和元素。
+
 ## 循环区块 studio.repeatGroup
 
 <ApiParams

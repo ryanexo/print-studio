@@ -51,6 +51,30 @@ describe('main-thread rendering', () => {
     expect(document).toEqual(original)
   })
 
+  it('omits hidden group members from bound and unbound HTML without mutating the document', async () => {
+    const runtime = setup()
+    const document = documentWith('text', 'text')
+    const page = document.pages[0]
+    const [hidden, visible] = page.elements
+    hidden.props.text = 'hidden-group-label'
+    visible.props.text = 'visible-layer-label'
+    document.elementGroups = [
+      {
+        elementIds: [hidden.id],
+        id: 'hidden-group',
+        name: 'Hidden',
+        pageId: page.id,
+        visible: false,
+      },
+    ]
+    for (const data of [undefined, {}]) {
+      const { html } = await runtime.html(document, data)
+      expect(html).not.toContain('hidden-group-label')
+      expect(html).toContain('visible-layer-label')
+    }
+    expect(hidden.visible).toBe(true)
+  })
+
   it('renders selected preview pages and serializes the full document for printing', async () => {
     const runtime = setup()
     const document = documentWith()

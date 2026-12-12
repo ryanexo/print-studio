@@ -28,7 +28,7 @@ function createDomainCommand<Args extends unknown[], Result>(
   id: string,
   title: () => string,
   resolve: (store: EditorStore) => (...args: Args) => Result,
-  options: Pick<CommandDefinition, 'danger' | 'icon'> = {},
+  options: Pick<CommandDefinition, 'danger' | 'icon' | 'label'> = {},
 ): CommandDefinition {
   return {
     ...options,
@@ -345,6 +345,51 @@ export function installDomainCommands(
       (store) => store.elementGroup.toggleFlag,
     ),
     createDomainCommand(
+      'elementGroup.setColor',
+      groupTitle,
+      (store) => store.elementGroup.setColor,
+    ),
+    createDomainCommand(
+      'elementGroup.toggleIsolation',
+      () => trans('designer.layersPanel.isolateTarget'),
+      (store) => store.elementGroup.toggleIsolation,
+      {
+        icon: 'locate',
+        label: (id) =>
+          trans(
+            typeof id === 'string' &&
+              ctx.store().elementGroup.isolated?.id === id
+              ? 'designer.layersPanel.exitIsolation'
+              : 'designer.layersPanel.isolateTarget',
+          ),
+      },
+    ),
+    createDomainCommand(
+      'elementGroup.clearIsolation',
+      () => trans('designer.layersPanel.exitIsolation'),
+      (store) => store.elementGroup.clearIsolation,
+    ),
+    createDomainCommand(
+      'elementGroup.toggleSelectionLock',
+      groupTitle,
+      (store) => store.elementGroup.toggleSelectionLock,
+    ),
+    createDomainCommand(
+      'elementGroup.dissolve',
+      groupTitle,
+      (store) => store.elementGroup.dissolve,
+    ),
+    createDomainCommand(
+      'elementGroup.deleteGroup',
+      groupTitle,
+      (store) => store.elementGroup.deleteGroup,
+    ),
+    createDomainCommand(
+      'elementGroup.duplicate',
+      groupTitle,
+      (store) => store.elementGroup.duplicate,
+    ),
+    createDomainCommand(
       'elementGroup.selectMembers',
       groupTitle,
       (store) => store.elementGroup.selectMembers,
@@ -439,6 +484,11 @@ export function installDomainCommands(
     ),
     createDomainCommand('edit.undo', editTitle, (store) => store.history.undo),
     createDomainCommand('edit.redo', editTitle, (store) => store.history.redo),
+    createDomainCommand(
+      'selection.setTargets',
+      editTitle,
+      (store) => store.selection.setTargets,
+    ),
     createDomainCommand(
       'selection.set',
       editTitle,

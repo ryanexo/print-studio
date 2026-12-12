@@ -15,6 +15,10 @@ import {
   resolveLayoutTarget,
 } from '../../core/follow-block'
 import { computeFollowGapUpdates } from '../../core/follow-layout'
+import {
+  hasPartialElementGroupOverlap,
+  hasSameGroupMembers,
+} from '../../core/layer-groups'
 import { getLayoutBounds } from '../../core/layout-bounds'
 import { trans } from '../../locales/runtime'
 
@@ -96,8 +100,20 @@ export function createFollowBlockStore(deps: {
       }
     }
 
-    /** 校验候选区块写入后的整条跟随链，返回冲突问题的翻译键。 */
+    /** 校验成员范围与跟随链，供候选查询和实际保存共用。 */
     function getSaveIssue(block: FollowBlock): string | undefined {
+      const existing = find.value(block.id)
+      if (
+        (!existing ||
+          !hasSameGroupMembers(existing.elementIds, block.elementIds)) &&
+        hasPartialElementGroupOverlap(
+          deps.document.data,
+          block.pageId,
+          block.elementIds,
+        )
+      ) {
+        return 'core.elementGroup.partialOverlap'
+      }
       const candidate = {
         ...deps.document.data,
         followBlocks: [
@@ -108,7 +124,7 @@ export function createFollowBlockStore(deps: {
       for (const entry of candidate.followBlocks) {
         const issue = getFollowBlockIssue(candidate, entry)
         if (issue) {
-          return issue
+          return `core.followBlock.${issue}`
         }
       }
       return undefined
@@ -136,7 +152,7 @@ export function createFollowBlockStore(deps: {
       const existing = find.value(block.id)
       const issue = getSaveIssue(block)
       if (issue) {
-        deps.ui.toast(trans(`core.followBlock.${issue}`), 'error')
+        deps.ui.toast(trans(issue), 'error')
         return false
       }
 

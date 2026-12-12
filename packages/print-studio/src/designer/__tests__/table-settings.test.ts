@@ -608,34 +608,24 @@ describe('table settings', () => {
     expect(
       columns[0].get('[data-test-part="field-table__summary-title"]').text(),
     ).toBe('名称')
+    expect(editor.get('table thead').text()).toContain('汇总方式')
+    expect(columns[0].get('[data-part="variable-text-prefix"]').text()).toBe(
+      '文本内容',
+    )
     expect(
-      columns[0].get('[data-component="field-table__summary-fields"]').text(),
-    ).toContain('汇总方式')
-    expect(
-      columns[0].findAll(
-        '[data-component="field-table__summary-fields"] > [data-component="designer-field"]',
-      ),
-    ).toHaveLength(2)
-    expect(
-      columns[1].findAll(
-        '[data-component="field-table__summary-fields"] > [data-component="designer-field"]',
-      ),
-    ).toHaveLength(1)
-    expect(
-      editor.findAll('.t-form__label').every((label) => {
-        return label.classes().includes('t-form__label--top')
-      }),
-    ).toBe(true)
+      columns[1].get('[data-component="field-table__summary-fields"]').text(),
+    ).toBe('')
 
     columns[0]
       .getComponent({ name: 'TSelect' })
       .vm.$emit('update:modelValue', 'sum')
     await nextTick()
-    expect(
-      columns[0].findAll(
-        '[data-component="field-table__summary-fields"] > [data-component="designer-field"]',
-      ),
-    ).toHaveLength(2)
+    expect(columns[0].get('[data-part="summary-precision"]').text()).toContain(
+      '小数位数',
+    )
+    expect(columns[0].find('[data-part="summary-rounding"]').exists()).toBe(
+      false,
+    )
     expect(editor.emitted('update:propsObject')?.[0][0]).toMatchObject({
       summary: { columns: { '0': { type: 'sum' } } },
     })
@@ -1041,8 +1031,9 @@ describe('table settings', () => {
       '[data-part="section-disclosure__content"]',
     )
     expect(toggles[0].text()).toContain('规则 1')
-    expect(toggles[0].text()).toContain('第 1, 2 列 · orderId, customer')
-    expect(toggles[1].text()).toContain('第 3 列 · 按各列相同值')
+    expect(toggles[0].text()).toContain('第 1 列 · 名称')
+    expect(toggles[0].text()).toContain('按分组：orderId、customer')
+    expect(toggles[1].text()).toContain('按各列自身值')
     expect(
       contents.every((content) => {
         return !content.isVisible()
@@ -1064,7 +1055,7 @@ describe('table settings', () => {
     expect(ctx.store().history.canUndo).toBe(false)
   })
 
-  it('rejects the whole merge column list when a column number is invalid', async () => {
+  it('selects target columns from the table without accepting invalid indices', async () => {
     const { node, wrapper } = mountStructureWorkspace()
     const rulesEditor = wrapper.getComponent(FieldTableMergeRules)
     await nextTick()
@@ -1072,20 +1063,19 @@ describe('table settings', () => {
       .get('[data-settings-section="动态合并规则"]')
       .get('[data-test-part="form-block__actions"]')
     await getButton(actions, '添加合并规则').trigger('click')
-    const input = rulesEditor.get(
-      'input[placeholder="列序号，从 1 开始，用逗号分隔"]',
-    )
-    await input.setValue('1,0')
-    await input.trigger('blur')
-    expect((input.element as HTMLInputElement).value).toBe('1')
-    expect(rulesEditor.get('.t-tips.t-is-error').text()).toContain(
-      '大于或等于 1',
-    )
+    const picker = rulesEditor.getComponent({ name: 'TSelect' })
+    expect(picker.props('multiple')).toBe(true)
+    expect(picker.props('options')).toEqual([
+      { label: '第 1 列 · 名称', value: 0 },
+      { label: '第 2 列 · 数量', value: 1 },
+      { label: '第 3 列 · 备注', value: 2 },
+    ])
+    picker.vm.$emit('update:modelValue', [0, -1])
+    await nextTick()
     expect(node.props.mergeRules).toMatchObject([{ columns: [0] }])
-    await input.setValue('2')
-    await input.trigger('blur')
-    expect(rulesEditor.find('.t-tips.t-is-error').exists()).toBe(false)
-    expect(node.props.mergeRules).toMatchObject([{ columns: [1] }])
+    picker.vm.$emit('update:modelValue', [1, 2])
+    await nextTick()
+    expect(node.props.mergeRules).toMatchObject([{ columns: [1, 2] }])
   })
 
   it('opens newly added rules and keeps the correct rule open after deleting an earlier rule', async () => {
@@ -1107,6 +1097,7 @@ describe('table settings', () => {
       rules[1].get('[data-part="section-disclosure__content"]').isVisible(),
     ).toBe(true)
 
+    await getButton(rules[1], '按指定分组字段').trigger('click')
     const input = rules[1].get(
       'input[placeholder="字段路径，多个字段用逗号分隔"]',
     )
@@ -1458,7 +1449,7 @@ describe('table settings', () => {
     })
   })
 
-  it('explains merge columns, grouping and data-loss warnings', () => {
+  it('only exposes group editing when an explicit grouping mode is selected', async () => {
     const editor = mount(FieldTable, {
       props: {
         embedded: true,
@@ -1472,25 +1463,19 @@ describe('table settings', () => {
     })
     wrappers.push(editor)
 
-    expect(editor.text()).toContain('仅纵向合并相邻数据行，不影响表头')
     const rule = editor.get('[data-test-part="field-table__merge-rule"]')
-    const fields = rule.findAll('[data-component="designer-field"]')
-    expect(fields[0].text()).toContain('要合并的列')
-    expect(fields[0].text()).toContain(
-      '输入 1,2，表示分别对第 1 列和第 2 列执行纵向合并',
-    )
-    expect(fields[1].text()).toContain('所有分组字段值均相同且非空时合并')
-    expect(fields[1].text()).toContain(
-      '未设置分组字段时，各列按自身相同且非空的值分别合并',
-    )
-    expect(rule.text()).toContain('相邻行的所有分组字段值均相同且非空时')
-    expect(rule.text()).toContain(
-      '合并后仅显示首行的值，不保留其他行的不同内容，也不计算合计值',
-    )
-    expect(rule.findAll('[data-component="hint-text"]')).toHaveLength(1)
+    expect(rule.text()).toContain('要合并的列')
+    expect(rule.text()).toContain('各列分别判断是否合并')
+    expect(
+      rule.find('input[placeholder="字段路径，多个字段用逗号分隔"]').exists(),
+    ).toBe(false)
+    await getButton(rule, '按指定分组字段').trigger('click')
+    expect(rule.text()).toContain('所有分组字段值均相同且非空时合并')
+    expect(
+      rule.find('input[placeholder="字段路径，多个字段用逗号分隔"]').exists(),
+    ).toBe(true)
     expect(editor.emitted('commit')).toBeUndefined()
-
-    expect(rule.findComponent({ name: 'TSelect' }).exists()).toBe(false)
+    expect(rule.findComponent({ name: 'TSelect' }).exists()).toBe(true)
     expect(rule.text()).not.toContain('自定义函数')
     expect(rule.text()).not.toContain('已注册函数名')
   })
@@ -1529,7 +1514,7 @@ describe('table settings', () => {
 
     expect(
       rule.find('input[placeholder="字段路径，多个字段用逗号分隔"]').exists(),
-    ).toBe(true)
+    ).toBe(false)
     expect(editor.props('propsObject').mergeRules).toMatchObject([
       { columns: [0], type: 'fields' },
     ])
@@ -1545,7 +1530,7 @@ describe('table settings', () => {
       editor.findAll('[data-test-part="field-table__merge-rule"]'),
     ).toHaveLength(1)
     expect(editor.props('propsObject').mergeRules).toMatchObject([
-      { columns: [0], type: 'fields' },
+      { columns: [1], type: 'fields' },
     ])
   })
 
@@ -1616,15 +1601,15 @@ describe('table settings', () => {
       { columns: [0], fields: ['group'] },
       { columns: [1], fields: ['category', 'group.id', 'region'] },
     ])
-    expect(
-      (
-        rules[1].get('input[placeholder="字段路径，多个字段用逗号分隔"]')
-          .element as HTMLInputElement
-      ).value,
-    ).toBe('category,group.id,region')
+    expect(rules[1].get('[data-part="merge-field-tags"]').text()).toContain(
+      'group.id',
+    )
+    expect(rules[1].get('[data-part="merge-field-tags"]').text()).toContain(
+      'region',
+    )
   })
 
-  it('disables merge field selection until table rows are bound', () => {
+  it('disables merge field selection until table rows are bound', async () => {
     const editor = mount(FieldTable, {
       props: {
         propsObject: {
@@ -1635,9 +1620,9 @@ describe('table settings', () => {
       },
     })
     wrappers.push(editor)
-    const button = editor.get(
-      '[data-test-part="field-table__merge-rule"] button[aria-label="从数据源选取字段"]',
-    )
+    const rule = editor.get('[data-test-part="field-table__merge-rule"]')
+    await getButton(rule, '按指定分组字段').trigger('click')
+    const button = rule.get('button[aria-label="从数据源选取字段"]')
     expect(button.attributes('disabled')).toBeDefined()
     expect(button.attributes('title')).toBeUndefined()
     const tooltip = editor.getComponent(PopupLayerTooltip)

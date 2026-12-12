@@ -135,6 +135,7 @@
     "invalidTarget": "附页布局中的明细表格不存在、已隐藏或类型不匹配，请检查附页布局。"
   },
   "elementGroup": {
+    "partialOverlap": "图层组与排版组的成员部分重叠。请整组操作，或先调整成员关系。",
     "defaultName": "图层组",
     "numberedName": "图层组 {groupNumber}"
   }

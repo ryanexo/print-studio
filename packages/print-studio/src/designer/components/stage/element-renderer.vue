@@ -179,10 +179,10 @@ function onContextMenu(event: MouseEvent): void {
   if (!interactive.value) {
     return
   }
+  store.scope.activate(props.page.id)
   if (!store.selection.has(props.node.id)) {
     store.selection.set([props.node.id])
   }
-  store.scope.activate(props.page.id)
   store.ui.openContextMenu(event.clientX, event.clientY, elementMenuItems())
 }
 
@@ -249,7 +249,7 @@ function elementMenuItems(): ContextMenuItem[] {
     void ctx.commands.dispatch(id, ...args)
   }
   const keyItems =
-    store.selection.ids.length > 1
+    store.selection.units.length > 1
       ? [
           divider(),
           ...commandMenuItems(
@@ -286,7 +286,12 @@ function elementMenuItems(): ContextMenuItem[] {
     divider(),
     ...commandMenuItems(
       ctx.commands,
-      ['element.toggleLock', 'element.toggleVisibility', 'edit.duplicate'],
+      [
+        { args: [props.node.id], id: 'elementGroup.toggleIsolation' },
+        'element.toggleLock',
+        'element.toggleVisibility',
+        'edit.duplicate',
+      ],
       execute,
     ),
   ]

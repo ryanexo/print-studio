@@ -26,6 +26,13 @@ import { transformFieldsFor } from './transform-fields'
 const { commands, elements } = useEditorContext()
 const store = useEditorContext().store()
 
+const selectedGroup = computed(() =>
+  store.selection.units.length === 1 ? store.selection.groups[0] : undefined,
+)
+const selectedGroupBounds = computed(() =>
+  selectedGroup.value ? store.selection.bounds : null,
+)
+
 const activePage = computed(() => store.page.active)
 const nameValues = ref<SFormValues>({ name: '' })
 const nameSchema = computed<SFormSchema>(() => {
@@ -110,7 +117,74 @@ watch(
   >
     <aside class="flex w-full shrink-0 flex-col bg-panel pb-2">
       <!-- 未选中：文档信息 -->
-      <template v-if="!firstSelected">
+      <template v-if="selectedGroup">
+        <form-block
+          :title="trans(`designer.layerGroupKinds.${selectedGroup.kind}`)"
+        >
+          <template #actions>
+            <icon-button
+              v-if="selectedGroup.kind !== 'elementGroup'"
+              icon="sliders"
+              :label="
+                trans(
+                  selectedGroup.kind === 'repeatGroup'
+                    ? 'designer.controlPanel.groupSettingsLabel'
+                    : 'designer.followBlock.groupSettingsTitle',
+                )
+              "
+              @click="
+                commands.dispatch(
+                  selectedGroup.kind === 'repeatGroup'
+                    ? 'data.editRepeatGroup'
+                    : 'data.editFollow',
+                  selectedGroup.sourceId,
+                )
+              "
+            />
+          </template>
+          <p class="truncate font-medium">{{ selectedGroup.name }}</p>
+          <hint-text>
+            {{
+              trans('designer.controlPanel.selectionSummary', {
+                count: selectedGroup.elementIds.length,
+              })
+            }}
+          </hint-text>
+          <dl
+            v-if="selectedGroupBounds"
+            class="flex flex-wrap gap-x-3 text-xs tabular-nums"
+          >
+            <div>
+              <dt class="inline">
+                {{ trans('designer.controlPanel.groupPositionX') }}
+              </dt>
+              <dd class="inline">{{ round(selectedGroupBounds.x) }}</dd>
+            </div>
+            <div>
+              <dt class="inline">
+                {{ trans('designer.controlPanel.groupPositionY') }}
+              </dt>
+              <dd class="inline">{{ round(selectedGroupBounds.y) }}</dd>
+            </div>
+            <div>
+              <dt class="inline">
+                {{ trans('designer.controlPanel.groupWidth') }}
+              </dt>
+              <dd class="inline">{{ round(selectedGroupBounds.width) }}</dd>
+            </div>
+            <div>
+              <dt class="inline">
+                {{ trans('designer.controlPanel.groupHeight') }}
+              </dt>
+              <dd class="inline">{{ round(selectedGroupBounds.height) }}</dd>
+            </div>
+          </dl>
+        </form-block>
+        <form-block :title="trans('designer.controlPanel.alignObjectsSection')">
+          <align-grid target="page" />
+        </form-block>
+      </template>
+      <template v-else-if="!firstSelected">
         <form-block :title="trans('designer.controlPanel.documentSection')">
           <designer-form v-model="nameValues" :schema="nameSchema" />
           <dl class="mt-2 flex flex-col gap-2 text-xs leading-5">
@@ -151,9 +225,11 @@ watch(
       </template>
 
       <!-- 多选 -->
-      <template v-else-if="store.selection.nodes.length > 1">
+      <template v-else-if="store.selection.units.length > 1">
         <!-- 选中集恰好构成循环区块：优先显示区块管理 -->
-        <template v-if="store.repeatGroup.selected">
+        <template
+          v-if="!store.selection.groups.length && store.repeatGroup.selected"
+        >
           <form-block
             :title="trans('designer.controlPanel.repeatGroupSection')"
           >
@@ -220,7 +296,7 @@ watch(
           <hint-text>
             {{
               trans('designer.controlPanel.selectionSummary', {
-                count: store.selection.nodes.length,
+                count: store.selection.units.length,
               })
             }}
           </hint-text>

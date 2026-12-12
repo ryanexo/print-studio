@@ -37,6 +37,7 @@ import {
 import { describeError } from './errors'
 import { expandFlowPage } from './flow-expand'
 import { validateFollowBlocks } from './follow-block'
+import { applyGroupVisibility } from './layer-groups'
 import { getLayoutBounds } from './layout-bounds'
 import { preparePageOverflow } from './overflow-expand'
 import { getPageContentRect, resolvePageLayout } from './page-layout'
@@ -81,11 +82,12 @@ export function expandDocumentForPreview(
 }
 
 function* expandDocumentSteps(
-  template: PrintDocument,
+  source: PrintDocument,
   input: Record<string, unknown>,
   elements: ElementRegistry,
   incremental: boolean,
 ): Generator<void, ExpandResult> {
+  const template = applyGroupVisibility(source)
   validateFollowBlocks(template)
   const warnings = new WarningCollector()
   const bindings = createDocumentBindingSession(input)

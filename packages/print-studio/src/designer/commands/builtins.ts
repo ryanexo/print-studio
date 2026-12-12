@@ -16,6 +16,7 @@ import type { DialogName, DialogState } from '../stores/types'
 import type { CommandDefinition } from './types'
 
 import { iterateElementContainers } from '../../core/document-model'
+import { layerGroupKey } from '../../core/layer-groups'
 import { pxToMm } from '../../core/units'
 import { trans } from '../../locales/runtime'
 import { CANVAS_BACKGROUND_PRESETS } from '../config/canvas-background'
@@ -207,11 +208,17 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
   async function locateFollowElements(
     pageId: string,
     ids: string[],
+    groupId?: string,
   ): Promise<void> {
     const editor = store()
     editor.navigation.reset()
     editor.template.exitEdit()
-    selectFollowElements(pageId, ids)
+    if (groupId) {
+      editor.scope.activate(pageId)
+      editor.selection.setTargets([layerGroupKey('followBlock', groupId)])
+    } else {
+      selectFollowElements(pageId, ids)
+    }
     await nextTick()
     centerElements(ids)
   }
@@ -432,6 +439,10 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
       preventDefault: false,
       run: (ctx_) => {
         const editor = ctx_.store()
+        if (editor.elementGroup.isolated) {
+          editor.elementGroup.clearIsolation()
+          return
+        }
         if (editor.view.activeTool !== 'select') {
           editor.view.setTool('select')
           return
@@ -931,7 +942,8 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
       run: (_context, ...args) => {
         const block = resolveFollowBlock(...args)
         if (block) {
-          selectFollowElements(block.pageId, block.elementIds)
+          store().scope.activate(block.pageId)
+          store().selection.setTargets([layerGroupKey('followBlock', block.id)])
         }
       },
       get title() {
@@ -947,7 +959,7 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
         if (!block || !editor.page.get(block.pageId)) {
           return
         }
-        await locateFollowElements(block.pageId, block.elementIds)
+        await locateFollowElements(block.pageId, block.elementIds, block.id)
       },
       get title() {
         return trans('designer.repeatManager.locateLabel')
@@ -1023,7 +1035,7 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
         editor.navigation.reset()
         editor.template.exitEdit()
         editor.scope.activate(group.pageId)
-        editor.selection.set([...group.elementIds])
+        editor.selection.setTargets([layerGroupKey('repeatGroup', group.id)])
         await nextTick()
         await context.commands.execute('view.centerPages', group.pageId)
       },
@@ -1158,12 +1170,9 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
     {
       enabled: () => {
         const editor = store()
-        return editor.selection.nodes.some((node) => {
-          return (
-            !node.locked &&
-            ctx.elements.get(node.type)?.canResetAutoSize?.(node)
-          )
-        })
+        return editor.selection.unlockedNodes.some((node) =>
+          ctx.elements.get(node.type)?.canResetAutoSize?.(node),
+        )
       },
       icon: 'refresh',
       id: 'element.resetPreviewSize',
@@ -1274,19 +1283,24 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
     /* ---------------- 关键对象（对齐基准） ---------------- */
     {
       dividerBefore: true,
-      enabled: () => store().selection.ids.length > 1,
+      enabled: (id) => {
+        const { units } = store().selection
+        return (
+          units.length > 1 &&
+          (id === undefined || units.some((unit) => unit.id === id))
+        )
+      },
       group: 'layout',
       icon: 'key-object',
       id: 'element.setKeyObject',
       order: 23.5,
       run: (ctx_, ...args) => {
-        const id =
-          typeof args[0] === 'string'
-            ? args[0]
-            : ctx_.getSelection().primary?.id
-
-        if (id) {
-          ctx_.store().selection.setKeyId(id)
+        const editor = ctx_.store()
+        const { units } = editor.selection
+        const id = typeof args[0] === 'string' ? args[0] : units[0]?.id
+        if (units.length > 1 && id && units.some((unit) => unit.id === id)) {
+          editor.selection.setKeyId(id)
+          editor.view.updateAlignPanel({ target: 'key' })
         }
       },
       get title() {
@@ -1331,13 +1345,20 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
       },
     },
     {
-      enabled: () => store().elementGroup.selected !== null,
+      enabled: () =>
+        store().selection.groups.length === 1 ||
+        store().elementGroup.selected !== null,
       group: 'layout',
       icon: 'folder-open',
       id: 'element.ungroup',
       order: 25,
       run: (ctx_) => {
-        const target = ctx_.store().elementGroup.selected
+        const editor = ctx_.store()
+        if (editor.selection.groups.length === 1) {
+          editor.elementGroup.dissolve(editor.selection.groups[0].id)
+          return
+        }
+        const target = editor.elementGroup.selected
         if (target) {
           ctx_.store().elementGroup.ungroup(target.id)
         }
@@ -1420,12 +1441,11 @@ export function installBuiltinCommands(ctx: EditorContext): () => void {
         icon: `align-${mode}`,
         id: `element.align.${mode}`,
         order: 1 + index,
-        run: (ctx_: EditorContext) =>
-          ctx_.commands.invoke(
-            'element.align',
-            mode,
-            readAlignPanelOptions(ctx_),
-          ),
+        run: (ctx_: EditorContext, options?: unknown) =>
+          ctx_.commands.invoke('element.align', mode, {
+            ...readAlignPanelOptions(ctx_),
+            ...(typeof options === 'object' && options ? options : {}),
+          }),
         submenu: {
           icon: 'align-left',
           id: 'align',

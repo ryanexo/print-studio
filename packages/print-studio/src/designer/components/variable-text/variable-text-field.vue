@@ -46,6 +46,8 @@ const props = defineProps<{
   inline?: boolean
   multiline?: boolean
   placeholder?: string
+  /** 显示在编辑区左侧的前缀，作为编辑器的默认可访问名称。 */
+  prefix?: string
   readonly?: boolean
   /** 相对模式：变量路径相对该数组路径解析（循环 / 表格行内字段） */
   relativeTo?: string
@@ -204,7 +206,11 @@ function onEditorFocus(event: FocusEvent): void {
 }
 
 function onWrapperPointerDown(event: PointerEvent): void {
-  if (!props.inline || !editable.value || event.button !== 0) {
+  if (
+    (!props.inline && !props.prefix) ||
+    !editable.value ||
+    event.button !== 0
+  ) {
     return
   }
 
@@ -349,9 +355,12 @@ onBeforeUnmount(() => {
     :data-editable="editable"
     :data-inline="inline"
     :data-multiline="multiline"
+    :data-prefixed="Boolean(prefix)"
     class="relative w-full min-w-0 rounded-[var(--td-radius-default)] [border:1px_solid_var(--td-border-level-2-color,_var(--color-edge))] [background:var(--td-bg-color-specialcomponent,_var(--color-app))] hover:[border-color:var(--color-accent)]"
     :class="[
       bem('variable-text'),
+      prefix && 'flex items-stretch',
+      prefix && editable && !inline && 'pr-8',
       {
         [bem('variable-text--disabled')]: disabled,
         [bem('variable-text--editable')]: editable,
@@ -362,12 +371,21 @@ onBeforeUnmount(() => {
     @focusout="checkFocusOutside"
     @pointerdown.self="onWrapperPointerDown"
   >
+    <span
+      v-if="prefix"
+      data-part="variable-text-prefix"
+      class="pointer-events-none flex shrink-0 select-none items-center whitespace-nowrap pl-(--td-comp-paddingLR-m) text-compact text-ink-dim"
+      aria-hidden="true"
+    >
+      {{ prefix }}
+    </span>
     <div
       ref="editorRef"
       data-component="variable-text__editor"
       class="box-border cursor-text overflow-hidden border-0 bg-transparent px-(--td-comp-paddingLR-m) text-xs text-ink outline-none min-h-[calc(var(--td-comp-size-m)-2px)]"
       :class="[
         bem('variable-text__editor'),
+        prefix && 'min-w-0 flex-1',
         compact && !multiline
           ? 'py-0 leading-[calc(var(--td-comp-size-m)-2px)]'
           : 'py-1 leading-[22px]',
@@ -377,7 +395,7 @@ onBeforeUnmount(() => {
       role="textbox"
       spellcheck="false"
       :contenteditable="editable"
-      :aria-label="ariaLabel ?? placeholder"
+      :aria-label="ariaLabel ?? prefix ?? placeholder"
       :aria-multiline="Boolean(multiline)"
       :aria-readonly="readonly"
       :aria-disabled="disabled"
@@ -460,7 +478,10 @@ onBeforeUnmount(() => {
 <style src="./variable-text-chip.css"></style>
 
 <style scoped>
-[data-component='variable-text'][data-editable='true']:not([data-inline='true'])
+[data-component='variable-text'][data-editable='true']:not(
+    [data-inline='true'],
+    [data-prefixed='true']
+  )
   [data-component='variable-text__editor'] {
   width: calc(100% - 32px);
 }
@@ -491,6 +512,11 @@ onBeforeUnmount(() => {
   :deep([data-component='variable-text__chip']) {
   user-select: all;
   cursor: pointer;
+}
+
+[data-component='variable-text__actions'] > .t-button {
+  width: 100%;
+  height: 100%;
 }
 
 [data-component='variable-text'][data-multiline='true']:not(

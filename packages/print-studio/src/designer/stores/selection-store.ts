@@ -14,6 +14,7 @@ import {
   iterateElementContainers,
 } from '../../core/document-model'
 import { elementRegistry } from '../../core/element-registry'
+import { getLayerGroups, groupMemberFlags } from '../../core/layer-groups'
 import { getLayoutBounds } from '../../core/layout-bounds'
 
 /** 两个 ID 序列是否逐项相同（含顺序与重复项） */
@@ -63,7 +64,45 @@ export function createSelectionStore(deps: {
     const { data: document } = toRefs(deps.document)
     const { active: activeContainer } = toRefs(deps.scope)
 
-    const selectionIds = ref<string[]>([])
+    // 组键只存于对象选区；原有公开 ids/nodes 仍投影为成员元素。
+    const targetIds = ref<string[]>([])
+    const groups = computed(() =>
+      getLayerGroups(document.value, activeContainer.value.id),
+    )
+    const groupMap = computed(
+      () => new Map(groups.value.map((group) => [group.id, group])),
+    )
+    const targetSet = computed(() => new Set(targetIds.value))
+    const selectedGroups = computed(() =>
+      targetIds.value.flatMap((id) => {
+        const group = groupMap.value.get(id)
+        return group ? [group] : []
+      }),
+    )
+    const explicitGroups = computed(() => selectedGroups.value.length > 0)
+    const selectionIds = computed(() => {
+      if (!explicitGroups.value) {
+        return targetIds.value
+      }
+      const mapped = targetIds.value.flatMap(
+        (id) => groupMap.value.get(id)?.elementIds ?? id,
+      )
+      return [...new Set(mapped)]
+    })
+    const groupLocked = computed(() =>
+      groupMemberFlags(document.value, 'locked'),
+    )
+    const groupHidden = computed(() =>
+      groupMemberFlags(document.value, 'visible'),
+    )
+    const isLocked = computed(
+      () => (node: ElementNode) =>
+        node.locked || groupLocked.value.has(node.id),
+    )
+    const isVisible = computed(
+      () => (node: ElementNode) =>
+        node.visible && !groupHidden.value.has(node.id),
+    )
 
     const idSet = computed(() => new Set(selectionIds.value))
     const has = computed(() => {
@@ -107,20 +146,71 @@ export function createSelectionStore(deps: {
     const primary = computed(() => selectedNodes.value[0] ?? null)
     const sameType = computed(() => {
       return (
+        !explicitGroups.value &&
         selectedNodes.value.length > 0 &&
         selectedNodes.value.every((node) => node.type === primary.value?.type)
       )
     })
     const single = computed(() =>
-      selectedNodes.value.length === 1 ? selectedNodes.value[0] : null,
+      !explicitGroups.value && selectedNodes.value.length === 1
+        ? selectedNodes.value[0]
+        : null,
     )
     const isEmpty = computed(() => selectedNodes.value.length === 0)
-    const hasLocked = computed(() =>
-      selectedNodes.value.some((node) => node.locked),
-    )
-    const unlockedNodes = computed(() =>
-      selectedNodes.value.filter((node) => !node.locked),
-    )
+    /** 几何操作的独立对象；组内成员只应用一次位移。 */
+    const units = computed(() => {
+      const byId = new Map(selectedNodes.value.map((node) => [node.id, node]))
+      const covered = new Set<string>()
+      const conflicted = new Set<string>()
+      const result: { id: string; locked: boolean; nodes: ElementNode[] }[] = []
+      for (const group of [...selectedGroups.value].sort(
+        (a, b) => b.elementIds.length - a.elementIds.length,
+      )) {
+        const all = group.elementIds.flatMap((id) => byId.get(id) ?? [])
+        const nodes = all.filter((node) => !covered.has(node.id))
+        if (!nodes.length) {
+          continue
+        }
+        for (const node of nodes) {
+          covered.add(node.id)
+        }
+        // 旧文档可能有交叉的组；不把一组选区拆成两个不同的位移。
+        if (nodes.length === all.length) {
+          result.push({
+            id: group.id,
+            locked: nodes.some(isLocked.value),
+            nodes,
+          })
+        } else {
+          for (const node of all) {
+            conflicted.add(node.id)
+          }
+        }
+      }
+      for (const node of selectedNodes.value) {
+        if (!covered.has(node.id)) {
+          result.push({
+            id: node.id,
+            locked: isLocked.value(node),
+            nodes: [node],
+          })
+        }
+      }
+      return result.map((unit) =>
+        unit.nodes.some((node) => conflicted.has(node.id))
+          ? { ...unit, locked: true }
+          : unit,
+      )
+    })
+    const hasLocked = computed(() => units.value.some((unit) => unit.locked))
+    const unlockedNodes = computed(() => {
+      const movable = new Set(
+        units.value
+          .filter((unit) => !unit.locked)
+          .flatMap((unit) => unit.nodes.map((node) => node.id)),
+      )
+      return selectedNodes.value.filter((node) => movable.has(node.id))
+    })
     const getNodesOnPage = computed(() => {
       return function getNodesOnPage(
         pageId: string,
@@ -132,8 +222,9 @@ export function createSelectionStore(deps: {
           return (
             has.value(node.id) &&
             (options.visible === undefined ||
-              node.visible === options.visible) &&
-            (options.locked === undefined || node.locked === options.locked)
+              isVisible.value(node) === options.visible) &&
+            (options.locked === undefined ||
+              isLocked.value(node) === options.locked)
           )
         })
       }
@@ -152,45 +243,63 @@ export function createSelectionStore(deps: {
     const keyId = ref<null | string>(null)
 
     const setKeyId = action((id: null | string): void => {
-      if (id !== null && !has.value(id)) {
+      if (id !== null && !units.value.some((unit) => unit.id === id)) {
         return
       }
 
       keyId.value = id
     }, 'setKeyId')
 
-    const selectIds = action((ids: string[], additive = false): void => {
-      // 内容相同则跳过写入：框选 / 拖拽等高频交互会反复传入相同选区，
-      // 避免无效引用变化触发 idSet、selectedNodes 等派生状态全量重算
-      if (additive) {
-        const toggled = new Set(selectionIds.value)
-        for (const id of ids) {
-          if (toggled.has(id)) {
-            toggled.delete(id)
-          } else {
-            toggled.add(id)
-          }
+    function updateTargets(ids: string[], additive: boolean): void {
+      const toggled = new Set(additive ? targetIds.value : [])
+      for (const id of ids) {
+        if (additive && toggled.has(id)) {
+          toggled.delete(id)
+        } else {
+          toggled.add(id)
         }
-        const merged = [...toggled]
-        if (!isSameIdSequence(merged, selectionIds.value)) {
-          selectionIds.value = merged
-        }
-      } else if (!isSameIdSequence(ids, selectionIds.value)) {
-        selectionIds.value = [...ids]
       }
-
-      if (selectionIds.value.length > 0) {
+      const next = additive ? [...toggled] : ids
+      if (!isSameIdSequence(next, targetIds.value)) {
+        targetIds.value = [...next]
+      }
+      if (targetIds.value.length > 0) {
         selectedGuideId.value = null
         editingId.value = null
       }
-      // 关键对象随选区更新：仍被选中则保留，否则清除。
-      if (keyId.value && !selectionIds.value.includes(keyId.value)) {
+      if (keyId.value && !units.value.some((unit) => unit.id === keyId.value)) {
         keyId.value = null
       }
+    }
+
+    const selectIds = action((ids: string[], additive = false): void => {
+      updateTargets(ids, additive)
     }, 'set')
 
+    const setTargets = action((ids: string[], additive = false): void => {
+      const known = new Set(
+        activeContainer.value.elements.map((node) => node.id),
+      )
+      updateTargets(
+        ids.filter((id) => known.has(id) || groupMap.value.has(id)),
+        additive,
+      )
+    }, 'setTargets')
+
+    // 组被解除、删除或布局校验清理后，不能留下失效的组键。
+    watch(groups, (current, previous) => {
+      const former = new Set(previous.map((group) => group.id))
+      const present = new Set(current.map((group) => group.id))
+      if (targetIds.value.some((id) => former.has(id) && !present.has(id))) {
+        updateTargets(
+          targetIds.value.filter((id) => !former.has(id) || present.has(id)),
+          false,
+        )
+      }
+    })
+
     const clearSelection = action((): void => {
-      selectionIds.value = []
+      targetIds.value = []
       keyId.value = null
       selectedGuideId.value = null
     }, 'clear')
@@ -201,8 +310,8 @@ export function createSelectionStore(deps: {
         return
       }
       keyId.value = null
-      selectionIds.value = page.elements
-        .filter((node) => node.visible && !node.locked)
+      targetIds.value = page.elements
+        .filter((node) => isVisible.value(node) && !isLocked.value(node))
         .map((node) => node.id)
     }, 'all')
 
@@ -214,7 +323,7 @@ export function createSelectionStore(deps: {
     const selectGuide = action((guideId: null | string): void => {
       selectedGuideId.value = guideId
       if (guideId) {
-        selectionIds.value = []
+        targetIds.value = []
         editingId.value = null
         keyId.value = null
       }
@@ -248,12 +357,16 @@ export function createSelectionStore(deps: {
       clear: clearSelection,
       editingId,
       getNodesOnPage,
+      groups: selectedGroups,
       has,
       hasLocked,
       hoverId,
       ids: selectionIds,
       isEmpty,
+      isLocked,
+      isVisible,
       keyId,
+      layerGroups: groups,
       nodes: selectedNodes,
       primary,
       renamingId,
@@ -267,7 +380,11 @@ export function createSelectionStore(deps: {
       setHoverId,
       setKeyId,
       setRenamingId,
+      setTargets,
       single,
+      targetIds: computed(() => targetIds.value),
+      targetSet,
+      units,
       unlockedNodes,
     }
   })()

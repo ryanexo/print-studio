@@ -10,6 +10,7 @@ import type { PastePosition } from '../../designer-types'
 import type { createDocumentStore } from './document-store'
 import type { createElementStore } from './element-store'
 import type { createHistoryStore } from './history-store'
+import type { createLayoutStore } from './layout-store'
 import type { createScopeStore } from './scope-store'
 import type { createSelectionStore } from './selection-store'
 import type { createUiStore } from './ui-store'
@@ -22,6 +23,11 @@ import {
 } from '../../core/document-model'
 import { elementRegistry } from '../../core/element-registry'
 import { translateNodePatch } from '../../core/geometry'
+import {
+  getLayerGroups,
+  layerGroupKey,
+  remapLayerSelection,
+} from '../../core/layer-groups'
 import {
   captureLayoutReferences,
   copyLayoutReferences,
@@ -57,13 +63,14 @@ export function createClipboardStore(deps: {
   element: Pick<ReturnType<typeof createElementStore>, 'removeSelected'>
   elements?: ElementRegistry
   history: Pick<ReturnType<typeof createHistoryStore>, 'commit'>
+  layout: Pick<ReturnType<typeof createLayoutStore>, 'apply'>
   scope: Pick<
     ReturnType<typeof createScopeStore>,
     'activate' | 'active' | 'pages'
   >
   selection: Pick<
     ReturnType<typeof createSelectionStore>,
-    'set' | 'unlockedNodes'
+    'groups' | 'set' | 'setTargets' | 'unlockedNodes'
   >
   ui: Pick<ReturnType<typeof createUiStore>, 'toast'>
   view: Pick<
@@ -86,6 +93,7 @@ export function createClipboardStore(deps: {
       repeatGroups: [],
     })
 
+    const groupTargets = ref<string[]>([])
     const sourceOrigins = ref(new Map<string, Point>())
 
     function captureSourceOrigins(nodes: ElementNode[]): Map<string, Point> {
@@ -110,6 +118,7 @@ export function createClipboardStore(deps: {
       if (nodes.length === 0) {
         return
       }
+      groupTargets.value = deps.selection.groups.map((group) => group.id)
       sourceOrigins.value = captureSourceOrigins(nodes)
       clipboard.value = nodes.map((node) => cloneElement(node))
       pageExtensions.value = cloneDeep(deps.document.data.templates ?? [])
@@ -170,19 +179,30 @@ export function createClipboardStore(deps: {
           created.push(clone.id)
           mapping.set(source.id, clone.id)
         }
-        if (deps.document.data.pages.some((entry) => entry.id === page.id)) {
-          copyLayoutReferences(
-            deps.document.data,
-            references.value,
-            mapping,
-            page.id,
-            createId,
-          )
-        }
+        const copiedGroups = copyLayoutReferences(
+          deps.document.data,
+          references.value,
+          mapping,
+          page.id,
+          createId,
+          { keepExternalTargets: groupTargets.value.length > 0 },
+        )
         if (page.id !== active.id) {
           deps.scope.activate(page.id)
         }
-        deps.selection.set(created)
+        if (groupTargets.value.length) {
+          deps.layout.apply(created)
+          deps.selection.setTargets(
+            remapLayerSelection(
+              groupTargets.value,
+              created,
+              copiedGroups,
+              getLayerGroups(deps.document.data, page.id),
+            ),
+          )
+        } else {
+          deps.selection.set(created)
+        }
         pushHistory()
         toast(
           trans('designer.clipboardStore.selectionPastedMessage', {
@@ -190,6 +210,15 @@ export function createClipboardStore(deps: {
           }),
           'success',
         )
+        if (
+          groupTargets.value.length &&
+          references.value.followBlocks.some(
+            (block) =>
+              !copiedGroups.has(layerGroupKey('followBlock', block.id)),
+          )
+        ) {
+          toast(trans('designer.clipboardStore.followTargetNotCopied'))
+        }
       },
       'paste',
     )

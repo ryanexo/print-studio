@@ -15,7 +15,7 @@ interface PrintDocument {
   templates?: PageTemplate[] // 含内置空白模板
   repeatGroups?: RepeatGroup[]
   followBlocks?: FollowBlock[]
-  elementGroups?: ElementGroup[] // 图层分组，仅编辑态成员关系
+  elementGroups?: ElementGroup[] // 普通图层组，包含成员关系与可选的组级展示状态
   parserVersion?: string // 省略时默认 INITIAL_PARSER_VERSION ('1.0.0')
 }
 ```

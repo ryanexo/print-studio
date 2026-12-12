@@ -1,16 +1,17 @@
-import type {
-  ElementGroup,
-  ElementNode,
-  RepeatGroup,
-} from '../../../core/types'
+import type { LayerGroup } from '../../../core/layer-groups'
+import type { ElementNode } from '../../../core/types'
 
-/** 图层面板行数据，表示图层组行或元素行（与图层面板展示列表条目一致）。 */
-export type LayerRowData =
+/** 图层列表中的节点位置，按当前可见行计算。 */
+interface LayerRowPosition {
+  /** 由外向内的可见祖先键。 */
+  ancestorIds: string[]
+  /** 从根级 0 开始的节点深度。 */
+  depth: number
+}
+
+/** 图层面板行数据，表示图层组行或元素行。 */
+export type LayerRowData = (
   | {
-      /** 嵌套层级深度（从 0 开始） */
-      depth: number
-      /** 元素所属的循环区块；未归属循环区块时为 `null` */
-      group: null | RepeatGroup
       /** 列表渲染用的唯一键值 */
       key: string
       /** 行类型标识，固定为 `'element'` */
@@ -19,15 +20,23 @@ export type LayerRowData =
       node: ElementNode
     }
   | {
-      /** 嵌套层级深度（从 0 开始） */
-      depth: number
       /** 图层组数据对象 */
-      group: ElementGroup
+      group: LayerGroup
       /** 列表渲染用的唯一键值 */
       key: string
       /** 行类型标识，固定为 `'group'` */
       kind: 'group'
     }
+) &
+  LayerRowPosition
+
+/** 施加继承状态的组名，不代表本行自己的开关。 */
+export interface LayerFlagSources {
+  /** 导致该行不可见的组。 */
+  hiddenBy?: string
+  /** 导致该行不可编辑的组。 */
+  lockedBy?: string
+}
 
 /**
  * 图层面板行交互处理器集合。
@@ -41,31 +50,29 @@ export interface LayerRowApi {
   commitRename(): void
   /** 执行指定 ID 的编辑器命令 */
   execute(id: string, ...args: unknown[]): void
-  /** 判断指定图层组是否处于选中状态 */
-  isGroupSelected(group: ElementGroup): boolean
+  /** 查找施加隐藏或锁定状态的组。 */
+  inheritedFlags(id: string): LayerFlagSources | undefined
   /** 处理拖拽经过图层行时的事件 */
   onDragOver(event: DragEvent, row: LayerRowData): void
   /** 处理开始拖拽图层行时的事件 */
-  onDragStart(row: LayerRowData): void
-  /** 处理点击图层组行的事件 */
-  onGroupClick(event: MouseEvent, group: ElementGroup): void
+  onDragStart(event: DragEvent, row: LayerRowData): void
+  /** 处理在图层行上释放拖拽的事件 */
+  onDrop(event: DragEvent, row: LayerRowData): void
   /** 处理右键打开图层组上下文菜单的事件 */
-  onGroupContextMenu(event: MouseEvent, group: ElementGroup): void
+  onGroupContextMenu(event: MouseEvent, group: LayerGroup): void
   /** 处理点击重命名输入框时的事件 */
   onRenameClick(context: {
     /** 原生鼠标事件对象 */
     e: MouseEvent
   }): void
-  /** 处理点击元素行的事件 */
-  onRowClick(event: MouseEvent, node: ElementNode): void
+  /** 处理点击元素或组行的事件。 */
+  onRowClick(event: MouseEvent, row: LayerRowData): void
   /** 处理右键打开元素行上下文菜单的事件 */
-  onRowContextMenu(event: MouseEvent, node: ElementNode): void
+  onRowContextMenu(event: MouseEvent, node: ElementNode, rowKey: string): void
   /** 绑定重命名输入框的 DOM 或组件实例引用 */
   setRenameInput(element: unknown): void
-  /** 进入指定元素的重命名状态 */
-  startRename(node: ElementNode): void
-  /** 进入指定图层组的重命名状态 */
-  startRenameGroup(group: ElementGroup): void
+  /** 进入指定图层行的重命名状态。 */
+  startRename(row: LayerRowData): void
   /** 更新重命名输入框中的草稿文本 */
   updateRenameText(value: string): void
 }

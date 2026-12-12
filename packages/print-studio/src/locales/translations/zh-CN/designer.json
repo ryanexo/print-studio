@@ -660,6 +660,8 @@
     "columnSection": "列设置",
     "addColumn": "添加列",
     "advancedColumn": "更多列设置",
+    "previousColumn": "上一列",
+    "nextColumn": "下一列",
     "insertRowAbove": "在上方插入行",
     "insertRowBelow": "在下方插入行",
     "moveRowUp": "向上移动行",
@@ -751,6 +753,19 @@
     "summaryRoundingHalfCeilOption": "取最近值，中点向正无穷",
     "summaryRoundingHalfFloorOption": "取最近值，中点向负无穷",
     "summaryTypeTitle": "汇总方式",
+    "summarySumAll": "一键求和",
+    "summaryClearAll": "清空",
+    "summaryColumnName": "列名称",
+    "summaryColumnField": "绑定字段",
+    "summaryParameters": "规则参数",
+    "summaryConfiguredCount": "已配置 {configured} / {total} 列",
+    "summaryFilterAll": "全部 ({count})",
+    "summaryFilterConfigured": "已配置 ({count})",
+    "summaryFilterUnconfigured": "未配置 ({count})",
+    "summaryConfiguredOnly": "仅看已配置",
+    "summarySearchColumns": "搜索列名或字段",
+    "summaryNoMatches": "暂无匹配列",
+    "summaryLocateColumn": "定位第 {number} 列：{name}",
     "summaryTypeNoneOption": "无",
     "summaryTypeSumOption": "求和",
     "summaryTypeTextOption": "自定义文本",
@@ -796,6 +811,10 @@
     "relativeBindingHint": "循环区块按数组的各项数据重复生成元素，成员元素可使用 name 等相对路径读取当前项的字段值。"
   },
   "controlPanel": {
+    "groupHeight": "高：",
+    "groupPositionX": "X：",
+    "groupPositionY": "Y：",
+    "groupWidth": "宽：",
     "documentSection": "文档",
     "nameLabel": "名称",
     "pagesLabel": "页面",
@@ -859,13 +878,35 @@
     "bindingPickerTitle": "绑定{fieldLabel}",
     "bindingHint": "打印时使用字段「{bindingPath}」的值"
   },
+  "layerGroupColors": {
+    "red": "红色",
+    "orange": "橙色",
+    "yellow": "黄色",
+    "green": "绿色",
+    "blue": "蓝色",
+    "purple": "紫色"
+  },
+  "layerGroupKinds": {
+    "elementGroup": "图层组",
+    "followBlock": "跟随块",
+    "repeatGroup": "循环区块"
+  },
   "layersPanel": {
+    "clearColor": "清除颜色标签",
+    "groupColor": "颜色标签",
+    "duplicateGroup": "复制组",
+    "exitIsolation": "退出隔离",
+    "isolateTarget": "隔离",
+    "isolatedStatus": "隔离中",
     "elementSettingsTitle": "元素设置",
-    "selectElementForSettingsTitle": "选中单个元素后可打开元素设置",
     "unlockLabel": "解锁",
     "lockLabel": "锁定",
     "hideLabel": "隐藏",
     "showLabel": "显示",
+    "hiddenByGroup": "由「{group}」隐藏",
+    "lockedByGroup": "由「{group}」锁定",
+    "showOwnWhileInherited": "显示本项（仍{status}）",
+    "unlockOwnWhileInherited": "解锁本项（仍{status}）",
     "panelTitle": "图层",
     "opacityLabel": "不透明度",
     "unboundCollection": "未绑定数组",
@@ -876,9 +917,14 @@
     "ungroupLabel": "取消编组",
     "expandGroupLabel": "展开图层组",
     "collapseGroupLabel": "折叠图层组",
+    "expandAll": "展开全部图层组",
+    "collapseAll": "折叠全部图层组",
     "searchPlaceholder": "搜索图层…",
     "filterTitle": "筛选图层",
-    "filterAll": "全部图层",
+    "filterAll": "不限状态",
+    "filterType": "按类型筛选",
+    "filterAnyType": "全部类型",
+    "backToStatusFilters": "返回状态筛选",
     "filterVisible": "可见图层",
     "filterHidden": "隐藏图层",
     "filterLocked": "锁定图层",
@@ -886,6 +932,7 @@
     "noMatches": "没有匹配的图层",
     "clearFilters": "清除搜索和筛选",
     "opacityPercentLabel": "不透明度（百分比）",
+    "opacitySliderLabel": "调节不透明度",
     "opacityUnavailable": "—",
     "moreActionsTitle": "更多操作：{name}"
   },
@@ -956,6 +1003,7 @@
     "printAction": "打印"
   },
   "clipboardStore": {
+    "followTargetNotCopied": "部分跟随目标不在目标页面，已粘贴成员但没有复制对应的跟随关系。",
     "selectionCopiedMessage": "已复制 {count} 个元素",
     "selectionPastedMessage": "已粘贴 {count} 个元素"
   },
@@ -1014,7 +1062,7 @@
     "keyObjectLabel": "关键对象（保持不动）",
     "keyObjectEmptyLabel": "在画布上单击选区内的元素",
     "clearKeyObjectLabel": "清除关键对象",
-    "keyObjectHint": "多选时在画布上单击其中一个元素即可设为关键对象，它保持不动（单击空白或按 Esc 清除）。"
+    "keyObjectHint": "多选时，单击画布上已选中的独立元素，或从图层面板右键菜单指定关键对象。对齐时它保持不动。"
   },
   "canvasBackground": {
     "defaultLabel": "默认",
@@ -1551,7 +1599,6 @@
     "basic": "基础与布局",
     "structure": "结构与尺寸",
     "appearance": "外观样式",
-    "regions": "表格区域构成",
     "borderKeywords": "边框 外框 内线 网格线 全框线 仅横线 三线表 无边框",
     "stripeKeywords": "斑马纹 隔行底色",
     "keepRows": "跨页续排以整行为单位；放不下的行优先移到下一页。",
@@ -1568,7 +1615,9 @@
     "firstColumnRatio": "首列宽度占比",
     "borderMode": "更多线条模式",
     "borderTarget": "边线范围",
-    "size": "行高与单元格尺寸"
+    "header": "表头",
+    "summaryRow": "汇总行",
+    "size": "表头高度、行高与单元格尺寸"
   },
   "exportProgressDialog": {
     "exportTitle": "正在导出 {format}",

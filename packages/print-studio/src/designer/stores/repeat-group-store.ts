@@ -11,6 +11,11 @@ import type { createUiStore } from './ui-store'
 
 import { createId } from '../../core/document-model'
 import { pruneFollowBlocks } from '../../core/follow-block'
+import {
+  hasPartialElementGroupOverlap,
+  hasSameGroupMembers,
+  layerGroupKey,
+} from '../../core/layer-groups'
 import { trans } from '../../locales/runtime'
 
 /**
@@ -46,7 +51,7 @@ export function createRepeatGroupStore(deps: {
   >
   history: Pick<ReturnType<typeof createHistoryStore>, 'commit'>
   page: Pick<ReturnType<typeof createPageStore>, 'activeId' | 'get'>
-  selection: Pick<ReturnType<typeof createSelectionStore>, 'ids' | 'set'>
+  selection: Pick<ReturnType<typeof createSelectionStore>, 'ids' | 'setTargets'>
   ui: Pick<ReturnType<typeof createUiStore>, 'toast'>
 }) {
   return defineStore('editor-repeatGroup', ({ action }) => {
@@ -178,6 +183,10 @@ export function createRepeatGroupStore(deps: {
         toast(trans('core.followBlock.memberConflict'))
         return null
       }
+      if (hasPartialElementGroupOverlap(document.value, pageId, targetIds)) {
+        toast(trans('core.elementGroup.partialOverlap'))
+        return null
+      }
       const group: RepeatGroup = {
         collection: '',
         columns: 2,
@@ -197,7 +206,7 @@ export function createRepeatGroupStore(deps: {
       )
       document.value.repeatGroups.push(group)
       pruneFollowBlocks(document.value)
-      deps.selection.set(targetIds)
+      deps.selection.setTargets([layerGroupKey('repeatGroup', group.id)])
       pushHistory()
       return group
     }
@@ -241,6 +250,18 @@ export function createRepeatGroupStore(deps: {
           )
         ) {
           toast(trans('core.followBlock.memberConflict'))
+          return
+        }
+        if (
+          patch.elementIds &&
+          !hasSameGroupMembers(group.elementIds, patch.elementIds) &&
+          hasPartialElementGroupOverlap(
+            document.value,
+            group.pageId,
+            patch.elementIds,
+          )
+        ) {
+          toast(trans('core.elementGroup.partialOverlap'))
           return
         }
         Object.assign(group, patch)

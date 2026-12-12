@@ -9,6 +9,7 @@ import type { ElementNode, PageNode, RepeatGroup } from '../../core/types'
 import type { createDocumentStore } from './document-store'
 import type { createRepeatGroupStore } from './repeat-group-store'
 import type { createScopeStore } from './scope-store'
+import type { createSelectionStore } from './selection-store'
 import type { createTemplateStore } from './template-store'
 import type { createViewStore } from './view-store'
 
@@ -47,6 +48,10 @@ export function createCanvasStore(deps: {
   elements?: ElementRegistry
   repeatGroup: Pick<ReturnType<typeof createRepeatGroupStore>, 'getByPage'>
   scope: Pick<ReturnType<typeof createScopeStore>, 'pages'>
+  selection: Pick<
+    ReturnType<typeof createSelectionStore>,
+    'isLocked' | 'isVisible'
+  >
   template: Pick<ReturnType<typeof createTemplateStore>, 'editingId'>
   view: Pick<ReturnType<typeof createViewStore>, 'settings'>
 }) {
@@ -121,6 +126,11 @@ export function createCanvasStore(deps: {
 
       return nodes.map((source) => {
         let node = resolvePageExtensionNode(document, source, elements)
+        const locked = deps.selection.isLocked(node)
+        const visible = deps.selection.isVisible(node)
+        if (locked !== node.locked || visible !== node.visible) {
+          node = { ...node, locked, visible }
+        }
         if (options.resetSize) {
           node = { ...node, height: 0 }
         }

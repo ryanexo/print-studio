@@ -55,13 +55,18 @@ export interface ElementNode {
   y: number
 }
 
-/**
- * 元素组（图层组）：容器内一组在叠放顺序上连续的元素，可嵌套。
- *
- * 只表达成员关系，不改变元素的扁平存储与渲染——解析器、分页、循环区块等
- * 继续只看 elements 数组。成员连续性与嵌套一致性由 core/element-group.ts 维护。
- */
-export interface ElementGroup {
+/** 三类组共用的展示与编辑状态。 */
+export interface GroupPresentation {
+  /** 图层面板颜色标签（CSS 十六进制色值）。 */
+  color?: string
+  /** 组级锁定，不改写成员自身的锁定状态。 */
+  locked?: boolean
+  /** 组级显隐，不改写成员自身的可见状态。 */
+  visible?: boolean
+}
+
+/** 容器内叠放连续、可嵌套的普通图层组；元素保持扁平存储。 */
+export interface ElementGroup extends GroupPresentation {
   /** 全部后代元素 ID（含嵌套子组的元素），在所属容器 `elements` 中连续排列。 */
   elementIds: ElementId[]
   /** 图层组唯一标识。 */
@@ -182,7 +187,7 @@ export interface PageTemplate {
 export interface PrintDocument {
   /** 模板级数据源声明列表，描述可供绑定的数据结构与示例数据。 */
   dataSources?: DataSource[]
-  /** 图层组集合，仅用于编辑期组织成员关系，不参与打印渲染输出。 */
+  /** 图层组集合，组织成员并控制其组级显隐。 */
   elementGroups?: ElementGroup[]
   /** 跟随块集合，描述跟随目标元素或区块动态排布的布局关系。 */
   followBlocks?: FollowBlock[]
@@ -225,7 +230,7 @@ export type LayoutTarget =
  * 跟随块：一组元素始终排布在目标下方、与目标保持固定垂直间距的布局关系。
  * 目标可以是元素、循环区块或另一个跟随块。
  */
-export interface FollowBlock {
+export interface FollowBlock extends GroupPresentation {
   /** 区块成员元素 ID 列表（与目标位于同一页面）。 */
   elementIds: string[]
   /** 与目标底部的垂直间距（mm）。 */
@@ -295,7 +300,7 @@ export interface DataSource {
  * 渲染时每个数组元素生成一份副本（copy #0 保持原位），按方向平铺，
  * 超出页高自动分页；非成员元素只保留在所属页面，跨页公共内容由页面模板提供。
  */
-export interface RepeatGroup {
+export interface RepeatGroup extends GroupPresentation {
   /** 绑定的数组路径（不含 `{{ }}`），如 `'items'`。 */
   collection: string
   /** 网格模式下的列数。 */
@@ -563,6 +568,8 @@ export interface InspectorSection {
   workspace?: {
     choices?: { key: string; options: { label: string; value: string }[] }
     group: string
+    /** 在卡片标题栏展示的紧凑字段键；仍在 fields 中声明和参与搜索。 */
+    headerFields?: string[]
     id?: string
     keywords?: string[]
     region?: string

@@ -115,6 +115,8 @@ const { blob, warnings } = await printer.toPDF(template, {
 - 没有纳入区块的普通元素不会随循环重复；每页都需要的固定内容（页眉、页脚）应放在[页面模板](/guide/advanced/layout-and-pagination#页面模板-母版)中。
 - 编程创建与修改见[数据与布局 API](/api/data-and-layout) 的 `repeatGroup` 部分。
 
+循环区块在图层面板中是一行独立的组。整体移动、对齐与分布作用于设计页上的模板本体，不作用于展开后的跨页副本。
+
 ## 相关功能
 
 - [数据源](./data-source)：先声明 `items` 数组结构，再绑定区块。

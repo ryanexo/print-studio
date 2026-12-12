@@ -27,6 +27,7 @@ import { constrainElementSize } from './element-transform'
 import { describeError, DesignerException } from './errors'
 import { pruneFollowBlocks } from './follow-block'
 import { pointsNodePatch } from './geometry'
+import { deserializeGroupPresentation } from './layer-groups'
 import {
   prunePageExtensions,
   reconcilePageExtensions,
@@ -703,6 +704,7 @@ function deserializeFollowBlocks(raw: unknown): FollowBlock[] {
       continue
     }
     blocks.push({
+      ...deserializeGroupPresentation(block),
       elementIds: [
         ...new Set(block.elementIds.filter((id) => typeof id === 'string')),
       ],
@@ -998,12 +1000,12 @@ function deserializeRepeatGroups(
     if (
       !pageExists ||
       elementIds.length === 0 ||
-      typeof group.collection !== 'string' ||
-      !group.collection
+      typeof group.collection !== 'string'
     ) {
       continue
     }
     result.push({
+      ...deserializeGroupPresentation(group),
       collection: group.collection,
       columns: Math.max(1, Math.trunc(toFinite(group.columns, 2))),
       direction:

@@ -143,7 +143,11 @@ watch(model, (value) => {
         @change="onChange"
         @blur="commit"
         @enter="onEnter"
-      />
+      >
+        <template v-if="$slots['suffix-icon']" #suffix-icon>
+          <slot name="suffix-icon" />
+        </template>
+      </t-input-number>
     </div>
   </t-form-item>
 </template>

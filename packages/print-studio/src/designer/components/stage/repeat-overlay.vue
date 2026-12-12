@@ -3,6 +3,7 @@ import type { Rect } from '../../../core/geometry'
 import type { PageNode, RepeatGroup } from '../../../core/types'
 
 import { useClassPrefix } from '../../../composables/use-class-prefix'
+import { layerGroupKey } from '../../../core/layer-groups'
 import { getLayoutBounds } from '../../../core/layout-bounds'
 import { trans } from '../../../locales/runtime'
 import { useEditorContext } from '../../context/editor-context'
@@ -22,12 +23,25 @@ const ctx = useEditorContext()
 const store = ctx.store()
 
 const pageGroups = useElementRegistryQuery((elements) => {
-  return store.repeatGroup.getByPage(props.page.id).map((group) => {
-    return {
-      bounds: getLayoutBounds(store.repeatGroup.getMembers(group.id), elements),
-      group,
-    }
-  })
+  return store.repeatGroup
+    .getByPage(props.page.id)
+    .filter(
+      (group) =>
+        group.visible !== false &&
+        (!store.elementGroup.isolatedIds ||
+          group.elementIds.some((id) =>
+            store.elementGroup.isolatedIds?.has(id),
+          )),
+    )
+    .map((group) => {
+      return {
+        bounds: getLayoutBounds(
+          store.repeatGroup.getMembers(group.id),
+          elements,
+        ),
+        group,
+      }
+    })
 })
 
 function boundsStyle(bounds: null | Rect): Record<string, string> {
@@ -54,18 +68,18 @@ function isSelected(group: RepeatGroup): boolean {
 }
 
 function selectGroup(group: RepeatGroup): void {
-  store.selection.set([...group.elementIds])
+  store.selection.setTargets([layerGroupKey('repeatGroup', group.id)])
 }
 
 function moveGroup(event: PointerEvent, group: RepeatGroup): void {
   if (event.button !== 0 || store.view.activeTool !== 'select') {
     return
   }
-  if (store.repeatGroup.getMembers(group.id).some((node) => node.locked)) {
+  if (store.repeatGroup.getMembers(group.id).some(store.selection.isLocked)) {
     return
   }
   store.scope.activate(props.page.id)
-  store.selection.set([...group.elementIds])
+  store.selection.setTargets([layerGroupKey('repeatGroup', group.id)])
   const firstId = group.elementIds[0]
   if (firstId) {
     beginMoveDrag(store, event, firstId, props.page, { selectOnClick: false })

@@ -6,6 +6,8 @@ import type {
 } from './types'
 
 import { pruneElementGroups } from './element-group'
+import { getFollowBlockIssue, resolveLayoutTarget } from './follow-block'
+import { layerGroupKey } from './layer-groups'
 
 /** 与一组元素关联的跨元素布局结构快照：元素组、跟随块与循环区块。 */
 export interface LayoutReferences {
@@ -52,7 +54,8 @@ export function copyLayoutReferences(
   elementIds: Map<string, string>,
   pageId: string,
   createId: (prefix: string) => string,
-): void {
+  options: { keepExternalTargets?: boolean } = {},
+): Map<string, string> {
   function mappedId(mapping: Map<string, string>, id: string): string {
     const value = mapping.get(id)
     if (!value) {
@@ -61,13 +64,16 @@ export function copyLayoutReferences(
     return value
   }
 
+  const isPage = document.pages.some((page) => page.id === pageId)
+  const repeatGroups = isPage ? references.repeatGroups : []
+  const followBlocks = isPage ? references.followBlocks : []
   const groupIds = new Map(
-    references.repeatGroups.map((group) => [group.id, createId('group')]),
+    repeatGroups.map((group) => [group.id, createId('group')]),
   )
   const blockIds = new Map(
-    references.followBlocks.map((block) => [block.id, createId('follow')]),
+    followBlocks.map((block) => [block.id, createId('follow')]),
   )
-  const copiedGroups = references.repeatGroups.map((group) => {
+  const copiedGroups = repeatGroups.map((group) => {
     return {
       ...group,
       elementIds: group.elementIds.map((id) => mappedId(elementIds, id)),
@@ -76,7 +82,7 @@ export function copyLayoutReferences(
     }
   })
   const copiedBlocks: FollowBlock[] = []
-  for (const block of references.followBlocks) {
+  for (const block of followBlocks) {
     let targetId: string | undefined
     if (block.target.kind === 'element') {
       targetId = elementIds.get(block.target.id)
@@ -84,6 +90,13 @@ export function copyLayoutReferences(
       targetId = groupIds.get(block.target.id)
     } else {
       targetId = blockIds.get(block.target.id)
+    }
+    if (
+      !targetId &&
+      options.keepExternalTargets &&
+      resolveLayoutTarget(document, pageId, block.target)
+    ) {
+      targetId = block.target.id
     }
     if (!targetId) {
       continue
@@ -104,14 +117,17 @@ export function copyLayoutReferences(
       if (
         validIds.has(block.id) &&
         block.target.kind === 'followBlock' &&
-        !validIds.has(block.target.id)
+        !validIds.has(block.target.id) &&
+        !document.followBlocks?.some(
+          (source) => source.id === block.target.id && source.pageId === pageId,
+        )
       ) {
         validIds.delete(block.id)
         changed = true
       }
     }
   }
-  copyElementGroupReferences(
+  const elementGroupIds = copyElementGroupReferences(
     document,
     references.elementGroups ?? [],
     elementIds,
@@ -127,6 +143,47 @@ export function copyLayoutReferences(
       ...copiedBlocks.filter((block) => validIds.has(block.id)),
     ]
   }
+  if (options.keepExternalTargets) {
+    const invalid = new Set(
+      copiedBlocks
+        .filter(
+          (block) =>
+            validIds.has(block.id) && getFollowBlockIssue(document, block),
+        )
+        .map((block) => block.id),
+    )
+    for (const id of invalid) {
+      validIds.delete(id)
+    }
+    document.followBlocks = document.followBlocks?.filter(
+      (block) => !invalid.has(block.id),
+    )
+  }
+  return new Map([
+    ...[...elementGroupIds].map(
+      ([id, copy]) =>
+        [
+          layerGroupKey('elementGroup', id),
+          layerGroupKey('elementGroup', copy),
+        ] as const,
+    ),
+    ...[...groupIds].map(
+      ([id, copy]) =>
+        [
+          layerGroupKey('repeatGroup', id),
+          layerGroupKey('repeatGroup', copy),
+        ] as const,
+    ),
+    ...[...blockIds]
+      .filter(([, copy]) => validIds.has(copy))
+      .map(
+        ([id, copy]) =>
+          [
+            layerGroupKey('followBlock', id),
+            layerGroupKey('followBlock', copy),
+          ] as const,
+      ),
+  ])
 }
 
 /** 复制元素组：成员与父子关系映射到新元素；复制后不连续的组由修复逻辑剔除 */
@@ -136,9 +193,9 @@ function copyElementGroupReferences(
   elementIds: Map<string, string>,
   pageId: string,
   createId: (prefix: string) => string,
-): void {
+): Map<string, string> {
   if (groups.length === 0) {
-    return
+    return new Map()
   }
 
   const groupIds = new Map(
@@ -165,4 +222,6 @@ function copyElementGroupReferences(
 
   document.elementGroups = [...(document.elementGroups ?? []), ...copied]
   pruneElementGroups(document)
+  const surviving = new Set(document.elementGroups.map((group) => group.id))
+  return new Map([...groupIds].filter(([, id]) => surviving.has(id)))
 }

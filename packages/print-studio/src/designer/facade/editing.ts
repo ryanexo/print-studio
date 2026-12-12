@@ -77,6 +77,11 @@ export function createEditingFacade(access: FacadeAccess) {
           'selection.setKey',
           reference === undefined ? null : entityId(reference),
         ),
+      setTargets: (ids: string[]) =>
+        access.command('selection.setTargets', ids),
+      get targetIds() {
+        return [...access.store().selection.targetIds]
+      },
     },
   }
 }

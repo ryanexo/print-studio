@@ -10,6 +10,7 @@ import {
 import { resolvePageTemplates } from '../../core/document-model'
 import { resolveDocumentVariables } from '../../core/document-variable-resolver'
 import { elementRegistry } from '../../core/element-registry'
+import { applyGroupVisibility } from '../../core/layer-groups'
 
 export function prepareDocument(
   document: PrintDocument,
@@ -23,8 +24,10 @@ export function prepareDocument(
   const warnings = new WarningCollector()
   return {
     document: resolveDocumentVariables(
-      resolvePageTemplates(document, undefined, (message) =>
-        warnings.add(message),
+      resolvePageTemplates(
+        applyGroupVisibility(document),
+        undefined,
+        (message) => warnings.add(message),
       ),
     ),
     warnings: warnings.list(),

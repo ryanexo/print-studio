@@ -121,7 +121,9 @@ test('distinguishes variable clicks from table header range selection', async ({
   const header = workspace.locator('[data-header-row="0"][data-header-col="0"]')
   const editor = header.getByRole('textbox')
   await editor.fill('')
-  await header.getByRole('button', { name: '插入变量' }).click()
+  const actions = header.locator('[data-component="variable-text__actions"]')
+  // 点击分隔线内侧、图标之外的角落也应打开变量选择器。
+  await actions.click({ position: { x: 3, y: 2 } })
   const picker = page.locator('[data-test-part="binding-picker"]')
   await picker.getByRole('button', { name: '当前页码' }).click()
   await picker.getByRole('button', { name: '应用' }).click()
@@ -409,7 +411,7 @@ test('distinguishes light theme settings navigation states', async ({
   expect(contrastRatio(state.background, state.color)).toBeGreaterThan(4.5)
   await expect(selected).toHaveAttribute('aria-current', 'page')
   await expect(unselected).not.toHaveCSS('color', state.color)
-  await expect(workspace.locator('[data-card="regions"]')).toHaveCSS(
+  await expect(workspace.locator('[data-card="columns"]')).toHaveCSS(
     'border-style',
     'solid',
   )
@@ -1649,9 +1651,7 @@ test('shows summary precision and rounding hints without blocking option selecti
   const column = workspace
     .locator('[data-test-part="field-table__summary-column"]')
     .first()
-  const digitsField = column
-    .locator('[data-component="designer-field"]')
-    .filter({ hasText: '小数位数' })
+  const digitsField = column.locator('[data-part="summary-precision"]')
   const options = target.locator('.t-select-option:visible')
   const autoHint = target.getByText(
     '沿用列的数值格式；未设置时最多保留 4 位小数。',
@@ -1678,9 +1678,7 @@ test('shows summary precision and rounding hints without blocking option selecti
   await options.getByText('8', { exact: true }).click()
   await expect(options).toHaveCount(0)
 
-  const roundingField = column
-    .locator('[data-component="designer-field"]')
-    .filter({ hasText: '舍入方式' })
+  const roundingField = column.locator('[data-part="summary-rounding"]')
   await roundingField.locator('.t-select').click()
   const truncate = options.filter({ hasText: '截断（向零）' })
   const roundingHint = target.getByText(

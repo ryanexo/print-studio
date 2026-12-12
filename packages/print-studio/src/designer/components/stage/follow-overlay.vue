@@ -8,6 +8,7 @@ import {
   layoutTargetKey,
   resolveLayoutTarget,
 } from '../../../core/follow-block'
+import { layerGroupKey } from '../../../core/layer-groups'
 import { trans } from '../../../locales/runtime'
 import { commandMenuItems } from '../../commands/menu-adapter'
 import { useEditorContext } from '../../context/editor-context'
@@ -29,6 +30,14 @@ const blocks = useElementRegistryQuery((elements) => {
   return ctx
     .store()
     .followBlock.getByPage(props.page.id)
+    .filter(
+      (block) =>
+        block.visible !== false &&
+        (!ctx.store().elementGroup.isolatedIds ||
+          block.elementIds.some((id) =>
+            ctx.store().elementGroup.isolatedIds?.has(id),
+          )),
+    )
     .map((block) => {
       const target = resolveLayoutTarget(
         ctx.store().document.data,
@@ -40,8 +49,9 @@ const blocks = useElementRegistryQuery((elements) => {
         block,
         ...getFollowBlockGeometry(props.page, block, elements),
         targetName: target?.name ?? trans('designer.followBlock.missingTarget'),
-        targetNodes: props.page.elements.filter((node) =>
-          targetIds.has(node.id),
+        targetNodes: props.page.elements.filter(
+          (node) =>
+            targetIds.has(node.id) && ctx.store().selection.isVisible(node),
         ),
       }
     })
@@ -119,11 +129,11 @@ function moveGroup(event: PointerEvent, block: FollowBlock): void {
     return
   }
   const store = ctx.store()
-  if (store.element.getMany(block.elementIds).some((node) => node.locked)) {
+  if (store.element.getMany(block.elementIds).some(store.selection.isLocked)) {
     return
   }
   store.scope.activate(props.page.id)
-  store.selection.set([...block.elementIds])
+  store.selection.setTargets([layerGroupKey('followBlock', block.id)])
   const firstId = block.elementIds[0]
   if (firstId) {
     beginMoveDrag(store, event, firstId, props.page, { selectOnClick: false })

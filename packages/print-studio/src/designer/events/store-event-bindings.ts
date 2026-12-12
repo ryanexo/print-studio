@@ -225,7 +225,8 @@ function bindStateEvents(store: EditorStore, bus: EventBus): (() => void)[] {
         store.page.active?.id,
         store.history.canRedo,
         store.history.canUndo,
-        ...store.selection.ids,
+        store.selection.targetIds,
+        store.selection.ids,
       ],
       () => bus.emit('state:changed', {}),
       { flush: 'sync' },
@@ -235,9 +236,13 @@ function bindStateEvents(store: EditorStore, bus: EventBus): (() => void)[] {
       () => bus.emit('state:changed', {}),
     ),
     watch(
-      () => [...store.selection.ids],
-      (ids) => {
-        bus.emit('selection:changed', { ids, nodes: store.selection.nodes })
+      [() => store.selection.targetIds, () => store.selection.ids],
+      ([targetIds, ids]) => {
+        bus.emit('selection:changed', {
+          ids: [...ids],
+          nodes: store.selection.nodes,
+          targetIds: [...targetIds],
+        })
       },
     ),
     watch(
@@ -338,6 +343,17 @@ function createElementBindings(
     return () => bus.emit('element:reordered', {})
   }
 
+  function emitFlagsChanged(id: string): void {
+    const node = store.element.get(id)
+    if (node) {
+      bus.emit('element:flags-changed', {
+        id: node.id,
+        locked: node.locked,
+        visible: node.visible,
+      })
+    }
+  }
+
   return {
     add: (_type, _overrides, pageId) => (node) => {
       if (node) {
@@ -381,16 +397,17 @@ function createElementBindings(
     rename: (id, name) => () => bus.emit('element:renamed', { id, name }),
     reorder: emitReordered,
     sendTo: emitReordered,
-    toggleFlag: (id) => () => {
-      const node = store.element.get(id)
-      if (node) {
-        bus.emit('element:flags-changed', {
-          id: node.id,
-          locked: node.locked,
-          visible: node.visible,
-        })
+    setFlag: (ids, flag, value) => {
+      const changed = store.element
+        .getMany([...new Set(ids)])
+        .filter((node) => node[flag] !== value)
+      return () => {
+        for (const { id } of changed) {
+          emitFlagsChanged(id)
+        }
       }
     },
+    toggleFlag: (id) => () => emitFlagsChanged(id),
     update: emitUpdated,
     updateMany: (patches, options) => () => {
       for (const { id, patch } of patches) {
