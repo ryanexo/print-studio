@@ -284,7 +284,7 @@ useRestoredUiState('section', (section) => {
           />
         </div>
         <div
-          class="flex shrink-0 items-center gap-1 border border-edge rounded-(--td-radius-default) bg-panel-2 p-1"
+          class="flex h-(--td-comp-size-xl) shrink-0 items-center gap-1 border border-edge rounded-(--td-radius-default) bg-panel-2 px-1"
         >
           <t-button
             v-for="action in ['undo', 'redo'] as const"

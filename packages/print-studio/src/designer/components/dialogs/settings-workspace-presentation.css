@@ -90,8 +90,7 @@
   align-items: center;
 }
 
-[data-part='settings-field-row'] > [data-field-width],
-[data-part='workspace-transform__dimension-pair'] > [data-field-width] {
+[data-part='settings-field-row'] > [data-field-width] {
   inline-size: var(--settings-field-width, max-content);
   min-inline-size: 0;
   max-inline-size: 100%;
@@ -117,14 +116,11 @@
 }
 
 [data-part='settings-field-row'] > [data-component='designer-field'],
-[data-part='workspace-transform__dimension-pair']
-  > [data-component='designer-field'],
 [data-part='settings-workspace__choices'] > [data-inspector-key] {
   margin-block-end: 0;
 }
 
-[data-part='settings-field-row'] .t-form__label--top,
-[data-part='workspace-transform__dimension-pair'] .t-form__label--top {
+[data-part='settings-field-row'] .t-form__label--top {
   padding-block-end: calc(var(--spacing) * 1);
 }
 

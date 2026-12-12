@@ -267,7 +267,7 @@ function openMenu(event: MouseEvent): void {
       :ref="api.setRenameInput"
       :model-value="renameText"
       class="min-w-0 flex-1"
-      size="small"
+      size="medium"
       @update:model-value="api.updateRenameText"
       @blur="api.commitRename()"
       @click="api.onRenameClick"
@@ -319,7 +319,7 @@ function openMenu(event: MouseEvent): void {
       <inspector-button
         v-else
         data-layer-action="lock"
-        class="layer-row__action h-6! w-[23px]"
+        class="layer-row__action h-(--td-comp-size-m)! w-[23px]"
         :data-pinned="locked"
         :active="locked"
         :icon="locked ? 'lock' : 'unlock'"
@@ -330,7 +330,7 @@ function openMenu(event: MouseEvent): void {
       <inspector-button
         data-layer-action="menu"
         icon="dots"
-        class="layer-row__action h-6! w-[23px] [&>svg]:rotate-90"
+        class="layer-row__action h-(--td-comp-size-m)! w-[23px] [&>svg]:rotate-90"
         :label="trans('designer.layersPanel.moreActionsTitle', { name })"
         aria-haspopup="menu"
         stop-propagation

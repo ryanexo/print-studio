@@ -52,6 +52,7 @@ const inspectorSections: InspectorSection[] = [
         type: 'select',
       },
     ],
+    panel: { primary: ['src', 'fit'] },
     get title() {
       return trans('elements.imageElement.imageSection')
     },

@@ -74,26 +74,23 @@ test('table settings: flat cards, quick edits, preview modes and draft history',
         : undefined
     }, id)
   const initial = await getGeometry()
-  await workspace.getByRole('button', { name: '锁定宽高比' }).click()
   await workspace.getByRole('button', { name: /适应画布宽度/ }).click()
   const fittedGeometry = await getGeometry()
   expect(fittedGeometry?.width).toBe(210)
   if (!initial || !fittedGeometry) {
     throw new Error('Missing table geometry')
   }
-  expect(fittedGeometry.width / fittedGeometry.height).toBeCloseTo(
-    initial.width / initial.height,
-  )
+  expect(fittedGeometry.height).toBe(initial.height)
   await opacity.focus()
   await opacity.press('Home')
-  await expect(opacity).toHaveAttribute('aria-valuetext', '20%')
-  await expect(paper).toHaveCSS('opacity', '0.2')
+  await expect(opacity).toHaveAttribute('aria-valuetext', '0%')
+  await expect(paper).toHaveCSS('opacity', '0')
   await opacity.press('End')
   await nav.getByRole('button', { name: '结构与尺寸' }).click()
   await nav.getByRole('button', { name: '基础与布局' }).click()
   await expect(
     workspace.getByRole('button', { name: '锁定宽高比' }),
-  ).toHaveAttribute('aria-pressed', 'true')
+  ).toHaveCount(0)
   await workspace.getByText('显示“无”', { exact: true }).click()
   await expect(paper.locator('[data-settings-empty]')).toHaveText('无')
   await expect(canvas).toHaveAttribute('data-highlight', 'empty')
@@ -227,10 +224,9 @@ test('table settings keep flat surfaces, related controls and readable density a
   const surface = work.locator('[data-card="transform"]')
   const width = surface.locator('[data-inspector-key="width"] input')
   const height = surface.locator('[data-inspector-key="height"] input')
-  const lock = surface.getByRole('button', { name: '锁定宽高比' })
   const badge = dialog.locator('[data-part="settings-dialog__symbol"]')
   const tag = dialog.locator('[data-part="settings-dialog__tag"]')
-  await lock.click({ trial: true })
+  await width.click({ trial: true })
   await expect(badge.locator('svg')).toBeVisible()
   const icon = await bounds(badge.locator('svg'))
   const frame = await bounds(badge)
@@ -253,13 +249,13 @@ test('table settings keep flat surfaces, related controls and readable density a
 
   const widthBox = await bounds(width)
   const heightBox = await bounds(height)
-  const lockBox = await bounds(lock)
-  expect(widthBox.x + widthBox.width).toBeLessThanOrEqual(lockBox.x)
-  expect(lockBox.x + lockBox.width).toBeLessThanOrEqual(heightBox.x)
-  expect(lockBox.y + lockBox.height / 2).toBeCloseTo(
-    widthBox.y + widthBox.height / 2,
-    -1,
-  )
+  const xBox = await bounds(surface.locator('[data-inspector-key="x"] input'))
+  const yBox = await bounds(surface.locator('[data-inspector-key="y"] input'))
+  expect(widthBox.x).toBeCloseTo(xBox.x, 0)
+  expect(heightBox.x).toBeCloseTo(yBox.x, 0)
+  expect(widthBox.width).toBeCloseTo(xBox.width, 0)
+  expect(heightBox.width).toBeCloseTo(yBox.width, 0)
+  expect(widthBox.y).toBeCloseTo(heightBox.y, 0)
   expect(
     (await bounds(surface.getByRole('button', { name: /适应画布宽度/ }))).x,
   ).toBeGreaterThan(heightBox.x)
@@ -267,12 +263,10 @@ test('table settings keep flat surfaces, related controls and readable density a
   await surface.hover()
   await expect(surface).toHaveCSS('box-shadow', 'none')
   await expect(surface).toHaveCSS('border-color', edge)
-  await lock.focus()
+  await width.focus()
   await expect(
     work.locator('[data-component="settings-workspace__canvas"]'),
   ).toHaveAttribute('data-highlight', 'table')
-  await page.keyboard.press('Space')
-  await expect(lock).toHaveAttribute('aria-pressed', 'true')
   const sourceMode = work
     .locator('[data-part="table-data-source__mode"] .t-radio-button')
     .first()
@@ -308,6 +302,31 @@ test('table settings keep flat surfaces, related controls and readable density a
   await page.screenshot({ path: testInfo.outputPath('pagination.png') })
 
   await choose('外观样式')
+  const borderCard = work.locator('[data-settings-section="背景与边框"]')
+  const labels = borderCard.locator('.t-form__label:visible')
+  await expect(labels).toHaveText([
+    '表格背景',
+    '快捷边框预设',
+    '边线范围',
+    '线型',
+    '粗细',
+    '颜色',
+  ])
+  const labelStyles = await labels.evaluateAll((labels) => {
+    return labels.map((label) => {
+      const style = getComputedStyle(label)
+      return {
+        fontSize: style.fontSize,
+        fontWeight: style.fontWeight,
+        paddingBottom: style.paddingBottom,
+        top: label.classList.contains('t-form__label--top'),
+      }
+    })
+  })
+  expect(labelStyles[0]?.top).toBe(true)
+  for (const labelStyle of labelStyles) {
+    expect(labelStyle).toEqual(labelStyles[0])
+  }
   const presets = work.locator('[data-part="field-borders__preset"]')
   expect((await bounds(presets.first())).width).toBeLessThan(
     (await bounds(work.locator('[data-component="field-borders"]').first()))
@@ -407,8 +426,16 @@ test('cycles columns and edits dynamic merge rules through the visual controls',
   const size = work.locator('[data-card="size"]')
   const mode = size.locator('[data-inspector-key="headerHeightMode"]')
   const height = size.locator('[data-inspector-key="headerHeightMm"]')
-  await expect(size.getByText('表头高度、行高与单元格尺寸')).toBeVisible()
-  await expect(size.locator('[data-inspector-key="heightMode"]')).toBeVisible()
+  await expect(size.getByText('行与单元格尺寸')).toBeVisible()
+  const heightMode = size.locator('[data-inspector-key="heightMode"]')
+  const heightInput = heightMode.getByRole('textbox')
+  await expect(heightInput).toHaveValue('自动')
+  await heightInput.click()
+  await expect(page.locator('.t-select-option:visible')).toHaveText([
+    '自动',
+    '固定',
+  ])
+  await size.getByText('行与单元格尺寸').click()
   await expect(mode).toBeVisible()
   await expect(height).toBeVisible()
   await expect(work.locator('[data-card="header-height"]')).toHaveCount(0)
@@ -606,15 +633,20 @@ test('lists, filters and locates summary columns; applies and undoes bulk rules'
   await expect(
     rows.nth(1).locator('[data-component="field-table__summary-fields"]'),
   ).toBeEmpty()
-  await expect(
-    rows.first().locator('[data-part="variable-text-prefix"]'),
-  ).toHaveText('文本内容')
+  await expect(textRow.getByRole('textbox', { name: '文本内容' })).toHaveText(
+    '总计',
+  )
+  await expect(textRow.getByText('文本内容', { exact: true })).toHaveCount(0)
+  const insert = textRow.getByRole('button', { name: '插入变量' })
+  const insertBox = await bounds(insert)
+  expect(insertBox.width).toBeCloseTo(insertBox.height, 1)
   const sumRow = rows.nth(2)
   const digits = sumRow.locator(
     '[data-part="summary-precision"] .t-select__wrap',
   )
   const rounding = sumRow.locator('[data-part="summary-rounding"]')
-  await expect(digits.locator('.t-input__prefix')).toHaveText('小数位数')
+  const digitsLabel = digits.getByText('小数位数', { exact: true })
+  await expect(digitsLabel).toHaveCSS('line-height', '11px')
   await expect(rounding.locator('.t-input__prefix')).toHaveText('舍入方式')
   async function expectInlineParameters(): Promise<void> {
     const [digitsBox, roundingBox] = await Promise.all([

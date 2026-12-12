@@ -16,7 +16,6 @@ import {
 import { trans } from '../../../locales/runtime'
 import DesignerField from '../forms/designer-field.vue'
 import ValidatedNumberField from '../forms/validated-number-field.vue'
-import FormBlock from '../ui/form-block.vue'
 import FieldColor from './field-color.vue'
 import FieldInheritanceMode from './field-inheritance-mode.vue'
 
@@ -269,32 +268,42 @@ function applyPreset(
       @update:model-value="commitModel($event ? undefined : borders)"
     />
     <template v-if="sideMode || !inheritable || model">
-      <form-block
+      <designer-field
         v-if="presets && !sideMode"
-        variant="subsection"
-        :title="trans('designer.tableWorkspace.borderPresets')"
+        data-part="field-borders__presets"
+        stacked
+        :label="trans('designer.tableWorkspace.borderPresets')"
       >
         <div class="flex flex-wrap items-center gap-2">
-          <button
+          <t-button
             v-for="preset in presetOptions"
             :key="preset.value"
             type="button"
             :aria-pressed="currentPreset === preset.value"
             data-part="field-borders__preset"
-            class="flex items-center justify-center gap-1.5 min-h-(--td-comp-size-m) px-2 border border-edge rounded-(--td-radius-default) text-ink [font:var(--td-font-body-medium)]"
+            :theme="currentPreset === preset.value ? 'primary' : 'default'"
+            variant="outline"
             @click="applyPreset(preset.value)"
           >
-            <svg viewBox="0 0 24 24" class="size-4 shrink-0" aria-hidden="true">
-              <path
-                :d="preset.path"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="1.5"
-                :stroke-dasharray="preset.value === 'none' ? '2 2' : undefined"
-              />
-            </svg>
+            <template #icon>
+              <svg
+                viewBox="0 0 24 24"
+                class="size-4 shrink-0"
+                aria-hidden="true"
+              >
+                <path
+                  :d="preset.path"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.5"
+                  :stroke-dasharray="
+                    preset.value === 'none' ? '2 2' : undefined
+                  "
+                />
+              </svg>
+            </template>
             {{ preset.label }}
-          </button>
+          </t-button>
           <div class="w-max min-w-0 max-w-full">
             <popup-layer-select
               data-part="field-borders__more-modes"
@@ -319,7 +328,7 @@ function applyPreset(
             </popup-layer-select>
           </div>
         </div>
-      </form-block>
+      </designer-field>
       <div
         data-part="field-borders__group"
         class="flex min-w-0 gap-x-4 gap-y-2"
@@ -394,8 +403,6 @@ function applyPreset(
             <field-color
               :model-value="common.color"
               :mixed="common.color === undefined"
-              :reset-value="fallback.color"
-              allow-none
               @update:model-value="update({ color: String($event) })"
               @commit="emit('commit')"
             />
@@ -407,17 +414,8 @@ function applyPreset(
 </template>
 
 <style scoped>
-[data-part='field-borders__preset']:hover {
-  background: var(--color-navigation-hover);
-}
-[data-part='field-borders__preset'][aria-pressed='true'] {
-  background: var(--color-accent-soft);
-  border-color: var(--color-selection-border);
-  color: var(--color-brand-ink);
-}
-[data-part='field-borders__preset']:focus-visible {
-  outline: 2px solid var(--color-focus-border);
-  outline-offset: 1px;
+[data-component='field-borders'] :deep(.t-form__label--top) {
+  padding-block-end: calc(var(--spacing) * 2);
 }
 [data-part='settings-field-row'] > [data-component='designer-field'] {
   margin: 0;

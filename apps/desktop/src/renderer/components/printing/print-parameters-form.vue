@@ -147,7 +147,6 @@ function changeSelect(field: 'paperName' | 'parity', value: SelectValue): void {
             :disabled="disabled"
             :loading="refreshing"
             shape="square"
-            size="small"
             variant="outline"
             :title="trans('client.printers.refresh')"
             @click="emit('refresh')"

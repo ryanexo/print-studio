@@ -65,6 +65,16 @@ html:root[theme-mode='dark'] {
   display: flex;
 }
 
+/* 文本附缀沿用输入框的 flex 居中；单行文字不占用额外的行框高度。 */
+:root
+  .t-input
+  > :is(
+    .t-input__prefix:not(.t-input__prefix-icon),
+    .t-input__suffix:not(.t-input__suffix-icon)
+  ) {
+  line-height: 1;
+}
+
 :root .t-select__wrap > .t-select-input {
   flex: 1 1 auto;
   min-width: 0;

@@ -411,6 +411,8 @@ export interface InspectorFieldTypeRegistry {
   image: true
   /** 数值输入控件。 */
   number: true
+  /** 以百分比显示 0 到 1 的不透明度滑块。 */
+  opacity: true
   /** 下拉单选控件。 */
   select: true
   /** 单行文本输入控件（支持变量绑定）。 */
@@ -532,8 +534,20 @@ export interface InspectorField {
   min?: number
   /** 文本类字段是否允许换行显示（如多行变量文本输入）。 */
   multiline?: boolean
+  /** 数值输入可选的预设值，仍允许录入范围内的其他值。 */
+  numberPresets?: readonly number[]
   /** `select` 类型字段的可选列表。 */
   options?: InspectorFieldOption[]
+  /** 短选项下拉框可与相邻紧凑字段并排显示在侧栏卡片中。 */
+  panelCompact?: boolean
+  /** 独立字段的侧栏快捷开关：读写同一字段，完整设置保留原控件。 */
+  panelToggle?: {
+    active: readonly (number | string)[]
+    icon?: string
+    label: string
+    off: number | string
+    on: number | string
+  }
   /** `string` / `textarea` 类型字段的占位提示文案。 */
   placeholder?: string
   /** 复合字段分组外观：`'group'` 沿用外部对齐线，`'inset'` 使用独立边界与内部布局。 */
@@ -544,6 +558,8 @@ export interface InspectorField {
   stacked?: boolean
   /** `number` 类型字段的步进值。 */
   step?: number
+  /** 选项栏标签：`hidden` 始终隐藏，`tooltip` 在下拉框有匹配项时用悬停提示代替。 */
+  toolLabel?: 'hidden' | 'tooltip'
   /** 控件类型，决定渲染哪种编辑组件。 */
   type: InspectorFieldType
   /** 显示在数值输入右侧的单位后缀（如 `'mm'`、`'pt'`、`'°'`）。 */
@@ -560,7 +576,16 @@ export interface InspectorSection {
   fields: InspectorField[]
   /** 表单外的区块说明，换行分隔各条提示。 */
   hint?: (node: ElementNode) => string
-  /** 所属元素设置弹窗的 Tab 标题；省略时归入基础 Tab（属性面板保持平铺）。 */
+  /** 单选侧栏卡片布局。 */
+  panel?: {
+    columns?: 2 | 3
+    /** 主任务字段键按展示顺序排列，可显式提升高级字段。 */
+    primary?: readonly string[]
+    /** 同一 id 的分区将其余可见字段合并到同一张侧栏卡片。 */
+    secondary?: { id: string; title: string }
+    title?: string
+  }
+  /** 所属元素设置弹窗的 Tab 标题；省略时归入基础 Tab。 */
   tab?: string
   /** 分区标题。 */
   title: string

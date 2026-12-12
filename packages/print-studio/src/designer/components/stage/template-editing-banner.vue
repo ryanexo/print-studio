@@ -128,11 +128,7 @@ watch(
       :title="trans('designer.templateBanner.backgroundHint')"
     >
       {{ trans('designer.templateBanner.backgroundLabel') }}
-      <field-color
-        v-model="background"
-        :reset-value="''"
-        @commit="commitBackground"
-      />
+      <field-color v-model="background" @commit="commitBackground" />
     </div>
     <t-checkbox
       v-if="!store.template.editingTemplate?.owner"

@@ -9,7 +9,7 @@ import type {
 } from '../../../core/types'
 
 import { elementRegistry } from '../../../core/element-registry'
-import { readInspectorValue, usesVariableText } from '../../../core/inspector'
+import { usesVariableText } from '../../../core/inspector'
 
 /**
  * 属性面板表单控件工厂函数类型。
@@ -70,19 +70,8 @@ const builtinControls = {
   boolean(field, commit) {
     return { field: 'value', props: { onCommit: commit }, type: 'booleanField' }
   },
-  color(field, commit, node, elements = elementRegistry) {
-    const defaults = elements.get(node.type)?.createProps() ?? {}
-    const resetValue = readInspectorValue({ ...node, props: defaults }, field)
-
-    return {
-      field: 'value',
-      props: {
-        allowNone: true,
-        onCommit: commit,
-        resetValue: String(resetValue ?? ''),
-      },
-      type: 'colorField',
-    }
+  color(_field, commit) {
+    return { field: 'value', props: { onCommit: commit }, type: 'colorField' }
   },
   iconChoice(field, commit, node, _elements, nodes = []) {
     const inheritance = field.iconChoiceInheritance
@@ -111,6 +100,23 @@ const builtinControls = {
     return { field: 'value', props: { onCommit: commit }, type: 'imageField' }
   },
   number(field, commit) {
+    if (field.numberPresets?.length) {
+      return {
+        field: 'value',
+        props: {
+          'aria-label': field.label,
+          compact: true,
+          max: field.max,
+          min: field.min,
+          onBlur: commit,
+          presets: field.numberPresets,
+          step: field.step ?? 1,
+          suffix: field.unit,
+          theme: 'normal',
+        },
+        type: 'validatedNumber',
+      }
+    }
     return {
       field: 'value',
       props: {
@@ -123,6 +129,13 @@ const builtinControls = {
         theme: 'normal',
       },
       type: 'inputNumber',
+    }
+  },
+  opacity(field, commit) {
+    return {
+      field: 'value',
+      props: { label: field.label, onCommit: commit },
+      type: 'opacityField',
     }
   },
   select(field, commit) {
@@ -226,7 +239,9 @@ export function createInspectorSchema(
 
   const controlProps = { ...field.controlProps, ...schema.props }
   const inputProps =
-    factory === builtinControls.number && options.onNumberInput
+    schema.type === 'inputNumber' &&
+    factory === builtinControls.number &&
+    options.onNumberInput
       ? mergeProps(controlProps, { onInputCapture: options.onNumberInput })
       : controlProps
 

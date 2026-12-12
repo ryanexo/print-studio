@@ -11,17 +11,7 @@ import { useEditorContext } from '../../context/editor-context'
 import Icon from '../ui/icon.vue'
 
 const bem = useClassPrefix()
-const props = withDefaults(
-  defineProps<{
-    allowNone?: boolean
-    disabled?: boolean
-    mixed?: boolean
-    resetValue?: string
-  }>(),
-  {
-    resetValue: '',
-  },
-)
+defineProps<{ disabled?: boolean; mixed?: boolean }>()
 
 const ctx = useEditorContext()
 const { popupProps } = usePopupLayer({ onVisibleChange: commitOnClose })
@@ -57,27 +47,20 @@ async function copyColor(): Promise<void> {
   ctx.store().ui.toast(trans('designer.fieldColor.copiedTitle'))
 }
 
-function resetColor(): void {
-  model.value = props.resetValue
-  emit('commit')
-}
-
 function commitOnClose(visible: boolean): void {
   if (!visible) {
     emit('commit')
   }
 }
-
-function setNone(): void {
-  model.value = 'transparent'
-  emit('commit')
-}
 </script>
 
 <template>
-  <div class="flex min-w-0 items-center gap-1">
+  <div
+    data-component="field-color"
+    class="flex min-w-0 flex-wrap items-center gap-1"
+  >
     <t-color-picker
-      class="shrink-0"
+      class="shrink-0 leading-none"
       :disabled="disabled"
       :model-value="swatchValue"
       :show-primary-color-preview="false"
@@ -118,29 +101,6 @@ function setNone(): void {
       @click="copyColor"
     >
       <icon name="copy" class="h-3.5 w-3.5" />
-    </t-button>
-    <t-button
-      class="shrink-0"
-      variant="outline"
-      shape="square"
-      :disabled="disabled"
-      :title="trans('designer.fieldColor.resetTitle')"
-      :aria-label="trans('designer.fieldColor.resetTitle')"
-      @click="resetColor"
-    >
-      <icon name="undo" class="h-3.5 w-3.5" />
-    </t-button>
-    <t-button
-      v-if="allowNone"
-      class="shrink-0"
-      variant="outline"
-      shape="square"
-      :disabled="disabled"
-      :title="trans('designer.fieldColor.transparentTitle')"
-      :aria-label="trans('designer.fieldColor.transparentTitle')"
-      @click="setNone"
-    >
-      <icon name="close" class="h-3.5 w-3.5" />
     </t-button>
   </div>
 </template>

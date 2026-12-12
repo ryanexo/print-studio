@@ -120,6 +120,7 @@ const inspectorSections: InspectorSection[] = [
         },
       },
     ],
+    panel: { primary: ['value'] },
     get title() {
       return trans('elements.qrcodeElement.qrCodeSection')
     },

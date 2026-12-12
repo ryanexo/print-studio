@@ -61,6 +61,16 @@ function usesContentHeight(group: PanelGroup): boolean {
   )
 }
 
+function capsContentHeight(group: PanelGroup): boolean {
+  return (
+    !props.collapsed &&
+    !group.collapsed &&
+    expandedGroups.value.length > 1 &&
+    usesContentHeight(group) &&
+    !allContentSized.value
+  )
+}
+
 function groupFlex(group: PanelGroup): string | undefined {
   if (props.collapsed) {
     return undefined
@@ -280,25 +290,14 @@ function focusColumn(): void {
     >
       <template v-for="group in groups" :key="group.id">
         <panel-group-view
-          :data-content-sized="
-            !collapsed &&
-            !group.collapsed &&
-            expandedGroups.length > 1 &&
-            usesContentHeight(group) &&
-            !allContentSized
-          "
+          :data-content-sized="capsContentHeight(group)"
           :column="column"
           :group="group"
           :collapsed="collapsed"
           :icons-only="width < 76"
           :interactions="interactions"
           :class="{
-            [bem('panel-column__content-sized')]:
-              !collapsed &&
-              !group.collapsed &&
-              expandedGroups.length > 1 &&
-              usesContentHeight(group) &&
-              !allContentSized,
+            [bem('panel-column__content-sized')]: capsContentHeight(group),
           }"
           :style="{
             flex: groupFlex(group),

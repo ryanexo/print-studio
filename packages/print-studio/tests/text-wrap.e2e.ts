@@ -35,10 +35,10 @@ for (const type of ['text', 'table'] as const) {
     )
     const dialog = page.getByRole('dialog')
     if (type === 'text') {
-      await dialog
-        .locator('[data-dialog-tab]')
-        .getByText('文本', { exact: true })
-        .click()
+      const tabs = dialog.locator('[data-dialog-tab]')
+      await tabs.getByText('文本', { exact: true }).click()
+      await expect(dialog.getByText('换行规则', { exact: true })).toBeHidden()
+      await tabs.getByText('布局', { exact: true }).click()
     } else {
       await dialog
         .getByRole('searchbox', { name: '搜索设置名称' })

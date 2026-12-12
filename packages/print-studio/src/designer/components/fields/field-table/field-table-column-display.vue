@@ -209,7 +209,6 @@ function update(patch: Partial<TableMediaDisplay>): void {
           <field-color
             v-else-if="field.type === 'color'"
             :model-value="String(appearance[field.key])"
-            :allow-none="field.key !== 'color'"
             @update:model-value="update({ [field.key]: $event })"
           />
           <field-image

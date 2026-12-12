@@ -3,7 +3,6 @@ import { provide, reactive, ref } from 'vue'
 
 import type { DesignerFrameProps } from './frame/view'
 
-import { PopupContainerKey } from '../components/popup-layer/container'
 import { ClassPrefixKey } from '../composables/use-class-prefix'
 import { ZIndexKey } from '../composables/use-z-index'
 import { prefixBem, resolveClassPrefix } from '../core/bem'
@@ -28,7 +27,6 @@ useTheme(
 
 provide(ZIndexKey, zIndex)
 provide(ClassPrefixKey, classPrefix)
-provide(PopupContainerKey, () => root.value)
 </script>
 
 <template>
@@ -38,13 +36,15 @@ provide(PopupContainerKey, () => root.value)
     class="relative w-full h-full"
     :class="bem('print-preview')"
   >
-    <print-preview-dialog
-      v-if="props.preview"
-      :source="props.preview.source"
-      :dialog="props.preview.dialog"
-      :timeout-ms="props.preview.timeoutMs"
-      @ready="props.preview.onReady"
-      @error="props.preview.onError"
-    />
+    <popup-layer-provider :get-container="() => root">
+      <print-preview-dialog
+        v-if="props.preview"
+        :source="props.preview.source"
+        :dialog="props.preview.dialog"
+        :timeout-ms="props.preview.timeoutMs"
+        @ready="props.preview.onReady"
+        @error="props.preview.onError"
+      />
+    </popup-layer-provider>
   </div>
 </template>

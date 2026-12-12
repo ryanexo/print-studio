@@ -39,6 +39,10 @@ import {
 export interface PanelDefinition {
   /** 面板内容组件。 */
   component: Component
+  /** 首次加入或重置布局时创建独立的折叠列。 */
+  defaultCollapsedColumn?: boolean
+  /** 首次加入或重置布局时并入指定面板的停靠组。 */
+  defaultTabWith?: string
   /** 面板图标名。 */
   icon: string
   /** 面板唯一标识。 */
@@ -275,7 +279,7 @@ function createMovedColumn(
  * - 拖拽：`beginDrag` / `updateDrag` / `moveDrag` / `finishDrag` / `cancelDrag`，落点经 `movePanels` 应用；
  * - 尺寸调整：`resizeColumn` / `resizeGroups` / `resizeFloating`；
  * - 布局持久化到界面偏好存储，`restorePreferences` 重新加载；
- * - 页面面板视图 `pagesView` 与弹出组 `openGroupId`。
+ * - 页面标签 `pagesView` 与弹出组 `openGroupId`。
  *
  * 经聚合入口装配，通过 `store.panel.*` 命名空间访问。
  *
@@ -356,8 +360,36 @@ export function createPanelStore(
       }
     }
 
+    /** 补齐新面板；已有布局位置优先于注册时的默认分组。 */
+    function placeMissingPanel(definition: PanelDefinition): void {
+      const groups = layout.value.columns.flatMap((column) => column.groups)
+      if (groups.some((group) => group.panelIds.includes(definition.id))) {
+        return
+      }
+      const sibling = definition.defaultTabWith
+      const group =
+        sibling &&
+        groups.find((candidate) => candidate.panelIds.includes(sibling))
+      if (group) {
+        group.panelIds.push(definition.id)
+        return
+      }
+      if (definition.defaultCollapsedColumn) {
+        const column = createColumn([createGroup([definition.id])])
+        column.collapsed = true
+        layout.value.columns.push(column)
+        return
+      }
+      let column = dockedColumns.value[0]
+      if (!column) {
+        column = createColumn([])
+        layout.value.columns.push(column)
+      }
+      column.groups.push(createGroup([definition.id]))
+    }
+
     /**
-     * 注册面板；面板 id 首次出现在布局中时自动创建面板组加入第一个停靠列。
+     * 注册面板；首次出现的面板加入其默认停靠组。
      *
      * 同一 id 可重复注册，后注册的定义覆盖先注册的；注销后回退到上一个注册。
      *
@@ -372,19 +404,7 @@ export function createPanelStore(
       const entries = registrations.get(definition.id) ?? []
       entries.push(registered)
       registrations.set(definition.id, entries)
-      const exists = layout.value.columns.some((column) => {
-        return column.groups.some((group) => {
-          return group.panelIds.includes(definition.id)
-        })
-      })
-      if (!exists) {
-        let column = dockedColumns.value[0]
-        if (!column) {
-          column = createColumn([])
-          layout.value.columns.push(column)
-        }
-        column.groups.push(createGroup([definition.id]))
-      }
+      placeMissingPanel(registered)
       return function () {
         const index = entries.indexOf(registered)
         if (index < 0) {
@@ -404,6 +424,9 @@ export function createPanelStore(
     function restorePreferences(): void {
       if (storage?.get(STORAGE_KEY)) {
         layout.value = loadLayout(storage)
+        for (const definition of Object.values(definitions)) {
+          placeMissingPanel(definition)
+        }
       }
     }
 
@@ -769,18 +792,11 @@ export function createPanelStore(
       drag.value = null
     }
 
-    /** 重置布局：清空现有列，按注册顺序为每个面板建立独立组的单列布局。 */
+    /** 重置布局：按注册顺序与默认分组重新排列面板。 */
     function resetLayout(): void {
       layout.value = { columns: [], version: 1 }
-      const ids = Object.keys(definitions)
-      if (ids.length) {
-        layout.value.columns.push(
-          createColumn(
-            ids.map((id) => {
-              return createGroup([id])
-            }),
-          ),
-        )
+      for (const definition of Object.values(definitions)) {
+        placeMissingPanel(definition)
       }
       closePopout()
       persist()

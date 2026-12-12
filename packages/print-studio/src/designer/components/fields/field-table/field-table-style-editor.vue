@@ -8,6 +8,7 @@ import {
   horizontalAlignOptions,
   verticalAlignOptions,
 } from '../../../../elements/shared/alignment-options'
+import { FONT_SIZE_PRESETS } from '../../../../elements/shared/font-size-presets'
 import { trans } from '../../../../locales/runtime'
 import DesignerFieldGroup from '../../forms/designer-field-group.vue'
 import DesignerField from '../../forms/designer-field.vue'
@@ -59,7 +60,6 @@ function update(patch: TableCellOverride): void {
         <field-color
           :model-value="appearance.background"
           :mixed="appearance.background === undefined"
-          allow-none
           @update:model-value="update({ background: String($event) })"
         />
       </designer-field>
@@ -84,6 +84,8 @@ function update(patch: TableCellOverride): void {
         <validated-number-field
           data-control-width="short"
           :model-value="appearance.fontSize"
+          :aria-label="trans('elements.tableElement.fontSizeLabel')"
+          :presets="FONT_SIZE_PRESETS"
           :min="4"
           :max="60"
           :step="0.5"

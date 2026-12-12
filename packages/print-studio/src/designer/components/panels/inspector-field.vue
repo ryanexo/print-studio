@@ -27,15 +27,19 @@ import { createInspectorSchema } from '../forms/inspector-schema'
 import { useInspectorValidation } from '../forms/use-inspector-validation'
 import HintText from '../ui/hint-text.vue'
 import Icon from '../ui/icon.vue'
+import { getPanelToggle } from './inspector-panel-layout'
 
 const bem = useClassPrefix()
 
 const props = defineProps<{
+  cardHeading?: string
   compact?: boolean
   field: InspectorField
   hideStaticHelp?: boolean
   node: ElementNode
   nodes?: ElementNode[]
+  panel?: boolean
+  panelInline?: boolean
   stacked?: boolean
 }>()
 
@@ -91,7 +95,13 @@ const presentationProps = computed(() => {
           : ('plain' as const),
     }
   }
-  return { stacked: stacked.value }
+  return {
+    labelWidth:
+      props.panelInline || (props.panel && props.field.type === 'opacity')
+        ? 'auto'
+        : undefined,
+    stacked: stacked.value,
+  }
 })
 
 const binding = computed(() => {
@@ -167,15 +177,59 @@ const fieldValues = computed<SFormValues>({
   },
 })
 
+const panelToggle = computed(() =>
+  props.panel ? getPanelToggle(props.field) : undefined,
+)
+const panelTogglePressed = computed(() => {
+  const value = boundValue.value
+  return (
+    (typeof value === 'string' || typeof value === 'number') &&
+    (panelToggle.value?.active.includes(value) ?? false)
+  )
+})
+const panelToggleDisabled = computed(() => {
+  return Boolean(
+    props.field.controlProps?.readonly ||
+    (props.field.disabledIf?.(props.node.props) ??
+      props.field.controlProps?.disabled),
+  )
+})
+const feedbackError = computed(() => {
+  if (validation.error.value) {
+    return panelToggle.value ? validation.error.value : undefined
+  }
+  return feedback.value?.error
+})
+const showLabel = computed(() => {
+  return (
+    !props.cardHeading &&
+    !panelToggle.value &&
+    !(props.compact && props.field.type === 'boolean')
+  )
+})
 const schema = computed(() => {
   const field = props.field
-  const control =
-    props.compact && field.type === 'boolean'
-      ? {
-          ...field,
-          controlProps: { ...field.controlProps, label: field.label },
-        }
-      : field
+  let control = field
+  if (props.cardHeading && usesVariableText(field)) {
+    control = {
+      ...field,
+      controlProps: {
+        ...field.controlProps,
+        ariaLabel: props.cardHeading,
+        insertInHeading: true,
+      },
+    }
+  } else if (props.panel && field.type === 'number') {
+    control = {
+      ...field,
+      controlProps: { ...field.controlProps, 'aria-label': field.label },
+    }
+  } else if (props.compact && field.type === 'boolean') {
+    control = {
+      ...field,
+      controlProps: { ...field.controlProps, label: field.label },
+    }
+  }
   return createInspectorSchema(control, commit, props.node, ctx.elements, {
     error: validation.error.value,
     mixed: mixed.value,
@@ -184,6 +238,14 @@ const schema = computed(() => {
     status: feedback.value?.error ? 'error' : undefined,
   })
 })
+
+function togglePanelValue(): void {
+  const config = panelToggle.value
+  if (config && !panelToggleDisabled.value) {
+    boundValue.value = panelTogglePressed.value ? config.off : config.on
+    commit()
+  }
+}
 
 function setPickerOpen(visible: boolean): void {
   if (visible && textInput.value) {
@@ -292,7 +354,9 @@ watch(
     :is="field.presentation ? DesignerFieldGroup : DesignerField"
     v-if="fieldVisible"
     :data-inspector-key="field.key"
-    :label="compact && field.type === 'boolean' ? undefined : field.label"
+    :label="showLabel ? field.label : undefined"
+    :data-panel-field="panel || undefined"
+    :data-panel-inline="panelInline || undefined"
     :help="feedback?.help ?? (hideStaticHelp ? undefined : field.help)"
     v-bind="presentationProps"
   >
@@ -321,7 +385,23 @@ watch(
       @focusout="captureTextSelection"
       @select="captureTextSelection"
     >
+      <t-button
+        v-if="panelToggle"
+        :block="!panelToggle.icon"
+        :shape="panelToggle.icon ? 'square' : 'rectangle'"
+        :aria-label="panelToggle.label"
+        :title="panelToggle.label"
+        variant="outline"
+        :theme="panelTogglePressed ? 'primary' : 'default'"
+        :aria-pressed="panelTogglePressed"
+        :disabled="panelToggleDisabled"
+        @click="togglePanelValue"
+      >
+        <icon v-if="panelToggle.icon" :name="panelToggle.icon" class="size-4" />
+        <template v-else>{{ panelToggle.label }}</template>
+      </t-button>
       <designer-form
+        v-else
         :key="validation.revision.value"
         v-model="fieldValues"
         :schema="schema"
@@ -359,7 +439,7 @@ watch(
   <div
     v-if="
       fieldVisible &&
-      (changeNotice || feedback?.error || (isBound && currentBindingPath))
+      (changeNotice || feedbackError || (isBound && currentBindingPath))
     "
     data-test-part="inspector-field__hints"
     class="flex flex-col gap-1 min-w-0 mb-2"
@@ -372,10 +452,10 @@ watch(
       :text="changeNotice"
     />
     <hint-text
-      v-if="feedback?.error && !validation.error.value"
+      v-if="feedbackError"
       role="alert"
       variant="danger"
-      :text="feedback.error"
+      :text="feedbackError"
     />
     <hint-text
       v-if="isBound && currentBindingPath"
@@ -410,6 +490,55 @@ watch(
 <style scoped>
 [data-component='inspector-field__input'] :deep(.t-form__item) {
   margin-bottom: 0;
+}
+[data-panel-field] {
+  --designer-field-gap: 0px;
+}
+[data-panel-field] > :deep(.t-form__label--top) {
+  padding-bottom: 2px;
+}
+[data-panel-field] :deep([data-sform-field='value']) {
+  margin-inline-end: 0;
+}
+[data-panel-inline] {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: start;
+  border-radius: var(--td-radius-default);
+  background: var(--td-bg-color-specialcomponent);
+  box-shadow: inset 0 0 0 1px var(--color-edge-2);
+}
+[data-panel-inline]:hover {
+  background: var(--studio-field-hover);
+}
+[data-panel-inline]:focus-within {
+  box-shadow: inset 0 0 0 1px var(--color-focus-border);
+}
+[data-panel-inline] > :deep(.t-form__label) {
+  padding-inline: 4px 2px;
+  font-size: var(--text-compact);
+  white-space: nowrap;
+}
+[data-panel-inline] > :deep(.t-form__controls) {
+  margin-inline-start: 0 !important;
+}
+[data-panel-inline] :deep(.t-input:not(.t-is-error)) {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+}
+[data-panel-inline] :deep(.t-input) {
+  padding-inline: 0 2px;
+}
+[data-panel-inline] :deep(.t-input__suffix) {
+  margin-inline-start: 2px;
+  font-size: var(--text-caption);
+}
+[data-panel-inline] :deep(.t-input__inner) {
+  text-align: end;
+  text-overflow: clip;
+  font-size: var(--text-compact);
+  font-variant-numeric: tabular-nums;
 }
 [data-component='inspector-field__highlight'] {
   animation: inspector-field-highlight 700ms ease-out 1;

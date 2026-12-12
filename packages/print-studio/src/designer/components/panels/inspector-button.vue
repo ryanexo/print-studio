@@ -7,6 +7,7 @@ const props = defineProps<{
   icon: string
   label: string
   outlined?: boolean
+  size?: 'medium'
   stopPropagation?: boolean
 }>()
 
@@ -24,8 +25,10 @@ function onClick(event: MouseEvent): void {
 <template>
   <button
     type="button"
-    class="inline-flex size-7 shrink-0 items-center justify-center focus-visible:[outline:2px_solid_var(--color-focus-border)] focus-visible:[outline-offset:-2px]! enabled:hover:bg-panel-3 enabled:hover:text-ink enabled:active:bg-accent-soft enabled:active:text-ink"
+    class="inline-flex shrink-0 items-center justify-center focus-visible:[outline:2px_solid_var(--color-focus-border)] focus-visible:[outline-offset:-2px]! enabled:hover:bg-panel-3 enabled:hover:text-ink enabled:active:bg-accent-soft enabled:active:text-ink"
     :class="{
+      'size-(--td-comp-size-m)': size === 'medium',
+      'size-7': !size,
       'bg-accent-soft': active && !disabled,
       'cursor-pointer enabled:hover:border-edge-2 enabled:active:border-accent':
         outlined && !disabled,

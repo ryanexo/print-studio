@@ -1,18 +1,13 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed } from 'vue'
 
-import type { SFormSchema, SFormValues } from '../../../components/s-form'
 import type { ElementNode } from '../../../core/types'
 
-import {
-  getContextInspectorSections,
-  getPanelInspectorSections,
-} from '../../../core/inspector'
+import { getContextInspectorSections } from '../../../core/inspector'
 import { resolvePageExtensionNode } from '../../../core/page-extensions'
 import { trans } from '../../../locales/runtime'
 import { useEditorContext } from '../../context/editor-context'
 import { useElementDefinition } from '../../context/use-element-definition'
-import DesignerForm from '../forms/designer-form.vue'
 import AlignGrid from '../ui/align-grid.vue'
 import AlignTarget from '../ui/align-target.vue'
 import FormBlock from '../ui/form-block.vue'
@@ -20,38 +15,19 @@ import HintText from '../ui/hint-text.vue'
 import IconButton from '../ui/icon-button.vue'
 import Icon from '../ui/icon.vue'
 import PanelFrame from '../ui/panel-frame.vue'
-import InspectorFieldPanel from './inspector-field.vue'
-import { transformFieldsFor } from './transform-fields'
+import { planInspectorPanel } from './inspector-panel-layout'
+import InspectorSection from './inspector-section.vue'
+import InspectorTransform from './inspector-transform.vue'
 
-const { commands, elements } = useEditorContext()
-const store = useEditorContext().store()
-
+const ctx = useEditorContext()
+const { commands, elements } = ctx
+const store = ctx.store()
 const selectedGroup = computed(() =>
   store.selection.units.length === 1 ? store.selection.groups[0] : undefined,
 )
 const selectedGroupBounds = computed(() =>
   selectedGroup.value ? store.selection.bounds : null,
 )
-
-const activePage = computed(() => store.page.active)
-const nameValues = ref<SFormValues>({ name: '' })
-const nameSchema = computed<SFormSchema>(() => {
-  return [
-    {
-      field: 'name',
-      label: trans('designer.controlPanel.nameLabel'),
-      props: {
-        onBlur: function () {
-          commands.invoke(
-            'document.rename',
-            String(nameValues.value.name ?? ''),
-          )
-        },
-      },
-      type: 'input',
-    },
-  ]
-})
 
 const firstSelected = computed<ElementNode | null>(() => {
   const selected = store.selection.primary
@@ -65,24 +41,20 @@ const definition = useElementDefinition(() => {
   return firstSelected.value?.type
 })
 
-const sections = computed(() => {
-  if (!firstSelected.value) {
-    return []
+const layout = computed(() => {
+  const node = firstSelected.value
+  if (!node) {
+    return { primary: [], secondary: [] }
   }
-  return getPanelInspectorSections(
+  return planInspectorPanel(
     getContextInspectorSections(
       definition.value?.inspectorSections ?? [],
       store.document.data,
-      firstSelected.value,
+      node,
       elements,
     ),
-    firstSelected.value,
+    node,
   )
-})
-
-/** 变换字段按元素几何形态选择：常规宽/高/旋转，点驱动长度/旋转 */
-const transformFields = computed(() => {
-  return transformFieldsFor(definition.value)
 })
 
 /** 单选时的所属区块：选中集恰好构成区块，或该元素是某区块的成员 */
@@ -98,16 +70,6 @@ const inspectorGroup = computed(() => {
 function round(value: number): number {
   return Math.round(value * 100) / 100
 }
-
-watch(
-  () => {
-    return store.document.data.name
-  },
-  (name) => {
-    nameValues.value = { name }
-  },
-  { immediate: true },
-)
 </script>
 
 <template>
@@ -115,10 +77,26 @@ watch(
     panel-id="control"
     :title="trans('designer.controlPanel.panelTitle')"
   >
-    <aside class="flex w-full shrink-0 flex-col bg-panel pb-2">
-      <!-- 未选中：文档信息 -->
+    <div
+      v-if="!selectedGroup && !firstSelected"
+      data-part="inspector-empty"
+      class="grid flex-1 content-center justify-items-center gap-2 px-4 py-3 text-center"
+    >
+      <icon name="select" class="text-4xl text-accent" />
+      <strong class="text-xs text-ink">
+        {{ trans('designer.controlPanel.emptySelection') }}
+      </strong>
+      <p class="text-xs text-ink-dim">
+        {{ trans('designer.controlPanel.emptySelectionHint') }}
+      </p>
+    </div>
+    <section
+      v-else
+      class="@container/inspector flex w-full shrink-0 flex-col gap-1 bg-panel-2 px-2 py-1.5"
+    >
       <template v-if="selectedGroup">
         <form-block
+          variant="inspector"
           :title="trans(`designer.layerGroupKinds.${selectedGroup.kind}`)"
         >
           <template #actions>
@@ -180,50 +158,13 @@ watch(
             </div>
           </dl>
         </form-block>
-        <form-block :title="trans('designer.controlPanel.alignObjectsSection')">
+        <form-block
+          variant="inspector"
+          :title="trans('designer.controlPanel.alignObjectsSection')"
+        >
           <align-grid target="page" />
         </form-block>
       </template>
-      <template v-else-if="!firstSelected">
-        <form-block :title="trans('designer.controlPanel.documentSection')">
-          <designer-form v-model="nameValues" :schema="nameSchema" />
-          <dl class="mt-2 flex flex-col gap-2 text-xs leading-5">
-            <div class="flex min-w-0 items-start">
-              <dt class="w-20 shrink-0 pr-3 text-right text-ink-dim">
-                {{ trans('designer.controlPanel.currentPageLabel') }}
-              </dt>
-              <dd class="min-w-0 flex-1">
-                <span class="block truncate text-ink" :title="activePage.name">
-                  {{ activePage.name }}
-                </span>
-                <span
-                  class="block text-caption leading-4 text-ink-dim tabular-nums"
-                >
-                  {{
-                    trans('designer.controlPanel.pageDimensions', {
-                      width: round(activePage.width),
-                      height: round(activePage.height),
-                    })
-                  }}
-                </span>
-              </dd>
-            </div>
-            <div class="flex min-w-0 items-start">
-              <dt class="w-20 shrink-0 pr-3 text-right text-ink-dim">
-                {{ trans('designer.controlPanel.pagesLabel') }}
-              </dt>
-              <dd class="min-w-0 flex-1 text-ink tabular-nums">
-                {{
-                  trans('designer.controlPanel.pageCount', {
-                    count: store.page.list.length,
-                  })
-                }}
-              </dd>
-            </div>
-          </dl>
-        </form-block>
-      </template>
-
       <!-- 多选 -->
       <template v-else-if="store.selection.units.length > 1">
         <!-- 选中集恰好构成循环区块：优先显示区块管理 -->
@@ -231,6 +172,7 @@ watch(
           v-if="!store.selection.groups.length && store.repeatGroup.selected"
         >
           <form-block
+            variant="inspector"
             :title="trans('designer.controlPanel.repeatGroupSection')"
           >
             <div
@@ -275,6 +217,7 @@ watch(
           </form-block>
         </template>
         <form-block
+          variant="inspector"
           :title="trans('designer.controlPanel.multiSelectionSection')"
         >
           <template #actions>
@@ -301,60 +244,87 @@ watch(
             }}
           </hint-text>
         </form-block>
-        <form-block :title="trans('designer.controlPanel.alignObjectsSection')">
+        <form-block
+          variant="inspector"
+          :title="trans('designer.controlPanel.alignObjectsSection')"
+        >
           <align-grid />
         </form-block>
         <form-block
+          variant="inspector"
           :title="trans('designer.controlPanel.distributeObjectsSection')"
         >
           <align-grid kind="distribute" />
         </form-block>
         <form-block
+          variant="inspector"
           :title="trans('designer.controlPanel.distributeSpacingSection')"
         >
           <align-grid kind="spacing" />
         </form-block>
-        <form-block :title="trans('designer.controlPanel.alignToSection')">
+        <form-block
+          variant="inspector"
+          :title="trans('designer.controlPanel.alignToSection')"
+        >
           <align-target />
         </form-block>
       </template>
 
-      <!-- 单选：变换 + 类型专属属性（Schema 驱动） -->
-      <template v-else>
-        <form-block :title="trans('designer.controlPanel.transformSection')">
-          <template #actions>
-            <t-button
-              variant="text"
-              type="button"
-              size="small"
-              theme="primary"
-              :title="trans('designer.controlPanel.elementSettingsTitle')"
-              @click="commands.dispatch('element.openSettings')"
+      <template v-else-if="firstSelected">
+        <div
+          class="flex min-w-0 items-center gap-2 py-0.5"
+          data-part="inspector-selection"
+        >
+          <span
+            class="grid size-7 shrink-0 place-items-center rounded-sm bg-accent-soft text-brand-ink"
+          >
+            <icon :name="definition?.icon ?? 'dots'" />
+          </span>
+          <div class="min-w-0 flex-1">
+            <p
+              class="truncate text-xs font-semibold text-ink"
+              :title="firstSelected.name"
             >
-              <template #icon>
-                <icon name="sliders" />
-              </template>
-              {{ trans('designer.controlPanel.elementSettingsButton') }}
-            </t-button>
-          </template>
-          <div class="flex flex-col">
-            <inspector-field-panel
-              v-for="field in transformFields"
-              :key="field.key"
-              :field="field"
-              :node="firstSelected"
-              @commit="store.history.commit()"
-            />
+              {{ firstSelected.name }}
+            </p>
+            <p v-if="definition" class="truncate text-caption text-ink-dim">
+              {{ definition.label }}
+            </p>
           </div>
-        </form-block>
-
-        <form-block :title="trans('designer.controlPanel.pageAlignSection')">
-          <align-grid />
+          <icon-button
+            icon="sliders"
+            :label="trans('designer.controlPanel.elementSettingsButton')"
+            @click="commands.dispatch('element.openSettings')"
+          />
+          <icon-button
+            icon="close"
+            :label="trans('designer.controlPanel.clearSelection')"
+            @click="commands.dispatch('selection.clear')"
+          />
+        </div>
+        <inspector-section
+          v-for="(section, index) in layout.primary"
+          :key="`${firstSelected.id}:primary:${section.sourceIndex}`"
+          :section="section"
+          :node="firstSelected"
+          :emphasize="index === 0"
+          @commit="store.history.commit()"
+        />
+        <form-block
+          variant="inspector"
+          :title="trans('designer.controlPanel.transformSection')"
+        >
+          <inspector-transform
+            :definition="definition"
+            :node="firstSelected"
+            @commit="store.history.commit()"
+          />
         </form-block>
 
         <!-- 选中集构成区块，或单元素属于某区块：显示所属区块入口 -->
         <template v-if="inspectorGroup">
           <form-block
+            variant="inspector"
             :title="trans('designer.controlPanel.repeatGroupSection')"
           >
             <div
@@ -399,20 +369,19 @@ watch(
         </template>
 
         <form-block
-          v-for="section in sections"
-          :key="section.title"
-          :title="section.title"
-          :hint="section.hint?.(firstSelected)"
+          variant="inspector"
+          :title="trans('designer.controlPanel.pageAlignSection')"
         >
-          <inspector-field-panel
-            v-for="field in section.fields"
-            :key="field.key"
-            :field="field"
-            :node="firstSelected"
-            @commit="store.history.commit()"
-          />
+          <align-grid />
         </form-block>
+        <inspector-section
+          v-for="section in layout.secondary"
+          :key="`${firstSelected.id}:secondary:${section.sourceIndex}`"
+          :section="section"
+          :node="firstSelected"
+          @commit="store.history.commit()"
+        />
       </template>
-    </aside>
+    </section>
   </panel-frame>
 </template>

@@ -38,6 +38,7 @@ import {
   horizontalAlignOptions,
   verticalAlignOptions,
 } from '../shared/alignment-options'
+import { FONT_SIZE_PRESETS } from '../shared/font-size-presets'
 import { textWrapField } from '../shared/text-wrap-option'
 import {
   resolveTableBodyStyle,
@@ -136,6 +137,13 @@ const headerBoldValue: InspectorValueAccessor = {
       headerBold = value === 'bold'
     }
     return { props: { ...node.props, headerBold } }
+  },
+}
+
+const appearancePanelGroup = {
+  id: 'table-appearance',
+  get title() {
+    return trans('elements.tableElement.tableStyleTab')
   },
 }
 
@@ -278,18 +286,21 @@ const inspectorSections: InspectorSection[] = [
     advanced: true,
     fields: [
       {
-        help: trans('elements.tableElement.heightModeHint'),
         key: 'heightMode',
         get label() {
           return trans('elements.tableElement.heightModeLabel')
         },
         options: [
           {
-            label: trans('elements.tableElement.heightModeAutoOption'),
+            get label() {
+              return trans('elements.tableElement.autoOption')
+            },
             value: 'auto',
           },
           {
-            label: trans('elements.tableElement.heightModeFixedOption'),
+            get label() {
+              return trans('elements.tableElement.fixedOption')
+            },
             value: 'fixed',
           },
         ],
@@ -310,6 +321,7 @@ const inspectorSections: InspectorSection[] = [
         },
       },
     ],
+    panel: { primary: ['heightMode', 'minRowHeightMm'] },
     get tab() {
       return trans('elements.tableElement.tableStyleTab')
     },
@@ -494,6 +506,7 @@ const inspectorSections: InspectorSection[] = [
         },
         max: 60,
         min: 4,
+        numberPresets: FONT_SIZE_PRESETS,
         showIf: (props) => props.headerVisible !== false,
         step: 0.5,
         type: 'tableInheritedStyle',
@@ -705,6 +718,7 @@ const inspectorSections: InspectorSection[] = [
         type: 'tableBorders',
       },
     ],
+    panel: { secondary: appearancePanelGroup },
     get tab() {
       return trans('elements.tableElement.tableStyleTab')
     },
@@ -731,6 +745,7 @@ const inspectorSections: InspectorSection[] = [
           return trans('elements.tableElement.fontFamilyLabel')
         },
         options: FONT_FAMILIES,
+        panelCompact: true,
         type: 'select',
       },
       {
@@ -741,6 +756,7 @@ const inspectorSections: InspectorSection[] = [
         },
         max: 60,
         min: 4,
+        numberPresets: FONT_SIZE_PRESETS,
         step: 0.5,
         type: 'number',
         get unit() {
@@ -837,6 +853,7 @@ const inspectorSections: InspectorSection[] = [
         },
       },
     ],
+    panel: { secondary: appearancePanelGroup },
     get tab() {
       return trans('elements.tableElement.basicTab')
     },
@@ -1131,9 +1148,13 @@ const inspectorSections: InspectorSection[] = [
         },
         max: 60,
         min: 4,
+        numberPresets: FONT_SIZE_PRESETS,
         showIf: (props) => summaryOf(props).enabled,
         step: 0.5,
         type: 'number',
+        get unit() {
+          return trans('elements.tableElement.fontSizeUnit')
+        },
       },
       {
         iconChoiceInheritance: {
@@ -1745,6 +1766,9 @@ export const tableElement = defineElement({
         return {
           ...section,
           fields: section.fields.map((field) => {
+            if (field.key === 'background') {
+              return { ...field, stacked: true }
+            }
             if (field.key === 'borders') {
               return {
                 ...field,

@@ -359,14 +359,14 @@ export function installDomainCommands(
           trans(
             typeof id === 'string' &&
               ctx.store().elementGroup.isolated?.id === id
-              ? 'designer.layersPanel.exitIsolation'
+              ? 'designer.canvasStage.exitIsolation'
               : 'designer.layersPanel.isolateTarget',
           ),
       },
     ),
     createDomainCommand(
       'elementGroup.clearIsolation',
-      () => trans('designer.layersPanel.exitIsolation'),
+      () => trans('designer.canvasStage.exitIsolation'),
       (store) => store.elementGroup.clearIsolation,
     ),
     createDomainCommand(

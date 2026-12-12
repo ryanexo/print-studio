@@ -639,9 +639,12 @@ html:root:not([theme-mode='light'])
   border-color: var(--dark-border-control);
 }
 
+html:root .t-tabs__nav-item:not(.t-is-disabled) {
+  border-radius: var(--studio-control-radius-sm);
+}
+
 :root:not([theme-mode='light']) .t-tabs__nav-item:not(.t-is-disabled) {
   border: 1px solid transparent;
-  border-radius: var(--studio-control-radius-sm);
 }
 
 :root:not([theme-mode='light'])

@@ -2,6 +2,13 @@ import type { Locator, Page } from '@playwright/test'
 
 import { expect, test } from '@playwright/test'
 
+async function expandPagesColumn(page: Page): Promise<void> {
+  const column = page.locator('[data-dock-column]').filter({
+    has: page.locator('[data-dock-tab="pages"]'),
+  })
+  await column.locator('[data-component="panel-column__toggle"]').click()
+}
+
 async function readText(page: Page, id: string) {
   return page.evaluate((id) => {
     const context = window.__designer
@@ -626,14 +633,16 @@ test('uses themed surfaces and selection colors across the designer', async ({
   })
 
   const selectedLayer = page.locator(`[data-layer-id="${nodeId}"]`)
+  await expandPagesColumn(page)
   const selectedTab = page.locator(
     '[data-component="pages-panel__tab"][aria-selected="true"]',
   )
   const selectedPage = page.locator(
     '[data-page-row]:has([aria-current="page"])',
   )
-  const heading = page
-    .locator('[data-component="form-block__header"]:visible')
+  const properties = page.locator('[data-panel-content="control"]')
+  const heading = properties
+    .locator('[data-component="form-block__header"]')
     .first()
   const menu = page.locator('[data-menu-label="排版"]')
   await page.mouse.move(0, 0)
@@ -650,7 +659,11 @@ test('uses themed surfaces and selection colors across the designer', async ({
   await page.mouse.down()
   await expect(selectedTab).toHaveCSS('background-color', 'rgb(32, 84, 201)')
   await page.mouse.up()
-  await expect(heading).toHaveCSS('background-color', 'rgb(34, 37, 43)')
+  await expect(heading).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+  await expect(properties.locator('[data-inspector-key="x"]')).toHaveCSS(
+    'background-color',
+    'rgb(20, 21, 25)',
+  )
   await menu.click()
   await expect(menu).toHaveCSS('background-color', 'rgb(40, 100, 232)')
   await expect(menu).toHaveCSS('color', 'rgb(255, 255, 255)')
@@ -816,10 +829,13 @@ test('themes docked and collapsed panel tabs', async ({ page }) => {
     'rgb(255, 255, 255)',
   )
   await expect(selectedTab).toHaveCSS('border-color', 'rgb(57, 120, 255)')
-  await expect(inactiveTab).toHaveCSS('color', 'rgb(192, 197, 208)')
-  await inactiveTab.hover()
-  await expect(inactiveTab).toHaveCSS('background-color', 'rgb(41, 45, 54)')
-  await expect(inactiveTab.locator('svg')).toHaveCSS(
+  await expect(inactiveTab.first()).toHaveCSS('color', 'rgb(192, 197, 208)')
+  await inactiveTab.first().hover()
+  await expect(inactiveTab.first()).toHaveCSS(
+    'background-color',
+    'rgb(41, 45, 54)',
+  )
+  await expect(inactiveTab.first().locator('svg')).toHaveCSS(
     'color',
     'rgb(255, 255, 255)',
   )
@@ -890,6 +906,7 @@ test('uses customized palette values in the designer and preview', async ({
     'background-color',
     'rgb(38, 56, 74)',
   )
+  await expandPagesColumn(page)
   const selectedTab = page.locator(
     '[data-component="pages-panel__tab"][aria-selected="true"]',
   )
@@ -2486,6 +2503,25 @@ test('applies text alignment directly with icon buttons', async ({ page }) => {
     name: '水平对齐',
   })
   const vertical = dialog.getByRole('group', { exact: true, name: '垂直对齐' })
+  const alignmentLayout = await dialog.evaluate((element) => {
+    return ['textAlign', 'verticalAlign', 'color'].map((key) => {
+      const field = element.querySelector(`[data-inspector-key="${key}"]`)
+      const input = field?.querySelector(
+        '[data-component="designer-field__control"]',
+      )
+      return {
+        horizontal: Boolean(field?.querySelector('.t-form__label--right')),
+        x: input?.getBoundingClientRect().x,
+        y: input?.getBoundingClientRect().y ?? 0,
+      }
+    })
+  })
+  const [horizontalRow, verticalRow, colorRow] = alignmentLayout
+  expect(
+    alignmentLayout.every((row) => row.horizontal && row.x === colorRow.x),
+  ).toBe(true)
+  expect(verticalRow.y).toBeGreaterThan(horizontalRow.y)
+  expect(colorRow.y).toBeGreaterThan(verticalRow.y)
   await expect(
     horizontal.getByRole('button', { name: '左对齐' }),
   ).toHaveAttribute('aria-pressed', 'true')
@@ -2703,6 +2739,7 @@ test('locates a page on the canvas when its row is clicked', async ({
 
   const firstPage = page.locator(`[data-page-surface="${firstId}"]`)
   const secondPage = page.locator(`[data-page-surface="${secondId}"]`)
+  await expandPagesColumn(page)
   const firstRow = page.locator(`[data-page-row="${firstId}"]`)
   const secondRow = page.locator(`[data-page-row="${secondId}"]`)
   await expect(secondPage).not.toBeInViewport()
@@ -2718,18 +2755,26 @@ test('locates a page on the canvas when its row is clicked', async ({
 test('switches Inspector tabs by keyboard and persists section collapse', async ({
   page,
 }) => {
-  const documentHeader = page.locator('[data-dock-tab="control"]')
-  const documentPanel = page.locator('[data-panel-content="control"]')
+  const controlTab = page.locator('[data-dock-tab="control"]')
+  const documentTab = page.locator('[data-dock-tab="document"]')
+  const group = page.locator('[data-dock-group]').filter({ has: controlTab })
+  const collapse = group.getByRole('button', { name: '折叠面板' })
+  const expand = group.getByRole('button', { name: '展开面板' })
+  const control = page.locator('[data-panel-content="control"]')
+  const document = page.locator('[data-panel-content="document"]')
+  await expandPagesColumn(page)
   const pages = page.locator('[data-panel-content="pages"]')
   const layers = page.locator('[data-panel-content="layers"]')
-  await expect(documentHeader).toHaveText('文档')
-  await expect(documentPanel.getByText('1 页', { exact: true })).toBeVisible()
+  await expect(controlTab).toHaveText('属性')
+  await expect(control.getByText('未选中元素')).toBeVisible()
+  await documentTab.click()
+  await expect(document.getByText('1 页', { exact: true })).toBeVisible()
   await expect(pages.locator('[aria-current="page"]')).toHaveCount(1)
 
   const before = await layers.evaluate((element) => element.clientHeight)
-  await documentHeader.click()
-  await expect(documentHeader).toHaveAttribute('aria-expanded', 'false')
-  await expect(documentPanel).toBeHidden()
+  await collapse.click()
+  await expect(expand).toHaveAttribute('aria-expanded', 'false')
+  await expect(document).toBeHidden()
   expect(
     await layers.evaluate((element) => element.clientHeight),
   ).toBeGreaterThan(before)
@@ -2749,9 +2794,9 @@ test('switches Inspector tabs by keyboard and persists section collapse', async 
   await expect(pages.locator('[data-template-id]')).toHaveCount(2)
 
   await page.reload()
-  await expect(documentHeader).toHaveAttribute('aria-expanded', 'false')
-  await documentHeader.click()
-  await expect(documentPanel).toBeVisible()
+  await expect(expand).toHaveAttribute('aria-expanded', 'false')
+  await expand.click()
+  await expect(document).toBeVisible()
 })
 
 test('previews only the dragged Inspector section in its current state', async ({
@@ -2759,19 +2804,20 @@ test('previews only the dragged Inspector section in its current state', async (
 }) => {
   const header = page.locator('[data-dock-tab="control"]')
   const section = page.locator('[data-dock-group]').filter({ has: header })
+  const gripHandle = section.locator('[data-test-part="panel-group__grip"]')
   const preview = page.locator(
     '[data-part="panel-dock__floating"][data-dragging="true"]',
   )
   for (const expanded of [true, false]) {
     if (!expanded) {
-      await header.click()
+      await section.getByRole('button', { name: '折叠面板' }).click()
     }
     const bounds = await section.boundingBox()
-    const grip = await header.boundingBox()
+    const grip = await gripHandle.boundingBox()
     if (!bounds || !grip) {
       throw new Error('Missing Inspector section bounds')
     }
-    await page.mouse.move(grip.x + 20, grip.y + grip.height / 2)
+    await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2)
     await page.mouse.down()
     await page.mouse.move(grip.x - 260, grip.y + 50, { steps: 5 })
     await expect(preview).toBeVisible()
@@ -2779,6 +2825,14 @@ test('previews only the dragged Inspector section in its current state', async (
       preview.locator('[data-test-part="panel-column__bar"]'),
     ).toHaveCount(0)
     await expect(preview.locator('[data-dock-tab="control"]')).toHaveAttribute(
+      'aria-selected',
+      'true',
+    )
+    await expect(preview.locator('[data-dock-tab="document"]')).toHaveAttribute(
+      'aria-selected',
+      'false',
+    )
+    await expect(preview.locator('[aria-expanded]')).toHaveAttribute(
       'aria-expanded',
       String(expanded),
     )
@@ -2824,7 +2878,7 @@ test('paints the dragged Inspector above an overlapping drop target', async ({
   await page.mouse.move(position.x, position.y, { steps: 5 })
   await expect(placeholder).toBeVisible()
   await expect(placeholder).not.toHaveClass(/--insertion/)
-  await expect(dragged.locator('[data-dock-tab="control"]')).toHaveText('文档')
+  await expect(dragged.locator('[data-dock-tab="control"]')).toHaveText('属性')
   await expect(placeholder).toHaveCSS('pointer-events', 'none')
   await expect(dragged).toHaveCSS('pointer-events', 'none')
   await expect(dragged).toHaveCSS('opacity', '0.6')
@@ -2928,11 +2982,11 @@ test('fills a single section in docked and resizable floating panels', async ({
   expect(dockedGroup.height).toBeCloseTo(dockedContainer.height - 12, 0)
 })
 
-test('resizes the document and layers sections, preserves the minimum, and resets height', async ({
+test('resizes the properties and layers sections, preserves the minimum, and resets height', async ({
   page,
 }) => {
   const handles = page.locator('[data-test-part="panel-column__row-resize"]')
-  await expect(handles).toHaveCount(3)
+  await expect(handles).toHaveCount(2)
   const section = page
     .locator('[data-dock-group]')
     .filter({ has: page.locator('[data-dock-tab="control"]') })
@@ -2944,7 +2998,11 @@ test('resizes the document and layers sections, preserves the minimum, and reset
   }
   await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2)
   await page.mouse.down()
-  await page.mouse.move(start.x + start.width / 2, start.y - 180, { steps: 5 })
+  await page.mouse.move(
+    start.x + start.width / 2,
+    start.y + start.height / 2 - before.height + 90,
+    { steps: 5 },
+  )
   await page.mouse.up()
   await expect(section).toHaveCSS('height', '120px')
   const layersPreference = await page.evaluate(() => {
@@ -2953,7 +3011,7 @@ test('resizes the document and layers sections, preserves the minimum, and reset
       group.panelIds.includes('layers'),
     )?.height
   })
-  expect(layersPreference).toBeUndefined()
+  expect(layersPreference).toBeGreaterThan(120)
   await page.reload()
   await expect(section).toHaveCSS('height', '120px')
   await first.dblclick()
@@ -3103,6 +3161,7 @@ test('keeps the page in view when changing the hand tool zoom', async ({
 test('adds an independent page without first applying a template', async ({
   page,
 }) => {
+  await expandPagesColumn(page)
   const pages = page.locator('[data-panel-content="pages"]')
   await pages.getByRole('button', { exact: true, name: '添加页面…' }).click()
   const dialog = page.getByRole('dialog', { name: '添加页面' })
@@ -3242,7 +3301,9 @@ test('filters nested layers and edits opacity through the Inspector', async ({
     }
     panel.resizeColumn(column.id, 240)
   })
-  const slider = page.getByRole('slider', { name: '不透明度' })
+  const slider = page
+    .locator('[data-component="layers-panel__opacity-popup"]')
+    .getByRole('slider', { name: '不透明度' })
   await expect(slider).toBeHidden()
   await expect
     .poll(() =>
@@ -3382,6 +3443,7 @@ test('selects real layout groups, aligns their bounds and isolates only the canv
 }) => {
   const ids = await page.evaluate(() => {
     const store = window.__designer.store()
+    store.scope.updatePage(store.page.activeId, { name: '送货单' })
     const a = store.element.add('rect', {
       height: 8,
       name: '循环成员甲',
@@ -3436,6 +3498,13 @@ test('selects real layout groups, aligns their bounds and isolates only the canv
   const control = page.locator('[data-panel-content="control"]')
   const repeat = layers.locator(`[data-layer-group-id="${ids.repeat}"]`)
   const follow = layers.locator(`[data-layer-group-id="${ids.block}"]`)
+  const isolationBar = page.locator('[data-component="isolation-bar"]')
+  const exitIsolation = isolationBar.getByRole('button', {
+    exact: true,
+    name: '退出隔离',
+  })
+  const contextMenu = page.locator('[data-context-menu]')
+  await expect(isolationBar).toBeHidden()
   await expect(follow).toBeVisible()
   await repeat.getByRole('button', { exact: true, name: '商品明细组' }).click()
   await expect(repeat).toHaveAttribute('data-selected', 'true')
@@ -3460,6 +3529,32 @@ test('selects real layout groups, aligns their bounds and isolates only the canv
     ),
   ).toBe(true)
   await expect(repeat).toHaveAttribute('data-isolated', 'true')
+  await expect(isolationBar.getByText('送货单')).toBeVisible()
+  await expect(isolationBar.getByText('商品明细组')).toBeVisible()
+  await expect(layers.getByRole('button', { name: '退出隔离' })).toHaveCount(0)
+
+  const horizontal = page.locator(
+    '[data-component="ruler"][data-orientation="horizontal"]',
+  )
+  const vertical = page.locator(
+    '[data-component="ruler"][data-orientation="vertical"]',
+  )
+  const horizontalBox = await horizontal.boundingBox()
+  const verticalBox = await vertical.boundingBox()
+  const barBox = await isolationBar.boundingBox()
+  if (!horizontalBox || !verticalBox || !barBox) {
+    throw new Error('Missing isolation bar or rulers')
+  }
+  expect(barBox.y).toBe(horizontalBox.y + horizontalBox.height)
+  expect(verticalBox.y + horizontalBox.height).toBe(barBox.y + barBox.height)
+
+  await repeat
+    .getByRole('button', { exact: true, name: '商品明细组' })
+    .click({ button: 'right' })
+  await expect(contextMenu).toBeVisible()
+  await expect(
+    contextMenu.getByRole('button', { name: '退出隔离' }),
+  ).toHaveCount(0)
   const outsideLayer = layers.locator(`[data-layer-id="${ids.other}"]`)
   await outsideLayer
     .getByRole('button', { exact: true, name: '隐藏' })
@@ -3472,19 +3567,29 @@ test('selects real layout groups, aligns their bounds and isolates only the canv
     exact: true,
     name: '独立图层',
   })
+  await expect(isolationBar.getByText('独立图层')).toBeVisible()
+  await expect(isolationBar.getByText('商品明细组')).toHaveCount(0)
   await outsideName.click({ button: 'right' })
-  await page
-    .locator('[data-context-menu]')
-    .getByRole('button', { exact: true, name: '退出隔离' })
-    .click()
+  await expect(contextMenu).toBeVisible()
+  await expect(
+    contextMenu.getByRole('button', { name: '退出隔离' }),
+  ).toHaveCount(0)
+  await exitIsolation.click()
+  await expect(isolationBar).toBeHidden()
   await expect(page.locator(`[data-element-id="${ids.a}"]`)).toBeVisible()
+  await expect(outsideLayer).toHaveAttribute('data-isolated', 'false')
+
   await outsideName.click({ button: 'right' })
-  await page
-    .locator('[data-context-menu]')
-    .getByRole('button', { exact: true, name: '隔离' })
-    .click()
+  await contextMenu.getByRole('button', { exact: true, name: '隔离' }).click()
   await expect(outsideLayer.getByRole('img', { name: '隔离中' })).toBeVisible()
-  await layers.getByRole('button', { exact: true, name: '退出隔离' }).click()
+  await page.evaluate(() =>
+    window.__designer.commands.invoke('view.toggleRulers'),
+  )
+  await expect(horizontal).toBeHidden()
+  await expect(exitIsolation).toBeVisible()
+  await expect(isolationBar).toHaveCSS('top', '0px')
+  await exitIsolation.press('Escape')
+  await expect(isolationBar).toBeHidden()
   await expect(outsideLayer).toHaveAttribute('data-isolated', 'false')
 
   const first = page.locator(`[data-element-id="${ids.a}"]`)

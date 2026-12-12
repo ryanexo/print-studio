@@ -615,12 +615,13 @@
     "enabledLabel": "开",
     "disabledLabel": "关"
   },
+  "fieldNumber": {
+    "presetsLabel": "预设值"
+  },
   "fieldColor": {
     "copyTitle": "复制颜色",
     "copiedTitle": "已复制颜色",
-    "copyFailedMessage": "颜色复制失败，请检查剪贴板权限",
-    "resetTitle": "重置颜色",
-    "transparentTitle": "无颜色（透明）"
+    "copyFailedMessage": "颜色复制失败，请检查剪贴板权限"
   },
   "fieldImage": {
     "uploadButton": "上传图片",
@@ -815,6 +816,7 @@
     "groupPositionX": "X：",
     "groupPositionY": "Y：",
     "groupWidth": "宽：",
+    "documentInfo": "文档信息",
     "documentSection": "文档",
     "nameLabel": "名称",
     "pagesLabel": "页面",
@@ -834,7 +836,13 @@
     "distributeObjectsSection": "分布对象",
     "distributeSpacingSection": "分布间距",
     "alignToSection": "对齐到",
-    "transformSection": "变换",
+    "transformSection": "位置与变换",
+    "emptySelection": "未选中元素",
+    "emptySelectionHint": "在画布或图层中选中元素以查看属性",
+    "textContent": "文本内容",
+    "typography": "文字样式",
+    "bold": "加粗",
+    "clearSelection": "取消选择",
     "elementSettingsTitle": "编辑元素属性与样式",
     "elementSettingsButton": "元素设置",
     "pageAlignSection": "对齐（相对页面）",
@@ -895,7 +903,6 @@
     "clearColor": "清除颜色标签",
     "groupColor": "颜色标签",
     "duplicateGroup": "复制组",
-    "exitIsolation": "退出隔离",
     "isolateTarget": "隔离",
     "isolatedStatus": "隔离中",
     "elementSettingsTitle": "元素设置",
@@ -947,6 +954,7 @@
     "lengthLabel": "长度"
   },
   "canvasStage": {
+    "exitIsolation": "退出隔离",
     "locateCurrentPageTitle": "定位到当前页",
     "selectPageTitle": "选择定位页面",
     "pageSummary": "{pageName}（{width} × {height} mm）",
@@ -1584,7 +1592,6 @@
     "fitPreview": "适应窗口",
     "fitWidth": "适应画布宽度（{width} mm）",
     "fitWidthHint": "左侧对齐页面内容区，并适应该区域的宽度。",
-    "lockRatio": "锁定宽高比",
     "sample": "示例数据",
     "wireframe": "结构线框",
     "previewMode": "预览模式",
@@ -1617,7 +1624,7 @@
     "borderTarget": "边线范围",
     "header": "表头",
     "summaryRow": "汇总行",
-    "size": "表头高度、行高与单元格尺寸"
+    "size": "行与单元格尺寸"
   },
   "exportProgressDialog": {
     "exportTitle": "正在导出 {format}",

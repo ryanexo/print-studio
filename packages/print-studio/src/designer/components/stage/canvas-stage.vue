@@ -55,6 +55,16 @@ const { onScroll, onStagePointerLeave, onStagePointerMove, onWheel } =
     store,
   })
 
+const isolationPageName = computed(() => {
+  const page = store.scope.active
+  return (
+    page.name ||
+    trans('designer.canvasStage.numberedPageName', {
+      pageNumber: store.scope.pages.indexOf(page) + 1,
+    })
+  )
+})
+
 const rulerPaddingClass = computed(() => {
   return store.view.settings.showRulers
     ? 'pt-(--ruler-thickness) pl-(--ruler-thickness)'
@@ -132,7 +142,8 @@ function canvasMenuItems(): ContextMenuItem[] {
 
 <template>
   <div
-    class="relative flex-1 overflow-hidden"
+    class="relative flex-1 overflow-hidden [--isolation-bar-height:0px] data-isolated:[--isolation-bar-height:var(--td-comp-size-l)]"
+    :data-isolated="Boolean(store.elementGroup.isolated) || undefined"
     :style="{
       '--ruler-thickness': `${RULER_THICKNESS_PX}px`,
       background: store.view.canvasBackground,
@@ -143,10 +154,11 @@ function canvasMenuItems(): ContextMenuItem[] {
         orientation="horizontal"
         class="absolute inset-x-0 top-0 z-canvas-tools"
       />
-      <ruler
-        orientation="vertical"
-        class="absolute inset-y-0 left-0 z-canvas-tools"
-      />
+      <div
+        class="absolute top-(--isolation-bar-height) bottom-0 left-0 z-canvas-tools"
+      >
+        <ruler orientation="vertical" />
+      </div>
       <div
         aria-hidden="true"
         class="absolute top-0 left-0 z-canvas-tools size-(--ruler-thickness) bg-panel"
@@ -154,16 +166,43 @@ function canvasMenuItems(): ContextMenuItem[] {
       ></div>
       <div
         aria-hidden="true"
-        class="pointer-events-none absolute top-(--ruler-thickness) right-0 bottom-0 left-(--ruler-thickness) z-canvas-tools"
+        class="pointer-events-none absolute top-[calc(var(--ruler-thickness)+var(--isolation-bar-height))] right-0 bottom-0 left-(--ruler-thickness) z-canvas-tools"
         data-component="ruler-shadow"
       ></div>
     </template>
+
+    <div
+      v-if="store.elementGroup.isolated"
+      data-component="isolation-bar"
+      class="absolute inset-x-0 z-canvas-tools flex h-(--isolation-bar-height) min-w-0 items-center gap-1.5 border-b border-accent/60 bg-panel-2 px-1 text-xs text-ink"
+      :class="
+        store.view.settings.showRulers ? 'top-(--ruler-thickness)' : 'top-0'
+      "
+    >
+      <button
+        type="button"
+        class="flex size-6 shrink-0 items-center justify-center rounded-sm hover:bg-panel-3 focus-visible:outline-2 focus-visible:outline-focus-border"
+        :aria-label="trans('designer.canvasStage.exitIsolation')"
+        :title="trans('designer.canvasStage.exitIsolation')"
+        @click="execute('elementGroup.clearIsolation')"
+      >
+        <icon name="arrow-left" class="size-4" />
+      </button>
+      <icon name="layers" class="size-3.5 shrink-0 text-ink-dim" />
+      <span class="max-w-1/2 truncate text-ink-dim" :title="isolationPageName">
+        {{ isolationPageName }}
+      </span>
+      <icon name="chevron-right" class="size-3 shrink-0 text-ink-dim" />
+      <span class="truncate" :title="store.elementGroup.isolated.name">
+        {{ store.elementGroup.isolated.name }}
+      </span>
+    </div>
 
     <!-- 模板编辑横幅：命名 / 背景即时生效 + 退出编辑 -->
     <div
       v-if="isTemplateEditing"
       ref="bannerRef"
-      class="absolute left-8 top-7 z-canvas-tools flex w-120 max-w-[calc(100%-44px)] flex-wrap items-center gap-x-3 gap-y-2 rounded border border-edge bg-panel-2 px-3 py-2 [box-shadow:0_6px_20px_var(--color-shadow)]"
+      class="absolute left-8 top-[calc(var(--isolation-bar-height)+--spacing(7))] z-canvas-tools flex w-120 max-w-[calc(100%-44px)] flex-wrap items-center gap-x-3 gap-y-2 rounded border border-edge bg-panel-2 px-3 py-2 [box-shadow:0_6px_20px_var(--color-shadow)]"
     >
       <template-editing-banner />
     </div>
@@ -243,7 +282,7 @@ function canvasMenuItems(): ContextMenuItem[] {
     <div
       ref="scrollEl"
       data-tutorial-control="canvas-background"
-      class="absolute inset-0 overflow-auto"
+      class="absolute inset-x-0 top-(--isolation-bar-height) bottom-0 overflow-auto"
       :class="[panningClass, rulerPaddingClass]"
       @scroll="onScroll"
       @wheel="onWheel"

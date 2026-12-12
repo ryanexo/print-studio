@@ -118,7 +118,7 @@ test('restores every operation directly before continuing through the real inter
   ).toBeHidden()
   const result = await page.evaluate(async () => {
     const ctx = window.__designer
-    const { nextTick, performTutorialOperation, resolveTutorialTarget } =
+    const { findTarget, nextTick, performTutorialOperation } =
       await import('/tests/sdk-tutorial.ts')
     const root = document.querySelector<HTMLElement>('[data-designer-shell]')
     if (!root) {
@@ -144,14 +144,10 @@ test('restores every operation directly before continuing through the real inter
         operation.restore(ctx)
         await nextTick()
         await new Promise(requestAnimationFrame)
-        let target = resolveTutorialTarget(ctx, root, operation.target)
-        for (let attempt = 0; !target && attempt < 30; attempt += 1) {
-          await new Promise((resolve) => setTimeout(resolve, 20))
-          target = resolveTutorialTarget(ctx, root, operation.target)
-        }
+        const target = await findTarget(ctx, root, operation, signal)
         if (!target) {
           throw new Error(
-            `Target unavailable: ${operation.target.selector} ${operation.target.text ?? ''}`,
+            `Target unavailable: ${operation.target.id ?? operation.target.selector}`,
           )
         }
         await performTutorialOperation(ctx, root, operation, signal, {

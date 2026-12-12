@@ -273,7 +273,7 @@ describe('designer form controls', () => {
 
   it('previews the current color without an icon covering the swatch', async () => {
     const wrapper = mount(FieldColor, {
-      props: { allowNone: true, modelValue: '#ff0000' },
+      props: { modelValue: '#ff0000' },
     })
     wrappers.push(wrapper)
 
@@ -290,10 +290,11 @@ describe('designer form controls', () => {
     await wrapper.setProps({ modelValue: 'transparent' })
     expect(fill.attributes('style')).toContain('background-color: transparent')
 
-    await wrapper.setProps({ modelValue: '#ff0000' })
-    await wrapper.get('button[aria-label="无颜色（透明）"]').trigger('click')
-    expect(wrapper.emitted('update:modelValue')).toEqual([['transparent']])
-    expect(wrapper.emitted('commit')).toHaveLength(1)
+    expect(
+      wrapper
+        .findAll('button')
+        .map((button) => button.attributes('aria-label')),
+    ).toEqual(['颜色', '复制颜色'])
   })
 
   it('only edits colors inside the picker and commits when it closes', async () => {
@@ -304,8 +305,11 @@ describe('designer form controls', () => {
 
     expect(wrapper.find('input').exists()).toBe(false)
     const picker = wrapper.getComponent(ColorPicker)
-    picker.vm.$emit('update:modelValue', '#00ff00')
-    expect(wrapper.emitted('update:modelValue')).toEqual([['#00ff00']])
+    picker.vm.$emit('update:modelValue', 'rgba(0, 255, 0, 0)')
+    expect(picker.props('enableAlpha')).toBe(true)
+    expect(wrapper.emitted('update:modelValue')).toEqual([
+      ['rgba(0, 255, 0, 0)'],
+    ])
     expect(wrapper.emitted('commit')).toBeUndefined()
     picker
       .props('popupProps')
@@ -329,19 +333,6 @@ describe('designer form controls', () => {
       expect(wrapper.emitted('commit')).toBeUndefined()
     },
   )
-
-  it.each([
-    { modelValue: '#ff0000', resetValue: '#222222' },
-    { modelValue: 'transparent', resetValue: '#ffffff' },
-    { modelValue: '#ff0000', resetValue: '' },
-  ])('resets $modelValue to $resetValue in one edit', async (props) => {
-    const wrapper = mount(FieldColor, { props })
-    wrappers.push(wrapper)
-
-    await wrapper.get('button[aria-label="重置颜色"]').trigger('click')
-    expect(wrapper.emitted('update:modelValue')).toEqual([[props.resetValue]])
-    expect(wrapper.emitted('commit')).toHaveLength(1)
-  })
 
   it.each(['denied', 'unavailable', 'synchronous'] as const)(
     'reports %s clipboard failures without replacing the designer',
@@ -397,8 +388,7 @@ describe('designer form controls', () => {
       await wrapper.get('button[aria-label="复制颜色"]').trigger('click')
       await flushPromises()
       expect(toast).toHaveBeenCalledTimes(2)
-      await wrapper.get('button[aria-label="重置颜色"]').trigger('click')
-      expect(field.emitted('commit')).toHaveLength(1)
+      expect(field.emitted('commit')).toBeUndefined()
     },
   )
 
@@ -411,13 +401,12 @@ describe('designer form controls', () => {
     ).toBeDefined()
   })
 
-  it('resets an inspector color to its registered default and supports undo', async () => {
+  it('commits a picked inspector color and supports undo', async () => {
     const store = ctx.store()
     const node = store.element.add('text')
     if (!node) {
       throw new Error('Missing text element')
     }
-    const defaultColor = node.props.color
     store.element.updateProps(node.id, { color: '#ff0000' })
     store.history.reset()
     const wrapper = mount(InspectorField, {
@@ -431,8 +420,10 @@ describe('designer form controls', () => {
     })
     wrappers.push(wrapper)
 
-    await wrapper.get('button[aria-label="重置颜色"]').trigger('click')
-    expect(node.props.color).toBe(defaultColor)
+    const color = wrapper.getComponent(FieldColor)
+    color.vm.$emit('update:modelValue', '#abcdef')
+    color.vm.$emit('commit')
+    expect(node.props.color).toBe('#abcdef')
     store.history.undo()
     expect(store.element.get(node.id)?.props.color).toBe('#ff0000')
   })
@@ -546,14 +537,21 @@ describe('designer form controls', () => {
     },
   )
 
-  it('only gives the preset controls a subsection title', () => {
+  it('uses the same stacked form labels for the presets and border fields', () => {
     const wrapper = mount(FieldTableBorders, { props: { presets: true } })
     wrappers.push(wrapper)
     expect(
-      wrapper.findAllComponents(FormBlock).map((section) => {
-        return [section.props('title'), section.props('variant')]
+      wrapper.findAllComponents(DesignerField).map((field) => {
+        return [field.props('label'), field.props('stacked')]
       }),
-    ).toEqual([['快捷边框预设', 'subsection']])
+    ).toEqual([
+      ['快捷边框预设', true],
+      ['边线范围', true],
+      ['线型', true],
+      ['粗细', true],
+      ['颜色', true],
+    ])
+    expect(wrapper.findComponent(FormBlock).exists()).toBe(false)
     expect(
       wrapper.get('[data-part="field-borders__group"]').text(),
     ).not.toContain('边线微调')

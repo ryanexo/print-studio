@@ -71,9 +71,7 @@ const opacityField = transformField(
   'opacity',
   'designer.transformFields.opacityLabel',
   {
-    max: 1,
-    min: 0,
-    step: 0.05,
+    type: 'opacity',
   },
 )
 const lengthField = transformField(

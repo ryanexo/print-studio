@@ -16,8 +16,12 @@ import ElementDialog from '../components/dialogs/element-dialog.vue'
 import ElementSettingsWorkspace from '../components/dialogs/element-settings-workspace.vue'
 import DesignerField from '../components/forms/designer-field.vue'
 import DesignerForm from '../components/forms/designer-form.vue'
-import ControlPanel from '../components/panels/control-panel.vue'
+import InspectorChoiceRow from '../components/panels/inspector-choice-row.vue'
 import InspectorField from '../components/panels/inspector-field.vue'
+import {
+  getPanelToggle,
+  planInspectorPanel,
+} from '../components/panels/inspector-panel-layout'
 import FormBlock from '../components/ui/form-block.vue'
 import { getEditorContext } from '../context/editor-context'
 import { useEditorStore } from '../stores/editor-store'
@@ -55,11 +59,24 @@ const panelKeys = [
   ['rect', ['fill', 'stroke', 'strokeWidth', 'dash', 'radius']],
   ['ellipse', ['fill', 'stroke', 'strokeWidth', 'dash']],
   ['line', ['color', 'strokeWidth', 'dash']],
+  ['pen-path', ['stroke', 'strokeWidth', 'closed']],
   ['image', ['src', 'fit']],
   ['barcode', ['value', 'format', 'displayValue', 'color', 'background']],
   ['qrcode', ['value', 'color', 'background']],
   ['table', ['background', 'fontFamily', 'fontSize', 'color']],
 ] as const
+
+const primaryKeys: Record<(typeof panelKeys)[number][0], string[]> = {
+  barcode: ['value'],
+  ellipse: ['fill', 'stroke'],
+  image: ['src', 'fit'],
+  line: ['color', 'strokeWidth'],
+  'pen-path': ['stroke', 'strokeWidth'],
+  qrcode: ['value'],
+  rect: ['fill', 'stroke'],
+  table: ['heightMode', 'minRowHeightMm'],
+  text: ['text', 'fontSize', 'lineHeight', 'fontWeight', 'fontStyle'],
+}
 
 describe('inspector presentation', () => {
   it('shows only shared batch fields and writes mixed values to every selected node', async () => {
@@ -139,18 +156,26 @@ describe('inspector presentation', () => {
       const definition = elementRegistry.get(type)
       const sections = definition?.inspectorSections ?? []
       const originalFields = sections.flatMap((section) => section.fields)
-      const panel = shallowMount(ControlPanel, {
-        global: { renderStubDefaultSlot: true },
-      })
-      const renderedKeys = panel
-        .findAllComponents(InspectorField)
-        .map((field) => {
-          return field.props('field').key
-        })
-      for (const field of originalFields) {
-        expect(renderedKeys.includes(field.key)).toBe(
-          expectedPanelKeys.includes(field.key),
+      const { primary, secondary } = planInspectorPanel(sections, node)
+      function keys(cards: InspectorSection[]): string[] {
+        return cards.flatMap((card) => card.fields.map((field) => field.key))
+      }
+      expect(keys(primary)).toEqual(primaryKeys[type])
+      if (type === 'table') {
+        expect(secondary.map((card) => keys([card]))).toEqual([
+          ['background', 'color'],
+          ['fontFamily', 'fontSize'],
+        ])
+        expect(secondary[0].title).toBe('表格样式')
+      } else {
+        expect(keys(secondary)).toEqual(
+          expectedPanelKeys.filter((key) => !primaryKeys[type].includes(key)),
         )
+      }
+      for (const field of [...primary, ...secondary].flatMap(
+        (card) => card.fields,
+      )) {
+        expect(originalFields).toContain(field)
       }
       expect(
         getPanelInspectorSections(sections, node).flatMap((section) => {
@@ -160,7 +185,6 @@ describe('inspector presentation', () => {
       expect(sections.flatMap((section) => section.fields)).toEqual(
         originalFields,
       )
-      panel.unmount()
       store.ui.openDialog('element')
       const dialog = shallowMount(ElementDialog, {
         global: { renderStubDefaultSlot: true },
@@ -170,6 +194,9 @@ describe('inspector presentation', () => {
         .map((field) => {
           return field.props('field').key
         })
+      for (const row of dialog.findAllComponents(InspectorChoiceRow)) {
+        dialogKeys.push(...row.props('fields').map((field) => field.key))
+      }
       const workspace = dialog.findComponent(ElementSettingsWorkspace)
       if (workspace.exists()) {
         dialogKeys.push(
@@ -187,6 +214,75 @@ describe('inspector presentation', () => {
       dialog.unmount()
     },
   )
+
+  it('keeps same-title cards distinct when an earlier section becomes invisible', () => {
+    const node = useEditorStore().element.add('text')
+    if (!node) {
+      throw new Error('Missing element')
+    }
+    let visible = true
+    const sections: InspectorSection[] = [
+      {
+        fields: [
+          {
+            key: 'source',
+            label: 'Source',
+            showIf: () => visible,
+            type: 'number',
+          },
+        ],
+        title: 'Common',
+      },
+      {
+        advanced: true,
+        fields: [
+          { key: 'size', label: 'Size', type: 'number' },
+          { advanced: false, key: 'style', label: 'Style', type: 'number' },
+          { key: 'other', label: 'Other', type: 'number' },
+        ],
+        panel: { primary: ['size', 'size'] },
+        title: 'Common',
+      },
+    ]
+    const initial = planInspectorPanel(sections, node)
+    expect(initial.primary[0].fields.map((field) => field.key)).toEqual([
+      'size',
+    ])
+    expect(initial.secondary.map((card) => card.sourceIndex)).toEqual([0, 1])
+
+    visible = false
+    const updated = planInspectorPanel(sections, node)
+    expect(updated.secondary.map((card) => card.sourceIndex)).toEqual([1])
+    expect(updated.secondary[0].fields.map((field) => field.key)).toEqual([
+      'style',
+    ])
+  })
+
+  it('uses side-panel toggles only for independent fields', () => {
+    const field = {
+      key: 'weight',
+      label: 'Weight',
+      panelToggle: {
+        active: ['bold'],
+        label: 'Bold',
+        off: 'normal',
+        on: 'bold',
+      },
+      type: 'select',
+    } as const
+    expect(getPanelToggle(field)).toBe(field.panelToggle)
+    expect(getPanelToggle({ ...field, bindable: true })).toBeUndefined()
+    expect(getPanelToggle({ ...field, presentation: 'inset' })).toBeUndefined()
+    expect(
+      getPanelToggle({
+        ...field,
+        iconChoiceInheritance: {
+          getEffectiveValue: () => 'bold',
+          label: 'Inherit',
+        },
+      }),
+    ).toBeUndefined()
+  })
 
   it('preserves independent dialog workspaces through nested template navigation and undo', async () => {
     const ctx = getEditorContext()
@@ -425,7 +521,7 @@ describe('inspector presentation', () => {
       expect(sectionTitles()).toContain('汇总行排版')
       expect(sectionTitles()).toContain('汇总行样式')
       expect(sectionTitles()).not.toContain('表头高度')
-      expect(sectionTitles()).toContain('表头高度、行高与单元格尺寸')
+      expect(sectionTitles()).toContain('行与单元格尺寸')
       expect(sectionTitles()).toEqual(
         expect.arrayContaining(['背景与文字', '对齐与间距', '表头边框']),
       )

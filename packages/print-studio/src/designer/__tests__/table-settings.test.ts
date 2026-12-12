@@ -609,9 +609,10 @@ describe('table settings', () => {
       columns[0].get('[data-test-part="field-table__summary-title"]').text(),
     ).toBe('名称')
     expect(editor.get('table thead').text()).toContain('汇总方式')
-    expect(columns[0].get('[data-part="variable-text-prefix"]').text()).toBe(
-      '文本内容',
-    )
+    expect(
+      columns[0].get('[role="textbox"][aria-label="文本内容"]').text(),
+    ).toBe('合计')
+    expect(columns[0].text()).not.toContain('文本内容')
     expect(
       columns[1].get('[data-component="field-table__summary-fields"]').text(),
     ).toBe('')

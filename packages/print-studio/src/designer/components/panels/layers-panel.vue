@@ -462,10 +462,10 @@ function onRowContextMenu(
     ...menuCommands(['element.group', 'element.ungroup']),
     ...keyObjectItems(node.id),
     { type: 'divider' },
+    ...isolateMenuItems(node.id),
     ...commandMenuItems(
       ctx.commands,
       [
-        { args: [node.id], id: 'elementGroup.toggleIsolation' },
         { args: [node.id], id: 'element.toggleLock' },
         { args: [node.id], id: 'element.toggleVisibility' },
         { args: [node.id], id: 'edit.delete' },
@@ -547,11 +547,7 @@ function onGroupContextMenu(event: MouseEvent, group: LayerGroup): void {
     ]),
     ...keyObjectItems(group.id),
     divider(),
-    ...commandMenuItems(
-      ctx.commands,
-      [{ args: [group.id], id: 'elementGroup.toggleIsolation' }],
-      execute,
-    ),
+    ...isolateMenuItems(group.id),
     menuItem(
       locked
         ? trans('designer.layersPanel.unlockLabel')
@@ -573,6 +569,18 @@ function onGroupContextMenu(event: MouseEvent, group: LayerGroup): void {
       { danger: true, icon: 'trash' },
     ),
   ])
+}
+
+/** 为尚未隔离的目标提供隔离入口。 */
+function isolateMenuItems(id: string): ContextMenuItem[] {
+  if (store.elementGroup.isolated?.id === id) {
+    return []
+  }
+  return commandMenuItems(
+    ctx.commands,
+    [{ args: [id], id: 'elementGroup.toggleIsolation' }],
+    execute,
+  )
 }
 
 function keyObjectItems(id: string): ContextMenuItem[] {
@@ -673,7 +681,7 @@ watch(
           }"
           data-component="layers-panel__search"
           type="search"
-          size="small"
+          size="medium"
           class="layers-panel__search min-w-0 flex-1"
           :class="bem('layers-panel__search')"
           :aria-label="trans('designer.layersPanel.searchPlaceholder')"
@@ -685,11 +693,13 @@ watch(
         </t-input>
         <inspector-button
           v-if="search || filtersActive"
+          size="medium"
           icon="close"
           :label="trans('designer.layersPanel.clearFilters')"
           @click="clearFilters"
         />
         <inspector-button
+          size="medium"
           icon="filter"
           :active="filtersActive"
           :data-filter-active="filtersActive"
@@ -699,6 +709,7 @@ watch(
           @click="openFilterMenu"
         />
         <inspector-button
+          size="medium"
           :icon="collapseAll ? 'folder-open' : 'folder'"
           :label="
             trans(
@@ -717,6 +728,7 @@ watch(
       >
         <layer-opacity-field />
         <inspector-button
+          size="medium"
           class="ms-auto"
           :disabled="!selectionLock.enabled"
           :active="selectionLock.locked"
@@ -731,20 +743,13 @@ watch(
           @click="execute('elementGroup.toggleSelectionLock')"
         />
         <inspector-button
+          size="medium"
           :disabled="!store.selection.sameType"
           icon="sliders"
           :label="trans('designer.layersPanel.elementSettingsTitle')"
           @click="execute('element.openSettings')"
         />
       </div>
-      <button
-        v-if="store.elementGroup.isolated"
-        type="button"
-        class="self-start cursor-pointer rounded-md border border-edge bg-panel px-2 py-1 text-xs text-accent hover:border-edge-2 hover:bg-panel-3 focus-visible:outline-2 focus-visible:outline-focus-border"
-        @click="execute('elementGroup.clearIsolation')"
-      >
-        {{ trans('designer.layersPanel.exitIsolation') }}
-      </button>
     </div>
 
     <div
