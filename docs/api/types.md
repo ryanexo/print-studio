@@ -181,3 +181,13 @@ interface PreferenceStorage {
 `iconChoiceInheritance` 在选项组外显示独立的继承按钮。点击按钮写入指定的 `value`（字符串或数字），缺省时以 `undefined` 清除覆盖。当前值为空缺或等于该值时，用 `getEffectiveValue(node)` 标出继承结果；返回 `undefined` 或批量编辑目标的生效值不一致时，不高亮任何方向。
 
 `number` 字段只接受有限数值，并校验可选的 `min` / `max`。`feedback(candidate, previous)` 返回 `error` 时，属性面板和工具选项栏拒绝该输入；批量编辑中任一目标校验失败，整批保持原值。`help` 和 `info` 用于展示提示，不阻止编辑。
+
+`type: 'opacity'` 使用 0%～100% 的滑块编辑 0～1 的数值。
+
+`panelToggle` 将没有绑定、继承或复合布局的独立字段在右侧属性面板显示为快捷开关：`active` 指定按下态的原始值，`label` 指定开关名称，提供 `icon` 时显示图标并将名称用于悬停提示和无障碍标签，`on` / `off` 指定写入同一字段的值。完整元素设置仍使用原控件。
+
+`panelCompact: true` 允许短选项的 `select` 在侧栏卡片中与相邻的紧凑控件并排，空间不足时折行。`toolLabel: 'tooltip'` 让选项栏的 `select` 在当前值匹配选项时用悬停提示代替可见标签，保留无障碍名称。`toolLabel: 'hidden'` 始终隐藏选项栏的可见标签。`numberPresets` 给 `number` 字段提供可选数值，不限制手动输入为预设项。
+
+## InspectorSection
+
+`panel.primary` 按字段键声明单选属性面板的主任务卡片及字段顺序，可提升高级字段，但仍遵守 `showIf` 和受管承载元素的字段限制。`panel.title` 可覆盖侧栏卡片标题；`panel.columns: 3` 可为足够宽的侧栏启用三列短控件。未提升的普通字段排在变换卡片之后；可用 `panel.secondary: { id, title }` 将多个分区的剩余字段合并到同一张侧栏卡片。同一 `id` 使用首张可见卡片的位置和标题。不影响元素设置和批量编辑。

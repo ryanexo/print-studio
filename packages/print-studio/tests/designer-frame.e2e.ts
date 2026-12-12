@@ -1,5 +1,31 @@
 import { expect, test } from '@playwright/test'
 
+test('keeps the designer and paper outlines unchanged when Shift is pressed', async ({
+  page,
+}) => {
+  await page.goto('/tests/designer-frame.html')
+  await page.waitForFunction(() => Boolean(window.__designer))
+  await page.evaluate(() => window.__designer.store().page.add(210, 297))
+  const frame = page.locator('iframe[title="Print Studio"]')
+  const designer = frame.contentFrame()
+  const root = designer.locator('[data-print-studio][tabindex="-1"]')
+  const paper = designer.locator('[data-page-surface]').last()
+  await paper.click()
+  await expect(frame).toBeFocused()
+  await expect(root).toBeFocused()
+  const paperOutline = await paper.evaluate(
+    (element) => getComputedStyle(element).outline,
+  )
+  await page.keyboard.down('Shift')
+  try {
+    await expect(frame).toHaveCSS('outline-style', 'none')
+    await expect(root).toHaveCSS('outline-style', 'none')
+    await expect(paper).toHaveCSS('outline', paperOutline)
+  } finally {
+    await page.keyboard.up('Shift')
+  }
+})
+
 test('centers spaced text in the element bounds in both preview modes', async ({
   page,
 }) => {

@@ -107,10 +107,11 @@ function updateSpacing(value: unknown): void {
     </template>
     <validated-number-field
       v-if="props.kind === 'spacing'"
-      class="w-26 shrink-0"
+      class="w-26 min-w-0"
       allow-empty
+      compact
       theme="normal"
-      size="small"
+      size="medium"
       :decimal-places="2"
       :model-value="store.view.alignPanel.spacing ?? undefined"
       :placeholder="trans('designer.alignGrid.spacingAutoPlaceholder')"

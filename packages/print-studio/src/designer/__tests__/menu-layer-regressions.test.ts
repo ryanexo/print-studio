@@ -66,7 +66,7 @@ describe('file menu and layer renaming regressions', () => {
     expect(command?.enabled?.(first.id)).toBe(true)
   })
 
-  it('commits continuous template color edits once and makes background reset undoable', async () => {
+  it('commits continuous template color edits once and restores them on redo', async () => {
     const store = ctx.store()
     const template = store.template.create()
     store.template.update(template.id, { background: '#123456' })
@@ -89,11 +89,6 @@ describe('file menu and layer renaming regressions', () => {
     store.template.enterEdit(template.id)
     await nextTick()
     expect(field.props('modelValue')).toBe('#00ff00')
-
-    await field.get('button[aria-label="重置颜色"]').trigger('click')
-    expect(store.template.editingTemplate?.background).toBeUndefined()
-    store.history.undo()
-    expect(store.template.get(template.id)?.background).toBe('#00ff00')
   })
 
   it('selects themes from the top-right control using the registered commands', async () => {

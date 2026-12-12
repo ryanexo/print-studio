@@ -81,6 +81,7 @@ const inspectorSections: InspectorSection[] = [
         type: 'select',
       },
     ],
+    panel: { primary: ['color', 'strokeWidth'] },
     get title() {
       return trans('elements.lineElement.lineSection')
     },

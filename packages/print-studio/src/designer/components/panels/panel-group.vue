@@ -384,14 +384,6 @@ function dockGroup(): void {
   padding: 4px 0;
 }
 
-:global(:root[theme-mode='light'] [data-component='panel-group']) {
-  border-radius: 0;
-}
-
-:global(:root[theme-mode='light'] [data-component='panel-group__tab']) {
-  border-radius: 0;
-}
-
 [data-component='panel-group__rail-tab'][data-active='true'] {
   background: var(--color-tab-selected);
   border-color: var(--color-tab-selected-border);

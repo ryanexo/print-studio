@@ -2,10 +2,7 @@
 import { useEventListener } from '@vueuse/core'
 import { computed, ref } from 'vue'
 
-import type {
-  ContextMenuItem,
-  MenuItemAction,
-} from '../../commands/menu-types'
+import type { ContextMenuItem, MenuItemAction } from '../../commands/menu-types'
 
 import logoUrl from '../../../assets/logo.png'
 import { useKeyboardShortcuts } from '../../../composables/use-keyboard-shortcuts'
@@ -177,9 +174,3 @@ useEventListener(window, 'click', onGlobalClick, { capture: true })
     <theme-selector class="ml-2" />
   </div>
 </template>
-
-<style scoped>
-:global(:root[theme-mode='light'] [data-menu-label]) {
-  border-radius: 0;
-}
-</style>

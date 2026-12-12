@@ -74,6 +74,7 @@ export function createPenElement(): ElementDefinition {
             type: 'color',
           },
         ],
+        panel: { primary: ['stroke', 'strokeWidth'] },
         get title() {
           return trans('elements.penElement.path')
         },

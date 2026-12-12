@@ -27,6 +27,7 @@ import { i18n, trans } from '../../../locales/runtime'
 import { useEditorContext } from '../../context/editor-context'
 import { registerTextInput } from '../../services/text-input'
 import BindingPicker from '../binding/binding-picker.vue'
+import FormBlockAction from '../ui/form-block-action.vue'
 import Icon from '../ui/icon.vue'
 import { useVariableTextBindings } from './use-variable-text-bindings'
 import { useVariableTextEditor } from './use-variable-text-editor'
@@ -44,10 +45,10 @@ const props = defineProps<{
   disabled?: boolean
   elementId?: string
   inline?: boolean
+  /** 将插入变量按钮放在当前表单卡片标题栏。 */
+  insertInHeading?: boolean
   multiline?: boolean
   placeholder?: string
-  /** 显示在编辑区左侧的前缀，作为编辑器的默认可访问名称。 */
-  prefix?: string
   readonly?: boolean
   /** 相对模式：变量路径相对该数组路径解析（循环 / 表格行内字段） */
   relativeTo?: string
@@ -206,11 +207,7 @@ function onEditorFocus(event: FocusEvent): void {
 }
 
 function onWrapperPointerDown(event: PointerEvent): void {
-  if (
-    (!props.inline && !props.prefix) ||
-    !editable.value ||
-    event.button !== 0
-  ) {
+  if (!props.inline || !editable.value || event.button !== 0) {
     return
   }
 
@@ -246,7 +243,14 @@ function removeVariable(): void {
   editor.focus()
 }
 
-/** 阻止按钮抢走焦点，保留编辑器中的光标位置 */
+/** 插入按钮独立处理指针事件。 */
+function stopInsertPointer(event: unknown): void {
+  if (event instanceof Event) {
+    event.stopPropagation()
+  }
+}
+
+/** 阻止按钮抢走焦点，保留编辑器中的光标位置。 */
 function keepEditorFocus(event: Event): void {
   event.preventDefault()
 }
@@ -354,13 +358,11 @@ onBeforeUnmount(() => {
     :data-disabled="disabled"
     :data-editable="editable"
     :data-inline="inline"
+    :data-insert-in-heading="insertInHeading"
     :data-multiline="multiline"
-    :data-prefixed="Boolean(prefix)"
     class="relative w-full min-w-0 rounded-[var(--td-radius-default)] [border:1px_solid_var(--td-border-level-2-color,_var(--color-edge))] [background:var(--td-bg-color-specialcomponent,_var(--color-app))] hover:[border-color:var(--color-accent)]"
     :class="[
       bem('variable-text'),
-      prefix && 'flex items-stretch',
-      prefix && editable && !inline && 'pr-8',
       {
         [bem('variable-text--disabled')]: disabled,
         [bem('variable-text--editable')]: editable,
@@ -371,31 +373,19 @@ onBeforeUnmount(() => {
     @focusout="checkFocusOutside"
     @pointerdown.self="onWrapperPointerDown"
   >
-    <span
-      v-if="prefix"
-      data-part="variable-text-prefix"
-      class="pointer-events-none flex shrink-0 select-none items-center whitespace-nowrap pl-(--td-comp-paddingLR-m) text-compact text-ink-dim"
-      aria-hidden="true"
-    >
-      {{ prefix }}
-    </span>
     <div
       ref="editorRef"
       data-component="variable-text__editor"
       class="box-border cursor-text overflow-hidden border-0 bg-transparent px-(--td-comp-paddingLR-m) text-xs text-ink outline-none min-h-[calc(var(--td-comp-size-m)-2px)]"
       :class="[
         bem('variable-text__editor'),
-        prefix && 'min-w-0 flex-1',
-        compact && !multiline
-          ? 'py-0 leading-[calc(var(--td-comp-size-m)-2px)]'
-          : 'py-1 leading-[22px]',
         multiline ? 'overflow-y-auto whitespace-pre-wrap' : 'whitespace-nowrap',
         multiline && !inline && 'wrap-anywhere',
       ]"
       role="textbox"
       spellcheck="false"
       :contenteditable="editable"
-      :aria-label="ariaLabel ?? prefix ?? placeholder"
+      :aria-label="ariaLabel ?? placeholder"
       :aria-multiline="Boolean(multiline)"
       :aria-readonly="readonly"
       :aria-disabled="disabled"
@@ -412,29 +402,41 @@ onBeforeUnmount(() => {
       @paste="editor.onPaste"
       @scroll.passive="positionFormatterEditor"
     ></div>
-    <div
+    <component
+      :is="insertInHeading ? FormBlockAction : 'div'"
       v-if="editable"
-      data-component="variable-text__actions"
-      class="absolute flex items-center justify-center top-0.25 right-0.25 bottom-0.25 w-8 [border-left:1px_solid_var(--td-border-level-2-color,_var(--color-edge))]"
-      :class="bem('variable-text__actions')"
-      :style="actionsStyle"
-      @pointerdown.stop
+      v-bind="
+        insertInHeading
+          ? {}
+          : {
+              'data-component': 'variable-text__actions',
+              class: [
+                bem('variable-text__actions'),
+                'absolute flex items-center justify-center',
+              ],
+              style: actionsStyle,
+            }
+      "
     >
       <t-button
         data-test-part="variable-text__insert"
         :class="bem('variable-text__insert')"
-        variant="text"
+        :variant="insertInHeading ? 'outline' : 'text'"
         theme="primary"
-        shape="square"
+        :shape="insertInHeading ? 'rectangle' : 'square'"
         size="small"
         :title="trans('designer.variableText.insertVariable')"
         :aria-label="trans('designer.variableText.insertVariable')"
+        @pointerdown="stopInsertPointer"
         @mousedown="keepEditorFocus"
         @click="openPicker"
       >
-        <icon name="link" class="h-3.5 w-3.5" />
+        <template #icon><icon name="link" class="h-3.5 w-3.5" /></template>
+        <template v-if="insertInHeading" #default>
+          {{ trans('designer.variableText.insertVariable') }}
+        </template>
       </t-button>
-    </div>
+    </component>
 
     <t-popup
       ref="formatterPopupRef"
@@ -478,12 +480,32 @@ onBeforeUnmount(() => {
 <style src="./variable-text-chip.css"></style>
 
 <style scoped>
+[data-component='variable-text'] {
+  --variable-text-line-height: var(--td-comp-size-s);
+  --variable-text-padding-block: var(--spacing);
+  --variable-text-action-size: calc(
+    var(--variable-text-line-height) + 2 * var(--variable-text-padding-block)
+  );
+}
+[data-component='variable-text'][data-multiline='true'] {
+  --variable-text-action-size: var(--td-comp-size-xl);
+}
+[data-component='variable-text'][data-compact='true']:not(
+    [data-multiline='true']
+  ) {
+  --variable-text-line-height: calc(var(--td-comp-size-m) - 2px);
+  --variable-text-padding-block: 0px;
+}
+[data-component='variable-text__editor'] {
+  padding-block: var(--variable-text-padding-block);
+  line-height: var(--variable-text-line-height);
+}
 [data-component='variable-text'][data-editable='true']:not(
     [data-inline='true'],
-    [data-prefixed='true']
+    [data-insert-in-heading='true']
   )
   [data-component='variable-text__editor'] {
-  width: calc(100% - 32px);
+  width: calc(100% - var(--variable-text-action-size));
 }
 [data-component='variable-text'][data-multiline='true']:not(
     [data-inline='true'],
@@ -494,6 +516,11 @@ onBeforeUnmount(() => {
   max-height: 200px;
 }
 
+[data-component='variable-text'][data-insert-in-heading='true'][data-multiline='true']
+  [data-component='variable-text__editor'] {
+  min-height: 44px;
+  max-height: 120px;
+}
 [data-component='variable-text']:focus-within {
   border-color: var(--color-accent);
   box-shadow: 0 0 0 2px var(--color-accent-soft);
@@ -514,18 +541,32 @@ onBeforeUnmount(() => {
   cursor: pointer;
 }
 
+[data-component='variable-text__actions'] {
+  inset-block-start: 0;
+  inset-inline-end: 0;
+  inline-size: var(--variable-text-action-size);
+  block-size: var(--variable-text-action-size);
+}
+[data-component='variable-text']:not([data-inline='true'])
+  [data-component='variable-text__actions'] {
+  inset-block: 0;
+  margin-block: auto;
+}
+[data-component='variable-text']:not(
+    [data-multiline='true'],
+    [data-inline='true']
+  )
+  [data-component='variable-text__actions']::after {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  border-inline-start: 1px solid
+    var(--td-border-level-2-color, var(--color-edge));
+  pointer-events: none;
+  content: '';
+}
 [data-component='variable-text__actions'] > .t-button {
   width: 100%;
   height: 100%;
-}
-
-[data-component='variable-text'][data-multiline='true']:not(
-    [data-inline='true'],
-    [data-compact='true']
-  )
-  [data-component='variable-text__actions'] {
-  bottom: auto;
-  height: 32px;
-  border-left: 0;
 }
 </style>

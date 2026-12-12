@@ -104,103 +104,79 @@ watch([() => selected.value?.id, disabled], () => setOpen(false))
     <span class="layer-opacity__label whitespace-nowrap text-ink-dim">
       {{ trans('designer.layersPanel.opacityLabel') }}
     </span>
-    <div
-      class="flex h-[26px] w-[76px] items-stretch rounded-sm border border-edge-2 bg-panel focus-within:border-focus-border data-[disabled=true]:bg-panel-2 data-[open=true]:border-focus-border"
-      :data-disabled="disabled"
-      :data-open="open"
+    <validated-number-field
+      data-component="layers-panel__opacity"
+      :class="bem('layers-panel__opacity')"
+      class="w-[76px] shrink-0"
+      :append-expanded="open"
+      compact
+      integer
+      theme="normal"
+      size="medium"
+      suffix="%"
+      :placeholder="trans('designer.layersPanel.opacityUnavailable')"
+      :min="0"
+      :max="100"
+      :disabled="disabled"
+      :model-value="percent"
+      :aria-label="trans('designer.layersPanel.opacityPercentLabel')"
+      @change="updatePercent"
     >
-      <validated-number-field
-        data-component="layers-panel__opacity"
-        :class="bem('layers-panel__opacity')"
-        class="layer-opacity__number min-w-0 flex-1"
-        compact
-        integer
-        theme="normal"
-        size="small"
-        suffix="%"
-        :placeholder="trans('designer.layersPanel.opacityUnavailable')"
-        :min="0"
-        :max="100"
-        :disabled="disabled"
-        :model-value="percent"
-        :aria-label="trans('designer.layersPanel.opacityPercentLabel')"
-        @change="updatePercent"
-      />
-      <t-popup
-        v-bind="popupProps"
-        trigger="click"
-        placement="bottom"
-        :popper-options="popupPosition"
-      >
-        <button
-          ref="toggle"
-          type="button"
-          class="w-[23px] rounded-e-[3px] border-s border-edge-2 aria-expanded:bg-accent-soft flex shrink-0 items-center justify-center focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-border enabled:cursor-pointer enabled:hover:bg-panel-3 disabled:text-ink-disabled"
-          :aria-label="trans('designer.layersPanel.opacitySliderLabel')"
-          :title="trans('designer.layersPanel.opacitySliderLabel')"
-          :aria-expanded="open"
-          :disabled="disabled"
+      <template #append>
+        <t-popup
+          v-bind="popupProps"
+          trigger="click"
+          placement="bottom"
+          :popper-options="popupPosition"
         >
-          <icon name="chevron-down" class="size-3.5" />
-        </button>
-        <template #content>
-          <div
-            v-if="open"
-            ref="popup"
-            class="w-[min(240px,calc(100vw-48px))] px-1.5 py-1 text-xs select-none"
-            data-component="layers-panel__opacity-popup"
+          <button
+            ref="toggle"
+            type="button"
+            class="flex size-full items-center justify-center border-0 enabled:cursor-pointer disabled:text-ink-disabled"
+            :aria-label="trans('designer.layersPanel.opacitySliderLabel')"
+            :title="trans('designer.layersPanel.opacitySliderLabel')"
+            :aria-expanded="open"
+            :disabled="disabled"
           >
-            <div class="flex items-center justify-between gap-3 text-ink-dim">
-              <span>{{ trans('designer.layersPanel.opacityLabel') }}</span>
-              <output
-                aria-hidden="true"
-                class="font-medium text-ink tabular-nums"
-              >
-                {{ percent }}%
-              </output>
+            <icon name="chevron-down" class="size-3.5" />
+          </button>
+          <template #content>
+            <div
+              v-if="open"
+              ref="popup"
+              class="w-[min(240px,calc(100vw-48px))] px-1.5 py-1 text-xs select-none"
+              data-component="layers-panel__opacity-popup"
+            >
+              <div class="flex items-center justify-between gap-3 text-ink-dim">
+                <span>{{ trans('designer.layersPanel.opacityLabel') }}</span>
+                <output
+                  aria-hidden="true"
+                  class="font-medium text-ink tabular-nums"
+                >
+                  {{ percent }}%
+                </output>
+              </div>
+              <slider-field
+                ref="slider"
+                class="mt-1 min-h-[26px]"
+                :class="bem('layers-panel__slider')"
+                data-component="layers-panel__slider"
+                :label="trans('designer.layersPanel.opacityLabel')"
+                :model-value="percent ?? 100"
+                :value-text="`${percent}%`"
+                :disabled="disabled"
+                @change="moveSlider"
+                @commit="commitSlider"
+              />
             </div>
-            <slider-field
-              ref="slider"
-              class="mt-1 min-h-[26px]"
-              :class="bem('layers-panel__slider')"
-              data-component="layers-panel__slider"
-              :label="trans('designer.layersPanel.opacityLabel')"
-              :model-value="percent ?? 100"
-              :value-text="`${percent}%`"
-              :disabled="disabled"
-              @change="moveSlider"
-              @commit="commitSlider"
-            />
-          </div>
-        </template>
-      </t-popup>
-    </div>
+          </template>
+        </t-popup>
+      </template>
+    </validated-number-field>
   </div>
 </template>
 
 <style scoped>
-.layer-opacity__number :deep(.t-input) {
-  min-block-size: 0;
-  block-size: 24px;
-  padding-inline: 4px 2px;
-  border: 0;
-  border-radius: 3px 0 0 3px;
-  background: transparent;
-  box-shadow: none;
-}
-
-.layer-opacity__number :deep(.t-input__inner) {
-  min-inline-size: 0;
-  padding-inline: 0;
-  text-align: end;
-  font-variant-numeric: tabular-nums;
-}
-
-.layer-opacity__number :deep(input + .t-input__suffix) {
-  margin-inline-start: 2px;
-  margin-inline-end: 1px;
-}
-
 @container (width < 185px) {
   .layer-opacity__label {
     display: none;

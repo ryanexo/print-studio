@@ -2,10 +2,11 @@ import type { DesignerPlugin } from './internal-plugin'
 
 import { trans } from '../../locales/runtime'
 import ControlPanel from '../components/panels/control-panel.vue'
+import DocumentPanel from '../components/panels/document-panel.vue'
 import LayersPanel from '../components/panels/layers-panel.vue'
 import PagesPanel from '../components/panels/pages-panel.vue'
 
-/** 内置面板插件：注册属性、页面、图层三个停靠面板与「重置面板布局」命令。 */
+/** 内置面板插件：注册属性、文档、页面及图层停靠面板与「重置面板布局」命令。 */
 export const panelsPlugin: DesignerPlugin = {
   name: 'builtin:panels',
   setup(ctx) {
@@ -15,19 +16,22 @@ export const panelsPlugin: DesignerPlugin = {
         component: ControlPanel,
         icon: 'file',
         id: 'control',
-        sectionTitle: function () {
-          const key = ctx.getSelection().primary
-            ? 'panelTitle'
-            : 'documentSection'
-          return trans(`designer.controlPanel.${key}`)
-        },
-        sizing: 'content',
         title: function () {
           return trans('designer.controlPanel.panelTitle')
         },
       }),
       panel.register({
+        component: DocumentPanel,
+        defaultTabWith: 'control',
+        icon: 'file',
+        id: 'document',
+        title: function () {
+          return trans('designer.controlPanel.documentSection')
+        },
+      }),
+      panel.register({
         component: PagesPanel,
+        defaultCollapsedColumn: true,
         icon: 'file',
         id: 'pages',
         sizing: 'content',

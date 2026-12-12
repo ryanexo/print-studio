@@ -18,6 +18,7 @@ const props = defineProps<{
   max?: number
   min?: number
   node: ElementNode
+  presets?: readonly number[]
   step?: number
   unit?: string
 }>()
@@ -75,10 +76,15 @@ function update(value: number | string | undefined): void {
       v-else
       data-control-width="short"
       :model-value="effectiveNumber"
+      :aria-label="
+        presets ? trans('elements.tableElement.fontSizeLabel') : undefined
+      "
+      :presets="presets"
       :min="min"
       :max="max"
       :step="step"
       :suffix="unit"
+      theme="normal"
       @update:model-value="update"
       @blur="emit('commit')"
     />

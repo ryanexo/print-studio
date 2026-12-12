@@ -160,7 +160,6 @@ const schema = computed<SFormSchema>(() => {
       label: trans('designer.pageDialog.backgroundLabel'),
       props: {
         disabled: inheritedTemplate.value !== undefined,
-        resetValue: '#ffffff',
       },
       type: 'colorField',
     },

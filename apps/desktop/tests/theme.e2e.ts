@@ -177,7 +177,7 @@ test('applies desktop themes across application windows', async ({
     await desktop
       .getByRole('radiogroup', { name: '主题模式' })
       .locator('label')
-      .filter({ hasText: mode === 'light' ? '晨曦蓝' : '深色' })
+      .filter({ hasText: mode === 'light' ? '浅色' : '深色' })
       .click()
     await desktop.waitForFunction(
       (theme) => document.documentElement.getAttribute('theme-mode') === theme,

@@ -17,12 +17,14 @@ const actionsTarget = useTemplateRef<HTMLElement>('actionsTarget')
 
 withDefaults(
   defineProps<{
-    /** 内容区免内边距，布局交由调用方 */
+    /** 属性卡片是否使用强调边框。 */
+    emphasize?: boolean
+    /** 内容区免内边距，布局交由调用方。 */
     flush?: boolean
     /** 标题下方的区块级说明文字 */
     hint?: string
     title: string
-    variant?: 'card' | 'section' | 'subsection'
+    variant?: 'card' | 'inspector' | 'section' | 'subsection'
   }>(),
   { flush: false, hint: '', variant: 'section' },
 )
@@ -35,6 +37,7 @@ provide(formBlockActionsKey, actionsTarget)
     v-bind="$attrs"
     data-component="form-block"
     :data-variant="variant"
+    :data-emphasize="emphasize || undefined"
     class="flex min-w-0 shrink-0 flex-col"
     :class="bem('form-block')"
   >
@@ -159,5 +162,27 @@ provide(formBlockActionsKey, actionsTarget)
 }
 [data-variant='card'] > [data-component='form-block__content'] {
   padding: 12px 16px 16px;
+}
+[data-variant='inspector'] {
+  --form-block-sticky-offset: 0px;
+  border: 1px solid var(--color-edge-2);
+  border-radius: var(--td-radius-default);
+  background: var(--color-panel);
+}
+[data-variant='inspector'][data-emphasize] {
+  border-color: var(--color-accent);
+}
+[data-variant='inspector'] > [data-component='form-block__header'] {
+  position: static;
+  min-height: 24px;
+  padding: 5px 8px 0;
+  border: 0;
+  background: transparent;
+}
+[data-variant='inspector'] > [data-component='form-block__hint'] {
+  padding: 4px 8px 0;
+}
+[data-variant='inspector'] > [data-component='form-block__content'] {
+  padding: 4px 8px 6px;
 }
 </style>

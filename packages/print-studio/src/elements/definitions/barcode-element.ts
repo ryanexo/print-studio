@@ -14,6 +14,7 @@ import {
 import { escapeHtml } from '../../core/render/html'
 import { trans } from '../../locales/runtime'
 import { barcodeFormatOptions } from '../shared/barcode-formats'
+import { FONT_SIZE_PRESETS } from '../shared/font-size-presets'
 import { barcodeOptions } from '../shared/media-appearance'
 
 const inspectorSections: InspectorSection[] = [
@@ -54,6 +55,7 @@ const inspectorSections: InspectorSection[] = [
         },
         max: 40,
         min: 4,
+        numberPresets: FONT_SIZE_PRESETS,
         showIf: (props) => props.displayValue !== false,
         step: 0.5,
         type: 'number',
@@ -76,6 +78,7 @@ const inspectorSections: InspectorSection[] = [
         },
       },
     ],
+    panel: { primary: ['value'] },
     get title() {
       return trans('elements.barcodeElement.barcodeSection')
     },

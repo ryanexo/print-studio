@@ -48,6 +48,14 @@ export function getContextInspectorSections(
   })
 }
 
+/** 字段可覆盖分区的高级标记。 */
+export function isAdvancedInspectorField(
+  field: InspectorField,
+  section: InspectorSection,
+): boolean {
+  return field.advanced ?? section.advanced ?? false
+}
+
 /** 属性面板可见分区：在常规过滤的基础上隐藏高级字段。 */
 export function getPanelInspectorSections(
   sections: InspectorSection[],
@@ -88,7 +96,7 @@ export function getVisibleInspectorSections(
         fields: section.fields.filter((field) => {
           return (
             (options.includeAdvanced !== false ||
-              !(field.advanced ?? section.advanced ?? false)) &&
+              !isAdvancedInspectorField(field, section)) &&
             (field.showIf?.(node.props) ?? true)
           )
         }),

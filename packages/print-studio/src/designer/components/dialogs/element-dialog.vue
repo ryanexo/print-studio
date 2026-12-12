@@ -73,7 +73,6 @@ const workspaceLayout = computed(() => {
 
 const nameValues = ref<SFormValues>({ name: '' })
 const activeTab = ref(BASIC_TAB_VALUE)
-const lockedRatio = ref<number>()
 const headerActions = ref<HTMLElement>()
 const cardsLayout = computed(
   () =>
@@ -224,13 +223,6 @@ watch(
     }
   },
   { flush: 'sync', immediate: true },
-)
-
-watch(
-  () => node.value?.id,
-  () => {
-    lockedRatio.value = undefined
-  },
 )
 
 watch(
@@ -390,11 +382,7 @@ onBeforeUnmount(() => {
           />
         </template>
         <template #transform>
-          <workspace-transform
-            v-model="lockedRatio"
-            :node="node"
-            :fields="transformFields"
-          />
+          <workspace-transform :node="node" :fields="transformFields" />
         </template>
         <div class="h-full overflow-y-auto">
           <form-block

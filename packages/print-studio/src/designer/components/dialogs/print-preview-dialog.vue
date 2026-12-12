@@ -24,6 +24,10 @@ import { usePreviewViewport } from './use-preview-viewport'
 import { usePrintPreview } from './use-print-preview'
 
 const bem = useClassPrefix()
+const iconButtonClass = [
+  bem('preview-dialog__icon-button'),
+  'inline-flex size-(--td-comp-size-m) shrink-0 cursor-pointer items-center justify-center rounded border border-transparent bg-transparent text-(--td-text-color-secondary)',
+]
 const props = defineProps<{
   dialog?: PreviewDialogOptions
   source: PrintPreviewSource
@@ -275,9 +279,8 @@ watch(
         <button
           data-component="preview-dialog__icon-button"
           :data-active="navigationOpen"
-          class="inline-flex shrink-0 items-center justify-center rounded bg-transparent cursor-pointer w-7 h-7 [border:1px_solid_transparent] [color:var(--td-text-color-secondary)]"
           :class="[
-            bem('preview-dialog__icon-button'),
+            iconButtonClass,
             { [bem('preview-dialog__icon-button--active')]: navigationOpen },
           ]"
           :title="trans('designer.previewDialog.pagesLabel')"
@@ -294,11 +297,7 @@ watch(
         <button
           data-component="preview-dialog__icon-button"
           data-part="preview-dialog__previous"
-          class="inline-flex shrink-0 items-center justify-center rounded bg-transparent cursor-pointer w-7 h-7 [border:1px_solid_transparent] [color:var(--td-text-color-secondary)]"
-          :class="[
-            bem('preview-dialog__icon-button'),
-            bem('preview-dialog__previous'),
-          ]"
+          :class="[iconButtonClass, bem('preview-dialog__previous')]"
           :disabled="!canNavigate || currentPage <= 1"
           :title="trans('designer.previewDialog.previousPage')"
           :aria-label="trans('designer.previewDialog.previousPage')"
@@ -331,8 +330,7 @@ watch(
         </span>
         <button
           data-component="preview-dialog__icon-button"
-          class="inline-flex shrink-0 items-center justify-center rounded bg-transparent cursor-pointer w-7 h-7 [border:1px_solid_transparent] [color:var(--td-text-color-secondary)]"
-          :class="bem('preview-dialog__icon-button')"
+          :class="iconButtonClass"
           :disabled="!canNavigate || currentPage >= pages.length"
           :title="trans('designer.previewDialog.nextPage')"
           :aria-label="trans('designer.previewDialog.nextPage')"
@@ -347,8 +345,7 @@ watch(
       >
         <button
           data-component="preview-dialog__icon-button"
-          class="inline-flex shrink-0 items-center justify-center rounded bg-transparent cursor-pointer w-7 h-7 [border:1px_solid_transparent] [color:var(--td-text-color-secondary)]"
-          :class="bem('preview-dialog__icon-button')"
+          :class="iconButtonClass"
           :disabled="!canNavigate || zoom <= 0.1"
           :title="trans('designer.builtins.zoomOutTitle')"
           :aria-label="trans('designer.builtins.zoomOutTitle')"
@@ -373,8 +370,7 @@ watch(
         />
         <button
           data-component="preview-dialog__icon-button"
-          class="inline-flex shrink-0 items-center justify-center rounded bg-transparent cursor-pointer w-7 h-7 [border:1px_solid_transparent] [color:var(--td-text-color-secondary)]"
-          :class="bem('preview-dialog__icon-button')"
+          :class="iconButtonClass"
           :disabled="!canNavigate || zoom >= 3"
           :title="trans('designer.builtins.zoomInTitle')"
           :aria-label="trans('designer.builtins.zoomInTitle')"
@@ -394,9 +390,8 @@ watch(
           <button
             data-component="preview-dialog__icon-button"
             :data-active="layout === 'single'"
-            class="inline-flex shrink-0 items-center justify-center rounded bg-transparent cursor-pointer w-7 h-7 [border:1px_solid_transparent] [color:var(--td-text-color-secondary)]"
             :class="[
-              bem('preview-dialog__icon-button'),
+              iconButtonClass,
               {
                 [bem('preview-dialog__icon-button--active')]:
                   layout === 'single',
@@ -413,9 +408,8 @@ watch(
           <button
             data-component="preview-dialog__icon-button"
             :data-active="layout === 'continuous'"
-            class="inline-flex shrink-0 items-center justify-center rounded bg-transparent cursor-pointer w-7 h-7 [border:1px_solid_transparent] [color:var(--td-text-color-secondary)]"
             :class="[
-              bem('preview-dialog__icon-button'),
+              iconButtonClass,
               {
                 [bem('preview-dialog__icon-button--active')]:
                   layout === 'continuous',
@@ -436,8 +430,7 @@ watch(
         ></span>
         <button
           data-component="preview-dialog__icon-button"
-          class="inline-flex shrink-0 items-center justify-center rounded bg-transparent cursor-pointer w-7 h-7 [border:1px_solid_transparent] [color:var(--td-text-color-secondary)]"
-          :class="bem('preview-dialog__icon-button')"
+          :class="iconButtonClass"
           :disabled="busy"
           :title="trans('designer.previewDialog.refreshPreview')"
           :aria-label="trans('designer.previewDialog.refreshPreview')"
@@ -661,8 +654,7 @@ watch(
           </span>
           <button
             data-component="preview-dialog__icon-button"
-            class="inline-flex shrink-0 items-center justify-center rounded bg-transparent cursor-pointer w-7 h-7 [border:1px_solid_transparent] [color:var(--td-text-color-secondary)]"
-            :class="bem('preview-dialog__icon-button')"
+            :class="iconButtonClass"
             :title="trans('designer.previewDialog.closeData')"
             :aria-label="trans('designer.previewDialog.closeData')"
             @click="dataPanelOpen = false"

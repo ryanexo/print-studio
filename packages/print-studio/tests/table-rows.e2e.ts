@@ -3,7 +3,9 @@ import type { Locator } from '@playwright/test'
 import { expect, test } from '@playwright/test'
 
 async function expectInlineNumberSuffix(control: Locator, unit: string) {
-  const suffix = control.locator('.t-input-number .t-input__suffix')
+  const suffix = control.locator(
+    '.t-input-number .t-input__suffix:not(.t-input__suffix-icon)',
+  )
   await expect(suffix).toHaveText(unit)
   await expect
     .poll(() => {
@@ -317,7 +319,7 @@ test('applies and clears an independent static cell style in the live preview', 
   const paddingField = style
     .locator('[data-component="designer-field"]')
     .filter({ hasText: '单元格内边距' })
-  const fontSize = fontSizeField.locator('input')
+  const fontSize = fontSizeField.getByRole('textbox', { name: '字号' })
   for (const viewportWidth of [1440, 920]) {
     await page.setViewportSize({ height: 1000, width: viewportWidth })
     await expectInlineNumberSuffix(fontSizeField, 'pt')
@@ -326,8 +328,11 @@ test('applies and clears an independent static cell style in the live preview', 
   await page.setViewportSize({ height: 1000, width: 1440 })
   await expect(fontSize).toHaveValue('12')
   expect(await readOverrides()).toEqual(inheritedOverrides)
-  await fontSize.fill('18')
-  await fontSize.blur()
+  await fontSizeField.locator('[data-part="number-presets"]').click()
+  await page
+    .locator('.t-select-option:visible')
+    .getByText('18 pt', { exact: true })
+    .click()
   await expect.poll(readOverrides).toEqual({ '1:0': { fontSize: 18 } })
   await expect(styledCell).toHaveCSS('font-size', '24px')
   await expect(styledCell).toHaveCSS('font-weight', '700')

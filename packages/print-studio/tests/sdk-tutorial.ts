@@ -3,6 +3,7 @@
 export { getTextInput } from '/@sdk/designer/services/text-input'
 
 export {
+  findTarget,
   performTutorialOperation,
   resolveTutorialTarget,
 } from '/@sdk/designer/tutorials/playback'

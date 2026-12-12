@@ -94,6 +94,7 @@ export const shapeColorSections = (
       },
       ...extra,
     ],
+    panel: { primary: ['fill', 'stroke'] },
     get title() {
       return trans('elements.shapeProps.styleSection')
     },

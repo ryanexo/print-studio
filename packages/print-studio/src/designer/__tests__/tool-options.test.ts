@@ -21,7 +21,12 @@ function mountOptions() {
   const wrapper = shallowMount(OptionsBar, {
     global: {
       provide: { [EditorContextKey as symbol]: context },
-      stubs: { OverflowRow: false, teleport: true, ToolOptionField: false },
+      stubs: {
+        OverflowRow: false,
+        PopupLayerTooltip: { template: '<div><slot /></div>' },
+        teleport: true,
+        ToolOptionField: false,
+      },
     },
   })
   wrappers.push(wrapper)

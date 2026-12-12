@@ -16,7 +16,6 @@ import type {
 } from './startup/bootstrap'
 
 import { ErrorBoundary } from '../components/error-fallback'
-import { PopupContainerKey } from '../components/popup-layer/container'
 import { ClassPrefixKey } from '../composables/use-class-prefix'
 import { ZIndexKey } from '../composables/use-z-index'
 import { prefixBem, resolveClassPrefix } from '../core/bem'
@@ -167,7 +166,6 @@ defineExpose({ context: ctx, getDocument, isDirty, loadDocument, save })
 provide(EditorContextKey, ctx)
 provide(ClassPrefixKey, classPrefix)
 provide(ZIndexKey, ctx.zIndex)
-provide(PopupContainerKey, () => root.value)
 
 watch(
   () => props.initialDocument,
@@ -201,52 +199,58 @@ onBeforeUnmount(() => {
     :lang="i18n.global.locale.value"
     tabindex="-1"
   >
-    <error-boundary :runtime="ctx.errors">
-      <div
-        v-if="isInitialized"
-        class="h-full overflow-auto"
-        data-designer-scroll
-      >
-        <component :is="shell" v-bind="props.ui" />
-      </div>
-      <template #fallback="{ error, reset }">
+    <popup-layer-provider :get-container="() => root">
+      <error-boundary :runtime="ctx.errors">
         <div
-          class="flex h-full flex-col items-center justify-center gap-4 bg-app text-ink"
-          data-designer-fallback
+          v-if="isInitialized"
+          class="h-full overflow-auto"
+          data-designer-scroll
         >
-          <fallback-block
-            class="h-auto"
-            :detail="describeError(error)"
-            :retry-text="
-              trans(
-                props.standalone
-                  ? 'app.app.reloadButton'
-                  : 'app.app.resetInterfaceButton',
-              )
-            "
-            :title="trans('app.app.fatalErrorTitle')"
-            @retry="props.standalone ? reload() : reset()"
-          />
-          <t-button
-            v-if="props.standalone"
-            variant="text"
-            class="text-xs text-ink-dim underline-offset-2 hover:text-accent hover:underline"
-            type="button"
-            @click="reset"
-          >
-            <template #icon>
-              <icon name="loop" class="h-3.5 w-3.5" />
-            </template>
-            {{ trans('app.app.resetInterfaceButton') }}
-          </t-button>
+          <component :is="shell" v-bind="props.ui" />
         </div>
-      </template>
-    </error-boundary>
+        <template #fallback="{ error, reset }">
+          <div
+            class="flex h-full flex-col items-center justify-center gap-4 bg-app text-ink"
+            data-designer-fallback
+          >
+            <fallback-block
+              class="h-auto"
+              :detail="describeError(error)"
+              :retry-text="
+                trans(
+                  props.standalone
+                    ? 'app.app.reloadButton'
+                    : 'app.app.resetInterfaceButton',
+                )
+              "
+              :title="trans('app.app.fatalErrorTitle')"
+              @retry="props.standalone ? reload() : reset()"
+            />
+            <t-button
+              v-if="props.standalone"
+              variant="text"
+              class="text-xs text-ink-dim underline-offset-2 hover:text-accent hover:underline"
+              type="button"
+              @click="reset"
+            >
+              <template #icon>
+                <icon name="loop" class="h-3.5 w-3.5" />
+              </template>
+              {{ trans('app.app.resetInterfaceButton') }}
+            </t-button>
+          </div>
+        </template>
+      </error-boundary>
+    </popup-layer-provider>
   </div>
 </template>
 
 <style scoped>
 [data-print-studio] {
   isolation: isolate;
+}
+/* 根节点接收画布快捷键；可操作控件保留各自的焦点样式。 */
+[data-print-studio]:focus-visible {
+  outline: none;
 }
 </style>

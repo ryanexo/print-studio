@@ -91,6 +91,38 @@ function dispatchPointer(
 }
 
 describe('panel layout', () => {
+  it('defaults a registered tab to its sibling and preserves explicit placement until reset', () => {
+    const panel = registerPanels()
+    panel.register({
+      component: content,
+      defaultTabWith: 'one',
+      icon: 'file',
+      id: 'nested',
+      title: () => 'Nested',
+    })
+    const column = getColumn()
+    const group = column.groups[0]
+    expect(group.panelIds).toEqual(['one', 'nested'])
+    expect(group.activeId).toBe('one')
+    panel.movePanels(
+      { columnId: column.id, groupId: group.id, panelId: 'nested' },
+      { placement: 'float', x: 100, y: 100 },
+    )
+    panel.register({
+      component: content,
+      defaultTabWith: 'one',
+      icon: 'file',
+      id: 'nested',
+      title: () => 'Replacement',
+    })
+    expect(panel.floatingColumns[0].groups[0].panelIds).toEqual(['nested'])
+    panel.resetLayout()
+    expect(getColumn().groups[0]).toMatchObject({
+      activeId: 'one',
+      panelIds: ['one', 'nested'],
+    })
+  })
+
   it('restores a collapsed panel idempotently without resetting its layout', async () => {
     const panel = registerPanels()
     const column = getColumn()

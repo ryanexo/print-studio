@@ -1,4 +1,5 @@
 :root {
+  --designer-control-width-compact-number: 88px;
   --designer-control-width-short: 96px;
   --designer-control-width-medium: 144px;
   --designer-control-width-long: 192px;
@@ -107,6 +108,10 @@
 [data-component='designer-field'] .t-select__wrap {
   width: 100%;
   min-width: 0;
+}
+
+.t-input-number[data-control-width='compact-number'] {
+  max-inline-size: var(--designer-control-width-compact-number);
 }
 
 @container designer-form-layout (width > 240px) {

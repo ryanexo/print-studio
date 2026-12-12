@@ -229,6 +229,7 @@ function resetZoom(): void {
         v-model="pageLayoutMode"
         :popup-props="popupProps"
         class="!w-20"
+        size="small"
         :options="layoutOptions"
         @popup-visible-change="onVisibleChange"
       />

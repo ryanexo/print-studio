@@ -18,7 +18,7 @@
     "toggleSidebar": "切换侧栏",
     "collapseSidebar": "折叠侧栏",
     "expandSidebar": "展开侧栏",
-    "themeLight": "外观：晨曦蓝",
+    "themeLight": "外观：浅色",
     "themeDark": "外观：深色",
     "themeSystem": "外观：跟随系统",
     "commandGroups": {
@@ -178,7 +178,7 @@
   },
   "configuration": {
     "theme": "主题模式",
-    "themeLight": "晨曦蓝",
+    "themeLight": "浅色",
     "themeDark": "深色",
     "themeSystem": "跟随系统",
     "desktopBehavior": "常规",

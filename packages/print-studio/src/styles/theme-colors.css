@@ -99,7 +99,6 @@
 }
 
 :root[theme-mode='light'] {
-  --studio-menu-radius: 2px;
   --light-bg-base: #e9edf3;
   --light-bg-surface: #ffffff;
   --light-bg-navigation: #eef1f6;

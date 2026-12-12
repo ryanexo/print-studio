@@ -5,6 +5,7 @@ import { computed, onBeforeUnmount } from 'vue'
 import type { SFormValues } from '../../../components/s-form'
 import type { ElementNode, InspectorField } from '../../../core/types'
 
+import PopupLayerTooltip from '../../../components/popup-layer/popup-layer-tooltip.vue'
 import { useClassPrefix } from '../../../composables/use-class-prefix'
 import {
   ignoresEmptyInspectorValue,
@@ -12,6 +13,7 @@ import {
   writePropsPatch,
 } from '../../../core/inspector'
 import { useEditorContext } from '../../context/editor-context'
+import { vControlAttributes } from '../forms/control-attributes'
 import DesignerForm from '../forms/designer-form.vue'
 import { createInspectorSchema } from '../forms/inspector-schema'
 import { useInspectorValidation } from '../forms/use-inspector-validation'
@@ -86,6 +88,16 @@ const values = computed<SFormValues>({
     }
   },
 })
+const tooltipLabel = computed(() => {
+  const field = props.field
+  return (
+    field.type === 'select' &&
+    field.toolLabel === 'tooltip' &&
+    Boolean(
+      field.options?.some((option) => option.value === values.value.value),
+    )
+  )
+})
 const schema = computed(() => {
   const field =
     props.field.type === 'image'
@@ -103,7 +115,8 @@ const schema = computed(() => {
     return Object.assign({}, item, {
       props: {
         ...item.props,
-        'aria-label': props.field.label,
+        'aria-label':
+          props.field.type === 'select' ? undefined : props.field.label,
         disabled:
           disabled.value ||
           (item.props && 'disabled' in item.props
@@ -129,6 +142,7 @@ onBeforeUnmount(commit)
   <div
     data-component="tool-option-field"
     :data-type="field.type"
+    :data-has-presets="Boolean(field.numberPresets?.length)"
     :data-disabled="disabled"
     class="flex shrink-0 items-center gap-2"
     :class="[
@@ -142,25 +156,37 @@ onBeforeUnmount(commit)
     :inert="disabled"
   >
     <span
+      v-if="field.toolLabel !== 'hidden' && !tooltipLabel"
       class="text-compact text-ink-dim"
       :class="bem('tool-option-field__label')"
     >
       {{ field.label }}
     </span>
-    <designer-form
-      :key="validation.revision.value"
-      v-model="values"
-      data-part="tool-option-field__control"
-      :class="bem('tool-option-field__control')"
-      :schema="schema"
-      :form-props="formProps"
-    />
+    <popup-layer-tooltip
+      :content="field.label"
+      :disabled="!tooltipLabel || disabled"
+    >
+      <designer-form
+        :key="validation.revision.value"
+        v-model="values"
+        v-control-attributes="
+          field.type === 'select' ? { 'aria-label': field.label } : {}
+        "
+        data-part="tool-option-field__control"
+        :class="bem('tool-option-field__control')"
+        :schema="schema"
+        :form-props="formProps"
+      />
+    </popup-layer-tooltip>
   </div>
 </template>
 
 <style scoped>
 [data-part='tool-option-field__control'] {
   width: 112px;
+}
+[data-has-presets='true'] [data-part='tool-option-field__control'] {
+  width: var(--designer-control-width-compact-number);
 }
 [data-part='tool-option-field__control'] :deep(.t-form__item) {
   margin-bottom: 0;

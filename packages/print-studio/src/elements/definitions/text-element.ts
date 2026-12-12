@@ -13,6 +13,7 @@ import {
   horizontalAlignOptions,
   verticalAlignOptions,
 } from '../shared/alignment-options'
+import { FONT_SIZE_PRESETS } from '../shared/font-size-presets'
 import {
   buildTextStyle,
   measureTextHeightMm,
@@ -77,8 +78,13 @@ export const inspectorSections: InspectorSection[] = [
         },
         type: 'textarea',
       },
-      textWrapField,
     ],
+    panel: {
+      primary: ['text'],
+      get title() {
+        return trans('designer.controlPanel.textContent')
+      },
+    },
     get title() {
       return trans('elements.textElement.textSection')
     },
@@ -92,6 +98,7 @@ export const inspectorSections: InspectorSection[] = [
           return trans('elements.textElement.fontFamilyLabel')
         },
         options: FONT_FAMILIES,
+        toolLabel: 'tooltip',
         type: 'select',
       },
       {
@@ -102,7 +109,9 @@ export const inspectorSections: InspectorSection[] = [
         },
         max: 300,
         min: 4,
+        numberPresets: FONT_SIZE_PRESETS,
         step: 0.5,
+        toolLabel: 'hidden',
         type: 'number',
         get unit() {
           return trans('elements.textElement.fontSizeUnit')
@@ -115,6 +124,16 @@ export const inspectorSections: InspectorSection[] = [
           return trans('elements.textElement.fontWeightLabel')
         },
         options: weightOptions,
+        panelToggle: {
+          active: ['700', '900'],
+          icon: 'bold',
+          get label() {
+            return trans('designer.controlPanel.bold')
+          },
+          off: '400',
+          on: '700',
+        },
+        toolLabel: 'tooltip',
         type: 'select',
       },
       {
@@ -137,11 +156,21 @@ export const inspectorSections: InspectorSection[] = [
             value: 'italic',
           },
         ],
+        panelToggle: {
+          active: ['italic'],
+          icon: 'italic',
+          get label() {
+            return trans('elements.textElement.italicLabel')
+          },
+          off: 'normal',
+          on: 'italic',
+        },
         type: 'select',
       },
       {
         advanced: true,
         batchEditable: true,
+        controlProps: { 'data-control-width': 'compact-number' },
         key: 'letterSpacing',
         get label() {
           return trans('elements.textElement.letterSpacingLabel')
@@ -167,6 +196,13 @@ export const inspectorSections: InspectorSection[] = [
         type: 'number',
       },
     ],
+    panel: {
+      columns: 3,
+      primary: ['fontSize', 'lineHeight', 'fontWeight', 'fontStyle'],
+      get title() {
+        return trans('designer.controlPanel.typography')
+      },
+    },
     get title() {
       return trans('elements.textElement.fontFamilyLabel')
     },
@@ -205,9 +241,6 @@ export const inspectorSections: InspectorSection[] = [
       },
       {
         batchEditable: true,
-        get help() {
-          return trans('elements.textElement.transparentBackgroundHint')
-        },
         key: 'background',
         get label() {
           return trans('elements.textElement.backgroundColorLabel')
@@ -251,6 +284,7 @@ export const inspectorSections: InspectorSection[] = [
   {
     advanced: true,
     fields: [
+      textWrapField,
       {
         batchEditable: true,
         key: 'padding',

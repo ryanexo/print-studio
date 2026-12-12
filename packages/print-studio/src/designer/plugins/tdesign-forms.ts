@@ -28,6 +28,7 @@ import FieldBoolean from '../components/fields/field-boolean.vue'
 import FieldColor from '../components/fields/field-color.vue'
 import FieldDataPreview from '../components/fields/field-data-preview.vue'
 import FieldImage from '../components/fields/field-image.vue'
+import FieldOpacity from '../components/fields/field-opacity.vue'
 import FieldTableBorders from '../components/fields/field-table-borders.vue'
 import FieldTableContinuationLayout from '../components/fields/field-table-continuation-layout.vue'
 import FieldTableInheritedStyle from '../components/fields/field-table-inherited-style.vue'
@@ -52,6 +53,8 @@ declare module '../../components/s-form/types' {
     iconChoiceField: typeof IconChoiceField
     /** 图片字段。 */
     imageField: typeof FieldImage
+    /** 百分比不透明度滑块。 */
+    opacityField: typeof FieldOpacity
     /** 表格边框组合编辑字段：边框模式与外框、内线、四边独立设置。 */
     tableBordersField: typeof FieldTableBorders
     /** 表格续排布局字段。 */
@@ -71,16 +74,12 @@ declare module '../../components/s-form/types' {
   interface SFormComponentRegistry extends DeclareSFormComponent<
     'colorField',
     {
-      /** 是否显示设为透明的按钮。 */
-      allowNone?: boolean
       /** 是否禁用取色操作。 */
       disabled?: boolean
       /** 当前色值。 */
       modelValue?: string
       /** 色值提交后的回调。 */
       onCommit?: () => void
-      /** 重置按钮写入的色值。 */
-      resetValue?: string
     }
   > {}
   /** 循环区块的集合绑定入口控件：点击后由宿主拉起数据绑定选择器回填。 */
@@ -121,6 +120,7 @@ export const tdesignFormsPlugin: DesignerPlugin = {
       ['tableContinuationLayoutField', FieldTableContinuationLayout],
       ['booleanField', FieldBoolean],
       ['imageField', FieldImage],
+      ['opacityField', FieldOpacity],
       ['colorField', FieldColor],
       ['collectionPicker', CollectionPickerField],
       ['iconChoiceField', IconChoiceField],
@@ -194,6 +194,7 @@ export const tdesignFormsPlugin: DesignerPlugin = {
             min: field.min,
             node,
             onCommit: commit,
+            presets: field.numberPresets,
             step: field.step,
             unit: field.unit,
           },

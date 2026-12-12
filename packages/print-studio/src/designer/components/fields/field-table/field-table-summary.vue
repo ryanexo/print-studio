@@ -526,7 +526,7 @@ function commit(): void {
                       >
                         <template #label>
                           <span
-                            class="whitespace-nowrap text-compact text-ink-dim"
+                            class="whitespace-nowrap text-compact leading-none text-ink-dim"
                             aria-hidden="true"
                           >
                             {{
@@ -560,7 +560,7 @@ function commit(): void {
                   >
                     <template #label>
                       <span
-                        class="whitespace-nowrap text-compact text-ink-dim"
+                        class="whitespace-nowrap text-compact leading-none text-ink-dim"
                         aria-hidden="true"
                       >
                         {{ trans('designer.fieldTable.summaryRoundingTitle') }}
@@ -572,7 +572,7 @@ function commit(): void {
                   v-else-if="summary.columns[index]?.type === 'text'"
                   compact
                   data-control-width="long"
-                  :prefix="trans('designer.fieldTable.summaryTextTitle')"
+                  :aria-label="trans('designer.fieldTable.summaryTextTitle')"
                   :model-value="summary.columns[index]?.text ?? ''"
                   @update:model-value="
                     (value: unknown) => setSummaryText(index, String(value))
