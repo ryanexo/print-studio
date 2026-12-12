@@ -38,7 +38,7 @@ const ctx = useEditorContext()
 const store = ctx.store()
 const definition = useElementDefinition(() => props.node.type)
 const scroll = ref<HTMLElement>()
-const pages = provideWorkspacePages(scroll)
+const pages = provideWorkspacePages(scroll, openCard)
 const { direction, frames } = pages
 const search = ref('')
 const cardGroups = computed(
@@ -211,6 +211,21 @@ function revealSection(section: InspectorSection): void {
   selectSection(section.title)
 }
 
+/** 在当前草稿中切换分组，并定位到指定卡片。 */
+async function openCard(id: string): Promise<void> {
+  const section = cardSections.value.find((entry) => entry.workspace?.id === id)
+  if (!section || !cardsLayout.value) {
+    return
+  }
+  revealSection(section)
+  await nextTick()
+  const card = Array.from(
+    scroll.value?.querySelectorAll<HTMLElement>('[data-card]') ?? [],
+  ).find((entry) => entry.dataset.card === id)
+  card?.focus({ preventScroll: true })
+  card?.scrollIntoView({ block: 'start', inline: 'nearest' })
+}
+
 async function openMatch(match: (typeof matches.value)[number]): Promise<void> {
   revealSection(match.section)
   await nextTick()
@@ -221,7 +236,13 @@ watch([selectedCardGroup, search, () => frames.value.length], () => {
   hovered.value = undefined
   focused.value = undefined
 })
-watch(() => props.node.id, pages.reset)
+watch(
+  () => props.node.id,
+  () => {
+    pages.selection.value = undefined
+    pages.reset()
+  },
+)
 watch(search, (value) => {
   if (value) {
     pages.reset()
@@ -566,6 +587,7 @@ useRestoredUiState('section', (section) => {
               :title="section.title"
               :variant="cardsLayout ? 'card' : 'section'"
               :data-card="section.workspace?.id"
+              :tabindex="section.workspace?.id ? -1 : undefined"
               :data-preview-region="section.workspace?.region"
               :data-settings-section="section.title"
               :hint="section.hint?.(node)"
@@ -574,6 +596,20 @@ useRestoredUiState('section', (section) => {
               @focusin="focused = section.workspace?.region"
               @focusout="clearCardFocus"
             >
+              <template v-if="section.workspace?.headerFields" #actions>
+                <div data-part="settings-workspace__header-fields">
+                  <inspector-field-panel
+                    v-for="field in section.fields.filter((field) =>
+                      section.workspace?.headerFields?.includes(field.key),
+                    )"
+                    :key="field.key"
+                    :field="field"
+                    :node="node"
+                    compact
+                    @commit="store.history.commit()"
+                  />
+                </div>
+              </template>
               <slot v-if="section.workspace?.id === 'info'" name="info" />
               <slot
                 v-if="section.workspace?.id === 'transform'"
@@ -629,7 +665,10 @@ useRestoredUiState('section', (section) => {
                   />
                 </div>
                 <inspector-field-panel
-                  v-for="field in section.fields"
+                  v-for="field in section.fields.filter(
+                    (field) =>
+                      !section.workspace?.headerFields?.includes(field.key),
+                  )"
                   v-else
                   :key="field.key"
                   :field="field"

@@ -486,6 +486,8 @@ export type DesignerEventMap = {
     ids: string[]
     /** 当前选中元素的节点列表。 */
     nodes: ElementNode[]
+    /** 独立选择对象的键：元素 ID 或带种类前缀的组键。 */
+    targetIds: string[]
   }
   /** 设计器视图设置变化时触发。 */
   'settings:changed': {

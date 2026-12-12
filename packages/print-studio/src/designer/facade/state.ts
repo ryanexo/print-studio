@@ -21,6 +21,7 @@ export function createStateFacade(ctx: EditorContext, access: FacadeAccess) {
       canUndo: store.history.canUndo,
       dirty: store.document.dirty,
       selectionIds: Object.freeze([...store.selection.ids]),
+      selectionTargetIds: Object.freeze([...store.selection.targetIds]),
     })
   })
 

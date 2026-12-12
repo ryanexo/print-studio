@@ -52,8 +52,8 @@ function boxStyle(node: ElementNode): Record<string, string> {
       :x2="node.points![1].x * pxPerMm"
       :y2="node.points![1].y * pxPerMm"
       stroke="var(--color-accent)"
-      stroke-opacity="0.5"
-      stroke-width="1.5"
+      :stroke-opacity="isKey ? 1 : 0.5"
+      :stroke-width="isKey ? 2 : 1.5"
     />
   </svg>
   <div

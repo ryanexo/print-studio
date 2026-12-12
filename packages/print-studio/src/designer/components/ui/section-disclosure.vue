@@ -43,12 +43,12 @@ defineProps<{
       >
         <span class="min-w-0 truncate" :title="title">{{ title }}</span>
         <span
-          v-if="summary"
+          v-if="summary || $slots.summary"
           data-part="section-disclosure__summary"
           class="min-w-0 flex-1 truncate text-compact text-ink-dim"
           :title="summary"
         >
-          {{ summary }}
+          <slot name="summary">{{ summary }}</slot>
         </span>
         <icon
           name="chevron-down"

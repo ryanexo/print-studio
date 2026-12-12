@@ -115,16 +115,20 @@ test('keeps large follow member lists scrollable without widening dialogs', asyn
     .locator('[data-component="designer-field"]')
     .filter({ has: page.getByRole('region', { name: '跟随元素' }) })
   const label = memberField.getByText('跟随元素', { exact: true })
-  const labelBounds = await label.boundingBox()
-  const listBounds = await editList.boundingBox()
-  expect(
-    labelBounds &&
-      listBounds &&
-      labelBounds.x + labelBounds.width <= listBounds.x,
-  ).toBe(true)
-  expect(
-    labelBounds && listBounds && Math.abs(labelBounds.y - listBounds.y) < 16,
-  ).toBe(true)
+  await expect
+    .poll(async () => {
+      const [labelBounds, listBounds] = await Promise.all([
+        label.boundingBox(),
+        editList.boundingBox(),
+      ])
+      return (
+        !!labelBounds &&
+        !!listBounds &&
+        labelBounds.x + labelBounds.width <= listBounds.x &&
+        Math.abs(labelBounds.y - listBounds.y) < 16
+      )
+    })
+    .toBe(true)
   await expect(edit.getByText('跟随间距')).toBeInViewport()
   await edit.getByRole('button', { name: '取消' }).click()
 
@@ -3164,6 +3168,26 @@ test('filters nested layers and edits opacity through the Inspector', async ({
   const other = layers.locator(`[data-layer-id="${ids.other}"]`)
   const opacity = layers.getByRole('textbox', { name: '不透明度（百分比）' })
   const search = layers.getByRole('searchbox')
+  const settings = layers.getByRole('button', { name: '元素设置' })
+  const properties = layers.locator(
+    '[data-component="layers-panel__selection-actions"]',
+  )
+  const sliderToggle = layers.getByRole('button', { name: '调节不透明度' })
+  await expect(settings).toBeDisabled()
+  await expect(sliderToggle).toBeDisabled()
+  await expect(
+    properties.getByRole('button', { exact: true, name: '锁定' }),
+  ).toBeDisabled()
+  const propertyLayout = () =>
+    properties.evaluate((toolbar) => {
+      const { height, width, y } = toolbar.getBoundingClientRect()
+      return {
+        height,
+        width,
+        y: y - (toolbar.closest('section')?.getBoundingClientRect().y ?? 0),
+      }
+    })
+  const initialPropertyLayout = await propertyLayout()
   await expect(group).toBeVisible()
   await expect(text).toHaveCount(0)
   await expect(opacity).toBeDisabled()
@@ -3182,6 +3206,18 @@ test('filters nested layers and edits opacity through the Inspector', async ({
     .click()
   await expect(line).toBeVisible()
   await expect(other).toHaveCount(0)
+  const filter = layers.getByRole('button', { exact: true, name: '筛选图层' })
+  const filterMenu = page.locator('[data-context-menu]')
+  await expect(filter).toHaveAttribute('data-filter-active', 'true')
+  await filter.click()
+  await filterMenu.getByRole('button', { name: '按类型筛选' }).click()
+  await filterMenu.getByRole('button', { exact: true, name: '文本' }).click()
+  await expect(line).toHaveCount(0)
+  await expect(text).toHaveCount(0)
+  await filter.click()
+  await filterMenu.getByRole('button', { name: '不限状态' }).click()
+  await expect(text).toBeVisible()
+  await expect(line).toHaveCount(0)
   await search.fill('无匹配')
   await expect(layers.getByText('没有匹配的图层')).toBeVisible()
   await layers.getByRole('button', { name: '清除搜索和筛选' }).click()
@@ -3192,6 +3228,10 @@ test('filters nested layers and edits opacity through the Inspector', async ({
 
   await other.getByRole('button', { exact: true, name: '独立图层' }).click()
   await expect(opacity).toHaveValue('100')
+  await expect(settings).toBeEnabled()
+  await expect(sliderToggle).toBeEnabled()
+  expect(await propertyLayout()).toEqual(initialPropertyLayout)
+  await expect(properties.getByText(/已选/u)).toHaveCount(0)
   await page.evaluate(() => {
     const { panel } = window.__designer.store()
     const column = panel.dockedColumns.find((entry) =>
@@ -3202,23 +3242,8 @@ test('filters nested layers and edits opacity through the Inspector', async ({
     }
     panel.resizeColumn(column.id, 240)
   })
-  await expect
-    .poll(() =>
-      layers.evaluate((element) => {
-        const handle = element.querySelector('[role="slider"]')
-        const field = element.querySelector(
-          '[data-component="layers-panel__opacity"]',
-        )
-        if (!handle || !field) {
-          throw new Error('Missing layer opacity controls')
-        }
-        return (
-          field.getBoundingClientRect().left -
-          handle.getBoundingClientRect().right
-        )
-      }),
-    )
-    .toBeGreaterThanOrEqual(8)
+  const slider = page.getByRole('slider', { name: '不透明度' })
+  await expect(slider).toBeHidden()
   await expect
     .poll(() =>
       layers.evaluate((element) => element.scrollWidth - element.clientWidth),
@@ -3227,7 +3252,6 @@ test('filters nested layers and edits opacity through the Inspector', async ({
   const opacityField = layers.locator(
     '.t-input-number[data-component="layers-panel__opacity"]',
   )
-  await expect(opacityField).toHaveCSS('width', '56px')
   expect(
     await opacity.evaluate((input) => {
       const { font, paddingLeft, paddingRight } = getComputedStyle(input)
@@ -3275,20 +3299,603 @@ test('filters nested layers and edits opacity through the Inspector', async ({
   await other.getByRole('button', { exact: true, name: '独立图层' }).click()
   await expect(opacity).toHaveValue('100')
 
-  const slider = layers.getByRole('slider', { name: '不透明度' })
-  const committed = page.waitForEvent('console', {
-    predicate: (message) => message.text().startsWith('action:history.commit '),
-  })
+  await sliderToggle.press('Enter')
+  await expect(slider).toBeVisible()
+  await page.keyboard.press('Tab')
+  await expect(slider).toBeFocused()
   await slider.press('ArrowLeft')
-  await committed
   await expect(opacity).toHaveValue('99')
   await expect(slider).toHaveAttribute('aria-valuetext', '99%')
+  await slider.press('Escape')
+  await expect(slider).toBeHidden()
+  await expect(sliderToggle).toBeFocused()
+  await sliderToggle.click()
+  await expect(slider).toBeVisible()
+  const bounds = await slider.boundingBox()
+  const thumb = await slider.locator('.t-slider__button').boundingBox()
+  const popup = await page
+    .locator('[data-component="layers-panel__opacity-popup"]')
+    .boundingBox()
+  if (!bounds || !thumb || !popup) {
+    throw new Error('Missing opacity slider bounds')
+  }
+  expect(bounds.width).toBeGreaterThanOrEqual(210)
+  expect(bounds.x + bounds.width / 2).toBeCloseTo(popup.x + popup.width / 2, 0)
+  const y = bounds.y + bounds.height / 2
+  expect(thumb.y + thumb.height / 2).toBeCloseTo(y, 0)
+  expect(thumb.x + thumb.width).toBeLessThan(popup.x + popup.width)
+  const actions: string[] = []
+  page.on('console', (message) => {
+    if (message.text().startsWith('action:history.commit '))
+      actions.push(message.text())
+  })
+  await page.mouse.move(thumb.x + thumb.width / 2, y)
+  await page.mouse.down()
+  await page.mouse.move(bounds.x + bounds.width * 0.55, y, { steps: 8 })
+  await expect(slider).toBeVisible()
+  await expect(slider).toHaveAttribute(
+    'aria-valuenow',
+    await opacity.inputValue(),
+  )
+  const draggedValue = Number(await slider.getAttribute('aria-valuenow'))
+  expect(draggedValue).toBeLessThan(65)
+  const renderedLayer = page.locator(`[data-element-id="${ids.other}"]`)
+  await expect(renderedLayer).toHaveCSS('opacity', String(draggedValue / 100))
+  await page.mouse.move(bounds.x + bounds.width * 0.25, y, { steps: 8 })
+  await expect(slider).toBeVisible()
+  expect(Number(await slider.getAttribute('aria-valuenow'))).toBeLessThan(35)
+  expect(actions).toHaveLength(0)
+  await page.mouse.up()
+  await expect.poll(() => actions.length).toBe(1)
+  await expect(slider).toHaveAttribute(
+    'aria-valuenow',
+    await opacity.inputValue(),
+  )
+  await expect(slider).toBeVisible()
+  await slider.press('Escape')
+  await expect(slider).toBeHidden()
+  await page.evaluate(() => window.__designer.commands.invoke('edit.undo'))
+  await expect(renderedLayer).toHaveCSS('opacity', '0.99')
+  await other.getByRole('button', { exact: true, name: '独立图层' }).click()
 
+  await other.hover()
   await other.getByRole('button', { name: '更多操作：独立图层' }).click()
   await expect(
     page.locator('[data-context-menu] [data-command="edit.duplicate"]'),
   ).toBeVisible()
   await page.keyboard.press('Escape')
-  await other.getByRole('button', { exact: true, name: '锁定' }).click()
+  await sliderToggle.click()
+  await expect(slider).toBeVisible()
+  await layers
+    .locator('[data-component="layers-panel__selection-actions"]')
+    .getByRole('button', { exact: true, name: '锁定' })
+    .click()
+  await expect(slider).toBeHidden()
+  await expect(
+    other.getByRole('button', { exact: true, name: '解锁' }),
+  ).toHaveAttribute('data-pinned', 'true')
   await expect(opacity).toBeDisabled()
+})
+
+test('selects real layout groups, aligns their bounds and isolates only the canvas', async ({
+  page,
+}) => {
+  const ids = await page.evaluate(() => {
+    const store = window.__designer.store()
+    const a = store.element.add('rect', {
+      height: 8,
+      name: '循环成员甲',
+      width: 10,
+      x: 38,
+      y: 40,
+    })
+    const other = store.element.add('rect', {
+      height: 8,
+      name: '独立图层',
+      width: 10,
+      x: 92,
+      y: 70,
+    })
+    const b = store.element.add('rect', {
+      height: 8,
+      name: '循环成员乙',
+      width: 10,
+      x: 55,
+      y: 40,
+    })
+    const follow = store.element.add('rect', {
+      height: 8,
+      name: '跟随成员',
+      width: 10,
+      x: 38,
+      y: 66,
+    })
+    if (!a || !b || !other || !follow) throw new Error('Missing test element')
+    const repeat = store.repeatGroup.create(store.page.activeId, [a.id, b.id], {
+      collection: 'items',
+      name: '商品明细组',
+    })
+    if (!repeat) throw new Error('Missing repeat group')
+    const block = store.followBlock.create(
+      store.page.activeId,
+      [follow.id],
+      { id: repeat.id, kind: 'repeatGroup' },
+      18,
+      '合计跟随组',
+    )
+    if (!block) throw new Error('Missing follow block')
+    return {
+      a: a.id,
+      b: b.id,
+      block: block.id,
+      other: other.id,
+      repeat: repeat.id,
+    }
+  })
+  const layers = page.locator('[data-panel-content="layers"]')
+  const control = page.locator('[data-panel-content="control"]')
+  const repeat = layers.locator(`[data-layer-group-id="${ids.repeat}"]`)
+  const follow = layers.locator(`[data-layer-group-id="${ids.block}"]`)
+  await expect(follow).toBeVisible()
+  await repeat.getByRole('button', { exact: true, name: '商品明细组' }).click()
+  await expect(repeat).toHaveAttribute('data-selected', 'true')
+  await expect(control.getByText('商品明细组')).toBeVisible()
+  await control.getByRole('button', { exact: true, name: '左对齐' }).click()
+  const x = await page.evaluate(({ a, b }) => {
+    const { element } = window.__designer.store()
+    return [element.get(a)?.x, element.get(b)?.x]
+  }, ids)
+  expect(x).toEqual([0, 17])
+
+  await repeat.hover()
+  await repeat
+    .getByRole('button', { exact: true, name: '隐藏' })
+    .click({ modifiers: ['Alt'] })
+  const outside = page.locator(`[data-element-id="${ids.other}"]`)
+  await expect(outside).toHaveCount(0)
+  expect(
+    await page.evaluate(
+      (id) => window.__designer.store().element.get(id)?.visible,
+      ids.other,
+    ),
+  ).toBe(true)
+  await expect(repeat).toHaveAttribute('data-isolated', 'true')
+  const outsideLayer = layers.locator(`[data-layer-id="${ids.other}"]`)
+  await outsideLayer
+    .getByRole('button', { exact: true, name: '隐藏' })
+    .click({ modifiers: ['Alt'] })
+  await expect(repeat).toHaveAttribute('data-isolated', 'false')
+  await expect(outsideLayer).toHaveAttribute('data-isolated', 'true')
+  await expect(outside).toBeVisible()
+  await expect(page.locator(`[data-element-id="${ids.a}"]`)).toHaveCount(0)
+  const outsideName = outsideLayer.getByRole('button', {
+    exact: true,
+    name: '独立图层',
+  })
+  await outsideName.click({ button: 'right' })
+  await page
+    .locator('[data-context-menu]')
+    .getByRole('button', { exact: true, name: '退出隔离' })
+    .click()
+  await expect(page.locator(`[data-element-id="${ids.a}"]`)).toBeVisible()
+  await outsideName.click({ button: 'right' })
+  await page
+    .locator('[data-context-menu]')
+    .getByRole('button', { exact: true, name: '隔离' })
+    .click()
+  await expect(outsideLayer.getByRole('img', { name: '隔离中' })).toBeVisible()
+  await layers.getByRole('button', { exact: true, name: '退出隔离' }).click()
+  await expect(outsideLayer).toHaveAttribute('data-isolated', 'false')
+
+  const first = page.locator(`[data-element-id="${ids.a}"]`)
+  await expect(layers.getByRole('button', { name: /^画布：选/ })).toHaveCount(0)
+  await repeat.click()
+  await expect(repeat).toHaveAttribute('data-selected', 'true')
+  await first.click()
+  await expect(repeat).toHaveAttribute('data-selected', 'false')
+  await expect(layers.locator(`[data-layer-id="${ids.a}"]`)).toHaveAttribute(
+    'data-selected',
+    'true',
+  )
+})
+
+test('isolates the right-clicked canvas element and exits from the same menu', async ({
+  page,
+}) => {
+  const { firstId, targetId } = await page.evaluate(() => {
+    const { element, selection } = window.__designer.store()
+    const first = element.add('rect', { height: 12, width: 16, x: 18, y: 35 })
+    const target = element.add('rect', { height: 12, width: 16, x: 50, y: 35 })
+    if (!first || !target) throw new Error('Missing test layers')
+    selection.set([first.id, target.id])
+    return { firstId: first.id, targetId: target.id }
+  })
+  const first = page.locator(`[data-element-id="${firstId}"]`)
+  const target = page.locator(`[data-element-id="${targetId}"]`)
+  const menu = page.locator('[data-context-menu]')
+  const command = menu.locator('[data-command="elementGroup.toggleIsolation"]')
+
+  await target.click({ button: 'right' })
+  await expect(command).toHaveAccessibleName('隔离')
+  await command.click()
+  await expect(target).toBeVisible()
+  await expect(first).toHaveCount(0)
+  expect(
+    await page.evaluate(() => window.__designer.store().selection.targetIds),
+  ).toEqual([targetId])
+
+  await target.click({ button: 'right' })
+  await expect(command).toHaveAccessibleName('退出隔离')
+  await command.click()
+  await expect(first).toBeVisible()
+  await expect(target).toBeVisible()
+})
+
+test('uses either a selected group or an independent layer as the key object', async ({
+  page,
+}) => {
+  const ids = await page.evaluate(() => {
+    const { element, elementGroup, selection } = window.__designer.store()
+    const first = element.add('rect', { name: '关键组成员甲', x: 30, y: 45 })
+    const second = element.add('rect', { name: '关键组成员乙', x: 50, y: 70 })
+    const other = element.add('rect', { name: '候选关键图层', x: 90, y: 95 })
+    if (!first || !second || !other) throw new Error('Missing layers')
+    const group = elementGroup.create([first.id, second.id], '候选关键组')
+    if (!group) throw new Error('Missing group')
+    selection.clear()
+    return {
+      first: first.id,
+      group: group.id,
+      other: other.id,
+      second: second.id,
+    }
+  })
+  const layers = page.locator('[data-panel-content="layers"]')
+  const group = layers.locator(`[data-layer-group-id="${ids.group}"]`)
+  const other = layers.locator(`[data-layer-id="${ids.other}"]`)
+  const keyCommand = page.locator(
+    '[data-context-menu] [data-command="element.setKeyObject"]',
+  )
+  const align = page
+    .locator('[data-panel-content="control"]')
+    .getByRole('button', { exact: true, name: '左对齐' })
+
+  await group.getByRole('button', { exact: true, name: '候选关键组' }).click()
+  await page
+    .locator(`[data-element-id="${ids.other}"]`)
+    .click({ modifiers: ['Shift'] })
+  await expect(group).toHaveAttribute('data-selected', 'true')
+  await expect(other).toHaveAttribute('data-selected', 'true')
+  await page.locator(`[data-element-id="${ids.other}"]`).click()
+  await expect(other).toHaveAttribute('data-key-object', 'true')
+  await other.click({ button: 'right' })
+  await keyCommand.click()
+  await expect(other).toHaveAttribute('data-key-object', 'true')
+  await align.click()
+  await expect
+    .poll(() =>
+      page.evaluate(({ first, other, second }) => {
+        const { element } = window.__designer.store()
+        return [first, second, other].map((id) => element.get(id)?.x)
+      }, ids),
+    )
+    .toEqual([90, 110, 90])
+
+  await group.click({ button: 'right' })
+  await keyCommand.click()
+  await expect(group).toHaveAttribute('data-key-object', 'true')
+  await expect(other).toHaveAttribute('data-selected', 'true')
+  await expect(other).toHaveAttribute('data-key-object', 'false')
+  await page.evaluate(
+    (id) => window.__designer.store().element.update(id, { x: 60 }),
+    ids.other,
+  )
+  await align.click()
+  await expect
+    .poll(() =>
+      page.evaluate(({ first, other, second }) => {
+        const { element } = window.__designer.store()
+        return [first, second, other].map((id) => element.get(id)?.x)
+      }, ids),
+    )
+    .toEqual([90, 110, 90])
+})
+
+test('drags a group into a collapsed group without flattening its subtree', async ({
+  page,
+}) => {
+  const ids = await page.evaluate(() => {
+    const { element, elementGroup, selection } = window.__designer.store()
+    const first = element.add('rect', { name: '移动成员甲' })
+    const second = element.add('rect', { name: '移动成员乙' })
+    const existing = element.add('rect', { name: '目标原有成员' })
+    if (!first || !second || !existing) throw new Error('Missing layers')
+    const inner = elementGroup.create([first.id], '移动子组')
+    const moving = elementGroup.create([first.id, second.id], '移动组')
+    const target = elementGroup.create([existing.id], '目标组')
+    if (!inner || !moving || !target) throw new Error('Missing groups')
+    elementGroup.setCollapsed(target.id, true)
+    selection.clear()
+    return {
+      first: first.id,
+      inner: inner.id,
+      moving: moving.id,
+      second: second.id,
+      target: target.id,
+    }
+  })
+  const layers = page.locator('[data-panel-content="layers"]')
+  const moving = layers.locator(`[data-layer-group-id="${ids.moving}"]`)
+  const target = layers.locator(`[data-layer-group-id="${ids.target}"]`)
+  const inner = layers.locator(`[data-layer-group-id="${ids.inner}"]`)
+  const bounds = await target.boundingBox()
+  if (!bounds) throw new Error('Missing drop target bounds')
+  await moving.dispatchEvent('dragstart')
+  await target.dispatchEvent('dragover', { clientY: bounds.y + 1 })
+  await expect(target).toHaveAttribute('data-drop-placement', 'above')
+  await target.dispatchEvent('dragover', {
+    clientY: bounds.y + bounds.height / 2,
+  })
+  await expect(target).toHaveAttribute('data-drop-placement', 'inside')
+  await target.dispatchEvent('dragover', {
+    clientY: bounds.y + bounds.height - 1,
+  })
+  await expect(target).toHaveAttribute('data-drop-placement', 'below')
+  await moving.dispatchEvent('dragend')
+  await expect(target).not.toHaveAttribute('data-drop-placement')
+  await moving.dragTo(target)
+  await expect(moving).toHaveCount(0)
+  await target.getByRole('button', { name: '展开图层组' }).click()
+  await expect(moving).toHaveAttribute('data-depth', '1')
+  await expect(inner).toHaveAttribute('data-depth', '2')
+  await expect(
+    layers.locator(`[data-layer-id="${ids.first}"]`),
+  ).toHaveAttribute('data-depth', '3')
+  const state = () =>
+    page.evaluate(({ inner, moving }) => {
+      const { elementGroup } = window.__designer.store()
+      return [
+        elementGroup.find(moving)?.parentId,
+        elementGroup.find(inner)?.parentId,
+        elementGroup.find(moving)?.elementIds,
+      ]
+    }, ids)
+  await expect
+    .poll(state)
+    .toEqual([ids.target, ids.moving, [ids.first, ids.second]])
+  await target.dragTo(inner)
+  await expect
+    .poll(state)
+    .toEqual([ids.target, ids.moving, [ids.first, ids.second]])
+})
+
+test('uses folder rows, alignment and indentation without connector lines and explains inherited state', async ({
+  page,
+}) => {
+  const ids = await page.evaluate(() => {
+    const store = window.__designer.store()
+    const sibling = store.element.add('rect', { name: '同级形状' })
+    const child = store.element.add('rect', { name: '组内形状' })
+    if (!child || !sibling) throw new Error('Missing layers')
+    const inner = store.elementGroup.create([child.id], '子组')
+    const outer = store.elementGroup.create([child.id, sibling.id], '父组')
+    if (!inner || !outer) throw new Error('Missing nested groups')
+    store.selection.clear()
+    return { child: child.id, inner: inner.id, outer: outer.id }
+  })
+  const layers = page.locator('[data-panel-content="layers"]')
+  const outer = layers.locator(`[data-layer-group-id="${ids.outer}"]`)
+  const inner = layers.locator(`[data-layer-group-id="${ids.inner}"]`)
+  const child = layers.locator(`[data-layer-id="${ids.child}"]`)
+  const childEye = child.getByRole('button', { exact: true, name: '隐藏' })
+  const outerEye = outer.getByRole('button', { exact: true, name: '隐藏' })
+  const childLock = child.getByRole('button', { exact: true, name: '锁定' })
+  const childMore = child.getByRole('button', { name: '更多操作：组内形状' })
+
+  await expect(outer.getByText('图层组', { exact: true })).toHaveCount(0)
+  await expect(inner).toHaveAttribute('data-depth', '1')
+  await expect(child).toHaveAttribute('data-depth', '2')
+  await expect(layers.locator('.layer-branch, .layer-branches')).toHaveCount(0)
+  await expect(
+    outer.locator('[data-part="layer-row__kind-icon"]'),
+  ).toHaveAttribute('data-group-kind', 'elementGroup')
+  const groupIcon = await outer
+    .locator('[data-part="layer-row__kind-icon"]')
+    .boundingBox()
+  const layerIcon = await child
+    .locator('[data-part="layer-row__kind-icon"]')
+    .boundingBox()
+  expect(layerIcon?.x).toBeGreaterThan(groupIcon?.x ?? 0)
+  await expect(childEye).toBeVisible()
+  await expect(childMore).toHaveCSS('opacity', '0')
+  const childName = child.getByRole('button', { exact: true, name: '组内形状' })
+  const availableWhileIdle = (await childName.boundingBox())?.width ?? 0
+  await child.hover()
+  await expect(childMore).toHaveCSS('opacity', '1')
+  expect((await childName.boundingBox())?.width).toBeLessThan(
+    availableWhileIdle,
+  )
+  const childBounds = await childEye.boundingBox()
+  const outerBounds = await outerEye.boundingBox()
+  expect(childBounds?.x).toBe(outerBounds?.x)
+  await expect(child).toHaveCSS('height', '38px')
+  await expect(outer).toHaveCSS('height', '28px')
+  await expect(child).toHaveCSS('border-bottom-width', '1px')
+  const search = layers.getByRole('searchbox')
+
+  // Tab 揭示行内操作；眼睛和锁只修改该行，不抢占选区。
+  await childName.focus()
+  await page.keyboard.press('Shift+Tab')
+  await expect(childEye).toBeFocused()
+  await expect(childEye).toHaveCSS('outline-style', 'solid')
+  await page.keyboard.press('Space')
+  const childShow = child.getByRole('button', { exact: true, name: '显示' })
+  await expect(childShow).toBeFocused()
+  await page.keyboard.press('Space')
+  await page.keyboard.press('Tab')
+  await page.keyboard.press('Tab')
+  await expect(childLock).toBeFocused()
+  await page.keyboard.press('Space')
+  const childUnlock = child.getByRole('button', { exact: true, name: '解锁' })
+  await expect(child).toHaveAttribute('data-selected', 'false')
+  await search.focus()
+  await page.mouse.move(1, 1)
+  await expect(childUnlock).toHaveCSS('opacity', '1')
+  await expect(childMore).toHaveCSS('opacity', '0')
+  await childUnlock.click()
+
+  await outer.hover()
+  await outerEye.click()
+  await outer.getByRole('button', { exact: true, name: '锁定' }).click()
+  await expect(child.getByRole('img', { name: '由「父组」隐藏' })).toBeVisible()
+  await expect(child.getByRole('img', { name: '由「父组」锁定' })).toBeVisible()
+  expect(
+    await page.evaluate((id) => {
+      const node = window.__designer.store().element.get(id)
+      return [node?.visible, node?.locked]
+    }, ids.child),
+  ).toEqual([true, false])
+  const idleBackground = await outer.evaluate(
+    (row) => getComputedStyle(row).backgroundColor,
+  )
+  await childName.click()
+  await expect(child).toHaveAttribute('data-selected', 'true')
+  for (const mode of ['light', 'dark'] as const) {
+    await page.evaluate(
+      (mode) => window.__designer.store().ui.setThemeMode(mode),
+      mode,
+    )
+    await expect(page.locator('html')).toHaveAttribute('theme-mode', mode)
+    expect(
+      await child.evaluate((row) => getComputedStyle(row).backgroundColor),
+    ).not.toBe(idleBackground)
+  }
+
+  await outer.getByRole('button', { name: '折叠图层组' }).click()
+  await expect(child).toHaveCount(0)
+  await outer.getByRole('button', { name: '展开图层组' }).click()
+  await expect(child).toBeVisible()
+})
+
+test('selects a visible layer range and scopes arrow keys and inline renaming to the layer list', async ({
+  page,
+}) => {
+  const ids = await page.evaluate(() => {
+    const { element, elementGroup, selection } = window.__designer.store()
+    const bottom = element.add('rect', { name: '底部图层' })
+    const member = element.add('rect', { name: '组内图层' })
+    const top = element.add('text', { name: '顶部图层' })
+    if (!bottom || !member || !top) throw new Error('Missing layers')
+    const group = elementGroup.create([member.id], '范围测试组')
+    if (!group) throw new Error('Missing group')
+    elementGroup.setCollapsed(group.id, true)
+    selection.clear()
+    return {
+      bottom: bottom.id,
+      group: group.id,
+      member: member.id,
+      top: top.id,
+    }
+  })
+  const layers = page.locator('[data-panel-content="layers"]')
+  const names = layers.locator('[data-component="layer-row__name"]')
+  const top = names.filter({ hasText: '顶部图层' })
+  const group = names.filter({ hasText: '范围测试组' })
+  const bottom = names.filter({ hasText: '底部图层' })
+  const member = names.filter({ hasText: '组内图层' })
+  const selectedLayers = () =>
+    page.evaluate(() => window.__designer.store().selection.targetIds)
+  await expect(member).toHaveCount(0)
+  const opacity = layers.getByRole('textbox', { name: '不透明度（百分比）' })
+  await expect(opacity).toBeDisabled()
+  await top.click()
+  await bottom.click({ modifiers: ['Shift'] })
+  await expect(opacity).toBeDisabled()
+  expect(await selectedLayers()).toEqual([
+    ids.top,
+    `elementGroup:${ids.group}`,
+    ids.bottom,
+  ])
+  await expect(member).toHaveCount(0)
+  await group.click({ modifiers: ['ControlOrMeta'] })
+  expect(await selectedLayers()).toEqual([ids.top, ids.bottom])
+  await top.click({ modifiers: ['ControlOrMeta', 'Shift'] })
+  expect(await selectedLayers()).toEqual([
+    ids.top,
+    ids.bottom,
+    `elementGroup:${ids.group}`,
+  ])
+
+  await layers.getByRole('button', { name: '展开全部图层组' }).click()
+  await expect(member).toBeVisible()
+  await top.focus()
+  await page.keyboard.press('ArrowDown')
+  await expect(group).toBeFocused()
+  await page.keyboard.press('ArrowDown')
+  await expect(member).toBeFocused()
+  expect(await selectedLayers()).toEqual([ids.member])
+  const search = layers.getByRole('searchbox')
+  await search.press('ArrowUp')
+  expect(await selectedLayers()).toEqual([ids.member])
+  await layers.getByRole('button', { name: '折叠全部图层组' }).click()
+  await expect(member).toHaveCount(0)
+  await page.evaluate((id) => {
+    const { selection } = window.__designer.store()
+    selection.clear()
+    selection.set([id])
+  }, ids.member)
+  await expect(member).toBeVisible()
+
+  await top.dblclick()
+  const input = layers.locator(`[data-layer-id="${ids.top}"] input`)
+  await input.fill('取消的名称')
+  await input.press('Escape')
+  await expect(top).toBeFocused()
+  await top.dblclick()
+  await input.fill('更新的名称')
+  await input.press('Enter')
+  await expect(names.filter({ hasText: '更新的名称' })).toBeFocused()
+})
+
+test('keeps long layer names and the contextual toolbar within supported dock widths', async ({
+  page,
+}) => {
+  const name = '用于检查图层名称省略的长标题'.repeat(12)
+  await page.evaluate(
+    (name) => window.__designer.store().element.add('rect', { name }),
+    name,
+  )
+  const layers = page.locator('[data-panel-content="layers"]')
+  const row = layers.locator('[data-component="layer-row"]')
+  const nameButton = row.getByRole('button', { exact: true, name })
+  await nameButton.click()
+  let previousWidth = 0
+  for (const width of [240, 320, 560]) {
+    await page.evaluate((width) => {
+      const { panel } = window.__designer.store()
+      const column = panel.dockedColumns.find((entry) =>
+        entry.groups.some((group) => group.panelIds.includes('layers')),
+      )
+      if (!column) throw new Error('Missing layers column')
+      panel.resizeColumn(column.id, width)
+    }, width)
+    const dock = page
+      .locator('[data-component="panel-column"]')
+      .filter({ has: layers })
+    await expect(dock).toHaveCSS('width', `${width}px`)
+    await nameButton.hover()
+    await expect(nameButton).toHaveAttribute('title', name)
+    const size = await nameButton.evaluate((node) => ({
+      available: node.clientWidth,
+      text: node.scrollWidth,
+    }))
+    expect(size.text).toBeGreaterThan(size.available)
+    expect(size.available).toBeGreaterThan(previousWidth)
+    previousWidth = size.available
+    await expect
+      .poll(() =>
+        layers.evaluate((node) => node.scrollWidth - node.clientWidth),
+      )
+      .toBe(0)
+  }
 })

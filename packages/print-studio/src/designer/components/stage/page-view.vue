@@ -88,6 +88,10 @@ const displayElements = computed<ElementNode[]>(() => {
   return (
     store.canvas.getPage(props.page.id)?.elements ??
     store.canvas.resolve(props.page, props.page.elements)
+  ).filter(
+    (node) =>
+      !store.elementGroup.isolatedIds ||
+      store.elementGroup.isolatedIds.has(node.id),
   )
 })
 
@@ -124,7 +128,11 @@ const templateUnderlay = computed<ElementNode[]>(() => {
         )
       : undefined
   }
-  if (!template || template.page.elements.length === 0) {
+  if (
+    store.elementGroup.isolated ||
+    !template ||
+    template.page.elements.length === 0
+  ) {
     return []
   }
   return store.canvas.resolve(props.page, template.page.elements)

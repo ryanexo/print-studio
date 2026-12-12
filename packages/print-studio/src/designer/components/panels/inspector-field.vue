@@ -31,6 +31,7 @@ import Icon from '../ui/icon.vue'
 const bem = useClassPrefix()
 
 const props = defineProps<{
+  compact?: boolean
   field: InspectorField
   hideStaticHelp?: boolean
   node: ElementNode
@@ -167,7 +168,15 @@ const fieldValues = computed<SFormValues>({
 })
 
 const schema = computed(() => {
-  return createInspectorSchema(props.field, commit, props.node, ctx.elements, {
+  const field = props.field
+  const control =
+    props.compact && field.type === 'boolean'
+      ? {
+          ...field,
+          controlProps: { ...field.controlProps, label: field.label },
+        }
+      : field
+  return createInspectorSchema(control, commit, props.node, ctx.elements, {
     error: validation.error.value,
     mixed: mixed.value,
     nodes: targetNodes.value,
@@ -283,7 +292,7 @@ watch(
     :is="field.presentation ? DesignerFieldGroup : DesignerField"
     v-if="fieldVisible"
     :data-inspector-key="field.key"
-    :label="field.label"
+    :label="compact && field.type === 'boolean' ? undefined : field.label"
     :help="feedback?.help ?? (hideStaticHelp ? undefined : field.help)"
     v-bind="presentationProps"
   >

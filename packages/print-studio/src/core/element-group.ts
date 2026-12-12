@@ -17,6 +17,7 @@ import type {
 
 import { trans } from '../locales/runtime'
 import { iterateElementContainers } from './document-model'
+import { deserializeGroupPresentation } from './layer-groups'
 
 /** 分组树节点：元素叶子或组节点。 */
 export type GroupTreeNode = GroupTreeElement | GroupTreeGroup
@@ -244,7 +245,7 @@ export function buildGroupTree(
   }
 
   const root: GroupTreeNode[] = []
-  const stack: GroupTreeGroup[] = []
+  const groupNodes = new Map<string, GroupTreeGroup>()
   for (const node of container.elements) {
     const chain: ElementGroup[] = []
     let current = innermostByElement.get(node.id)
@@ -252,25 +253,16 @@ export function buildGroupTree(
       chain.unshift(current)
       current = current.parentId ? byId.get(current.parentId) : undefined
     }
-
-    let shared = 0
-    while (
-      shared < stack.length &&
-      shared < chain.length &&
-      stack[shared].group.id === chain[shared].id
-    ) {
-      shared += 1
+    let siblings = root
+    for (const group of chain) {
+      let entry = groupNodes.get(group.id)
+      if (!entry) {
+        entry = { children: [], group, kind: 'group' }
+        groupNodes.set(group.id, entry)
+        siblings.push(entry)
+      }
+      siblings = entry.children
     }
-    stack.length = shared
-    for (const group of chain.slice(shared)) {
-      const created: GroupTreeGroup = { children: [], group, kind: 'group' }
-      const siblings =
-        stack.length > 0 ? stack[stack.length - 1].children : root
-      siblings.push(created)
-      stack.push(created)
-    }
-
-    const siblings = stack.length > 0 ? stack[stack.length - 1].children : root
     siblings.push({ kind: 'element', node })
   }
 
@@ -642,9 +634,12 @@ export function reorderTreeUnits(
   tree: GroupTreeNode[],
   selectedIds: string[],
   mode: GroupReorderMode,
+  keys?: GroupTreeKey[],
 ): boolean {
   const selected = new Set(selectedIds)
-  const units = collectSelectionUnits(tree, selected)
+  const units = keys
+    ? sortByTreeOrder(tree, keys)
+    : collectSelectionUnits(tree, selected)
   if (units.length === 0) {
     return false
   }
@@ -754,6 +749,7 @@ export function deserializeElementGroups(raw: unknown): ElementGroup[] {
       continue
     }
     const group: ElementGroup = {
+      ...deserializeGroupPresentation(source),
       elementIds: source.elementIds.filter((id) => typeof id === 'string'),
       id: source.id,
       name:

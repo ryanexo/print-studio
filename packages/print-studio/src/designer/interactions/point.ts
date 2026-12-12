@@ -27,7 +27,7 @@ export function beginPointDrag(
 ): void {
   const found = store.element.find(nodeId)
   const startPoints = found?.node.points
-  if (!found || found.node.locked || !startPoints) {
+  if (!found || store.selection.isLocked(found.node) || !startPoints) {
     return
   }
   const node = found.node

@@ -62,9 +62,9 @@ test('table settings: flat cards, quick edits, preview modes and draft history',
       return (bounds?.width ?? 0) - (fitted?.width ?? Infinity)
     })
     .toBeGreaterThan(0)
-  await expect(
-    workspace.getByRole('slider', { name: '不透明度' }),
-  ).toHaveAttribute('aria-valuetext', '80%')
+  const opacity = workspace.getByRole('slider', { name: '不透明度' })
+  await expect(opacity).toHaveAttribute('aria-valuetext', '80%')
+  await expectSliderAlignment(opacity, '80%')
   await page.screenshot({ path: testInfo.outputPath('basics.png') })
   const getGeometry = () =>
     page.evaluate((nodeId) => {
@@ -84,7 +84,6 @@ test('table settings: flat cards, quick edits, preview modes and draft history',
   expect(fittedGeometry.width / fittedGeometry.height).toBeCloseTo(
     initial.width / initial.height,
   )
-  const opacity = workspace.getByRole('slider', { name: '不透明度' })
   await opacity.focus()
   await opacity.press('Home')
   await expect(opacity).toHaveAttribute('aria-valuetext', '20%')
@@ -124,19 +123,27 @@ test('table settings: flat cards, quick edits, preview modes and draft history',
   await nav.getByRole('button', { name: '外观样式' }).click()
   await page.screenshot({ path: testInfo.outputPath('appearance.png') })
   await nav.getByRole('button', { name: '结构与尺寸' }).click()
-  await expect(
-    workspace.getByRole('slider', { name: '首列宽度占比' }),
-  ).toHaveAttribute('aria-valuetext', '42% : 58%')
-  const regions = workspace.locator('[data-card="regions"]')
-  const summaryToggle = regions.locator(
-    '[data-inspector-key="summary.enabled"]',
+  const ratio = workspace.getByRole('slider', { name: '首列宽度占比' })
+  await expect(ratio).toHaveAttribute('aria-valuetext', '42% : 58%')
+  await expectSliderAlignment(ratio, '42% : 58%')
+  const rail = ratio.locator('.t-slider__rail')
+  const initialRail = await bounds(rail)
+  await ratio.press('Home')
+  await expect(ratio).toHaveAttribute('aria-valuetext', '1% : 99%')
+  const atMinimum = await bounds(rail)
+  expect(atMinimum.x).toBeCloseTo(initialRail.x, 0)
+  expect(atMinimum.width).toBeCloseTo(initialRail.width, 0)
+  await rail.click()
+  await expect(ratio).toHaveAttribute('aria-valuetext', '50% : 50%')
+  await dialog.getByRole('button', { exact: true, name: '撤销' }).click()
+  await expect(ratio).toHaveAttribute('aria-valuetext', '1% : 99%')
+  const columnsHeader = workspace.locator(
+    '[data-card="columns"] > [data-component="form-block__header"]',
   )
-  await expect(summaryToggle.getByRole('switch')).toBeVisible()
-  await expect(summaryToggle).toHaveCSS('border-block-start-width', '0px')
-  await regions
-    .locator('[data-inspector-key="headerVisible"]')
-    .getByRole('switch')
-    .click()
+  await expect(
+    columnsHeader.getByRole('switch', { exact: true, name: '汇总行' }),
+  ).toBeVisible()
+  await columnsHeader.getByRole('switch', { exact: true, name: '表头' }).click()
   await expect(paper.locator('thead')).toHaveCount(0)
   await nav.getByRole('button', { name: '打印与分页' }).click()
   await expect(workspace.getByText(/跨页续排以整行为单位/)).toBeVisible()
@@ -161,6 +168,32 @@ async function bounds(locator: Locator) {
     throw new Error('Missing control bounds')
   }
   return box
+}
+
+async function expectSliderAlignment(
+  slider: Locator,
+  value: string,
+): Promise<void> {
+  await expect(slider).toHaveClass(/\bt-slider\b/)
+  const row = slider.locator(
+    'xpath=ancestor::*[@data-part="settings-workspace__range"]',
+  )
+  await expect(row.locator('output')).toHaveText(value)
+  const alignment = await row.evaluate((element) => {
+    const rail = element
+      .querySelector('.t-slider__rail')
+      ?.getBoundingClientRect()
+    const output = element.querySelector('output')?.getBoundingClientRect()
+    if (!rail || !output) {
+      throw new Error('Missing slider rail or value')
+    }
+    return {
+      gap: output.left - rail.right,
+      verticalOffset: rail.y + rail.height / 2 - (output.y + output.height / 2),
+    }
+  })
+  expect(alignment.verticalOffset).toBeCloseTo(0, 0)
+  expect(alignment.gap).toBeGreaterThan(0)
 }
 
 test('table settings keep flat surfaces, related controls and readable density across widths', async ({
@@ -333,5 +366,392 @@ test('table settings keep flat surfaces, related controls and readable density a
     'data-theme-transition',
     'active',
   )
+  await expectSliderAlignment(
+    surface.getByRole('slider', { name: '不透明度' }),
+    '100%',
+  )
   await page.screenshot({ path: testInfo.outputPath('narrow-dark.png') })
+})
+
+test('cycles columns and edits dynamic merge rules through the visual controls', async ({
+  page,
+}, testInfo) => {
+  await page.goto('/tests/standalone.html')
+  await page.waitForFunction(() => Boolean(window.__designer))
+  await page.evaluate(() => {
+    const ctx = window.__designer
+    ctx.events.on('*', console.log)
+    const store = ctx.store()
+    const node = store.element.add('table')
+    if (!node) {
+      throw new Error('Missing table')
+    }
+    store.element.updateProps(node.id, {
+      columns: Array.from({ length: 16 }, (_, index) => ({
+        title: `字段 ${index + 1}`,
+        width: 1,
+      })),
+      headerHeightMm: 8,
+      headerHeightMode: 'fixed',
+    })
+    store.selection.set([node.id])
+    store.ui.openDialog('element')
+  })
+
+  const work = page.locator('[data-component="settings-workspace"]')
+  await work.getByRole('button', { exact: true, name: '结构与尺寸' }).click()
+  const columns = work.locator('[data-card="columns"]')
+  const header = columns.locator(
+    ':scope > [data-component="form-block__header"]',
+  )
+  const size = work.locator('[data-card="size"]')
+  const mode = size.locator('[data-inspector-key="headerHeightMode"]')
+  const height = size.locator('[data-inspector-key="headerHeightMm"]')
+  await expect(size.getByText('表头高度、行高与单元格尺寸')).toBeVisible()
+  await expect(size.locator('[data-inspector-key="heightMode"]')).toBeVisible()
+  await expect(mode).toBeVisible()
+  await expect(height).toBeVisible()
+  await expect(work.locator('[data-card="header-height"]')).toHaveCount(0)
+  const headerSwitch = header.getByRole('switch', { exact: true, name: '表头' })
+  const summarySwitch = header.getByRole('switch', {
+    exact: true,
+    name: '汇总行',
+  })
+  await expect(headerSwitch).toBeChecked()
+  await expect(summarySwitch).not.toBeChecked()
+  const [headerBox, summaryBox, titleBox, cardBox] = await Promise.all([
+    bounds(header.getByText('表头', { exact: true })),
+    bounds(header.getByText('汇总行', { exact: true })),
+    bounds(header.getByText('行与列', { exact: true })),
+    bounds(header),
+  ])
+  expect(headerBox.x).toBeGreaterThan(titleBox.x + titleBox.width)
+  expect(summaryBox.x).toBeGreaterThan(headerBox.x + headerBox.width)
+  expect(summaryBox.x + summaryBox.width).toBeLessThan(
+    cardBox.x + cardBox.width,
+  )
+  expect(summaryBox.y).toBeCloseTo(headerBox.y, 0)
+  await headerSwitch.click()
+  await expect(mode).toHaveCount(0)
+  await expect(height).toHaveCount(0)
+  await headerSwitch.click()
+  await expect(height).toBeVisible()
+
+  const quick = columns.locator('[data-part="table-column-quick"]')
+  const first = columns.locator('[data-table-column-button="0"]')
+  const last = columns.locator('[data-table-column-button="15"]')
+  const viewport = columns.locator(
+    '[data-test-part="table-structure__viewport"]',
+  )
+  await expect(first).toHaveAttribute('aria-pressed', 'true')
+  await quick.getByRole('button', { exact: true, name: '上一列' }).click()
+  await expect(last).toHaveAttribute('aria-pressed', 'true')
+  await expect(quick.getByText('第 16 列 · 字段 16')).toBeVisible()
+  await expect
+    .poll(() => viewport.evaluate((element) => element.scrollLeft))
+    .toBeGreaterThan(0)
+  await quick.getByRole('button', { exact: true, name: '下一列' }).click()
+  await expect(first).toHaveAttribute('aria-pressed', 'true')
+  await expect(quick.getByText('第 1 列 · 字段 1')).toBeVisible()
+  await expect
+    .poll(() => viewport.evaluate((element) => element.scrollLeft))
+    .toBeLessThan(2)
+
+  const merge = work.locator('[data-settings-section="动态合并规则"]')
+  const empty = merge.locator('[data-part="merge-rules-empty"]')
+  const rules = merge.locator('[data-component="field-table__merge-rules"]')
+  const help = page.getByText('仅纵向合并相邻数据行', { exact: false })
+  await expect(rules).toHaveCount(0)
+  await expect(empty).toBeVisible()
+  expect((await bounds(empty)).height).toBeLessThan(50)
+  await expect(help).toBeHidden()
+  await merge.getByRole('button', { name: '规则说明' }).click()
+  await expect(help).toBeVisible()
+  await merge.getByRole('button', { name: '规则说明' }).click()
+  await empty.getByRole('button', { name: '添加第一条规则' }).click()
+  const firstRule = rules
+    .locator('[data-test-part="field-table__merge-rule"]')
+    .first()
+  await expect(
+    firstRule.getByRole('button', { name: /规则 1.*字段 1/ }),
+  ).toBeVisible()
+  const select = firstRule.locator('.t-select').first()
+  await select.click()
+  await page
+    .locator('.t-select-option:visible')
+    .getByText('第 2 列 · 字段 2', { exact: true })
+    .click()
+  await firstRule.getByRole('button', { name: '按指定分组字段' }).click()
+  const field = firstRule.getByPlaceholder('字段路径，多个字段用逗号分隔')
+  await field.fill('category')
+  await field.press('Enter')
+  await expect(
+    firstRule.locator('[data-part="merge-field-tags"]'),
+  ).toContainText('category')
+  await expect(
+    firstRule.getByRole('button', { name: /规则 1.*字段 2.*按分组：category/ }),
+  ).toBeVisible()
+  await merge.getByRole('button', { exact: true, name: '添加合并规则' }).click()
+  await rules
+    .locator('[data-test-part="field-table__merge-rule"]')
+    .last()
+    .getByRole('button', { name: '上移优先级' })
+    .click()
+  await expect(
+    firstRule.getByRole('button', { name: /规则 1.*字段 3/ }),
+  ).toBeVisible()
+  await rules
+    .locator('[data-test-part="field-table__merge-rule"]')
+    .last()
+    .getByRole('button', { name: /规则 2.*按分组：category/ })
+    .click()
+  await merge.screenshot({
+    animations: 'disabled',
+    path: testInfo.outputPath('merge-rules.png'),
+  })
+  await firstRule.getByRole('button', { name: '删除合并规则' }).click()
+  await firstRule.getByRole('button', { name: '删除合并规则' }).click()
+  await expect(rules).toHaveCount(0)
+  await expect(empty).toBeVisible()
+})
+
+test('lists, filters and locates summary columns; applies and undoes bulk rules', async ({
+  page,
+}, testInfo) => {
+  await page.goto('/tests/standalone.html')
+  await page.waitForFunction(() => Boolean(window.__designer))
+  const id = await page.evaluate(() => {
+    const ctx = window.__designer
+    ctx.events.on('*', console.log)
+    const store = ctx.store()
+    const node = store.element.add('table')
+    if (!node) {
+      throw new Error('Missing table')
+    }
+    store.dataSource.upsert({
+      key: 'summaryItems',
+      label: '汇总数据',
+      sampleData: [{ amount: 125.25, name: '商品 A', qty: 3 }],
+      schema: [
+        { name: 'name', type: 'string' },
+        { name: 'qty', type: 'number' },
+        { name: 'amount', type: 'number' },
+      ],
+      type: 'array',
+    })
+    store.element.update(node.id, { bindings: { rows: 'summaryItems' } })
+    store.element.updateProps(node.id, {
+      columns: [
+        { bind: 'name', title: '名称', width: 25 },
+        { bind: 'qty', title: '数量', width: 25 },
+        { bind: 'amount', title: '金额', width: 25 },
+        { rowNumber: true, title: '序号', width: 25 },
+      ],
+      summary: {
+        columns: {
+          '0': { text: '总计', type: 'text' },
+          '2': {
+            precision: { digits: 2, rounding: 1 },
+            style: { color: '#112233' },
+            type: 'sum',
+          },
+        },
+        enabled: false,
+        style: { color: '#445566' },
+      },
+    })
+    store.selection.set([node.id])
+    store.ui.openDialog('element')
+    return node.id
+  })
+
+  const work = page.locator('[data-component="settings-workspace"]')
+  const dialog = page.getByRole('dialog').filter({ has: work })
+  const structure = work.getByRole('button', {
+    exact: true,
+    name: '结构与尺寸',
+  })
+  await structure.click()
+  const summary = work.locator('[data-card="summary"]')
+  await expect(summary).toHaveCount(0)
+  await work.getByRole('switch', { exact: true, name: '汇总行' }).click()
+  const sum = summary.getByRole('button', { exact: true, name: '一键求和' })
+  const clear = summary.getByRole('button', { exact: true, name: '清空' })
+  const undo = dialog.getByRole('button', { exact: true, name: '撤销' })
+  const readSummary = () =>
+    page.evaluate((nodeId) => {
+      return window.__designer.store().element.get(nodeId)?.props.summary
+    }, id)
+  const initial = await readSummary()
+  const textRow = summary
+    .locator('[data-test-part="field-table__summary-column"]')
+    .first()
+  const title = await bounds(textRow.getByText('名称', { exact: true }))
+  const type = await bounds(textRow.locator('.t-select__wrap'))
+  expect(type.x).toBeGreaterThan(title.x)
+  const table = summary.getByRole('table', { name: '汇总列配置' })
+  await expect(table.getByRole('columnheader')).toHaveText([
+    '列名称',
+    '绑定字段',
+    '汇总方式',
+    '规则参数',
+  ])
+  const rows = table.locator(
+    'tbody [data-test-part="field-table__summary-column"]',
+  )
+  const rowHeight = (await bounds(rows.first())).height
+  for (const row of await rows.all()) {
+    expect((await bounds(row)).height).toBeCloseTo(rowHeight, 0)
+  }
+  await expect(
+    rows.nth(1).locator('[data-component="field-table__summary-fields"]'),
+  ).toBeEmpty()
+  await expect(
+    rows.first().locator('[data-part="variable-text-prefix"]'),
+  ).toHaveText('文本内容')
+  const sumRow = rows.nth(2)
+  const digits = sumRow.locator(
+    '[data-part="summary-precision"] .t-select__wrap',
+  )
+  const rounding = sumRow.locator('[data-part="summary-rounding"]')
+  await expect(digits.locator('.t-input__prefix')).toHaveText('小数位数')
+  await expect(rounding.locator('.t-input__prefix')).toHaveText('舍入方式')
+  async function expectInlineParameters(): Promise<void> {
+    const [digitsBox, roundingBox] = await Promise.all([
+      bounds(digits),
+      bounds(rounding),
+    ])
+    expect(roundingBox.x).toBeGreaterThan(digitsBox.x + digitsBox.width)
+    expect(roundingBox.y).toBeCloseTo(digitsBox.y, 0)
+  }
+  await expectInlineParameters()
+
+  for (const index of [0, 2]) {
+    const row = rows.nth(index)
+    const [number, name, binding] = await Promise.all([
+      bounds(row.locator('[data-part="summary-column-number"]')),
+      bounds(row.locator('[data-test-part="field-table__summary-title"]')),
+      bounds(row.locator('[data-part="summary-binding"]')),
+    ])
+    expect(name.height).toBe(number.height)
+    expect(binding.height).toBe(number.height)
+    expect(name.y).toBeCloseTo(number.y, 0)
+    expect(binding.y).toBeCloseTo(number.y, 0)
+  }
+  await expect(summary.locator('[data-part="summary-count"]')).toHaveText(
+    '已配置 2 / 4 列',
+  )
+  await summary.getByRole('button', { exact: true, name: '未配置 (2)' }).click()
+  await expect(
+    rows.locator('[data-test-part="field-table__summary-title"]'),
+  ).toHaveText(['数量', '序号'])
+  const search = summary.getByPlaceholder('搜索列名或字段')
+  await search.fill('qty')
+  await expect(
+    rows.locator('[data-test-part="field-table__summary-title"]'),
+  ).toHaveText('数量')
+  await expect(rows.locator('[data-part="summary-binding"]')).toHaveText('qty')
+  await search.fill('$rowNumber')
+  await expect(rows).toHaveCount(1)
+  await expect(rows.locator('[data-part="summary-binding"]')).toHaveText(
+    '$rowNumber',
+  )
+  await rows.getByRole('button', { name: '定位第 4 列：序号' }).click()
+  const fourth = work.locator('[data-table-column-button="3"]')
+  await expect(fourth).toBeFocused()
+  await expect(fourth).toHaveAttribute('aria-pressed', 'true')
+  await search.fill('不存在的列')
+  await expect(table.getByRole('status')).toHaveText('暂无匹配列')
+  await search.clear()
+  const onlyConfigured = summary.getByRole('checkbox', { name: '仅看已配置' })
+  const onlyConfiguredLabel = summary.getByText('仅看已配置', { exact: true })
+  const [searchBox, checkboxLabelBox] = await Promise.all([
+    bounds(search),
+    bounds(onlyConfiguredLabel),
+  ])
+  expect(checkboxLabelBox.x).toBeGreaterThan(searchBox.x + searchBox.width)
+  expect(
+    Math.abs(
+      searchBox.y +
+        searchBox.height / 2 -
+        (checkboxLabelBox.y + checkboxLabelBox.height / 2),
+    ),
+  ).toBeLessThan(3)
+  await onlyConfiguredLabel.click()
+  await expect(onlyConfigured).toBeChecked()
+  await expect(
+    rows.locator('[data-test-part="field-table__summary-title"]'),
+  ).toHaveText(['名称', '金额'])
+  await onlyConfiguredLabel.click()
+  await expect(onlyConfigured).not.toBeChecked()
+  await expect(rows).toHaveCount(4)
+  await expect(rows.last()).toHaveAttribute('data-selected', 'true')
+  await summary.screenshot({
+    animations: 'disabled',
+    path: testInfo.outputPath('summary-grid.png'),
+  })
+  await page.setViewportSize({ height: 900, width: 860 })
+  const summaryScroll = summary.locator('[data-part="summary-scroll"]')
+  await expect
+    .poll(() =>
+      summaryScroll.evaluate(
+        (element) => element.scrollWidth - element.clientWidth,
+      ),
+    )
+    .toBeGreaterThan(0)
+  await expect
+    .poll(() =>
+      summary.evaluate((element) => element.scrollWidth - element.clientWidth),
+    )
+    .toBeLessThanOrEqual(1)
+  await expectInlineParameters()
+  await page.setViewportSize({ height: 1000, width: 1440 })
+
+  await sum.click()
+  await expect(sum).toBeDisabled()
+  const autoPrecisionRow = rows.nth(1)
+  await expect(
+    autoPrecisionRow.locator('[data-part="summary-precision"] input'),
+  ).toHaveValue('自动')
+  await expect(
+    autoPrecisionRow.locator('[data-part="summary-rounding"]'),
+  ).toHaveCount(0)
+  expect((await bounds(autoPrecisionRow)).height).toBeCloseTo(rowHeight, 0)
+  const withSum = await readSummary()
+  expect(withSum).toMatchObject({
+    columns: {
+      '0': { text: '总计', type: 'text' },
+      '1': { type: 'sum' },
+      '2': { precision: { digits: 2, rounding: 1 }, type: 'sum' },
+    },
+  })
+  expect(withSum).not.toHaveProperty('columns.3')
+  await undo.click()
+  await expect.poll(readSummary).toEqual(initial)
+  await sum.click()
+
+  await clear.click()
+  await expect(clear).toBeDisabled()
+  const cleared = await readSummary()
+  expect(cleared).toMatchObject({
+    columns: { '2': { style: { color: '#112233' }, type: 'none' } },
+    enabled: true,
+    style: { color: '#445566' },
+  })
+  expect(cleared).not.toHaveProperty('columns.0')
+  expect(cleared).not.toHaveProperty('columns.1')
+  expect(cleared).not.toHaveProperty('columns.2.precision')
+  await undo.click()
+  await expect.poll(readSummary).toEqual(withSum)
+
+  await summary.getByRole('button', { exact: true, name: '汇总行样式' }).click()
+  const style = work.locator('[data-card="summary-style"]')
+  await expect(
+    work.getByRole('button', { exact: true, name: '外观样式' }),
+  ).toHaveAttribute('aria-current', 'page')
+  await expect(style).toBeFocused()
+  await expect(style.getByText('汇总行样式', { exact: true })).toBeInViewport()
+  await expect.poll(readSummary).toEqual(withSum)
+  await structure.click()
+  await expect(sum).toBeDisabled()
 })

@@ -160,6 +160,22 @@ describe('document deserialization', () => {
     expect(explicit).toMatchObject({ height: 6, width: 2, x: 0, y: 3 })
   })
 
+  it('keeps an unbound repeat group as a document group on load', () => {
+    const { document } = deserializeDocument({
+      pages: [{ elements: [{ id: 'text', type: 'text' }], id: 'page' }],
+      repeatGroups: [
+        { collection: '', elementIds: ['text'], id: 'group', pageId: 'page' },
+      ],
+    })
+    expect(document.repeatGroups).toEqual([
+      expect.objectContaining({
+        collection: '',
+        elementIds: ['text'],
+        id: 'group',
+      }),
+    ])
+  })
+
   it('discards repeat groups with missing pages or members', () => {
     const result = deserializeDocument({
       pages: [{ elements: [{ id: 'text', type: 'text' }], id: 'page' }],

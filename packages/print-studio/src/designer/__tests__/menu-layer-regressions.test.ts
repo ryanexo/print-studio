@@ -474,15 +474,19 @@ describe('file menu and layer renaming regressions', () => {
       disposers.push(() => wrapper.unmount())
 
       if (trigger === 'doubleClick') {
-        await wrapper.get('[draggable="true"]').trigger('dblclick')
+        await wrapper
+          .get('[data-component="layer-row__name"]')
+          .trigger('dblclick')
       } else {
         await ctx.commands.execute('element.rename')
       }
       await nextTick()
 
-      const input = wrapper.get('[data-component="layer-row"] input[type="text"]')
+      const input = wrapper.get(
+        '[data-component="layer-row"] input[type="text"]',
+      )
       expect(document.activeElement).toBe(input.element)
-      const select = vi.spyOn(store.selection, 'set')
+      const select = vi.spyOn(store.selection, 'setTargets')
       await input.trigger('click')
       await input.setValue('Renamed layer')
       await input.trigger('click', { ctrlKey: true })
@@ -499,7 +503,9 @@ describe('file menu and layer renaming regressions', () => {
       expect(node.name).toBe('Renamed layer')
       expect(store.selection.renamingId).toBeNull()
       expect(
-        wrapper.find('[data-component="layer-row"] input[type="text"]').exists(),
+        wrapper
+          .find('[data-component="layer-row"] input[type="text"]')
+          .exists(),
       ).toBe(false)
       expect(capture).not.toHaveBeenCalled()
       store.history.undo()

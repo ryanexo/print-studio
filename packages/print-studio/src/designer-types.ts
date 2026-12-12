@@ -426,6 +426,8 @@ export interface DesignerSnapshot {
   readonly dirty: boolean
   /** 当前选中元素 ID 列表。 */
   readonly selectionIds: readonly string[]
+  /** 当前直接选中的元素和组键。 */
+  readonly selectionTargetIds: readonly string[]
 }
 
 /**
@@ -717,6 +719,10 @@ export interface Designer {
     set(references: EntityReference[]): void
     /** 设置或清除对齐关键对象。 */
     setKey(reference?: EntityReference): void
+    /** 按对象键选中当前容器内的元素或组。 */
+    setTargets(ids: string[]): void
+    /** 直接选中的对象键；组使用 `elementGroup:<id>`、`followBlock:<id>` 或 `repeatGroup:<id>`。 */
+    readonly targetIds: string[]
   }
   /** 状态域：以快照 + 订阅方式与外部状态系统同步。 */
   readonly state: {

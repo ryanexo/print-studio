@@ -49,7 +49,7 @@ export function beginMarqueeDrag(
     store.selection.clear()
   }
 
-  const baseline = additive ? [...store.selection.ids] : []
+  const baseline = additive ? [...store.selection.targetIds] : []
   const target = event.currentTarget as HTMLElement
   const zoom = store.view.zoom
   const start = getStageService(store).contentMmFromClient(
@@ -69,7 +69,9 @@ export function beginMarqueeDrag(
       }
 
       if (selectionPage) {
-        store.scope.activate(selectionPage.id)
+        if (selectionPage.id !== store.scope.active.id) {
+          store.scope.activate(selectionPage.id)
+        }
       }
     },
     onMove(session: DragSession) {
@@ -93,6 +95,7 @@ export function beginMarqueeDrag(
       }
 
       if (!startPoint) {
+        store.scope.activate(selectionPage.id)
         const localStart = globalToLocal(origin, start)
         startPoint = {
           x: clamp(localStart.x, 0, selectionPage.width),
@@ -120,7 +123,13 @@ export function beginMarqueeDrag(
         store.canvas.getPage(selectionPage.id) ?? selectionPage
       ).elements
         .filter((node) => {
-          if (!selectableIds.has(node.id)) {
+          if (
+            !selectableIds.has(node.id) ||
+            node.locked ||
+            !node.visible ||
+            (store.elementGroup.isolatedIds &&
+              !store.elementGroup.isolatedIds.has(node.id))
+          ) {
             return false
           }
           // 点驱动元素（线）按图形本体命中：折线与选框相交即可，擦边即选中
@@ -134,9 +143,12 @@ export function beginMarqueeDrag(
           return rectsIntersect(rect, aabb)
         })
         .map((node) => node.id)
-      store.selection.set(
-        additive ? [...new Set([...baseline, ...hitIds])] : hitIds,
-      )
+      const ids = [...new Set([...baseline, ...hitIds])]
+      if (store.selection.groups.some((group) => baseline.includes(group.id))) {
+        store.selection.setTargets(ids)
+      } else {
+        store.selection.set(ids)
+      }
     },
     pointerId: event.pointerId,
     startClient: { x: event.clientX, y: event.clientY },

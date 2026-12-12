@@ -30,18 +30,30 @@ export function beginMoveDrag(
   event: PointerEvent,
   nodeId: string,
   page: PageNode,
-  options: { onClick?: () => void; selectOnClick?: boolean } = {},
+  options: {
+    onClick?: () => void
+    selectOnClick?: boolean
+  } = {},
 ): void {
   const additive = event.shiftKey
-  const alreadySelected = store.selection.has(nodeId)
+  const alreadySelected =
+    options.selectOnClick === false
+      ? store.selection.has(nodeId)
+      : store.selection.targetIds.includes(nodeId)
+  // 点按组内成员选元素；在已选组上拖动时保留整组移动。
+  const selectedThroughGroup =
+    options.selectOnClick !== false &&
+    !alreadySelected &&
+    !additive &&
+    store.selection.has(nodeId)
   const selectOnClick = options.selectOnClick !== false && alreadySelected
   const shouldSetKeyObject =
     selectOnClick &&
     !additive &&
     !event.altKey &&
-    store.selection.ids.length > 1
+    store.selection.units.length > 1
 
-  if (!alreadySelected) {
+  if (!alreadySelected && !selectedThroughGroup) {
     store.selection.set([nodeId], additive)
   }
 
@@ -61,6 +73,7 @@ export function beginMoveDrag(
   const originalNodes = startNodes
   const elements = getEditorElements(store)
   const originalIds = originalNodes.map((node) => node.id)
+  const originalTargets = [...store.selection.targetIds]
   const displayed = new Map(
     (store.canvas.getPage(page.id) ?? page).elements.map((node) => [
       node.id,
@@ -91,7 +104,7 @@ export function beginMoveDrag(
       })
       store.element.removeIds(duplicateIds, { transient: true })
       updateGeometry(patches)
-      store.selection.set(originalIds)
+      store.selection.setTargets(originalTargets)
     }
     if (moved) {
       store.view.setSnapLines({ h: [], pageId: '', v: [] })
@@ -106,7 +119,9 @@ export function beginMoveDrag(
       if (moved) {
         return
       }
-      if (selectOnClick && additive) {
+      if (selectedThroughGroup) {
+        store.selection.set([nodeId])
+      } else if (selectOnClick && additive) {
         store.selection.set([nodeId], true)
       } else if (shouldSetKeyObject) {
         store.selection.setKeyId(nodeId)
@@ -121,8 +136,9 @@ export function beginMoveDrag(
             return { id, patch: geometry }
           }),
         )
-        store.element.duplicate(originalIds, 0, { transient: true })
-        duplicateIds = [...store.selection.ids]
+        duplicateIds = store.element.duplicate(originalIds, 0, {
+          transient: true,
+        })
         startNodes = duplicateIds.flatMap((id, index) => {
           const original = originalNodes[index]
           if (!original) {

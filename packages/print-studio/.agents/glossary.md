@@ -23,10 +23,10 @@
 | 元素 | Element / `ElementNode` | 页面中的可编辑对象；不要将打印元素泛称为 Vue“组件”或“控件”。 |
 | 元素定义 | Element Definition / `ElementDefinition` | 描述一种元素的属性、交互能力与输出能力，不是元素实例。 |
 | 图层 | Layer / `layers-panel.vue` | 元素在图层面板中的呈现及叠放关系，没有独立图层模型，一个元素即一个图层。 |
-| 图层组 | Layer Group / `ElementGroup`、`store.elementGroup`、`core/element-group.ts` | 容器内叠放连续、可嵌套的一组元素，是通用分组机制；只表达成员关系，不改变元素扁平存储与渲染输出。显隐与锁定落到成员元素，折叠态为界面状态。不同于循环区块与跟随块。 |
+| 图层组 | Layer Group / `ElementGroup`、`store.elementGroup`、`core/element-group.ts` | 容器内叠放连续、可嵌套的一组元素，是通用分组机制；元素保持扁平存储。显隐与锁定不覆写成员；折叠是界面状态。此类型只表达普通图层组，跟随块、循环区块在图层面板复用组能力。 |
 | 定界框元素 | Box-based Element / `x/y/width/height/rotation` | 几何由矩形框及旋转值表达的元素。 |
 | 点驱动元素 | Point-based Element / `pointBased`、`points` | 几何由页面坐标顶点表达；包围盒为派生值，节点 `rotation` 恒为 0。 |
-| 循环区块 | Repeat Group / `RepeatGroup`、`store.repeatGroup` | 同一页面上一组元素绑定数组后重复排布；不是普通分组或嵌套容器。 |
+| 循环区块 | Repeat Group / `RepeatGroup`、`store.repeatGroup` | 同一页面上一组元素绑定数组后重复排布；在图层面板作为独立组；不是打印时的嵌套容器。 |
 
 内置元素名称以 `src/elements/definitions/` 的 `label` 为准：
 
@@ -53,6 +53,7 @@
 | 属性面板 | `src/designer/components/panels/control-panel.vue` | 右侧属性编辑区域；“属性检查器”为别名。 |
 | 元素设置 | `src/designer/components/dialogs/element-dialog.vue` | 单元素的独立属性弹窗，与属性面板复用字段；“弹窗设置”为别名。 |
 | 图层面板 | `src/designer/components/panels/layers-panel.vue` | 元素列表、叠放顺序、显隐与锁定操作区域。 |
+| 隔离 | Isolation / `store.elementGroup.isolated`、`elementGroup.toggleIsolation` | 画布临时聚焦单个元素或图层组（含跟随块、循环区块）。同一时间只有一个目标；隔离不改写显隐、锁定或打印结果。退出操作称“退出隔离”。 |
 | 信息栏 | `src/designer/components/panels/info-bar.vue` | 底部坐标、选区尺寸、页码与缩放信息。 |
 | 工具提示栏 | Tool Hint Bar / `src/designer/components/panels/status-hints.vue` | 信息栏上方固定预留的操作提示区域，根据当前工具与选区显示提示；插件可临时覆盖提示内容。不同于工具选项栏和信息栏。 |
 | 标尺 | `src/designer/components/stage/ruler.vue` | 展示毫米刻度，零点为活动页面左上角，可拖出参考线。 |

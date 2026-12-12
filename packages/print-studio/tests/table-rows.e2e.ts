@@ -198,7 +198,7 @@ test('edits a lightweight grid and preserves merged content through undo', async
   await inline.fill('隐藏表头时保留正文编辑')
   await page
     .getByRole('dialog', { exact: true, name: '表格' })
-    .locator('[data-card="regions"] [data-inspector-key="headerVisible"]')
+    .locator('[data-card="columns"] [data-inspector-key="headerVisible"]')
     .getByRole('switch', { checked: true })
     .click()
   await expect(grid.locator('[data-header-row]')).toHaveCount(0)

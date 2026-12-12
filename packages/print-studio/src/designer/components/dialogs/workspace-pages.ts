@@ -2,7 +2,7 @@ import type { InjectionKey, Ref, VNode } from 'vue'
 
 import { inject, nextTick, provide, ref, shallowRef, watch } from 'vue'
 
-/** 工作区内由指定表单字段消费的子页路径。 */
+/** 工作区内由指定表单字段消费的定位路径。 */
 export interface WorkspaceDestination {
   fieldKey: string
   path: readonly string[]
@@ -21,10 +21,14 @@ interface PageFrame extends WorkspacePage {
 }
 const pagesKey: InjectionKey<ReturnType<typeof createPages>> =
   Symbol('workspace-pages')
-function createPages(scroll: Ref<HTMLElement | undefined>) {
+function createPages(
+  scroll: Ref<HTMLElement | undefined>,
+  openCard: (id: string) => Promise<void>,
+) {
   const frames = shallowRef<PageFrame[]>([])
   const direction = ref<'back' | 'forward'>('forward')
   const destination = shallowRef<WorkspaceDestination>()
+  const selection = shallowRef<WorkspaceDestination>()
   function open(page: WorkspacePage): void {
     if (!page.valid() || frames.value.some((frame) => frame.key === page.key)) {
       return
@@ -80,10 +84,22 @@ function createPages(scroll: Ref<HTMLElement | undefined>) {
       }
     },
   )
-  return { back, destination, direction, frames, open, reset }
+  return {
+    back,
+    destination,
+    direction,
+    frames,
+    open,
+    openCard,
+    reset,
+    selection,
+  }
 }
-export function provideWorkspacePages(scroll: Ref<HTMLElement | undefined>) {
-  const pages = createPages(scroll)
+export function provideWorkspacePages(
+  scroll: Ref<HTMLElement | undefined>,
+  openCard: (id: string) => Promise<void>,
+) {
+  const pages = createPages(scroll, openCard)
   provide(pagesKey, pages)
   return pages
 }

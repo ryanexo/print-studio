@@ -19,7 +19,11 @@ import type {
 } from '../../core/element-group'
 import type { ElementRegistry } from '../../core/element-registry'
 import type { NodeGeometry, Point, Rect } from '../../core/geometry'
-import type { ElementLayoutPatch, ElementNode, PageNode } from '../../core/types'
+import type {
+  ElementLayoutPatch,
+  ElementNode,
+  PageNode,
+} from '../../core/types'
 import type { createDocumentStore } from './document-store'
 import type { createHistoryStore } from './history-store'
 import type { createLayoutStore } from './layout-store'
@@ -47,6 +51,7 @@ import {
 import {
   applyGroupTree,
   buildGroupTree,
+  flattenGroupTree,
   moveTreeNodes,
   pruneElementGroups,
   reorderTreeUnits,
@@ -58,7 +63,13 @@ import {
 } from '../../core/element-transform'
 import { pruneFollowBlocks } from '../../core/follow-block'
 import { translateNodePatch } from '../../core/geometry'
-import { getElementLayoutBounds } from '../../core/layout-bounds'
+import {
+  getLayerGroups,
+  hasPartialGroupOverlap,
+  layerGroupKey,
+  remapLayerSelection,
+} from '../../core/layer-groups'
+import { getLayoutBounds } from '../../core/layout-bounds'
 import {
   captureLayoutReferences,
   copyLayoutReferences,
@@ -73,6 +84,11 @@ import {
 } from '../../core/page-extensions'
 import { clamp, round } from '../../core/units'
 import { trans } from '../../locales/runtime'
+import {
+  buildLayerTree,
+  collectLayerTreeMembership,
+  reorderLayerElements,
+} from './build-layer-tree'
 
 /**
  * 元素领域 store：元素（ElementNode）的增删改查、对齐与分布。
@@ -108,7 +124,16 @@ export function createElementStore(deps: {
   scope: Pick<ReturnType<typeof createScopeStore>, 'active'>
   selection: Pick<
     ReturnType<typeof createSelectionStore>,
-    'ids' | 'nodes' | 'set' | 'setEditingId' | 'unlockedNodes'
+    | 'groups'
+    | 'isLocked'
+    | 'isVisible'
+    | 'nodes'
+    | 'set'
+    | 'setEditingId'
+    | 'setTargets'
+    | 'targetIds'
+    | 'units'
+    | 'unlockedNodes'
   >
   ui: Pick<ReturnType<typeof createUiStore>, 'toast'>
 }) {
@@ -117,7 +142,7 @@ export function createElementStore(deps: {
     const { data: document } = toRefs(deps.document)
     const { active: targetContainer } = toRefs(deps.scope)
     const pushHistory = deps.history.commit
-    const { ids: selectionIds, nodes: selectedNodes } = toRefs(deps.selection)
+    const { nodes: selectedNodes } = toRefs(deps.selection)
     const toast = deps.ui.toast
 
     /** 容器统一解析：文档页面优先，其次页面模板容器 */
@@ -217,8 +242,10 @@ export function createElementStore(deps: {
       const nodes = getContainer(pageId)?.elements ?? []
       return nodes.filter((node) => {
         return (
-          (options.visible === undefined || node.visible === options.visible) &&
-          (options.locked === undefined || node.locked === options.locked)
+          (options.visible === undefined ||
+            deps.selection.isVisible(node) === options.visible) &&
+          (options.locked === undefined ||
+            deps.selection.isLocked(node) === options.locked)
         )
       })
     }
@@ -281,7 +308,7 @@ export function createElementStore(deps: {
 
     function applyNodePatch(id: string, patch: Partial<ElementNode>): boolean {
       const found = getNodeById(id)
-      if (!found || found.node.locked) {
+      if (!found || deps.selection.isLocked(found.node)) {
         return false
       }
       assertRequiredElementMutation(document.value, found.node, patch)
@@ -406,7 +433,7 @@ export function createElementStore(deps: {
         options: MutationOptions = {},
       ): void => {
         const found = getNodeById(id)
-        if (!found || found.node.locked) {
+        if (!found || deps.selection.isLocked(found.node)) {
           return
         }
         const candidate = resolvePageExtensionNode(
@@ -442,6 +469,9 @@ export function createElementStore(deps: {
           }
         }
         const idSet = new Set(ids)
+        const selectedGroups = new Set(
+          deps.selection.groups.map((group) => group.id),
+        )
         for (const page of iterateElementContainers(document.value)) {
           page.elements = page.elements.filter((node) => !idSet.has(node.id))
         }
@@ -458,8 +488,15 @@ export function createElementStore(deps: {
             })
             .filter((group) => group.elementIds.length > 0)
         }
-        deps.selection.set(selectionIds.value.filter((id) => !idSet.has(id)))
         pruneFollowBlocks(document.value)
+        const remainingGroups = new Set(
+          deps.selection.groups.map((group) => group.id),
+        )
+        deps.selection.set(
+          deps.selection.targetIds.filter((id) =>
+            selectedGroups.has(id) ? remainingGroups.has(id) : !idSet.has(id),
+          ),
+        )
         deps.selection.setEditingId(null)
         if (!options.transient) {
           pushHistory()
@@ -469,19 +506,20 @@ export function createElementStore(deps: {
     )
 
     const removeSelection = action((): void => {
-      removeIds(
-        selectionIds.value.filter((id) => {
-          const found = getNodeById(id)
-          return found ? !found.node.locked : false
-        }),
-      )
+      removeIds(deps.selection.unlockedNodes.map((node) => node.id))
     }, 'removeSelected')
 
     const duplicateNodes = action(
-      (ids: string[], offset = 3, options: MutationOptions = {}): void => {
+      (
+        ids: string[],
+        offset = 3,
+        options: MutationOptions = {},
+        targetIds: string[] = deps.selection.targetIds,
+      ): string[] => {
         const references = captureLayoutReferences(document.value, ids)
         const created: string[] = []
         const mappings = new Map<string, Map<string, string>>()
+        const copiedTargets = new Map<string, string>()
         for (const id of ids) {
           const found = getNodeById(id)
           if (!found) {
@@ -503,7 +541,7 @@ export function createElementStore(deps: {
         }
         if (created.length > 0) {
           for (const [pageId, mapping] of mappings) {
-            copyLayoutReferences(
+            const copiedGroups = copyLayoutReferences(
               document.value,
               {
                 elementGroups: references.elementGroups.filter(
@@ -519,13 +557,34 @@ export function createElementStore(deps: {
               mapping,
               pageId,
               createId,
+              {
+                keepExternalTargets: targetIds.some((id) => !ids.includes(id)),
+              },
             )
+            for (const [id, copy] of copiedGroups) {
+              copiedTargets.set(id, copy)
+            }
           }
-          deps.selection.set(created)
+          if (targetIds.some((id) => copiedTargets.has(id))) {
+            if (!options.transient) {
+              deps.layout.apply(created)
+            }
+            deps.selection.setTargets(
+              remapLayerSelection(
+                targetIds,
+                created,
+                copiedTargets,
+                getLayerGroups(document.value, targetContainer.value.id),
+              ),
+            )
+          } else {
+            deps.selection.set(created)
+          }
           if (!options.transient) {
             pushHistory()
           }
         }
+        return created
       },
       'duplicate',
     )
@@ -586,6 +645,66 @@ export function createElementStore(deps: {
       'moveByDisplayIndex',
     )
 
+    /** 图层操作复用同一棵组树；验证成员后才写入叠放和普通组关系。 */
+    function mutateLayerTree(
+      page: PageNode,
+      movedIds: string[],
+      mutate: (tree: GroupTreeNode[]) => boolean,
+    ): boolean {
+      const groups = getLayerGroups(document.value, page.id)
+      const tree = buildLayerTree(page, groups)
+      if (flattenGroupTree(tree).length !== page.elements.length) {
+        toast(trans('core.elementGroup.partialOverlap'))
+        return false
+      }
+      if (!mutate(tree)) {
+        return false
+      }
+      const { dynamic, ordinary } = collectLayerTreeMembership(tree)
+      const same = (before: string[], after: string[] = []) =>
+        before.length === after.length &&
+        before.every((id) => after.includes(id))
+      if (
+        groups.some(
+          (group) =>
+            group.kind !== 'elementGroup' &&
+            !same(group.elementIds, dynamic.get(group.id)),
+        )
+      ) {
+        return false
+      }
+      if (
+        ordinary.some((group) =>
+          [...dynamic.values()].some((ids) =>
+            hasPartialGroupOverlap(group.elementIds, ids),
+          ),
+        )
+      ) {
+        return false
+      }
+      const order = reorderLayerElements(page, tree, new Set(movedIds))
+      const positions = new Map(order.map((node, index) => [node.id, index]))
+      // 普通组的既有连续叠放约束不能因拖动其他组而损坏。
+      if (
+        ordinary.some((group) => {
+          const indexes = group.elementIds.map((id) => positions.get(id) ?? -1)
+          return (
+            Math.max(...indexes) - Math.min(...indexes) + 1 !== indexes.length
+          )
+        })
+      ) {
+        return false
+      }
+      page.elements = order
+      document.value.elementGroups = [
+        ...(document.value.elementGroups ?? []).filter(
+          (group) => group.pageId !== page.id,
+        ),
+        ...ordinary,
+      ]
+      return true
+    }
+
     const moveLayerNodes = action(
       (
         pageId: string,
@@ -597,9 +716,20 @@ export function createElementStore(deps: {
         if (!page) {
           return
         }
-        const moved = mutateGroupTree(page, (tree) => {
-          return moveTreeNodes(tree, movingKeys, anchor, placement)
-        })
+        const groups = getLayerGroups(document.value, page.id)
+        const qualify = (key: GroupTreeKey): GroupTreeKey =>
+          key.kind === 'element' || groups.some((group) => group.id === key.id)
+            ? key
+            : { ...key, id: layerGroupKey('elementGroup', key.id) }
+        const keys = movingKeys.map(qualify)
+        const movedIds = keys.flatMap((key) =>
+          key.kind === 'element'
+            ? [key.id]
+            : (groups.find((group) => group.id === key.id)?.elementIds ?? []),
+        )
+        const moved = mutateLayerTree(page, movedIds, (tree) =>
+          moveTreeNodes(tree, keys, qualify(anchor), placement),
+        )
         if (moved) {
           pushHistory()
         }
@@ -621,9 +751,31 @@ export function createElementStore(deps: {
       for (const [containerId, ids] of idsByContainer) {
         const container = getContainer(containerId)
         if (container) {
-          mutateGroupTree(container, (tree) => {
-            return reorderTreeUnits(tree, ids, mode)
-          })
+          if (
+            !deps.selection.groups.length &&
+            !getLayerGroups(document.value, containerId).some(
+              (group) => group.kind !== 'elementGroup',
+            )
+          ) {
+            mutateGroupTree(container, (tree) =>
+              reorderTreeUnits(tree, ids, mode),
+            )
+          } else {
+            const units = deps.selection.units.filter((unit) =>
+              unit.nodes.every((node) => ids.includes(node.id)),
+            )
+            const keys = units
+              .filter((unit) => !unit.locked)
+              .map(({ id }): GroupTreeKey => {
+                return { id, kind: ids.includes(id) ? 'element' : 'group' }
+              })
+            const moved = units
+              .filter((unit) => !unit.locked)
+              .flatMap((unit) => unit.nodes.map((node) => node.id))
+            mutateLayerTree(container, moved, (tree) =>
+              reorderTreeUnits(tree, ids, mode, keys),
+            )
+          }
         }
       }
       pushHistory()
@@ -638,7 +790,12 @@ export function createElementStore(deps: {
     }, 'sendTo')
 
     const setNodesFlag = action(
-      (ids: string[], flag: 'locked' | 'visible', value: boolean): void => {
+      (
+        ids: string[],
+        flag: 'locked' | 'visible',
+        value: boolean,
+        options: MutationOptions = {},
+      ): void => {
         const nodes = getMany(ids).filter((node) => node[flag] !== value)
         if (nodes.length === 0) {
           return
@@ -653,7 +810,9 @@ export function createElementStore(deps: {
         for (const node of nodes) {
           node[flag] = value
         }
-        pushHistory()
+        if (!options.transient) {
+          pushHistory()
+        }
       },
       'setFlag',
     )
@@ -689,44 +848,55 @@ export function createElementStore(deps: {
     /** 选区内未锁定元素的轴对齐包围盒，及其所在页面范围 */
     function collectAlignItems(): null | {
       items: AlignItem[]
-      nodes: Map<string, ElementNode>
+      nodes: Map<string, ElementNode[]>
       pageBounds: Rect
     } {
-      const nodes = deps.selection.unlockedNodes
-      const page = nodes[0] ? getNodeById(nodes[0].id)?.page : undefined
+      const units = deps.selection.units.filter((unit) => !unit.locked)
+      const page = units[0]
+        ? getNodeById(units[0].nodes[0].id)?.page
+        : undefined
       if (!page) {
         return null
       }
+      const pageIds = new Set(page.elements.map((node) => node.id))
+      const local = units.filter((unit) =>
+        unit.nodes.every((node) => pageIds.has(node.id)),
+      )
       return {
-        items: nodes.map((node) => {
-          return {
-            box: getElementLayoutBounds(node, elements),
-            id: node.id,
-          }
+        items: local.flatMap(({ id, nodes }) => {
+          const box = getLayoutBounds(nodes, elements)
+          return box ? [{ box, id }] : []
         }),
-        nodes: new Map(nodes.map((node) => [node.id, node])),
+        nodes: new Map(local.map(({ id, nodes }) => [id, nodes])),
         pageBounds: { height: page.height, width: page.width, x: 0, y: 0 },
       }
     }
 
     /** 沿指定轴平移元素；点驱动元素（线）经补丁助手连带平移顶点 */
     function applyAxisOffsets(
-      nodes: Map<string, ElementNode>,
+      nodes: Map<string, ElementNode[]>,
       axis: AlignAxis,
       offsets: AlignOffsets,
     ): void {
+      const moved: string[] = []
       for (const [id, delta] of offsets) {
-        const node = nodes.get(id)
-        if (!node) {
+        if (delta === 0) {
           continue
         }
-        const patch =
-          axis === 'x'
-            ? translateNodePatch(node, delta, 0)
-            : translateNodePatch(node, 0, delta)
-        Object.assign(node, patch)
+        for (const node of nodes.get(id) ?? []) {
+          Object.assign(
+            node,
+            axis === 'x'
+              ? translateNodePatch(node, delta, 0)
+              : translateNodePatch(node, 0, delta),
+          )
+          moved.push(node.id)
+        }
       }
-      deps.layout.apply(axis === 'y' ? [...offsets.keys()] : [])
+      if (!moved.length) {
+        return
+      }
+      deps.layout.apply(axis === 'y' ? moved : [])
       pushHistory()
     }
 

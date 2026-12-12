@@ -47,7 +47,12 @@ const pageSelection = computed<ElementNode[]>(() => {
   const displayed = new Map(props.displayNodes.map((node) => [node.id, node]))
   return selected
     .map((node) => displayed.get(node.id) ?? node)
-    .filter((node) => node.visible)
+    .filter(
+      (node) =>
+        node.visible &&
+        (!store.elementGroup.isolatedIds ||
+          store.elementGroup.isolatedIds.has(node.id)),
+    )
 })
 
 const singleBoxStyle = useElementRegistryQuery((elements) => {
@@ -64,10 +69,27 @@ const singleBoxStyle = useElementRegistryQuery((elements) => {
 /** 关键对象：多选时作为对齐 / 分布的不动参照，单独加粗描边 */
 const keyId = computed(() => store.selection.keyId)
 
+const hasGroups = computed(() => store.selection.groups.length > 0)
+const selectionMembers = computed(() =>
+  hasGroups.value
+    ? pageSelection.value.filter((node) => node.id === keyId.value)
+    : pageSelection.value,
+)
+const keyGroupBoxStyle = useElementRegistryQuery((elements) => {
+  if (!store.selection.groups.some((group) => group.id === keyId.value)) {
+    return undefined
+  }
+  const unit = store.selection.units.find((entry) => entry.id === keyId.value)
+  const ids = new Set(unit?.nodes.map((node) => node.id))
+  const bounds = getLayoutBounds(
+    pageSelection.value.filter((node) => ids.has(node.id)),
+    elements,
+  )
+  return bounds ? nodeBoxStyle(bounds, props.pxPerMm) : undefined
+})
 const moveTarget = computed(() => {
-  return pageSelection.value.find((node) => {
-    return !node.locked
-  })
+  const movable = new Set(store.selection.unlockedNodes.map((node) => node.id))
+  return pageSelection.value.find((node) => movable.has(node.id))
 })
 
 /** 单选且为点驱动元素时的节点与顶点快照 */
@@ -91,7 +113,7 @@ const pointSvgStyle = computed<Record<string, string>>(() => {
 })
 
 const multiBoxStyle = useElementRegistryQuery((elements) => {
-  if (pageSelection.value.length < 2) {
+  if (pageSelection.value.length < (hasGroups.value ? 1 : 2)) {
     return {}
   }
   const bounds = getLayoutBounds(pageSelection.value, elements)
@@ -173,16 +195,20 @@ function onRotateDown(event: PointerEvent): void {
         moveTarget &&
         !handActive &&
         !store.view.spacePanning &&
-        (pageSelection.length > 1 || !pointNode)
+        (hasGroups || pageSelection.length > 1 || !pointNode)
       "
       data-test-part="selection-overlay__move"
       class="absolute -z-1 cursor-move"
       :class="bem('selection-overlay__move')"
-      :style="pageSelection.length > 1 ? multiBoxStyle : singleBoxStyle"
+      :style="
+        hasGroups || pageSelection.length > 1 ? multiBoxStyle : singleBoxStyle
+      "
       @pointerdown="onMoveDown"
     ></div>
   </template>
-  <template v-else-if="pageSelection.length === 1 && pageSelection[0]">
+  <template
+    v-else-if="!hasGroups && pageSelection.length === 1 && pageSelection[0]"
+  >
     <!-- 点驱动元素（线等）：只画图形高亮 + 顶点手柄，没有定界框与旋转手柄 -->
     <template v-if="pointNode && pointPoints">
       <svg
@@ -259,16 +285,23 @@ function onRotateDown(event: PointerEvent): void {
     </div>
   </template>
 
-  <template v-else-if="pageSelection.length > 1">
+  <template
+    v-else-if="pageSelection.length > 1 || (hasGroups && pageSelection.length)"
+  >
     <!-- 成员标识按节点隔离渲染 -->
     <selection-member
-      v-for="node in pageSelection"
+      v-for="node in selectionMembers"
       :key="node.id"
       :is-key="node.id === keyId"
       :node="node"
       :page="page"
       :px-per-mm="pxPerMm"
     />
+    <div
+      v-if="keyGroupBoxStyle"
+      class="pointer-events-none absolute z-canvas-selection-member border-2 border-accent"
+      :style="keyGroupBoxStyle"
+    ></div>
     <!-- 整体包围盒 + 角手柄（多选不支持旋转） -->
     <div
       class="pointer-events-none absolute z-canvas-selection"
@@ -287,7 +320,7 @@ function onRotateDown(event: PointerEvent): void {
         />
       </svg>
       <div
-        v-for="handleId in handActive ? [] : CORNER_HANDLES"
+        v-for="handleId in handActive || hasGroups ? [] : CORNER_HANDLES"
         :key="handleId"
         class="pointer-events-auto absolute h-2 w-2 border border-accent bg-handle"
         :style="handleStyle(handleId)"

@@ -62,18 +62,19 @@ describe('command coverage', () => {
     expect(element.data?.x).not.toBe(42)
   })
 
-  it('routes info bar zoom buttons and layer flags through their existing commands', async () => {
+  it('routes info bar zoom and layer panel flags through registered commands', async () => {
     const ctx = createContext()
     const node = ctx.store().element.add('rect')
     if (!node) {
       throw new Error('Missing element')
     }
+    ctx.store().selection.set([node.id])
     const zoom = vi.fn()
     const lock = vi.fn()
     const visibility = vi.fn()
     ctx.commands.register({ id: 'view.zoomIn', run: zoom, title: 'Zoom' })
     ctx.commands.register({
-      id: 'element.toggleLock',
+      id: 'elementGroup.toggleSelectionLock',
       run: lock,
       title: 'Lock',
     })
@@ -95,7 +96,7 @@ describe('command coverage', () => {
     await layers.get('button[title="锁定"]').trigger('click')
     await layers.get('button[title="隐藏"]').trigger('click')
     expect(zoom).toHaveBeenCalledWith(ctx)
-    expect(lock).toHaveBeenCalledWith(ctx, node.id)
+    expect(lock).toHaveBeenCalledWith(ctx)
     expect(visibility).toHaveBeenCalledWith(ctx, node.id)
     expect(node.locked).toBe(false)
     expect(node.visible).toBe(true)

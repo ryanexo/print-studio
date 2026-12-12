@@ -36,6 +36,8 @@ export interface SelectionSnapshot {
   nodes: ElementNode[]
   /** 主选中元素（多选时为第一个），无选中时为 null。 */
   primary: ElementNode | null
+  /** 直接选中的对象键。 */
+  targetIds: string[]
 }
 
 /**
@@ -128,6 +130,7 @@ export function getEditorContext(): EditorContext {
         ids: [...editor.selection.ids],
         nodes,
         primary: editor.selection.primary,
+        targetIds: [...editor.selection.targetIds],
       }
     },
     guides,

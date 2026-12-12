@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Decimal } from 'decimal.js'
-import { computed, h } from 'vue'
+import { computed, h, ref } from 'vue'
 
 import type {
   TableColumn,
@@ -17,16 +17,22 @@ import {
   MAX_TABLE_SUMMARY_DIGITS,
 } from '../../../../elements/table/table-style'
 import { trans } from '../../../../locales/runtime'
-import DesignerField from '../../forms/designer-field.vue'
+import { useWorkspacePages } from '../../dialogs/workspace-pages'
+import FormBlockAction from '../../ui/form-block-action.vue'
 import VariableTextField from '../../variable-text/variable-text-field.vue'
 
-defineProps<{
+const props = defineProps<{
+  canClear: boolean
+  canSum: boolean
+  columnBindings: (string | undefined)[]
   columns: TableColumn[]
   summary: TableSummary
 }>()
 
 const emit = defineEmits<{
+  'clear-all': []
   commit: []
+  'sum-all': []
   'update:column': [
     index: number,
     update: (
@@ -36,7 +42,64 @@ const emit = defineEmits<{
   ]
 }>()
 const bem = useClassPrefix()
+const pages = useWorkspacePages()
 const { onVisibleChange, popupProps } = usePopupLayer({}, 'popup')
+const filter = ref<'all' | 'configured' | 'unconfigured'>('all')
+const search = ref('')
+const rows = computed(() => {
+  return props.columns.map((column, index) => {
+    return {
+      configured: (props.summary.columns[index]?.type ?? 'none') !== 'none',
+      field: props.columnBindings[index],
+      index,
+      name: column.title || trans('designer.fieldTable.columnTitlePlaceholder'),
+    }
+  })
+})
+const configuredCount = computed(
+  () => rows.value.filter((row) => row.configured).length,
+)
+const filters = computed(
+  () =>
+    [
+      {
+        id: 'all',
+        label: trans('designer.fieldTable.summaryFilterAll', {
+          count: rows.value.length,
+        }),
+      },
+      {
+        id: 'configured',
+        label: trans('designer.fieldTable.summaryFilterConfigured', {
+          count: configuredCount.value,
+        }),
+      },
+      {
+        id: 'unconfigured',
+        label: trans('designer.fieldTable.summaryFilterUnconfigured', {
+          count: rows.value.length - configuredCount.value,
+        }),
+      },
+    ] as const,
+)
+const visibleRows = computed(() => {
+  const query = search.value.trim().toLocaleLowerCase()
+  return rows.value.filter((row) => {
+    const matchesFilter =
+      filter.value === 'all' ||
+      row.configured === (filter.value === 'configured')
+    return (
+      matchesFilter &&
+      `${row.name} ${row.field ?? ''}`.toLocaleLowerCase().includes(query)
+    )
+  })
+})
+const selectedIndex = computed(() => {
+  const selection = pages?.selection.value
+  return selection?.fieldKey === 'columns'
+    ? Number(selection.path[0])
+    : undefined
+})
 
 const summaryTypeOptions = computed(() => {
   return [
@@ -117,6 +180,18 @@ const summaryRoundingOptions = computed(() =>
  * @param hint - 悬停时展示的说明。
  * @example createSummaryHintOption('auto', '自动', summaryDigitsAutoHint.value)
  */
+/** 定位到结构网格中同一列，沿用工作区的字段导航。 */
+async function locateColumn(index: number): Promise<void> {
+  if (!pages) {
+    return
+  }
+  await pages.openCard('columns')
+  pages.destination.value = {
+    fieldKey: 'columns',
+    path: ['select', String(index)],
+  }
+}
+
 function createSummaryHintOption<T extends number | string>(
   value: T,
   label: string,
@@ -241,123 +316,298 @@ function commit(): void {
     class="min-w-0"
     :class="bem('field-table__summary')"
   >
-    <div
-      v-for="(column, index) in columns"
-      :key="index"
-      data-test-part="field-table__summary-column"
-      class="flex flex-col gap-2 min-w-0 border-t border-edge [padding:12px_0]"
-      :class="bem('field-table__summary-column')"
-    >
-      <div
-        data-test-part="field-table__summary-title"
-        class="text-ink font-semibold wrap-anywhere"
-        :class="bem('field-table__summary-title')"
-      >
-        {{
-          column.title || trans('designer.fieldTable.columnTitlePlaceholder')
-        }}
-      </div>
-      <div
-        data-component="field-table__summary-fields"
-        class="grid [grid-template-columns:minmax(0,_1fr)] [gap:12px_16px]"
-        :class="bem('field-table__summary-fields')"
-      >
-        <designer-field
-          stacked
-          :label="trans('designer.fieldTable.summaryTypeTitle')"
+    <form-block-action>
+      <div class="flex flex-wrap items-center justify-end gap-1">
+        <span
+          class="whitespace-nowrap rounded-full bg-accent-soft px-2 text-compact font-normal text-accent"
+          data-part="summary-count"
         >
-          <t-select
-            data-control-width="long"
-            :model-value="summary.columns[String(index)]?.type ?? 'none'"
-            :popup-props="popupProps"
-            :options="summaryTypeOptions"
-            @popup-visible-change="onVisibleChange"
-            @update:model-value="
-              (value: unknown) => {
-                setSummaryType(index, String(value))
-              }
-            "
+          {{
+            trans('designer.fieldTable.summaryConfiguredCount', {
+              configured: configuredCount,
+              total: columns.length,
+            })
+          }}
+        </span>
+        <t-button
+          v-if="pages"
+          size="small"
+          variant="text"
+          @click="pages.openCard('summary-style')"
+        >
+          {{ trans('elements.tableElement.summaryStyleSection') }}
+        </t-button>
+        <t-button
+          size="small"
+          variant="outline"
+          :disabled="!canSum"
+          @click="emit('sum-all')"
+        >
+          {{ trans('designer.fieldTable.summarySumAll') }}
+        </t-button>
+        <t-button
+          size="small"
+          variant="outline"
+          :disabled="!canClear"
+          @click="emit('clear-all')"
+        >
+          {{ trans('designer.fieldTable.summaryClearAll') }}
+        </t-button>
+      </div>
+    </form-block-action>
+    <div
+      class="flex flex-wrap items-center justify-between gap-2 border border-edge bg-panel-2 px-2 py-1.5"
+      data-part="summary-filters"
+    >
+      <div class="flex flex-wrap gap-1">
+        <t-button
+          v-for="option in filters"
+          :key="option.id"
+          size="small"
+          variant="text"
+          :theme="filter === option.id ? 'primary' : 'default'"
+          :aria-pressed="filter === option.id"
+          @click="filter = option.id"
+        >
+          {{ option.label }}
+        </t-button>
+      </div>
+      <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <div class="w-36">
+          <t-input
+            v-model="search"
+            clearable
+            size="small"
+            type="search"
+            :placeholder="trans('designer.fieldTable.summarySearchColumns')"
+            :aria-label="trans('designer.fieldTable.summarySearchColumns')"
           />
-        </designer-field>
-        <template v-if="summary.columns[String(index)]?.type === 'sum'">
-          <designer-field
-            stacked
-            :label="trans('designer.fieldTable.summaryDigitsTitle')"
+        </div>
+        <t-checkbox
+          :checked="filter === 'configured'"
+          @change="filter = $event ? 'configured' : 'all'"
+        >
+          {{ trans('designer.fieldTable.summaryConfiguredOnly') }}
+        </t-checkbox>
+      </div>
+    </div>
+    <div
+      class="min-w-0 overflow-x-auto border-x border-edge"
+      data-part="summary-scroll"
+    >
+      <table
+        class="w-full min-w-[580px] table-fixed border-separate border-spacing-0 text-left text-xs"
+        :aria-label="trans('elements.tableElement.summaryColumnsLabel')"
+      >
+        <colgroup>
+          <col class="w-[22%]" />
+          <col class="w-[17%]" />
+          <col class="w-[20%]" />
+          <col />
+        </colgroup>
+        <thead class="bg-panel-2 text-ink-dim">
+          <tr>
+            <th scope="col">
+              {{ trans('designer.fieldTable.summaryColumnName') }}
+            </th>
+            <th scope="col">
+              {{ trans('designer.fieldTable.summaryColumnField') }}
+            </th>
+            <th scope="col">
+              {{ trans('designer.fieldTable.summaryTypeTitle') }}
+            </th>
+            <th scope="col">
+              {{ trans('designer.fieldTable.summaryParameters') }}
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-if="!visibleRows.length">
+            <td colspan="4" class="text-center text-ink-dim" role="status">
+              {{ trans('designer.fieldTable.summaryNoMatches') }}
+            </td>
+          </tr>
+          <tr
+            v-for="{ configured, field, index, name } in visibleRows"
+            :key="index"
+            data-test-part="field-table__summary-column"
+            :data-selected="selectedIndex === index || undefined"
+            :data-configured="configured"
           >
-            <popup-layer-tooltip
-              :content="summaryDigitsAutoHint"
-              :disabled="Boolean(summary.columns[String(index)]?.precision)"
-            >
-              <t-select
-                data-control-width="medium"
-                :model-value="
-                  summary.columns[String(index)]?.precision?.digits ?? 'auto'
+            <th scope="row">
+              <button
+                v-if="pages"
+                type="button"
+                class="flex w-full min-w-0 cursor-pointer items-center gap-1.5 rounded border-0 bg-transparent p-0 text-left leading-4 text-inherit hover:text-accent"
+                :aria-label="
+                  trans('designer.fieldTable.summaryLocateColumn', {
+                    name,
+                    number: index + 1,
+                  })
                 "
-                :popup-props="summaryMenuPopupProps"
-                :options="summaryDigitsOptions"
+                @click="locateColumn(index)"
+              >
+                <span
+                  data-part="summary-column-number"
+                  class="inline-flex h-4 shrink-0 items-center rounded border border-edge bg-panel px-1 font-mono font-normal"
+                >
+                  #{{ index + 1 }}
+                </span>
+                <span
+                  data-test-part="field-table__summary-title"
+                  class="truncate"
+                  :title="name"
+                >
+                  {{ name }}
+                </span>
+              </button>
+              <span
+                v-else
+                data-test-part="field-table__summary-title"
+                class="block truncate leading-4"
+                :title="name"
+              >
+                {{ name }}
+              </span>
+            </th>
+            <td>
+              <span
+                data-part="summary-binding"
+                class="block truncate font-mono leading-4 text-ink-dim"
+                :title="field"
+              >
+                {{ field || '—' }}
+              </span>
+            </td>
+            <td data-part="summary-method">
+              <t-select
+                data-control-width="long"
+                :input-props="{
+                  'aria-label': trans('designer.fieldTable.summaryTypeTitle'),
+                }"
+                :model-value="summary.columns[index]?.type ?? 'none'"
+                :popup-props="popupProps"
+                :options="summaryTypeOptions"
                 @popup-visible-change="onVisibleChange"
                 @update:model-value="
-                  (value: unknown) => setSummaryDigits(index, value)
+                  (value: unknown) => {
+                    setSummaryType(index, String(value))
+                  }
                 "
               />
-            </popup-layer-tooltip>
-          </designer-field>
-          <designer-field
-            v-if="summary.columns[String(index)]?.precision"
-            stacked
-            :label="trans('designer.fieldTable.summaryRoundingTitle')"
-          >
-            <t-select
-              data-control-width="long"
-              :model-value="
-                summary.columns[String(index)]?.precision?.rounding ??
-                DEFAULT_DECIMAL_ROUNDING
-              "
-              :popup-props="summaryMenuPopupProps"
-              :options="summaryRoundingOptions"
-              @popup-visible-change="onVisibleChange"
-              @update:model-value="
-                (value: unknown) => setSummaryRounding(index, value)
-              "
-            />
-          </designer-field>
-        </template>
-        <designer-field
-          v-if="summary.columns[String(index)]?.type === 'text'"
-          stacked
-          :label="trans('designer.fieldTable.summaryTextTitle')"
-        >
-          <variable-text-field
-            compact
-            data-control-width="long"
-            :model-value="summary.columns[String(index)]?.text ?? ''"
-            @update:model-value="
-              (value: unknown) => {
-                setSummaryText(index, String(value))
-              }
-            "
-            @commit="commit"
-          />
-        </designer-field>
-      </div>
+            </td>
+            <td>
+              <div
+                data-component="field-table__summary-fields"
+                class="flex min-w-0 flex-nowrap items-center gap-2"
+              >
+                <template v-if="summary.columns[index]?.type === 'sum'">
+                  <div data-part="summary-precision" class="w-27 shrink-0">
+                    <popup-layer-tooltip
+                      :content="summaryDigitsAutoHint"
+                      :disabled="Boolean(summary.columns[index]?.precision)"
+                    >
+                      <t-select
+                        data-control-width="medium"
+                        :input-props="{
+                          'aria-label': trans(
+                            'designer.fieldTable.summaryDigitsTitle',
+                          ),
+                        }"
+                        :model-value="
+                          summary.columns[index]?.precision?.digits ?? 'auto'
+                        "
+                        :popup-props="summaryMenuPopupProps"
+                        :options="summaryDigitsOptions"
+                        @popup-visible-change="onVisibleChange"
+                        @update:model-value="
+                          (value: unknown) => setSummaryDigits(index, value)
+                        "
+                      >
+                        <template #label>
+                          <span
+                            class="whitespace-nowrap text-compact text-ink-dim"
+                            aria-hidden="true"
+                          >
+                            {{
+                              trans('designer.fieldTable.summaryDigitsTitle')
+                            }}
+                          </span>
+                        </template>
+                      </t-select>
+                    </popup-layer-tooltip>
+                  </div>
+                  <t-select
+                    v-if="summary.columns[index]?.precision"
+                    data-part="summary-rounding"
+                    data-control-width="long"
+                    class="min-w-0 flex-1"
+                    :input-props="{
+                      'aria-label': trans(
+                        'designer.fieldTable.summaryRoundingTitle',
+                      ),
+                    }"
+                    :model-value="
+                      summary.columns[index]?.precision?.rounding ??
+                      DEFAULT_DECIMAL_ROUNDING
+                    "
+                    :popup-props="summaryMenuPopupProps"
+                    :options="summaryRoundingOptions"
+                    @popup-visible-change="onVisibleChange"
+                    @update:model-value="
+                      (value: unknown) => setSummaryRounding(index, value)
+                    "
+                  >
+                    <template #label>
+                      <span
+                        class="whitespace-nowrap text-compact text-ink-dim"
+                        aria-hidden="true"
+                      >
+                        {{ trans('designer.fieldTable.summaryRoundingTitle') }}
+                      </span>
+                    </template>
+                  </t-select>
+                </template>
+                <variable-text-field
+                  v-else-if="summary.columns[index]?.type === 'text'"
+                  compact
+                  data-control-width="long"
+                  :prefix="trans('designer.fieldTable.summaryTextTitle')"
+                  :model-value="summary.columns[index]?.text ?? ''"
+                  @update:model-value="
+                    (value: unknown) => setSummaryText(index, String(value))
+                  "
+                  @commit="commit"
+                />
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
     </div>
   </div>
 </template>
 
 <style scoped>
-[data-component='field-table__summary'] {
-  container: table-summary / inline-size;
+[data-part='summary-filters'] :deep(.t-button[aria-pressed='true']) {
+  background: var(--color-accent-soft);
 }
 
-[data-component='field-table__summary-fields']
-  > [data-component='designer-field'] {
-  min-width: 0;
-  margin-bottom: 0;
+table :is(th, td) {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--color-edge);
 }
-@container table-summary (min-width: 480px) {
-  [data-component='field-table__summary-fields'] {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+
+tbody :is(th, td) {
+  vertical-align: middle;
+}
+
+tbody tr[data-selected='true'] {
+  background: var(--color-accent-soft);
+}
+
+tbody tr[data-configured='false']:not([data-selected]) {
+  color: var(--color-ink-dim);
 }
 </style>
 

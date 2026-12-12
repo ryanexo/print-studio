@@ -61,6 +61,21 @@
   padding-inline: 0 calc(var(--spacing) * 2);
 }
 
+[data-part='settings-workspace__header-fields'] {
+  display: flex;
+  gap: calc(var(--spacing) * 3);
+}
+
+[data-part='settings-workspace__header-fields'] > [data-inspector-key] {
+  width: max-content;
+  margin-block-end: 0;
+}
+
+[data-part='settings-workspace__header-fields']
+  :is([data-component='designer-field'], [data-component='designer-form']) {
+  container-type: normal;
+}
+
 [data-part='settings-field-row'],
 [data-part='settings-workspace__choices'] {
   display: flex;

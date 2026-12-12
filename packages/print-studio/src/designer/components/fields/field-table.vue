@@ -207,6 +207,31 @@ const pickingColumnBind = computed(() => {
   return columns.value[pickingColumnIndex.value]?.bind ?? ''
 })
 
+const sumTargets = computed(() => {
+  if (props.tableMode !== 'summary') {
+    return []
+  }
+  return columns.value.flatMap((column, index) => {
+    if (
+      column.rowNumber ||
+      summary.value.columns[index]?.type === 'sum' ||
+      columnFieldType(column, index) !== 'number'
+    ) {
+      return []
+    }
+    return [index]
+  })
+})
+const canClearSummary = computed(() => {
+  return Object.values(summary.value.columns).some((entry) => {
+    return (
+      entry.type !== 'none' ||
+      entry.text !== undefined ||
+      entry.precision !== undefined
+    )
+  })
+})
+
 function toggleAdvanced(index: number): void {
   expandedColumnIndex.value =
     activeAdvancedColumn.value === index ? null : index
@@ -225,7 +250,7 @@ function columnFieldType(
   }
 
   const sources = store.dataSource.list
-  const bind = column.bind?.trim() || guessImplicitBinding(column.title)
+  const bind = columnBinding(column)
   if (!bind) {
     return undefined
   }
@@ -242,6 +267,19 @@ function columnFieldType(
   const context = sampleRowsContext.value
   const value = context ? resolvePath(context, bind) : undefined
   return value == null ? undefined : inferSourceSchema(value).type
+}
+
+/** 返回列当前使用的行字段，包含按列名推断的绑定。 */
+function columnBinding(column: TableColumn): string | undefined {
+  if (column.rowNumber) {
+    return '$rowNumber'
+  }
+  if (rowsBinding.value) {
+    return (
+      column.bind?.trim() || guessImplicitBinding(column.title) || undefined
+    )
+  }
+  return undefined
 }
 
 function guessImplicitBinding(title: string): string {
@@ -332,6 +370,34 @@ function updateSummaryColumn(
   if (commitImmediately) {
     commit()
   }
+}
+
+/** 批量修改汇总列；每次操作只提交一条历史。 */
+function sumNumericColumns(): void {
+  if (!sumTargets.value.length) {
+    return
+  }
+  const entries: TableSummary['columns'] = { ...summary.value.columns }
+  for (const index of sumTargets.value) {
+    entries[index] = { ...entries[index], type: 'sum' }
+  }
+  summary.value.columns = entries
+  commit()
+}
+
+function clearSummaryColumns(): void {
+  if (!canClearSummary.value) {
+    return
+  }
+  // 清空规则时保留汇总单元格已有的独立样式。
+  const entries: TableSummary['columns'] = {}
+  for (const [index, entry] of Object.entries(summary.value.columns)) {
+    if (entry.style) {
+      entries[index] = { style: entry.style, type: 'none' }
+    }
+  }
+  summary.value.columns = entries
+  commit()
 }
 
 function submitDraft(value: Record<string, unknown>): void {
@@ -865,7 +931,12 @@ function applyColumnBinding(path: string): void {
       v-else
       :summary="summary"
       :columns="columns"
+      :column-bindings="columns.map(columnBinding)"
+      :can-sum="sumTargets.length > 0"
+      :can-clear="canClearSummary"
       @commit="commit"
+      @sum-all="sumNumericColumns"
+      @clear-all="clearSummaryColumns"
       @update:column="updateSummaryColumn"
     />
 

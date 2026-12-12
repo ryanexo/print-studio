@@ -132,6 +132,7 @@ export function createEditorRuntime(
           ids: [...store.selection.ids],
           nodes: store.selection.nodes,
           primary: store.selection.primary,
+          targetIds: [...store.selection.targetIds],
         }
       },
       guides,

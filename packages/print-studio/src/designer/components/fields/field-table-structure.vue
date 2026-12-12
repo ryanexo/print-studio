@@ -37,6 +37,7 @@ import { useRestoredUiState } from '../../composables/use-restored-ui-state'
 import { useEditorContext } from '../../context/editor-context'
 import { useWorkspacePages } from '../dialogs/workspace-pages'
 import DesignerField from '../forms/designer-field.vue'
+import SliderField from '../forms/slider-field.vue'
 import FormBlock from '../ui/form-block.vue'
 import Icon from '../ui/icon.vue'
 import VariableTextField from '../variable-text/variable-text-field.vue'
@@ -74,7 +75,11 @@ const emit = defineEmits<{ commit: [] }>()
 const ctx = useEditorContext()
 const store = ctx.store()
 const pages = useWorkspacePages()
-const selectedColumn = ref(0)
+const selectedColumn = ref(
+  pages?.selection.value?.fieldKey === props.workspaceField
+    ? Number(pages?.selection.value?.path[0] ?? 0)
+    : 0,
+)
 const previewColumns = ref<HTMLTableColElement>()
 const gridElement = ref<HTMLTableElement>()
 const viewport = ref<HTMLElement>()
@@ -510,11 +515,7 @@ function commit(): void {
   emit('commit')
 }
 
-function changeQuickRatio(event: Event): void {
-  if (!(event.target instanceof HTMLInputElement)) {
-    return
-  }
-  const percent = event.target.valueAsNumber
+function changeQuickRatio(percent: number): void {
   updateProps({
     columns: tableProps.value.columns.map((column, index) => {
       return { ...column, width: index === 0 ? percent : 100 - percent }
@@ -540,6 +541,48 @@ function selectColumn(index: number): void {
   resetEditing()
   selectedColumn.value = index
   grid.clear()
+}
+
+/** 循环切换列设置，并只滚动网格的横向视口。 */
+async function stepColumn(direction: -1 | 1): Promise<void> {
+  const count = tableProps.value.columns.length
+  if (count < 2) {
+    return
+  }
+  const index = (selectedColumnIndex.value + direction + count) % count
+  selectColumn(index)
+  await revealColumn(index)
+}
+
+/** 将列移入网格的横向可见范围，可选择把键盘焦点移到列标题。 */
+async function revealColumn(index: number, focus = false): Promise<void> {
+  await nextTick()
+  const port = viewport.value
+  if (!port) {
+    return
+  }
+  const button = port.querySelector<HTMLElement>(
+    `[data-table-column-button="${index}"]`,
+  )
+  if (focus) {
+    button?.focus({ preventScroll: true })
+  }
+  if (index === 0) {
+    port.scrollLeft = 0
+    return
+  }
+  const column = button?.closest('th')
+  if (!column) {
+    return
+  }
+  const bounds = column.getBoundingClientRect()
+  const left = port.getBoundingClientRect().left + port.clientLeft
+  const right = left + port.clientWidth
+  if (bounds.left < left) {
+    port.scrollLeft += bounds.left - left
+  } else if (bounds.right > right) {
+    port.scrollLeft += Math.min(bounds.right - right, bounds.left - left)
+  }
 }
 
 function beginHeaderSelection(
@@ -705,22 +748,40 @@ watch(
     }
     const [kind, column, field] = target.path
     const index = Number(column)
-    if (
-      (kind !== 'column' && kind !== 'media') ||
-      !tableProps.value.columns[index]
-    ) {
+    if (!tableProps.value.columns[index]) {
       return
     }
-    pages.destination.value = undefined
-    selectedColumn.value = index
-    openColumnPage(kind, index, field)
+    if (kind === 'select') {
+      pages.destination.value = undefined
+      selectColumn(index)
+      void revealColumn(index, true)
+    } else if (kind === 'column' || kind === 'media') {
+      pages.destination.value = undefined
+      selectedColumn.value = index
+      openColumnPage(kind, index, field)
+    }
   },
   { flush: 'post', immediate: true },
 )
 
 useRestoredUiState('column', (column) => {
-  selectedColumn.value = column ?? 0
+  if (column !== undefined) {
+    selectedColumn.value = column
+  }
 })
+
+watch(
+  selectedColumnIndex,
+  (index) => {
+    if (pages && props.workspaceField && !props.widthOnly) {
+      pages.selection.value = {
+        fieldKey: props.workspaceField,
+        path: [String(index)],
+      }
+    }
+  },
+  { immediate: true },
+)
 
 onBeforeUnmount(commitHeaderText)
 </script>
@@ -767,19 +828,18 @@ onBeforeUnmount(commitHeaderText)
             :label="trans('designer.tableWorkspace.firstColumnRatio')"
             stacked
           >
-            <div data-part="settings-workspace__range">
-              <input
-                type="range"
-                min="1"
-                max="99"
-                :aria-label="trans('designer.tableWorkspace.firstColumnRatio')"
-                :aria-valuetext="`${quickRatio}% : ${100 - quickRatio}%`"
-                :value="quickRatio"
-                @input="changeQuickRatio"
-                @change="commit"
-              />
-              <output>{{ quickRatio }}% : {{ 100 - quickRatio }}%</output>
-            </div>
+            <slider-field
+              data-part="settings-workspace__range"
+              class="min-h-(--td-comp-size-m) max-w-(--designer-control-width-text) [--slider-field-value-width:10ch]"
+              :label="trans('designer.tableWorkspace.firstColumnRatio')"
+              :min="1"
+              :max="99"
+              :model-value="quickRatio"
+              :value-text="`${quickRatio}% : ${100 - quickRatio}%`"
+              show-value
+              @change="changeQuickRatio"
+              @commit="commit"
+            />
           </designer-field>
           <div
             data-component="table-structure__frame"
@@ -1345,6 +1405,22 @@ onBeforeUnmount(commitHeaderText)
         data-part="table-column-quick"
       >
         <template #actions>
+          <t-button
+            size="small"
+            variant="outline"
+            :disabled="tableProps.columns.length < 2"
+            @click="stepColumn(-1)"
+          >
+            {{ trans('designer.tableStructure.previousColumn') }}
+          </t-button>
+          <t-button
+            size="small"
+            variant="outline"
+            :disabled="tableProps.columns.length < 2"
+            @click="stepColumn(1)"
+          >
+            {{ trans('designer.tableStructure.nextColumn') }}
+          </t-button>
           <t-button
             data-part="open-column"
             size="small"

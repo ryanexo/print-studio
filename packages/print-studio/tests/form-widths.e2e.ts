@@ -190,6 +190,7 @@ test('shares disclosure titles and sizes controls in table settings', async ({
     'aria-expanded',
     'true',
   )
+  await newRule.getByRole('button', { name: '按指定分组字段' }).click()
   const binding = newRule.locator(
     '[data-part="field-table__merge-binding-trigger"]',
   )
@@ -206,21 +207,25 @@ test('shares disclosure titles and sizes controls in table settings', async ({
     '[data-test-part="field-table__summary-column"]',
   )
   const column = summaryColumns.first()
-  await expect(column.locator('[data-control-width="long"]').first()).toHaveCSS(
-    'max-width',
-    '192px',
-  )
-  await expect(column.locator('[data-control-width="medium"]')).toHaveCSS(
-    'max-width',
-    '144px',
-  )
+  const [method, digits] = await Promise.all([
+    column.locator('[data-control-width="long"]').first().boundingBox(),
+    column.locator('[data-control-width="medium"]').boundingBox(),
+  ])
+  if (!method || !digits) {
+    throw new Error('Missing summary controls')
+  }
+  expect(digits.x).toBeGreaterThan(method.x + method.width)
   const textColumn = summaryColumns.nth(1)
   const summaryType = textColumn.locator('.t-select__wrap')
   const summaryText = textColumn.locator('[data-component="variable-text"]')
-  const typeSize = await summaryType.evaluate((element) => {
-    const { height, width } = getComputedStyle(element)
-    return { height, width }
-  })
-  await expect(summaryText).toHaveCSS('height', typeSize.height)
-  await expect(summaryText).toHaveCSS('width', typeSize.width)
+  const [type, text] = await Promise.all([
+    summaryType.boundingBox(),
+    summaryText.boundingBox(),
+  ])
+  if (!type || !text) {
+    throw new Error('Missing summary text controls')
+  }
+  expect(text.height).toBeCloseTo(type.height, 0)
+  expect(text.width).toBeGreaterThanOrEqual(type.width)
+  expect(text.x).toBeGreaterThan(type.x + type.width)
 })

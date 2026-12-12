@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * 对齐基准选择：选区 / 页面 / 关键对象（同 Illustrator「对齐到」）。
- * 关键对象直接在画布上单击选区成员设置（见 interactions/move），此处只展示与清除。
+ * 关键对象在画布或图层面板中指定；这里可切换基准、查看与清除关键对象。
  */
 import { computed } from 'vue'
 
@@ -29,10 +29,14 @@ const targetOptions = computed(() => {
 const keyName = computed(() => {
   const id = store.selection.keyId
   const node = id ? store.element.get(id) : null
-  return node?.name || trans('designer.alignGrid.keyObjectEmptyLabel')
+  return (
+    store.selection.groups.find((group) => group.id === id)?.name ??
+    node?.name ??
+    trans('designer.alignGrid.keyObjectEmptyLabel')
+  )
 })
 
-const canSelectKey = computed(() => store.selection.ids.length > 1)
+const canSelectKey = computed(() => store.selection.units.length > 1)
 const showKeyHint = computed(() => {
   return (
     store.selection.keyId !== null ||

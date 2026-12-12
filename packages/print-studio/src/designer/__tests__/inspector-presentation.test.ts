@@ -414,7 +414,7 @@ describe('inspector presentation', () => {
     }
 
     try {
-      expect(sectionTitles()).toContain('表格区域构成')
+      expect(sectionTitles()).toContain('行与列')
       expect(sectionTitles()).not.toContain('汇总行排版')
       expect(sectionTitles()).not.toContain('汇总行样式')
       store.element.updateProps(node.id, {
@@ -424,7 +424,8 @@ describe('inspector presentation', () => {
       await nextTick()
       expect(sectionTitles()).toContain('汇总行排版')
       expect(sectionTitles()).toContain('汇总行样式')
-      expect(sectionTitles()).toContain('表头高度')
+      expect(sectionTitles()).not.toContain('表头高度')
+      expect(sectionTitles()).toContain('表头高度、行高与单元格尺寸')
       expect(sectionTitles()).toEqual(
         expect.arrayContaining(['背景与文字', '对齐与间距', '表头边框']),
       )
@@ -438,7 +439,7 @@ describe('inspector presentation', () => {
         },
       })
       await nextTick()
-      expect(sectionTitles()).toContain('表格区域构成')
+      expect(sectionTitles()).toContain('行与列')
       expect(sectionTitles()).not.toContain('汇总行排版')
       expect(sectionTitles()).not.toContain('汇总行样式')
       expect(sectionTitles()).not.toContain('表头高度')

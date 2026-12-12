@@ -166,7 +166,10 @@ test('selects out-of-page follow blocks from a compact badge on their shared tar
   ])
 
   await single.click({ button: 'right' })
-  await page.getByRole('button', { exact: true, name: '跟随组设置' }).click()
+  await page
+    .locator('[data-context-menu]')
+    .getByRole('button', { exact: true, name: '跟随组设置' })
+    .click()
   await expect(page.getByRole('dialog', { name: '编辑跟随关系' })).toBeVisible()
   await page.getByRole('button', { exact: true, name: '取消' }).click()
 

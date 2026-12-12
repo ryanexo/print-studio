@@ -33,13 +33,19 @@ export function useElementSurfaces(getPage: () => PageNode) {
     if (
       store.view.activeTool !== 'select' ||
       store.view.settings.previewWithData ||
-      store.view.spacePanning
+      store.view.spacePanning ||
+      store.selection.groups.length > 0
     ) {
       return undefined
     }
-    const { nodes } = ctx.getSelection()
-    const node = nodes.length === 1 ? nodes[0] : undefined
-    if (!node?.visible || node.locked) {
+    const node = store.selection.single
+    if (
+      !node ||
+      !store.selection.isVisible(node) ||
+      store.selection.isLocked(node) ||
+      (store.elementGroup.isolatedIds &&
+        !store.elementGroup.isolatedIds.has(node.id))
+    ) {
       return undefined
     }
     const component = surfaces.get(node.type)?.edit

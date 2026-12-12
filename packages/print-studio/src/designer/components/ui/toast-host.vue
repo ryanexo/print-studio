@@ -1,5 +1,9 @@
 <script setup lang="ts">
-import { CloseIcon } from 'tdesign-icons-vue-next'
+import {
+  CheckCircleIcon,
+  CloseIcon,
+  InfoCircleIcon,
+} from 'tdesign-icons-vue-next'
 import { computed, inject } from 'vue'
 
 import { PopupContainerKey } from '../../../components/popup-layer/container'
@@ -90,14 +94,21 @@ function resumeToast(id: number, event: Event): void {
             role="status"
             @close-btn-click="store.ui.dismissToast(item.id)"
           >
+            <template #icon>
+              <component
+                :is="item.kind === 'success' ? CheckCircleIcon : InfoCircleIcon"
+                data-part="message-icon"
+                aria-hidden="true"
+              />
+            </template>
             <template #close-btn>
               <button
                 type="button"
-                class="inline-flex items-center justify-center border-0 rounded-[var(--td-radius-default)] bg-transparent text-ink-dim cursor-pointer w-5.5 h-5.5 p-0 focus-visible:[outline:1px_solid_var(--color-accent)] hover:bg-panel-3 hover:text-ink"
+                class="inline-flex size-6 items-center justify-center rounded-full border-0 bg-transparent p-0 text-current focus-visible:[outline:1px_solid_currentColor] hover:bg-surface-hover hover:text-ink"
                 :class="bem('designer-feedback__close')"
                 :aria-label="trans('components.baseDialog.closeLabel')"
               >
-                <close-icon />
+                <close-icon aria-hidden="true" />
               </button>
             </template>
           </t-message>
@@ -113,37 +124,41 @@ function resumeToast(id: number, event: Event): void {
   --td-font-title-medium: 600 13px / 20px var(--td-font-family);
 }
 
-[data-component='designer-feedback__item'] {
-  --feedback-color: var(--td-brand-color);
-}
-
-[data-component='designer-feedback__item'][data-kind='success'] {
-  --feedback-color: var(--td-success-color);
-}
-
 [data-component='designer-feedback__item'][data-kind='error'] {
   width: 100%;
-  --feedback-color: var(--td-error-color);
 }
 
 [data-component='designer-feedback__message'],
 [data-component='designer-feedback__notification'] {
   width: 100%;
   max-width: 100%;
-  border: 1px solid var(--color-edge-2);
-  border-left: 3px solid var(--feedback-color);
-  border-radius: var(--td-radius-default);
-  box-shadow: 0 2px 8px -2px var(--color-shadow);
   overflow-wrap: anywhere;
   user-select: text;
 }
 
 [data-component='designer-feedback__message'] {
-  padding: 12px 14px;
+  --td-bg-color-container: var(--color-floating-panel);
+  --td-comp-margin-s: 8px;
+  --td-comp-margin-xxl: 4px;
+  --td-font-size-body-medium: 12px;
+  --td-font-body-medium: 500 12px / 18px var(--td-font-family);
+  padding: 3px 7px 3px 13px;
+  border: 1px solid var(--color-edge);
+  border-radius: 16px;
+  box-shadow: 0 3px 10px -2px var(--color-shadow);
+}
+
+[data-component='designer-feedback__message']
+  > :deep([data-part='message-icon']) {
+  font-size: 14px;
 }
 
 [data-component='designer-feedback__notification'] {
   padding: 14px;
+  border: 1px solid var(--color-edge-2);
+  border-left: 3px solid var(--td-error-color);
+  border-radius: var(--td-radius-default);
+  box-shadow: 0 2px 8px -2px var(--color-shadow);
 }
 
 [data-component='designer-feedback__notification']

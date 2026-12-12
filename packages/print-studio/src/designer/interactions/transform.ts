@@ -134,7 +134,7 @@ export function beginRotateDrag(
   page: PageNode,
 ): void {
   const found = store.element.find(nodeId)
-  if (!found || found.node.locked) {
+  if (!found || store.selection.isLocked(found.node)) {
     return
   }
   const node =

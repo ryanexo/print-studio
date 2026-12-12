@@ -47,9 +47,19 @@ import { createDesigner } from '@printstack/print-studio'
 
 const studio = createDesigner({ storage: false })
 
-const offSelection = studio.events.on('selection:changed', ({ ids, nodes }) => {
-  console.log('选区变化：', ids, '节点数：', nodes.length)
-})
+const offSelection = studio.events.on(
+  'selection:changed',
+  ({ ids, nodes, targetIds }) => {
+    console.log(
+      '选中对象：',
+      targetIds,
+      '元素 ID：',
+      ids,
+      '节点数：',
+      nodes.length,
+    )
+  },
+)
 
 const offWildcard = studio.events.on('*', (type, payload) => {
   console.debug('[event]', type, payload)
@@ -157,8 +167,10 @@ await studio.use(commandPlugin)
 | 编辑 | `edit.undo`、`edit.redo`、`edit.copy`、`edit.cut`、`edit.paste`、`edit.pasteInPlace`、`edit.pasteAtCursor`、`edit.pasteSamePagePosition`、`edit.duplicate`、`edit.delete`、`edit.selectAll`、`edit.cancel`、`edit.clearPage` | `Ctrl+Z` / `Ctrl+Shift+Z` / `Ctrl+C` / `Ctrl+V` / `Ctrl+D` / `Ctrl+A` / `Esc` | 撤销重做、四种粘贴策略与选区操作 |
 | 页面 | `page.add`、`page.copy`、`page.remove`、`page.applyTemplate`、`page.detachTemplate` | — | 页面增删与页面模板关联 |
 | 布局 | `element.align.{mode}`、`element.distribute.{mode}`、`element.distributeSpacing.{h\|v}`、`element.group`、`element.ungroup`、`element.bringFront`、`element.sendBack`、`element.toggleLock`、`element.toggleVisibility` | — | 对齐、分布、成组、图层与锁定显隐 |
+| 图层面板 | `elementGroup.toggleSelectionLock` | — | 锁定或解锁选中的图层和组；不改写未选中的组成员各自的锁定标志 |
+| 画布隔离 | `elementGroup.toggleIsolation`、`elementGroup.clearIsolation` | — | `toggleIsolation(id)` 切换活动容器内单个元素或组的隔离（普通组、跟随块、循环区块分别使用 `elementGroup:<id>`、`followBlock:<id>`、`repeatGroup:<id>`）；`clearIsolation()` 退出隔离。两者均不改写文档。 |
 | 数据 | `data.manage`、`data.createRepeat`、`data.createFollow`、`data.manageRepeatGroups`、`data.manageFollowBlocks` | — | 数据源、循环区块与跟随块管理 |
-| 数据 | `data.selectFollow` | — | 选中指定跟随块的成员，不主动滚动画布；省略 ID 时使用当前选中的跟随块 |
+| 数据 | `data.selectFollow` | — | 将指定跟随块作为一个对象选中，不主动滚动画布；省略 ID 时使用当前选中的跟随块 |
 | 视图 | `view.zoomIn`、`view.zoomOut`、`view.zoomFit`、`view.zoomActual`、`view.centerPages`、`view.toggleRulers/Grid/Guides/Margins`、`view.theme.light/dark/system`、`view.resetPanels` | — | 画布缩放、辅助线、主题切换与面板复位 |
 | 输出 | `export.preview`、`export.print`、`export.html`、`export.pdf`、`export.pause/resume/cancel` | — | 预览、打印、HTML/PDF 导出与批量进度控制 |
 | 工具切换 | `tool.use.<toolId>`（如 `tool.use.select`、`tool.use.element:text`） | 各元素快捷键 | 切换交互工具或元素创建工具 |

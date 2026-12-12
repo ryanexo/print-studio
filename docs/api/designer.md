@@ -106,7 +106,8 @@ try {
 <ApiParams
   label="成员"
   :rows="[
-    { name: 'selection.ids / selection.nodes', type: 'string[] / ElementNode[]', description: '当前选中元素 ID 与元素快照数组' },
+    { name: 'selection.ids / selection.nodes', type: 'string[] / ElementNode[]', description: '选中元素或组成员的 ID 与元素快照数组' },
+    { name: 'selection.targetIds / selection.setTargets(ids)', type: 'string[] / (ids: string[]) => void', description: '读写当前容器中直接选中的对象键；元素用原 ID，组用 elementGroup:<id>、followBlock:<id> 或 repeatGroup:<id>' },
     { name: 'selection.set(refs)', type: '(refs: EntityReference[]) => void', description: '设置选区，接收元素引用数组' },
     { name: 'selection.all() / selection.clear()', type: '() => void', description: '全选当前页元素 / 清空选区' },
     { name: 'edit.align(mode, options?)', type: &quot;(mode: AlignMode, options?: AlignOptions) => void&quot;, description: &quot;对齐选中元素；mode 为 'left' | 'right' | 'top' | 'bottom' | 'hcenter' | 'vcenter'，options 可选选区 / 页面 / 关键对象基准&quot; },
@@ -129,7 +130,7 @@ try {
     { name: 'history.canUndo / history.canRedo', type: 'boolean', description: '当前是否可撤销 / 重做' },
     { name: 'history.commit()', type: '() => void', description: '显式提交连续编辑结果至历史栈' },
     { name: 'history.undo() / history.redo()', type: '() => void', description: '执行撤销 / 重做，保留画布缩放比例' },
-    { name: 'state.getSnapshot()', type: '() => DesignerSnapshot', description: '同步读取只读快照（活动页、历史可用性、dirty、选区等）' },
+    { name: 'state.getSnapshot()', type: '() => DesignerSnapshot', description: '同步读取只读快照；selectionIds 是元素投影，selectionTargetIds 是直接选中的对象键' },
     { name: 'state.subscribe(listener)', type: '(listener: () => void) => () => void', description: '订阅状态变化（同步触发），返回解绑函数' },
   ]"
 />

@@ -59,9 +59,13 @@ const GRID_ITEMS: Record<AlignGridKind, AlignGridItem[]> = {
   }),
 }
 
-const props = withDefaults(defineProps<{ kind?: AlignGridKind }>(), {
-  kind: 'align',
-})
+const props = withDefaults(
+  defineProps<{ kind?: AlignGridKind; target?: 'page' | 'panel' }>(),
+  {
+    kind: 'align',
+    target: 'panel',
+  },
+)
 
 const ctx = useEditorContext()
 const { commands } = ctx
@@ -87,7 +91,12 @@ function updateSpacing(value: unknown): void {
         :icon="item.icon"
         :label="trans(item.labelKey)"
         class="justify-self-center"
-        @click="commands.dispatch(item.commandId)"
+        @click="
+          commands.dispatch(
+            item.commandId,
+            target === 'page' ? { target } : undefined,
+          )
+        "
       >
         <component
           :is="OBJECT_ALIGN_ICON_COMPONENTS[item.icon]"

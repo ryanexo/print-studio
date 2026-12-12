@@ -124,14 +124,14 @@ export function defineEditorStore(options: EditorStoreOptions = {}) {
         history.reset()
       },
       resetPreviewSession(restoreDocument) {
-        const selectionIds = [...selection.ids]
+        const selectionIds = [...selection.targetIds]
         restoreDocument()
         element.cancelDraft()
         elementGroup.reset()
         view.setMarquee(null)
         view.setDraggingGuide(null)
         view.setSnapLines({ h: [], pageId: '', v: [] })
-        selection.set(selectionIds)
+        selection.setTargets(selectionIds)
       },
       resetSession() {
         resetSession(true)
@@ -207,18 +207,12 @@ export function defineEditorStore(options: EditorStoreOptions = {}) {
       selection,
       ui,
     })
-    const elementGroup = createElementGroupStore({
-      document,
-      element,
-      history,
-      scope,
-      selection,
-    })
     const clipboard = createClipboardStore({
       document,
       element,
       elements: options.elements,
       history,
+      layout,
       scope,
       selection,
       ui,
@@ -240,11 +234,22 @@ export function defineEditorStore(options: EditorStoreOptions = {}) {
       selection,
       ui,
     })
+    const elementGroup = createElementGroupStore({
+      document,
+      element,
+      followBlock,
+      history,
+      repeatGroup,
+      scope,
+      selection,
+      ui,
+    })
     const canvas = createCanvasStore({
       document,
       elements: options.elements,
       repeatGroup,
       scope,
+      selection,
       template,
       view,
     })
@@ -343,6 +348,7 @@ export function defineEditorStore(options: EditorStoreOptions = {}) {
       () => [scope.id, ...scope.pages.map((page) => page.id)],
       () => {
         selection.reset()
+        elementGroup.clearIsolation()
         element.cancelDraft()
         view.setMarquee(null)
         view.setDraggingGuide(null)

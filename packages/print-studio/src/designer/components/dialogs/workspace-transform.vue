@@ -10,6 +10,7 @@ import { getPageContentRect } from '../../../core/page-layout'
 import { trans } from '../../../locales/runtime'
 import { useEditorContext } from '../../context/editor-context'
 import DesignerField from '../forms/designer-field.vue'
+import SliderField from '../forms/slider-field.vue'
 import InspectorFieldPanel from '../panels/inspector-field.vue'
 import Icon from '../ui/icon.vue'
 
@@ -101,14 +102,12 @@ function fitWidth(): void {
   store.element.update(props.node.id, { ...patch, x })
 }
 
-function updateOpacity(event: Event): void {
-  if (event.target instanceof HTMLInputElement) {
-    store.element.update(
-      props.node.id,
-      { opacity: event.target.valueAsNumber / 100 },
-      { transient: true },
-    )
-  }
+function updateOpacity(value: number): void {
+  store.element.update(
+    props.node.id,
+    { opacity: value / 100 },
+    { transient: true },
+  )
 }
 </script>
 
@@ -184,28 +183,17 @@ function updateOpacity(event: Event): void {
         stacked
         data-field-width="long"
       >
-        <div
+        <slider-field
           data-part="settings-workspace__range"
-          class="flex min-h-(--td-comp-size-m) min-w-0 max-w-(--designer-control-width-text) items-center gap-3"
-        >
-          <input
-            class="min-w-0 flex-1 accent-accent"
-            type="range"
-            :aria-label="trans('designer.transformFields.opacityLabel')"
-            :aria-valuetext="`${opacity}%`"
-            min="20"
-            max="100"
-            step="1"
-            :value="opacity"
-            @input="updateOpacity"
-            @change="store.history.commit()"
-          />
-          <output
-            class="min-w-9 flex-none text-right tabular-nums text-brand-ink"
-          >
-            {{ opacity }}%
-          </output>
-        </div>
+          class="min-h-(--td-comp-size-m) max-w-(--designer-control-width-text)"
+          :label="trans('designer.transformFields.opacityLabel')"
+          :min="20"
+          :model-value="opacity"
+          :value-text="`${opacity}%`"
+          show-value
+          @change="updateOpacity"
+          @commit="store.history.commit()"
+        />
       </designer-field>
     </div>
   </div>

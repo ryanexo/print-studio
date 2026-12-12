@@ -15,6 +15,7 @@ import {
   getFollowBlockIssue,
   layoutTargetKey,
 } from '../../../core/follow-block'
+import { layerGroupKey } from '../../../core/layer-groups'
 import { trans } from '../../../locales/runtime'
 import { useDialogSession } from '../../composables/use-dialog-session'
 import { useRestoredUiState } from '../../composables/use-restored-ui-state'
@@ -244,6 +245,7 @@ function joinSelectedElements(): void {
     meta.value.elementIds,
   )
   if (saved) {
+    store.selection.setTargets([layerGroupKey('followBlock', block.id)])
     confirm({ groupId: block.id, operation: 'saved' })
   }
 }
@@ -327,6 +329,7 @@ async function onFooterClick(event: ButtonGroupClickContext): Promise<void> {
     patch.name,
   ) as FollowBlock | undefined
   if (group) {
+    store.selection.setTargets([layerGroupKey('followBlock', group.id)])
     confirm({ groupId: group.id, operation: 'saved' })
   }
 }

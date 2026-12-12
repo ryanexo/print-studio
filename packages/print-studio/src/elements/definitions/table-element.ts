@@ -407,7 +407,6 @@ const inspectorSections: InspectorSection[] = [
         value: tableValue,
       },
     ],
-    hint: () => trans('elements.tableElement.mergeRulesHint'),
     get tab() {
       return trans('elements.tableElement.columnsTab')
     },
@@ -464,7 +463,7 @@ const inspectorSections: InspectorSection[] = [
     get title() {
       return trans('elements.tableElement.headerHeightSection')
     },
-    workspace: { group: 'structure', region: 'header' },
+    workspace: { group: 'structure', id: 'header-height', region: 'header' },
   },
   {
     advanced: true,
@@ -1225,7 +1224,7 @@ const inspectorSections: InspectorSection[] = [
     get title() {
       return trans('elements.tableElement.summaryStyleSection')
     },
-    workspace: { group: 'appearance', region: 'summary' },
+    workspace: { group: 'appearance', id: 'summary-style', region: 'summary' },
   },
   {
     advanced: true,
@@ -1777,12 +1776,28 @@ export const tableElement = defineElement({
           )
         })
         .map((field) => {
-          return { ...field, showIf: undefined }
+          return {
+            ...field,
+            label: trans(
+              field.key === 'headerVisible'
+                ? 'designer.tableWorkspace.header'
+                : 'designer.tableWorkspace.summaryRow',
+            ),
+            showIf: undefined,
+          }
         })
       for (const card of cards) {
         card.fields = card.fields.filter(
           (field) => !displayFields.some((entry) => entry.key === field.key),
         )
+      }
+      const columns = cards.find((card) => card.workspace?.id === 'columns')
+      if (columns?.workspace) {
+        columns.fields.push(...displayFields)
+        columns.workspace = {
+          ...columns.workspace,
+          headerFields: displayFields.map((field) => field.key),
+        }
       }
       const pagination = cards.find(
         (card) => card.workspace?.id === 'pagination',
@@ -1794,10 +1809,17 @@ export const tableElement = defineElement({
       const padding = cards.find((card) =>
         card.fields.some((field) => field.key === 'padding'),
       )
-      if (size && padding) {
+      const headerHeight = cards.find(
+        (card) => card.workspace?.id === 'header-height',
+      )
+      if (size) {
         size.title = trans('designer.tableWorkspace.size')
-        size.fields.push(...padding.fields)
-        padding.fields = []
+        for (const section of [padding, headerHeight]) {
+          if (section) {
+            size.fields.push(...section.fields)
+            section.fields = []
+          }
+        }
       }
       return [
         {
@@ -1821,11 +1843,6 @@ export const tableElement = defineElement({
             ],
             region: 'table',
           },
-        },
-        {
-          fields: displayFields,
-          title: trans('designer.tableWorkspace.regions'),
-          workspace: { group: 'structure', id: 'regions', region: 'table' },
         },
         ...(size ? [size] : []),
         ...cards
