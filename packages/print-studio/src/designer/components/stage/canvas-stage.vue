@@ -65,12 +65,6 @@ const isolationPageName = computed(() => {
   )
 })
 
-const rulerPaddingClass = computed(() => {
-  return store.view.settings.showRulers
-    ? 'pt-(--ruler-thickness) pl-(--ruler-thickness)'
-    : ''
-})
-
 onClickOutside(locateGroupRef, closePageMenu)
 
 /** 统一经命令注册表分发（与视图菜单同一条路径） */
@@ -145,7 +139,7 @@ function canvasMenuItems(): ContextMenuItem[] {
     class="relative flex-1 overflow-hidden [--isolation-bar-height:0px] data-isolated:[--isolation-bar-height:var(--td-comp-size-l)]"
     :data-isolated="Boolean(store.elementGroup.isolated) || undefined"
     :style="{
-      '--ruler-thickness': `${RULER_THICKNESS_PX}px`,
+      '--ruler-thickness': `${store.view.settings.showRulers ? RULER_THICKNESS_PX : 0}px`,
       background: store.view.canvasBackground,
     }"
   >
@@ -154,9 +148,7 @@ function canvasMenuItems(): ContextMenuItem[] {
         orientation="horizontal"
         class="absolute inset-x-0 top-0 z-canvas-tools"
       />
-      <div
-        class="absolute top-(--isolation-bar-height) bottom-0 left-0 z-canvas-tools"
-      >
+      <div class="absolute inset-y-0 left-0 z-canvas-tools">
         <ruler orientation="vertical" />
       </div>
       <div
@@ -166,7 +158,7 @@ function canvasMenuItems(): ContextMenuItem[] {
       ></div>
       <div
         aria-hidden="true"
-        class="pointer-events-none absolute top-[calc(var(--ruler-thickness)+var(--isolation-bar-height))] right-0 bottom-0 left-(--ruler-thickness) z-canvas-tools"
+        class="pointer-events-none absolute top-(--ruler-thickness) right-0 bottom-0 left-(--ruler-thickness) z-canvas-tools"
         data-component="ruler-shadow"
       ></div>
     </template>
@@ -174,10 +166,7 @@ function canvasMenuItems(): ContextMenuItem[] {
     <div
       v-if="store.elementGroup.isolated"
       data-component="isolation-bar"
-      class="absolute inset-x-0 z-canvas-tools flex h-(--isolation-bar-height) min-w-0 items-center gap-1.5 border-b border-accent/60 bg-panel-2 px-1 text-xs text-ink"
-      :class="
-        store.view.settings.showRulers ? 'top-(--ruler-thickness)' : 'top-0'
-      "
+      class="absolute top-(--ruler-thickness) right-0 left-(--ruler-thickness) z-canvas-tools flex h-(--isolation-bar-height) min-w-0 items-center gap-1.5 border-b border-accent/60 bg-panel-2 px-1 text-xs text-ink"
     >
       <button
         type="button"
@@ -282,8 +271,8 @@ function canvasMenuItems(): ContextMenuItem[] {
     <div
       ref="scrollEl"
       data-tutorial-control="canvas-background"
-      class="absolute inset-x-0 top-(--isolation-bar-height) bottom-0 overflow-auto"
-      :class="[panningClass, rulerPaddingClass]"
+      class="absolute inset-0 overflow-auto pt-(--ruler-thickness) pl-(--ruler-thickness)"
+      :class="panningClass"
       @scroll="onScroll"
       @wheel="onWheel"
       @pointerdown="onCanvasPointerDown"

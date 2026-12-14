@@ -3616,21 +3616,6 @@ test('selects real layout groups, aligns their bounds and isolates only the canv
   await expect(isolationBar.getByText('商品明细组')).toBeVisible()
   await expect(layers.getByRole('button', { name: '退出隔离' })).toHaveCount(0)
 
-  const horizontal = page.locator(
-    '[data-component="ruler"][data-orientation="horizontal"]',
-  )
-  const vertical = page.locator(
-    '[data-component="ruler"][data-orientation="vertical"]',
-  )
-  const horizontalBox = await horizontal.boundingBox()
-  const verticalBox = await vertical.boundingBox()
-  const barBox = await isolationBar.boundingBox()
-  if (!horizontalBox || !verticalBox || !barBox) {
-    throw new Error('Missing isolation bar or rulers')
-  }
-  expect(barBox.y).toBe(horizontalBox.y + horizontalBox.height)
-  expect(verticalBox.y + horizontalBox.height).toBe(barBox.y + barBox.height)
-
   await repeat
     .getByRole('button', { exact: true, name: '商品明细组' })
     .click({ button: 'right' })
@@ -3666,10 +3651,10 @@ test('selects real layout groups, aligns their bounds and isolates only the canv
   await contextMenu.getByRole('button', { exact: true, name: '隔离' }).click()
   await expect(outsideLayer.getByRole('img', { name: '隔离中' })).toBeVisible()
   await page.evaluate(() =>
-    window.__designer.commands.invoke('view.toggleRulers'),
+    window.__designer.commands.execute('view.toggleRulers'),
   )
-  await expect(horizontal).toBeHidden()
-  await expect(exitIsolation).toBeVisible()
+  await expect(page.locator('[data-component="ruler"]')).toHaveCount(0)
+  await expect(isolationBar).toHaveCSS('left', '0px')
   await expect(isolationBar).toHaveCSS('top', '0px')
   await exitIsolation.press('Escape')
   await expect(isolationBar).toBeHidden()
@@ -3686,6 +3671,74 @@ test('selects real layout groups, aligns their bounds and isolates only the canv
     'true',
   )
 })
+
+for (const showRulers of [true, false]) {
+  test(`keeps the canvas stationary during isolation with rulers ${showRulers ? 'visible' : 'hidden'}`, async ({
+    page,
+  }) => {
+    const id = await page.evaluate(async (showRulers) => {
+      const { commands, store: getStore } = window.__designer
+      const store = getStore()
+      if (store.view.settings.showRulers !== showRulers) {
+        await commands.execute('view.toggleRulers')
+      }
+      const element = store.element.add('rect', { x: 30, y: 45 })
+      if (!element) {
+        throw new Error('Unable to create an isolation target')
+      }
+      return element.id
+    }, showRulers)
+
+    const canvas = page.locator('[data-tutorial-control="canvas-background"]')
+    const surface = canvas.locator('[data-page-surface]')
+    const horizontal = page.locator(
+      '[data-component="ruler"][data-orientation="horizontal"]',
+    )
+    const vertical = page.locator(
+      '[data-component="ruler"][data-orientation="vertical"]',
+    )
+    const bar = page.locator('[data-component="isolation-bar"]')
+    await expect(surface).toBeVisible()
+    await expect(bar).toBeHidden()
+    const [canvasBox, surfaceBox, horizontalBox, verticalBox] =
+      await Promise.all([
+        canvas.boundingBox(),
+        surface.boundingBox(),
+        showRulers ? horizontal.boundingBox() : null,
+        showRulers ? vertical.boundingBox() : null,
+      ])
+    if (
+      !canvasBox ||
+      !surfaceBox ||
+      (showRulers && (!horizontalBox || !verticalBox))
+    ) {
+      throw new Error('Missing canvas, page or visible rulers')
+    }
+
+    await page.evaluate(
+      (id) =>
+        window.__designer.commands.execute('elementGroup.toggleIsolation', id),
+      id,
+    )
+    await expect(bar).toBeVisible()
+    const barBox = await bar.boundingBox()
+    if (!barBox) {
+      throw new Error('Missing isolation bar')
+    }
+    expect(barBox.x).toBe(canvasBox.x + (verticalBox?.width ?? 0))
+    expect(barBox.y).toBe(canvasBox.y + (horizontalBox?.height ?? 0))
+    expect(barBox.x + barBox.width).toBe(canvasBox.x + canvasBox.width)
+    if (showRulers) {
+      expect(await horizontal.boundingBox()).toEqual(horizontalBox)
+      expect(await vertical.boundingBox()).toEqual(verticalBox)
+    } else {
+      await expect(horizontal).toBeHidden()
+      await expect(vertical).toBeHidden()
+    }
+    expect(await canvas.boundingBox()).toEqual(canvasBox)
+    expect(await surface.boundingBox()).toEqual(surfaceBox)
+  })
+}
 
 test('isolates the right-clicked canvas element and exits from the same menu', async ({
   page,
