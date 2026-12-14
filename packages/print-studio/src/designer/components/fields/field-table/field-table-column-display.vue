@@ -60,6 +60,7 @@ function update(patch: Partial<TableMediaDisplay>): void {
   <designer-field
     v-if="view !== 'detail'"
     control-width="long"
+    :stacked="view === 'quick'"
     :label="trans('designer.fieldTable.displayMode')"
   >
     <t-select

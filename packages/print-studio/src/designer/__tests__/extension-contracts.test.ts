@@ -200,7 +200,11 @@ describe('inspector extension contracts', () => {
       type: 'string',
     })
     ctx.store().history.reset()
-    await wrapper.get('button').trigger('click')
+    const frame = wrapper.get(
+      '[data-component="split-input-frame"][data-joined]',
+    )
+    expect(frame.find('input').exists()).toBe(true)
+    await frame.get('button').trigger('click')
     const picker = wrapper.getComponent(BindingPicker)
     expect(picker.props('mode')).toBe('collection')
     expect(picker.props('appendable')).toBe(false)
@@ -211,6 +215,41 @@ describe('inspector extension contracts', () => {
     expect(wrapper.text()).toContain('orders.items')
     ctx.store().history.undo()
     expect(ctx.store().element.get(node.id)?.bindings?.records).toBeUndefined()
+  })
+
+  it('keeps registered inspector controls and their binding actions independent', async () => {
+    disposers.push(
+      registerInspectorControl('string', () => {
+        return { field: 'value', type: 'input' }
+      }),
+    )
+    const node = addNode()
+    const wrapper = mountField(node, {
+      binding: propertyBinding('collection'),
+      key: 'records',
+      label: 'Records',
+      type: 'string',
+    })
+    expect(wrapper.find('[data-component="split-input-frame"]').exists()).toBe(
+      false,
+    )
+    const trigger = wrapper.get('button[aria-label]')
+    await trigger.trigger('click')
+    expect(wrapper.findComponent(BindingPicker).exists()).toBe(true)
+  })
+
+  it('disables the joined binding action with its input', () => {
+    const node = addNode()
+    const wrapper = mountField(node, {
+      binding: propertyBinding('collection'),
+      disabledIf: () => true,
+      key: 'records',
+      label: 'Records',
+      type: 'string',
+    })
+    const frame = wrapper.get('[data-component="split-input-frame"]')
+    expect(frame.get('input').attributes()).toHaveProperty('disabled')
+    expect(frame.get('button').attributes()).toHaveProperty('disabled')
   })
 
   it('supports append binding independently of the control type', async () => {

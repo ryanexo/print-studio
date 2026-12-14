@@ -92,9 +92,6 @@ const bodyEditable = computed(() => !props.widthOnly && !dynamic.value)
 const columnWidths = computed(() => {
   return resolveColumnWidthsMm(tableProps.value, props.node?.width ?? 120)
 })
-const edgeSpace = computed(() =>
-  props.widthOnly ? 0 : RESIZE_HANDLE_WIDTH / 2,
-)
 const quickRatio = computed(() => {
   const columns = tableProps.value.columns
   if (
@@ -947,7 +944,7 @@ onBeforeUnmount(commitHeaderText)
                 <table
                   ref="gridElement"
                   data-component="table-structure__table"
-                  class="table-fixed border-collapse me-(--table-preview-edge-space) outline-none focus-visible:[outline:2px_solid_var(--td-brand-color)] focus-visible:[outline-offset:-2px]"
+                  class="table-fixed border-collapse outline-none focus-visible:[outline:2px_solid_var(--td-brand-color)] focus-visible:[outline-offset:-2px]"
                   :class="bem('table-structure__table')"
                   :role="widthOnly ? undefined : 'grid'"
                   :tabindex="widthOnly ? undefined : 0"
@@ -961,7 +958,6 @@ onBeforeUnmount(commitHeaderText)
                     '--table-preview-minimum-width': `${previewLayout.minimumWidth + gutterWidth}px`,
                     '--table-preview-gutter-width': `${gutterWidth}px`,
                     '--table-preview-resize-handle-width': `${RESIZE_HANDLE_WIDTH}px`,
-                    '--table-preview-edge-space': `${edgeSpace}px`,
                     '--table-preview-width-scale': previewLayout.widthScale,
                   }"
                   @paste.capture="pasteCells"
@@ -999,7 +995,15 @@ onBeforeUnmount(commitHeaderText)
                         @dragleave="columnDrag.leave($event, index)"
                         @drop="columnDrag.drop(index)"
                       >
-                        <div class="flex min-w-0 items-center overflow-clip">
+                        <div
+                          class="flex min-w-0 items-center overflow-clip"
+                          :class="
+                            !widthOnly &&
+                            (index === tableProps.columns.length - 1
+                              ? 'pe-(--table-preview-resize-handle-width)'
+                              : 'pe-[calc(var(--table-preview-resize-handle-width)/2)]')
+                          "
+                        >
                           <button
                             data-component="table-structure__column-button"
                             type="button"
@@ -1076,12 +1080,17 @@ onBeforeUnmount(commitHeaderText)
                           <button
                             data-test-part="table-structure__resize"
                             type="button"
-                            class="absolute -right-[calc(var(--table-preview-resize-handle-width)/2)] z-1 w-(--table-preview-resize-handle-width) cursor-col-resize touch-none border-0 bg-transparent p-0 text-ink-dim"
+                            class="absolute z-1 grid w-(--table-preview-resize-handle-width) cursor-col-resize touch-none place-items-center border-0 bg-transparent p-0 text-ink-dim"
+                            :class="[
+                              bem('table-structure__resize'),
+                              index === tableProps.columns.length - 1
+                                ? 'end-0'
+                                : '-end-[calc(var(--table-preview-resize-handle-width)/2)]',
+                            ]"
                             :style="{
                               bottom: `${resizeHandleBands[index]?.bottom ?? 0}%`,
                               top: `${resizeHandleBands[index]?.top ?? 0}%`,
                             }"
-                            :class="bem('table-structure__resize')"
                             :aria-label="resizeColumnLabel(index)"
                             :title="resizeColumnLabel(index)"
                             @pointerdown.stop="resizeColumn($event, index)"
@@ -1190,6 +1199,7 @@ onBeforeUnmount(commitHeaderText)
                               <variable-text-field
                                 compact
                                 multiline
+                                :max-lines="3"
                                 :model-value="row[colIndex] ?? ''"
                                 :aria-label="
                                   trans('designer.tableStructure.headerCell', {
@@ -1352,6 +1362,7 @@ onBeforeUnmount(commitHeaderText)
                               v-model="activeText"
                               compact
                               multiline
+                              :max-lines="1"
                               :shortcuts="editorShortcuts"
                               class="pointer-events-auto flex min-h-(--table-preview-editor-height) items-center"
                               :aria-label="
@@ -1544,10 +1555,7 @@ onBeforeUnmount(commitHeaderText)
   --table-preview-cell-padding: var(--spacing);
   --table-preview-columns-width: calc(
     (
-        max(
-            100cqi - var(--table-preview-edge-space),
-            var(--table-preview-minimum-width)
-          ) -
+        max(100cqi, var(--table-preview-minimum-width)) -
           var(--table-preview-gutter-width)
       ) *
       var(--table-preview-width-scale)
@@ -1643,7 +1651,8 @@ onBeforeUnmount(commitHeaderText)
 
 [data-component='table-structure__cell-editor']
   :deep([data-component='variable-text__editor']) {
-  min-height: 0;
+  --variable-text-line-height: 1lh;
+  min-block-size: calc(1lh + 2 * var(--variable-text-padding-block));
   color: inherit;
   font: inherit;
   text-align: start;
@@ -1708,5 +1717,6 @@ onBeforeUnmount(commitHeaderText)
   :deep([data-component='variable-text__editor']) {
   color: inherit;
   font: inherit;
+  line-height: var(--variable-text-line-height);
 }
 </style>

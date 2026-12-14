@@ -1014,13 +1014,13 @@ describe('table settings', () => {
         .findAll('.t-form__label')
         .map((label) => label.text())
 
-    expect(labels()).toEqual(['列标题', '序号列', '列宽', '显示方式'])
+    expect(labels()).toEqual(['序号列', '列标题', '列宽', '显示方式'])
     expect(quick().text()).not.toContain('最小列宽')
     ctx.store().element.update(node.id, { bindings: { rows: 'rows' } })
     await nextTick()
     expect(labels()).toEqual([
-      '列标题',
       '序号列',
+      '列标题',
       '绑定字段',
       '列宽',
       '显示方式',
@@ -1029,15 +1029,19 @@ describe('table settings', () => {
     await field.setValue('item.name')
     await field.trigger('blur')
     expect(node.props.columns).toMatchObject([{ bind: 'item.name' }, {}, {}])
-    expect(quick().find('[data-part="column-binding"] button').exists()).toBe(
-      true,
+    const joinedBinding = quick().get(
+      '[data-part="column-binding"] [data-joined]',
+    )
+    expect(joinedBinding.get('input').element).toBe(field.element)
+    expect(joinedBinding.get('button').attributes('aria-haspopup')).toBe(
+      'dialog',
     )
 
     const toggle = quick().getComponent({ name: 'TSwitch' })
     toggle.vm.$emit('update:modelValue', true)
     toggle.vm.$emit('change', true)
     await nextTick()
-    expect(labels()).toEqual(['列标题', '序号列', '列宽'])
+    expect(labels()).toEqual(['序号列', '列标题', '列宽'])
     expect(node.props.columns).toMatchObject([
       { bind: 'item.name', rowNumber: true },
       {},

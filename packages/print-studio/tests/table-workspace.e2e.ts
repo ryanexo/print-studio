@@ -2,6 +2,108 @@ import type { Locator } from '@playwright/test'
 
 import { expect, test } from '@playwright/test'
 
+test('column workspace fits three header lines and wraps quick settings', async ({
+  page,
+}) => {
+  await page.goto('/tests/standalone.html')
+  await page.waitForFunction(() => Boolean(window.__designer))
+  await page.evaluate(() => {
+    const store = window.__designer.store()
+    const node = store.element.add('table', { width: 150 })
+    if (!node) {
+      throw new Error('Missing table')
+    }
+    store.element.updateProps(node.id, {
+      columns: [
+        { title: '标题', width: 40 },
+        { title: '备注', width: 60 },
+      ],
+    })
+    store.selection.set([node.id])
+    store.ui.openDialog('element')
+  })
+  const workspace = page.locator('[data-component="settings-workspace"]')
+  await workspace
+    .getByRole('button', { exact: true, name: '结构与尺寸' })
+    .click()
+  const columns = workspace.locator('[data-card="columns"]')
+  const table = columns.locator('[data-component="table-structure__table"]')
+  const editor = table
+    .locator('[data-header-row="0"][data-header-col="0"]')
+    .getByRole('textbox')
+  const field = editor.locator('..')
+  const insert = field.getByRole('button', { name: '插入变量' })
+  const one = await bounds(editor)
+  await editor.fill('标题')
+  await editor.press('End')
+  await editor.press('Enter')
+  await editor.press('A')
+  const two = await bounds(editor)
+  await editor.press('Enter')
+  await editor.press('B')
+  const three = await bounds(editor)
+  await editor.press('Enter')
+  await editor.press('C')
+  const four = await bounds(editor)
+  expect(two.height).toBeGreaterThan(one.height)
+  expect(three.height - two.height).toBeCloseTo(two.height - one.height)
+  expect(four.height).toBeCloseTo(three.height)
+  await expect
+    .poll(() =>
+      editor.evaluate((element) => element.scrollHeight - element.clientHeight),
+    )
+    .toBeGreaterThan(0)
+  await editor.evaluate((element) => {
+    element.scrollTop = element.scrollHeight
+  })
+  await expect(insert).toBeVisible()
+
+  const last = table
+    .locator('[data-component="table-structure__column"]')
+    .last()
+  const grip = last.locator('[data-test-part="table-structure__resize"] svg')
+  const menu = last.getByRole('button', { name: /第 2 列.*操作/ })
+  const [gripBox, menuBox, lastBox] = await Promise.all([
+    bounds(grip),
+    bounds(menu),
+    bounds(last),
+  ])
+  expect(gripBox.y + gripBox.height / 2).toBeCloseTo(
+    menuBox.y + menuBox.height / 2,
+    0,
+  )
+  expect(gripBox.x + gripBox.width).toBeLessThanOrEqual(
+    lastBox.x + lastBox.width + 1,
+  )
+  const viewport = columns.locator(
+    '[data-test-part="table-structure__viewport"]',
+  )
+  await expect
+    .poll(() =>
+      viewport.evaluate(
+        (element) =>
+          element.getBoundingClientRect().right -
+          (element.querySelector('table')?.getBoundingClientRect().right ?? 0),
+      ),
+    )
+    .toBeLessThan(2)
+
+  const quick = columns.locator('[data-part="table-column-quick"]')
+  const title = quick.locator('[data-part="field-table__column-title"]')
+  const width = quick.locator('[data-part="field-table__width-field"]')
+  const ordinal = quick.locator('[data-part="column-row-number"]')
+  await expect
+    .poll(async () => (await bounds(title)).x - (await bounds(ordinal)).x)
+    .toBeGreaterThan(10)
+  await quick
+    .locator('[data-component="field-table__configuration"]')
+    .evaluate((element) => {
+      element.style.width = '260px'
+    })
+  expect((await bounds(width)).x).toBeCloseTo((await bounds(title)).x)
+  expect((await bounds(title)).y).toBeGreaterThan((await bounds(ordinal)).y)
+})
+
 test('table settings: flat cards, quick edits, preview modes and draft history', async ({
   page,
 }, testInfo) => {
@@ -638,6 +740,8 @@ test('lists, filters and locates summary columns; applies and undoes bulk rules'
   )
   await expect(textRow.getByText('文本内容', { exact: true })).toHaveCount(0)
   const insert = textRow.getByRole('button', { name: '插入变量' })
+  await textRow.getByRole('textbox', { name: '文本内容' }).focus()
+  await expect(insert).toBeVisible()
   const insertBox = await bounds(insert)
   expect(insertBox.width).toBeCloseTo(insertBox.height, 1)
   const sumRow = rows.nth(2)

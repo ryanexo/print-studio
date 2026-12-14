@@ -13,6 +13,7 @@ import {
   readNumberInputText,
   validateNumber,
 } from './number-validation'
+import SplitInputFrame from './split-input-frame.vue'
 import { useFieldDraft } from './use-field-draft'
 
 defineOptions({ inheritAttrs: false })
@@ -148,15 +149,13 @@ watch(model, (value) => {
     :tips="error ? renderError : undefined"
     label-width="0"
   >
-    <div
+    <split-input-frame
       data-part="number-field__controls"
-      class="w-full min-w-0"
-      :data-joined="hasPresets || $slots.append ? true : undefined"
       :data-presets="hasPresets || undefined"
-      :data-size="size"
-      :data-disabled="disabled || undefined"
-      :data-expanded="(hasPresets ? presetsOpen : appendExpanded) || undefined"
-      :data-invalid="Boolean(error) || undefined"
+      :disabled="disabled"
+      :expanded="hasPresets ? presetsOpen : appendExpanded"
+      :status="error ? 'error' : undefined"
+      :size="size"
     >
       <div class="min-w-0 flex-1" @input.capture="readInput">
         <t-input-number
@@ -190,7 +189,7 @@ watch(model, (value) => {
           </template>
         </t-input-number>
       </div>
-      <div v-if="hasPresets || $slots.append" data-part="number-field__trigger">
+      <template v-if="hasPresets || $slots.append" #append>
         <popup-layer-select
           v-if="hasPresets"
           v-control-attributes="{
@@ -220,8 +219,8 @@ watch(model, (value) => {
           </template>
         </popup-layer-select>
         <slot v-else name="append" />
-      </div>
-    </div>
+      </template>
+    </split-input-frame>
   </t-form-item>
 </template>
 
@@ -237,73 +236,20 @@ watch(model, (value) => {
   margin: 0;
   padding: 0;
 }
-[data-joined] {
-  --number-field-height: var(--td-comp-size-m);
-  display: flex;
-  align-items: stretch;
-  block-size: var(--number-field-height);
-  overflow: clip;
-  border: 1px solid var(--color-edge-2);
-  border-radius: var(--td-radius-small);
-  background: var(--td-bg-color-specialcomponent);
-}
-[data-joined][data-size='small'] {
-  --number-field-height: var(--td-comp-size-s);
-}
-[data-joined][data-size='large'] {
-  --number-field-height: var(--td-comp-size-l);
-}
 [data-presets] {
   max-inline-size: var(--designer-control-width-compact-number);
-}
-[data-joined]:is(:focus-within, [data-expanded]) {
-  border-color: var(--color-focus-border);
-}
-[data-joined][data-invalid] {
-  border-color: var(--td-error-color);
-}
-[data-joined][data-disabled] {
-  background: var(--color-panel-2);
 }
 [data-joined] :deep(.t-input-number) {
   display: flex;
   width: 100%;
   min-width: 0;
 }
-[data-joined] :deep(.t-input) {
-  min-height: 0;
-  height: calc(var(--number-field-height) - 2px);
+[data-joined] :deep(.t-input-number .t-input) {
   padding-inline: 4px;
-  border: 0;
-  border-radius: 0;
-  background: transparent !important;
-  box-shadow: none !important;
 }
 [data-joined] :deep(.t-input-number input) {
   text-align: end;
   font-variant-numeric: tabular-nums;
-}
-[data-part='number-field__trigger'] {
-  display: flex;
-  flex: none;
-  inline-size: calc(var(--number-field-height) - 2px);
-  border-inline-start: 1px solid var(--color-edge-2);
-  color: var(--color-ink-dim);
-}
-[data-joined]:not([data-disabled])
-  [data-part='number-field__trigger']:where(:hover) {
-  background: var(--color-panel-3);
-}
-[data-joined][data-expanded] [data-part='number-field__trigger'],
-[data-joined] [data-part='number-field__trigger']:where(:has(:focus-visible)) {
-  background: var(--color-accent-soft);
-}
-[data-joined][data-disabled] [data-part='number-field__trigger'] {
-  color: var(--color-ink-disabled);
-}
-[data-part='number-field__trigger'] :deep(button:focus-visible) {
-  outline: none;
-  box-shadow: none;
 }
 [data-part='number-presets'] {
   width: 100%;

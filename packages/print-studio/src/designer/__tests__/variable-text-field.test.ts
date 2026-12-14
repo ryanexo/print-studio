@@ -216,6 +216,37 @@ describe('variable text field', () => {
     expect(wrapper.emitted('update:modelValue')?.at(-1)).toEqual(['AB'])
   })
 
+  it('retains a measurable caret node after consecutive variables appended to text', async () => {
+    const wrapper = mountField('Prefix')
+    const editor = wrapper.get<HTMLElement>(
+      '[data-component="variable-text__editor"]',
+    )
+    const text = editor.element.firstChild
+    if (!(text instanceof Text)) {
+      throw new Error('Missing text node')
+    }
+    const range = document.createRange()
+    range.setStart(text, text.length)
+    range.collapse(true)
+    const selection = document.getSelection()
+    selection?.removeAllRanges()
+    selection?.addRange(range)
+
+    for (const path of ['$document.pageNumber', '$document.pageCount']) {
+      await editor.trigger('paste', {
+        clipboardData: { getData: () => `{{ ${path} }}` },
+      })
+      const chip = editor.element.querySelector(
+        `[data-expression="{{ ${path} }}"]`,
+      )
+      expect(chip?.nextSibling).toBeInstanceOf(Text)
+      expect(chip?.nextSibling?.textContent?.length).toBeGreaterThan(0)
+    }
+    expect(getTextInput(editor.element)?.read()).toBe(
+      'Prefix{{ $document.pageNumber }}{{ $document.pageCount }}',
+    )
+  })
+
   it('restores pasted expressions as chips and strips newlines in single-line mode', async () => {
     const wrapper = mountField('')
     const editor = wrapper.get('[data-component="variable-text__editor"]')

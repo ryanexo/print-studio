@@ -264,8 +264,10 @@ test('centers the editor border and input line in data cells', async ({
       return {
         border: fieldCenter - (cellBox.top + cellBox.height / 2),
         line: lineCenter - fieldCenter,
+        width: fieldBox.width - textboxBox.width,
       }
     })
+    expect(offsets.width).toBeLessThan(3)
     expect(Math.abs(offsets.border)).toBeLessThan(1)
     expect(Math.abs(offsets.line)).toBeLessThan(1)
     await page.keyboard.press('Escape')

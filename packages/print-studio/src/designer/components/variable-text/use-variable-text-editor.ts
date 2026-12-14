@@ -145,12 +145,21 @@ export function useVariableTextEditor(options: VariableTextEditorOptions) {
     })
     const children = [...root.childNodes]
     for (const child of children) {
-      if (isChip(child) && child.previousSibling?.nodeType !== Node.TEXT_NODE) {
-        root.insertBefore(document.createTextNode(CARET_GUARD), child)
+      if (!isChip(child)) {
+        continue
       }
-    }
-    if (isChip(root.lastChild)) {
-      root.append(document.createTextNode(CARET_GUARD))
+      const previous = child.previousSibling
+      const next = child.nextSibling
+      if (!(previous instanceof Text)) {
+        root.insertBefore(document.createTextNode(CARET_GUARD), child)
+      } else if (previous.length === 0) {
+        previous.data = CARET_GUARD
+      }
+      if (!next) {
+        root.append(document.createTextNode(CARET_GUARD))
+      } else if (next instanceof Text && next.length === 0) {
+        next.data = CARET_GUARD
+      }
     }
     if (serialize().endsWith('\n')) {
       const sentinel = document.createElement('br')
@@ -285,6 +294,46 @@ export function useVariableTextEditor(options: VariableTextEditorOptions) {
     range.selectNodeContents(root)
     range.collapse(false)
     return range
+  }
+
+  /** 测量当前输入端点；焦点移到插入按钮后仍使用原选区。 */
+  function getCaretBounds(): DOMRect | undefined {
+    const range = resolveInsertionRange()?.cloneRange()
+    if (!range) {
+      return
+    }
+    const selection = document.getSelection()
+    if (
+      selection?.focusNode &&
+      range.isPointInRange(selection.focusNode, selection.focusOffset)
+    ) {
+      range.setStart(selection.focusNode, selection.focusOffset)
+      range.collapse(true)
+    } else {
+      range.collapse(false)
+    }
+
+    if (range.startContainer instanceof Element) {
+      const { startContainer, startOffset } = range
+      const next = startContainer.childNodes[startOffset]
+      const previous = startContainer.childNodes[startOffset - 1]
+      if (next instanceof HTMLBRElement) {
+        const { height, x, y } = next.getBoundingClientRect()
+        return new DOMRect(x, y, 0, height)
+      }
+      if (next instanceof Text) {
+        range.setStart(next, 0)
+      } else if (previous instanceof Text) {
+        range.setStart(previous, previous.length)
+      } else if (previous instanceof HTMLElement) {
+        const { height, right, y } = previous.getBoundingClientRect()
+        return new DOMRect(right, y, 0, height)
+      }
+      range.collapse(true)
+    }
+
+    const rect = range.getBoundingClientRect?.()
+    return rect?.height ? rect : undefined
   }
 
   function placeCaretAfter(node: Node): void {
@@ -556,6 +605,7 @@ export function useVariableTextEditor(options: VariableTextEditorOptions) {
     commitChange,
     focus,
     focusEnd,
+    getCaretBounds,
     insertLineBreak,
     insertText,
     onCopy,

@@ -19,6 +19,7 @@ import {
 import { trans } from '../../../locales/runtime'
 import { useRestoredUiState } from '../../composables/use-restored-ui-state'
 import { useEditorContext } from '../../context/editor-context'
+import BindingFieldTrigger from '../binding/binding-field-trigger.vue'
 import BindingPicker from '../binding/binding-picker.vue'
 import DesignerFieldGroup from '../forms/designer-field-group.vue'
 import DesignerField from '../forms/designer-field.vue'
@@ -216,7 +217,7 @@ const schema = computed(() => {
       controlProps: {
         ...field.controlProps,
         ariaLabel: props.cardHeading,
-        insertInHeading: true,
+        panel: true,
       },
     }
   } else if (props.panel && field.type === 'number') {
@@ -231,12 +232,32 @@ const schema = computed(() => {
     }
   }
   return createInspectorSchema(control, commit, props.node, ctx.elements, {
+    bindingAction: Boolean(binding.value),
     error: validation.error.value,
     mixed: mixed.value,
     nodes: targetNodes.value,
     onNumberInput: validation.readNumberInput,
     status: feedback.value?.error ? 'error' : undefined,
   })
+})
+
+const splitBinding = computed(() => {
+  return schema.value[0]?.slots?.append === 'bindingAction'
+})
+const bindingDisabled = computed(() => {
+  const control = schema.value[0]?.props
+  return Boolean(
+    control &&
+    (('disabled' in control && control.disabled) ||
+      ('readonly' in control && control.readonly)),
+  )
+})
+const bindingTitle = computed(() => {
+  return isBound.value
+    ? trans('designer.inspectorField.boundFieldTitle', {
+        bindingPath: currentBindingPath.value,
+      })
+    : trans('designer.inspectorField.bindFieldTitle')
 })
 
 function togglePanelValue(): void {
@@ -248,6 +269,9 @@ function togglePanelValue(): void {
 }
 
 function setPickerOpen(visible: boolean): void {
+  if (visible && bindingDisabled.value) {
+    return
+  }
   if (visible && textInput.value) {
     captureTextSelection({ target: textInput.value })
   }
@@ -278,7 +302,8 @@ function applyBinding(
   mode: 'append' | 'replace' = 'replace',
 ): void {
   const strategy = binding.value
-  if (!strategy) {
+  if (!strategy || bindingDisabled.value) {
+    setPickerOpen(false)
     return
   }
   setPickerOpen(false)
@@ -317,7 +342,7 @@ useRestoredUiState('binding', (state) => {
     state.field === props.field.key &&
     store.ui.activeDialog.name === 'element'
   restoredBindingPath.value = matches ? state.path : undefined
-  pickerOpen.value = matches
+  pickerOpen.value = matches && !bindingDisabled.value
 })
 
 watch(
@@ -361,7 +386,7 @@ watch(
     v-bind="presentationProps"
   >
     <div
-      v-if="binding && stacked"
+      v-if="binding && stacked && !splitBinding"
       data-component="inspector-field__binding"
       class="flex flex-wrap items-center [gap:6px_12px] mb-2"
       :class="bem('inspector-field__binding')"
@@ -369,7 +394,9 @@ watch(
       <t-button
         variant="outline"
         theme="primary"
-        :title="trans('designer.inspectorField.bindFieldTitle')"
+        :disabled="bindingDisabled"
+        :aria-expanded="pickerOpen"
+        :title="bindingTitle"
         @click="setPickerOpen(true)"
       >
         <template #icon>
@@ -406,7 +433,18 @@ watch(
         v-model="fieldValues"
         :schema="schema"
         :form-props="inspectorFormProps"
-      />
+      >
+        <template #bindingAction>
+          <binding-field-trigger
+            :active="isBound"
+            :disabled="bindingDisabled"
+            :expanded="pickerOpen"
+            :label="trans('designer.inspectorField.bindFieldTitle')"
+            :title="bindingTitle"
+            @click="setPickerOpen(true)"
+          />
+        </template>
+      </designer-form>
       <span
         v-if="changeNotice"
         :key="noticeRevision"
@@ -416,19 +454,15 @@ watch(
         aria-hidden="true"
       ></span>
     </div>
-    <template v-if="binding && !stacked" #actions>
+    <template v-if="binding && !stacked && !splitBinding" #actions>
       <t-button
         variant="text"
         shape="square"
+        :disabled="bindingDisabled"
+        :aria-expanded="pickerOpen"
         :theme="isBound ? 'primary' : 'default'"
         :aria-label="trans('designer.inspectorField.bindFieldTitle')"
-        :title="
-          isBound
-            ? trans('designer.inspectorField.boundFieldTitle', {
-                bindingPath: currentBindingPath,
-              })
-            : trans('designer.inspectorField.bindFieldTitle')
-        "
+        :title="bindingTitle"
         @click="setPickerOpen(true)"
       >
         <icon name="link" class="h-3.5 w-3.5" />

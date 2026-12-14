@@ -11,9 +11,14 @@ import { DesignerException } from '../../../core/errors'
 import { trans } from '../../../locales/runtime'
 import { useEditorContext } from '../../context/editor-context'
 import { readFile } from '../../services/file-reader'
+import SplitTextInput from '../forms/split-text-input.vue'
 import Icon from '../ui/icon.vue'
 
-defineProps<{ compact?: boolean }>()
+const props = defineProps<{
+  compact?: boolean
+  disabled?: boolean
+  readonly?: boolean
+}>()
 
 const bem = useClassPrefix()
 const emit = defineEmits<{
@@ -30,6 +35,7 @@ const ctx = useEditorContext()
 const uploadActions = computed<ActionProps[]>(() => {
   return [
     {
+      disabled: props.disabled || props.readonly,
       id: 'upload',
       onClick: pickFile,
       slots: {
@@ -39,6 +45,7 @@ const uploadActions = computed<ActionProps[]>(() => {
       variant: 'outline',
     },
     {
+      disabled: props.disabled || props.readonly,
       id: 'clear',
       onClick: clear,
       slots: { icon: () => [h(Icon, { class: 'h-3.5 w-3.5', name: 'clear' })] },
@@ -98,18 +105,25 @@ function clear(): void {
     <div
       data-component="field-image__source"
       :data-compact="compact"
-      class="flex flex-wrap items-center gap-2"
+      class="flex flex-wrap items-center gap-2 data-[compact=true]:flex-nowrap"
       :class="[
         bem('field-image__source'),
         { [bem('field-image__source--compact')]: compact },
       ]"
     >
-      <t-input
+      <split-text-input
         v-model="model"
-        class="min-w-0 flex-1"
+        class="min-w-0 flex-[1_1_var(--designer-control-width-medium)]"
+        :disabled="disabled"
+        :readonly="readonly"
+        :aria-label="trans('designer.fieldImage.sourcePlaceholder')"
         :placeholder="trans('designer.fieldImage.sourcePlaceholder')"
         @blur="commitBlur"
-      />
+      >
+        <template v-if="$slots.append" #append>
+          <slot name="append" />
+        </template>
+      </split-text-input>
       <button-group class="shrink-0" :actions="uploadActions" :gap="1" />
     </div>
     <div
@@ -128,14 +142,3 @@ function clear(): void {
     />
   </div>
 </template>
-
-<style scoped>
-[data-component='field-image__source'] > .t-input__wrap {
-  flex: 1 1 140px;
-  min-width: 0;
-}
-
-[data-component='field-image__source'][data-compact='true'] {
-  flex-wrap: nowrap;
-}
-</style>

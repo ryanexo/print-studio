@@ -127,12 +127,9 @@ test('edits content, typography and paired transforms in the first view', async 
   await expect(titles.nth(2)).toHaveText('位置与变换')
   const text = inspector.getByRole('textbox', { exact: true, name: '文本内容' })
   const insert = inspector.getByRole('button', { name: '插入变量' })
-  await expect(
-    inspector
-      .locator('[data-test-part="form-block__actions"]')
-      .getByRole('button', { name: '插入变量' }),
-  ).toHaveCount(1)
+  await expect(insert).toBeHidden()
   await text.fill('单号：')
+  await expect(insert).toBeVisible()
   await insert.click()
   const picker = page.getByRole('dialog').filter({ hasText: '订单号' })
   await expect(picker).toBeVisible()
@@ -497,7 +494,7 @@ test('aligns the table font controls with the color columns and wraps on narrow 
   }
 })
 
-test('uses matching pt input widths and centers the inline variable button', async ({
+test('uses matching pt input widths and floats the variable button at the caret', async ({
   page,
 }) => {
   await page.evaluate(() => {
@@ -513,18 +510,37 @@ test('uses matching pt input widths and centers the inline variable button', asy
   const tabs = dialog.locator('[data-dialog-tab]')
   await tabs.getByText('文本', { exact: true }).click()
   const field = dialog.locator('[data-component="variable-text"]:visible')
-  const centerOffset = await field.evaluate((element) => {
-    const frame = element.getBoundingClientRect()
-    const button = element.querySelector(
-      '[data-test-part="variable-text__insert"]',
-    )
-    if (!button) {
-      throw new Error('Missing variable button')
-    }
-    const action = button.getBoundingClientRect()
-    return Math.abs(frame.y + frame.height / 2 - action.y - action.height / 2)
-  })
-  expect(centerOffset).toBeLessThan(1)
+  const editor = field.getByRole('textbox')
+  const insert = field.getByRole('button', { name: '插入变量' })
+  await editor.fill('abcde')
+  await editor.press('Home')
+  await expect(insert).toBeVisible()
+  await expect
+    .poll(async () => {
+      const frame = await field.boundingBox()
+      const input = await editor.boundingBox()
+      return (frame?.width ?? 0) - (input?.width ?? 0)
+    })
+    .toBeLessThan(3)
+  const start = await insert.boundingBox()
+  await editor.press('End')
+  await expect
+    .poll(async () => (await insert.boundingBox())?.x ?? 0)
+    .toBeGreaterThan((start?.x ?? Infinity) + 10)
+  await editor.press('ArrowLeft')
+  await editor.press('ArrowLeft')
+  await editor.press('Tab')
+  await expect(insert).toBeFocused()
+  await insert.press('Shift+Tab')
+  await expect(editor).toBeFocused()
+  await editor.press('Tab')
+  await expect(insert).toBeFocused()
+  await insert.press('Enter')
+  const picker = page.locator('[data-test-part="binding-picker"]')
+  await expect(picker).toBeVisible()
+  await picker.getByRole('button', { name: '当前页码' }).click()
+  await picker.getByRole('button', { name: '应用' }).click()
+  await expect(editor).toHaveText('abc当前页码de')
   await tabs.getByText('字体', { exact: true }).click()
   const widths = await dialog
     .locator(
@@ -535,6 +551,51 @@ test('uses matching pt input widths and centers the inline variable button', asy
     )
   expect(widths).toHaveLength(2)
   expect(widths[0]).toBeCloseTo(widths[1], 1)
+})
+
+test('keeps an image source and its binding action inside one input frame', async ({
+  page,
+}) => {
+  await page.evaluate(() => {
+    const store = window.__designer.store()
+    const image = store.element.add('image')
+    if (!image) {
+      throw new Error('Missing image element')
+    }
+    store.selection.set([image.id])
+  })
+  const source = page.locator('[data-inspector-key="src"]:visible')
+  const frame = source.locator(
+    '[data-component="split-input-frame"][data-joined]',
+  )
+  const input = frame.getByRole('textbox')
+  const trigger = frame.getByRole('button', { name: '绑定数据字段' })
+  const append = frame.locator('[data-component="split-input-frame__append"]')
+  await expect(input).toBeVisible()
+  await expect(frame).toHaveCSS('border-left-width', '1px')
+  await expect(frame.locator('.t-input')).toHaveCSS('border-right-width', '0px')
+  await expect(append).toHaveCSS('border-left-width', '1px')
+  const geometry = await frame.evaluate((element) => {
+    const left = element.querySelector('.t-input')?.getBoundingClientRect()
+    const right = element
+      .querySelector('[data-component="split-input-frame__append"]')
+      ?.getBoundingClientRect()
+    if (!left || !right) {
+      throw new Error('Missing split input segments')
+    }
+    return {
+      gap: right.left - left.right,
+      verticalOffset:
+        Math.abs(left.top - right.top) + Math.abs(left.bottom - right.bottom),
+    }
+  })
+  expect(geometry.gap).toBeCloseTo(0)
+  expect(geometry.verticalOffset).toBeCloseTo(0)
+  await input.focus()
+  await input.press('Tab')
+  await expect(trigger).toBeFocused()
+  await trigger.press('Enter')
+  await expect(page.locator('[data-test-part="binding-picker"]')).toBeVisible()
 })
 
 test('keeps both split number fields framed on hover, focus and open', async ({
@@ -558,7 +619,9 @@ test('keeps both split number fields framed on hover, focus and open', async ({
   const slider = page.locator('[data-component="layers-panel__opacity-popup"]')
 
   async function measureFrame(frame: Locator) {
-    const trigger = frame.locator('[data-part="number-field__trigger"]')
+    const trigger = frame.locator(
+      '[data-component="split-input-frame__append"]',
+    )
     await expect(frame).toHaveCSS('border', /^1px solid rgb/)
     await expect(trigger).toHaveCSS('border-inline-start', /^1px solid rgb/)
     const value = frame.locator('.t-input-number .t-input')
@@ -567,7 +630,7 @@ test('keeps both split number fields framed on hover, focus and open', async ({
     return await frame.evaluate((element) => {
       const bounds = element.getBoundingClientRect()
       const trigger = element
-        .querySelector('[data-part="number-field__trigger"]')
+        .querySelector('[data-component="split-input-frame__append"]')
         ?.getBoundingClientRect()
       if (!trigger) {
         throw new Error('Missing split number trigger')
@@ -597,7 +660,7 @@ test('keeps both split number fields framed on hover, focus and open', async ({
     },
     { frame: opacity, key: 'Enter', popup: slider, trigger: sliderButton },
   ]) {
-    await frame.locator('[data-part="number-field__trigger"]').hover()
+    await frame.locator('[data-component="split-input-frame__append"]').hover()
     expect(await measureFrame(frame)).toEqual(initial)
     await trigger.focus()
     expect(await measureFrame(frame)).toEqual(initial)

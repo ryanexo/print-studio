@@ -36,6 +36,7 @@ import { searchTableSettings } from '../components/fields/field-table/search-tab
 import CollectionPickerField from '../components/forms/collection-picker-field.vue'
 import IconChoiceField from '../components/forms/icon-choice-field.vue'
 import { registerInspectorControl } from '../components/forms/inspector-schema'
+import SplitTextInput from '../components/forms/split-text-input.vue'
 import TableInspectorControl from '../components/forms/table-inspector-control.vue'
 import ValidatedNumberField from '../components/forms/validated-number-field.vue'
 import VariableTextField from '../components/variable-text/variable-text-field.vue'
@@ -55,6 +56,8 @@ declare module '../../components/s-form/types' {
     imageField: typeof FieldImage
     /** 百分比不透明度滑块。 */
     opacityField: typeof FieldOpacity
+    /** 支持尾部操作的单行文本输入。 */
+    splitTextInput: typeof SplitTextInput
     /** 表格边框组合编辑字段：边框模式与外框、内线、四边独立设置。 */
     tableBordersField: typeof FieldTableBorders
     /** 表格续排布局字段。 */
@@ -120,6 +123,7 @@ export const tdesignFormsPlugin: DesignerPlugin = {
       ['tableContinuationLayoutField', FieldTableContinuationLayout],
       ['booleanField', FieldBoolean],
       ['imageField', FieldImage],
+      ['splitTextInput', SplitTextInput],
       ['opacityField', FieldOpacity],
       ['colorField', FieldColor],
       ['collectionPicker', CollectionPickerField],

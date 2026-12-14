@@ -12,8 +12,10 @@ import { useClassPrefix } from '../../../../composables/use-class-prefix'
 import { normalizeTableMergeRules } from '../../../../elements/table/table-style'
 import { trans } from '../../../../locales/runtime'
 import { useEditorContext } from '../../../context/editor-context'
+import BindingFieldTrigger from '../../binding/binding-field-trigger.vue'
 import BindingPicker from '../../binding/binding-picker.vue'
 import DesignerField from '../../forms/designer-field.vue'
+import SplitTextInput from '../../forms/split-text-input.vue'
 import FormBlockAction from '../../ui/form-block-action.vue'
 import FormBlock from '../../ui/form-block.vue'
 import Icon from '../../ui/icon.vue'
@@ -221,6 +223,12 @@ function removeMergeField(index: number, path: string): void {
     index,
     (mergeRules.value[index]?.fields ?? []).filter((field) => field !== path),
   )
+}
+
+function onMergeFieldEnter(index: number, context: { e: KeyboardEvent }): void {
+  context.e.preventDefault()
+  context.e.stopPropagation()
+  applyMergeFields(index)
 }
 
 function openMergeFieldBinding(index: number): void {
@@ -459,44 +467,39 @@ watch(() => props.propsObject, syncFromProps, { immediate: true })
                 stacked
                 :label="trans('elements.tableElement.mergeFieldsLabel')"
               >
-                <div
-                  class="min-w-0"
-                  @keydown.enter.stop.prevent="applyMergeFields(ruleIndex)"
+                <split-text-input
+                  v-model="mergeFieldInputs[ruleIndex]"
+                  :aria-label="trans('elements.tableElement.mergeFieldsLabel')"
+                  :placeholder="
+                    trans('elements.tableElement.mergeFieldsPlaceholder')
+                  "
+                  @blur="applyMergeFields(ruleIndex)"
+                  @enter="
+                    (_value, context) => onMergeFieldEnter(ruleIndex, context)
+                  "
                 >
-                  <t-input
-                    v-model="mergeFieldInputs[ruleIndex]"
-                    :placeholder="
-                      trans('elements.tableElement.mergeFieldsPlaceholder')
-                    "
-                    @blur="applyMergeFields(ruleIndex)"
-                  />
-                </div>
-                <template #actions>
-                  <popup-layer-tooltip :content="mergeBindingHint" :delay="0">
-                    <span
-                      data-part="field-table__merge-binding-trigger"
-                      class="inline-flex"
-                    >
-                      <t-button
-                        variant="text"
-                        shape="square"
-                        :class="{ 'pointer-events-none': !rowsBinding }"
-                        :disabled="!rowsBinding"
-                        :aria-description="
-                          rowsBinding ? undefined : mergeBindingHint
-                        "
-                        :aria-label="
-                          trans('designer.fieldTable.pickFieldButtonTitle')
-                        "
-                        @click="openMergeFieldBinding(ruleIndex)"
+                  <template #append>
+                    <popup-layer-tooltip :content="mergeBindingHint" :delay="0">
+                      <span
+                        data-part="field-table__merge-binding-trigger"
+                        class="inline-flex size-full"
                       >
-                        <template #icon>
-                          <icon name="link" class="size-3.5" />
-                        </template>
-                      </t-button>
-                    </span>
-                  </popup-layer-tooltip>
-                </template>
+                        <binding-field-trigger
+                          :class="{ 'pointer-events-none': !rowsBinding }"
+                          :disabled="!rowsBinding"
+                          :aria-description="
+                            rowsBinding ? undefined : mergeBindingHint
+                          "
+                          :expanded="pickingMergeRuleIndex === ruleIndex"
+                          :label="
+                            trans('designer.fieldTable.pickFieldButtonTitle')
+                          "
+                          @click="openMergeFieldBinding(ruleIndex)"
+                        />
+                      </span>
+                    </popup-layer-tooltip>
+                  </template>
+                </split-text-input>
               </designer-field>
               <p
                 class="rounded border border-edge bg-panel-2 px-2 py-1 text-compact text-ink-dim"

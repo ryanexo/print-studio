@@ -211,6 +211,7 @@ export function createInspectorSchema(
   node: ElementNode,
   elements: ElementRegistry = elementRegistry,
   options: {
+    bindingAction?: boolean
     error?: string
     mixed?: boolean
     nodes?: ElementNode[]
@@ -245,8 +246,19 @@ export function createInspectorSchema(
       ? mergeProps(controlProps, { onInputCapture: options.onNumberInput })
       : controlProps
 
+  const supportsBindingAction =
+    (factory === builtinControls.string && schema.type === 'input') ||
+    factory === builtinControls.image
+  const splitBinding = options.bindingAction && supportsBindingAction
+  const bindingControl = splitBinding
+    ? {
+        slots: { ...schema.slots, append: 'bindingAction' },
+        type: schema.type === 'input' ? 'splitTextInput' : schema.type,
+      }
+    : undefined
+
   return [
-    Object.assign({}, schema, {
+    Object.assign({}, schema, bindingControl, {
       itemProps: options.error
         ? {
             ...schema.itemProps,

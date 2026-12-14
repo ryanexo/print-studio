@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { createReusableTemplate } from '@vueuse/core'
 import { computed, ref } from 'vue'
 
 import type { DecimalDisplayOptions } from '../../../core/binding-number-formats'
@@ -25,8 +26,10 @@ import { resolveTableDecimalDisplay } from '../../../elements/table/table-style'
 import { trans } from '../../../locales/runtime'
 import { useEditorContext } from '../../context/editor-context'
 import { useInspectorLayout } from '../../context/inspector-layout'
+import BindingFieldTrigger from '../binding/binding-field-trigger.vue'
 import BindingPicker from '../binding/binding-picker.vue'
 import DesignerField from '../forms/designer-field.vue'
+import SplitTextInput from '../forms/split-text-input.vue'
 import ValidatedNumberField from '../forms/validated-number-field.vue'
 import FormBlock from '../ui/form-block.vue'
 import HintText from '../ui/hint-text.vue'
@@ -43,6 +46,9 @@ import { useTableColumns } from './use-table-columns'
 import { useTableDraft } from './use-table-draft'
 
 const bem = useClassPrefix()
+const [DefineRowNumber, ReuseRowNumber] = createReusableTemplate<{
+  column: TableColumn
+}>()
 const props = defineProps<{
   /** 节点数据绑定：bindings.rows 为行数据数组路径，列绑定字段相对其解析 */
   bindings?: Record<string, string>
@@ -462,6 +468,15 @@ function applyColumnBinding(path: string): void {
     class="flex flex-col gap-2 w-full min-w-0"
     :class="bem('field-table')"
   >
+    <DefineRowNumber v-slot="{ column }">
+      <designer-field
+        data-part="column-row-number"
+        :stacked="quick || !embedded"
+        :label="trans('designer.fieldTable.rowNumberLabel')"
+      >
+        <field-boolean v-model="column.rowNumber" @commit="commit" />
+      </designer-field>
+    </DefineRowNumber>
     <!-- ============================== 列定义 ============================== -->
     <template v-if="tableMode === 'columns'">
       <div
@@ -505,8 +520,12 @@ function applyColumnBinding(path: string): void {
         </span>
         <div
           data-component="field-table__configuration"
-          class="flex flex-col gap-3"
-          :class="bem('field-table__configuration')"
+          :class="[
+            bem('field-table__configuration'),
+            quick
+              ? 'grid grid-cols-[repeat(auto-fit,minmax(min(100%,11.25rem),1fr))] items-start gap-x-3 gap-y-2 [&_[data-component=designer-field]]:m-0 [&_[data-component=designer-field]]:min-w-0'
+              : 'flex flex-col gap-3',
+          ]"
         >
           <div
             v-if="!detailPage && !quick"
@@ -559,6 +578,7 @@ function applyColumnBinding(path: string): void {
               </t-button>
             </div>
           </div>
+          <ReuseRowNumber v-if="quick && !widthOnly" :column="column" />
           <component
             :is="detailPage ? FormBlock : 'div'"
             v-if="
@@ -567,6 +587,7 @@ function applyColumnBinding(path: string): void {
               !widthOnly ||
               (rowsBinding && !column.rowNumber)
             "
+            :class="quick && 'contents'"
             :variant="detailPage ? 'card' : undefined"
             :title="
               detailPage
@@ -586,10 +607,10 @@ function applyColumnBinding(path: string): void {
             </template>
             <div
               data-component="field-table__entry-body"
-              class="grid [grid-template-columns:minmax(0,_1fr)]"
               data-table-entry-body
               :class="[
                 bem('field-table__entry-body'),
+                quick ? 'contents' : 'grid',
                 {
                   'field-table__entry-body--bound':
                     rowsBinding && !column.rowNumber && !widthOnly,
@@ -601,11 +622,13 @@ function applyColumnBinding(path: string): void {
               <designer-field
                 v-if="!embedded || detailPage || quick"
                 data-part="field-table__column-title"
-                class="col-span-full"
+                :class="[
+                  bem('field-table__column-title'),
+                  !quick && 'col-span-full',
+                ]"
                 control-width="text"
-                :stacked="!embedded"
+                :stacked="quick || !embedded"
                 :label="trans('designer.fieldTable.columnTitleLabel')"
-                :class="bem('field-table__column-title')"
               >
                 <variable-text-field
                   v-model="column.title"
@@ -617,45 +640,37 @@ function applyColumnBinding(path: string): void {
                   @commit="commit"
                 />
               </designer-field>
-              <designer-field
-                v-if="!widthOnly"
-                :stacked="!embedded"
-                :label="trans('designer.fieldTable.rowNumberLabel')"
-              >
-                <field-boolean v-model="column.rowNumber" @commit="commit" />
-              </designer-field>
+              <ReuseRowNumber v-if="!widthOnly && !quick" :column="column" />
               <designer-field
                 v-if="rowsBinding && !column.rowNumber"
                 data-part="column-binding"
                 control-width="text"
-                :stacked="!embedded"
+                :stacked="quick || !embedded"
                 :label="trans('designer.fieldTable.bindingPlaceholder')"
               >
-                <t-input
+                <split-text-input
                   v-model="column.bind"
+                  :aria-label="trans('designer.fieldTable.bindingPlaceholder')"
                   :readonly="widthOnly"
                   :spellcheck="false"
                   @blur="!widthOnly && commit()"
-                />
-                <template #actions>
-                  <t-button
-                    v-if="!widthOnly"
-                    variant="text"
-                    shape="square"
-                    :title="trans('designer.fieldTable.pickFieldButtonTitle')"
-                    :aria-label="
-                      trans('designer.fieldTable.pickFieldButtonTitle')
-                    "
-                    @click="openColumnBinding(index)"
-                  >
-                    <icon name="link" class="h-3.5 w-3.5" />
-                  </t-button>
-                </template>
+                >
+                  <template v-if="!widthOnly" #append>
+                    <binding-field-trigger
+                      :active="Boolean(column.bind)"
+                      :expanded="pickingColumnIndex === index"
+                      :label="trans('designer.fieldTable.pickFieldButtonTitle')"
+                      :title="trans('designer.fieldTable.pickFieldButtonTitle')"
+                      @click="openColumnBinding(index)"
+                    />
+                  </template>
+                </split-text-input>
               </designer-field>
             </div>
           </component>
           <component
             :is="detailPage ? FormBlock : 'div'"
+            :class="quick && 'contents'"
             :variant="detailPage ? 'card' : undefined"
             :title="
               detailPage
@@ -663,11 +678,17 @@ function applyColumnBinding(path: string): void {
                 : undefined
             "
           >
-            <div data-component="field-table__settings-grid" class="grid">
+            <div
+              data-component="field-table__settings-grid"
+              :class="quick ? 'contents' : 'grid'"
+            >
               <designer-field
                 data-part="field-table__width-field"
-                :class="bem('field-table__width-field')"
-                :stacked="!embedded"
+                :class="[
+                  bem('field-table__width-field'),
+                  !quick && 'col-span-full',
+                ]"
+                :stacked="quick || !embedded"
                 :label="
                   trans(
                     quick
@@ -679,8 +700,12 @@ function applyColumnBinding(path: string): void {
                 <div
                   data-component="field-table__width"
                   data-test-part="field-table__width"
+                  :data-quick="quick"
                   class="grid items-center gap-2 min-w-0"
-                  :class="bem('field-table__width')"
+                  :class="[
+                    bem('field-table__width'),
+                    quick && 'grid-cols-[minmax(0,3fr)_minmax(0,2fr)]',
+                  ]"
                 >
                   <t-select
                     data-component="field-table__width-mode"
@@ -769,6 +794,7 @@ function applyColumnBinding(path: string): void {
               ((quick && !column.rowNumber) ||
                 (activeAdvancedColumn === index && activeFormat))
             "
+            :class="quick && 'contents'"
             :variant="detailPage ? 'card' : undefined"
             :title="
               detailPage
@@ -778,8 +804,10 @@ function applyColumnBinding(path: string): void {
           >
             <div
               data-component="field-table__advanced"
-              class="grid"
-              :class="bem('field-table__advanced')"
+              :class="[
+                bem('field-table__advanced'),
+                quick ? 'contents' : 'grid',
+              ]"
             >
               <field-table-column-display
                 v-if="!column.rowNumber"
@@ -1027,11 +1055,7 @@ function applyColumnBinding(path: string): void {
   margin-block-start: 8px;
 }
 
-[data-part='field-table__width-field'] {
-  grid-column: 1 / -1;
-}
-
-[data-component='field-table__width'] {
+[data-component='field-table__width']:not([data-quick='true']) {
   grid-template-columns: minmax(0, var(--designer-control-width-medium)) minmax(
       0,
       var(--designer-control-width-short)
@@ -1053,7 +1077,7 @@ function applyColumnBinding(path: string): void {
   margin: 0;
 }
 @container table-column (max-width: 300px) {
-  [data-component='field-table__width'] {
+  [data-component='field-table__width']:not([data-quick='true']) {
     grid-template-columns: minmax(0, 1fr);
   }
 }

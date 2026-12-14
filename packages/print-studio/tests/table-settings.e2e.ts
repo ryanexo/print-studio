@@ -121,9 +121,7 @@ test('distinguishes variable clicks from table header range selection', async ({
   const header = workspace.locator('[data-header-row="0"][data-header-col="0"]')
   const editor = header.getByRole('textbox')
   await editor.fill('')
-  const actions = header.locator('[data-component="variable-text__actions"]')
-  // 点击分隔线内侧、图标之外的角落也应打开变量选择器。
-  await actions.click({ position: { x: 3, y: 2 } })
+  await header.getByRole('button', { name: '插入变量' }).click()
   const picker = page.locator('[data-test-part="binding-picker"]')
   await picker.getByRole('button', { name: '当前页码' }).click()
   await picker.getByRole('button', { name: '应用' }).click()
@@ -1340,7 +1338,7 @@ for (const count of [1, 3]) {
   })
 }
 
-test('limits column dragging and keeps variable text clear of its actions', async ({
+test('limits column dragging and keeps the full width available for header text', async ({
   page,
 }) => {
   await page.goto('/tests/standalone.html')
@@ -1399,14 +1397,28 @@ test('limits column dragging and keeps variable text clear of its actions', asyn
   const field = table.locator('[data-component="variable-text"]').first()
   const editor = field.locator('[data-component="variable-text__editor"]')
   await editor.fill('一段很长的表头文字，用于检查输入区域是否被按钮遮挡')
-  const editorBox = await editor.boundingBox()
-  const actionsBox = await field
-    .locator('[data-component="variable-text__actions"]')
-    .boundingBox()
-  if (!editorBox || !actionsBox) {
-    throw new Error('Missing variable text geometry')
-  }
-  expect(editorBox.x + editorBox.width).toBeLessThanOrEqual(actionsBox.x + 1)
+  const actions = field.locator('[data-component="variable-text__actions"]')
+  await editor.press('Control+Home')
+  await editor.press('ArrowRight')
+  await expect(actions).toBeVisible()
+  const [fieldBox, editorBox] = await Promise.all([
+    boundsOf(field),
+    boundsOf(editor),
+  ])
+  expect(fieldBox.width - editorBox.width).toBeLessThan(3)
+  await expect
+    .poll(() =>
+      actions.evaluate((action) => {
+        const caret = document
+          .getSelection()
+          ?.getRangeAt(0)
+          .getBoundingClientRect()
+        return caret
+          ? Math.abs(caret.left - action.getBoundingClientRect().left)
+          : Infinity
+      }),
+    )
+    .toBeLessThan(2)
 })
 
 test('previews, resets, cancels and confirms every element settings dialog', async ({

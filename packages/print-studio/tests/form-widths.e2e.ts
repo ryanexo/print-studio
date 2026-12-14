@@ -197,6 +197,15 @@ test('shares disclosure titles and sizes controls in table settings', async ({
   const bindingButton = binding.getByRole('button', {
     name: '从数据源选取字段',
   })
+  const bindingFrame = newRule.locator(
+    '[data-component="split-input-frame"][data-joined]',
+  )
+  await expect(
+    bindingFrame.getByRole('textbox', { name: '分组字段' }),
+  ).toBeVisible()
+  await expect(
+    bindingFrame.locator('[data-component="split-input-frame__append"]'),
+  ).toHaveCSS('border-left-width', '1px')
   await expect(bindingButton).toBeDisabled()
   expect(await bindingButton.getAttribute('title')).toBeNull()
   await binding.hover()

@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import type { PopupInstanceFunctions } from 'tdesign-vue-next'
-import type { CSSProperties } from 'vue'
 
 import { onClickOutside } from '@vueuse/core'
 import {
@@ -27,8 +26,8 @@ import { i18n, trans } from '../../../locales/runtime'
 import { useEditorContext } from '../../context/editor-context'
 import { registerTextInput } from '../../services/text-input'
 import BindingPicker from '../binding/binding-picker.vue'
-import FormBlockAction from '../ui/form-block-action.vue'
 import Icon from '../ui/icon.vue'
+import { useCaretAction } from './use-caret-action'
 import { useVariableTextBindings } from './use-variable-text-bindings'
 import { useVariableTextEditor } from './use-variable-text-editor'
 import VariableFormatterEditor from './variable-formatter-editor.vue'
@@ -38,16 +37,18 @@ defineOptions({ inheritAttrs: false })
 const bem = useClassPrefix()
 
 const props = defineProps<{
-  actionsStyle?: CSSProperties
   ariaLabel?: string
   /** 匹配单行表单控件高度；多行内容在输入区内滚动。 */
   compact?: boolean
   disabled?: boolean
   elementId?: string
   inline?: boolean
-  /** 将插入变量按钮放在当前表单卡片标题栏。 */
-  insertInHeading?: boolean
+  /** 插入按钮相对于默认控件尺寸的比例。 */
+  insertScale?: number
+  /** 根据内容调整多行输入区高度，超出的行可滚动。 */
+  maxLines?: number
   multiline?: boolean
+  panel?: boolean
   placeholder?: string
   readonly?: boolean
   /** 相对模式：变量路径相对该数组路径解析（循环 / 表格行内字段） */
@@ -72,6 +73,8 @@ const bindings = useVariableTextBindings(
 const store = useEditorContext().store()
 const editorRef = ref<HTMLElement>()
 const wrapperRef = ref<HTMLElement>()
+const insertRef = ref<HTMLElement>()
+const focused = ref(false)
 const formatterRef = ref<HTMLElement>()
 const formatterPopupRef = ref<PopupInstanceFunctions>()
 const pickerOpen = ref(false)
@@ -102,6 +105,7 @@ const editingField = computed(() => {
   }
   return bindings.resolveField(variable.path)
 })
+let pendingEdit = false
 const editor = useVariableTextEditor({
   describe: bindings.describe,
   editable: () => editable.value,
@@ -109,10 +113,22 @@ const editor = useVariableTextEditor({
   multiline: () => Boolean(props.multiline),
   root: editorRef,
   setValue(value) {
-    model.value = value
+    if (value !== (model.value ?? '')) {
+      pendingEdit = true
+      model.value = value
+    }
   },
 })
 let unregisterTextInput: (() => void) | undefined
+
+const caretAction = useCaretAction({
+  action: insertRef,
+  editor: editorRef,
+  enabled: () =>
+    focused.value && editable.value && !pickerOpen.value && !editingChip.value,
+  layout: () => [props.insertScale, model.value],
+  measureCaret: editor.getCaretBounds,
+})
 
 function positionFormatterEditor(): void {
   const chip = editingChip.value
@@ -161,18 +177,19 @@ function closeFormatterEditor(): void {
 
   editingChip.value = null
   editingVariable.value = null
-  emit('commit')
+  commitEdit()
   checkFocusOutside()
 }
 
 function checkFocusOutside(): void {
   void nextTick(() => {
+    focused.value = Boolean(wrapperRef.value?.contains(document.activeElement))
     if (
       editable.value &&
       wrapperRef.value?.isConnected &&
       !pickerOpen.value &&
       !editingChip.value &&
-      !wrapperRef.value?.contains(document.activeElement)
+      !focused.value
     ) {
       emit('leave')
     }
@@ -203,6 +220,7 @@ function onEditorClick(event: MouseEvent): void {
 }
 
 function onEditorFocus(event: FocusEvent): void {
+  focused.value = true
   emit('focus', event)
 }
 
@@ -215,9 +233,16 @@ function onWrapperPointerDown(event: PointerEvent): void {
   editor.focus()
 }
 
+function commitEdit(): void {
+  if (pendingEdit) {
+    pendingEdit = false
+    emit('commit')
+  }
+}
+
 function onEditorBlur(event: FocusEvent): void {
   emit('blur', event)
-  emit('commit')
+  commitEdit()
 }
 
 function updateVariable(variable: BindingVariable): void {
@@ -239,7 +264,7 @@ function removeVariable(): void {
   editingChip.value = null
   editingVariable.value = null
   editor.removeChip(chip)
-  emit('commit')
+  commitEdit()
   editor.focus()
 }
 
@@ -268,7 +293,7 @@ function closePicker(): void {
 function insertVariable(path: string): void {
   pickerOpen.value = false
   editor.insertText(`{{ ${path} }}`)
-  emit('commit')
+  commitEdit()
   void nextTick(() => {
     editor.focus()
   })
@@ -277,6 +302,7 @@ function insertVariable(path: string): void {
 useKeyboardShortcuts(
   () => [
     ...(props.shortcuts ?? []),
+    { preventDefault: false, run: caretAction.focus, shortcut: 'Tab' },
     { run: editor.insertLineBreak, shortcut: ['Enter', 'Shift+Enter'] },
     {
       preventDefault: false,
@@ -296,6 +322,11 @@ useKeyboardShortcuts(
   ],
   { enabled: editable, target: editorRef },
 )
+
+useKeyboardShortcuts([{ run: editor.focus, shortcut: 'Shift+Tab' }], {
+  isolate: true,
+  target: insertRef,
+})
 
 onClickOutside(formatterRef, closeFormatterEditor, {
   ignore: [editorRef, '[data-td-popup]'],
@@ -358,7 +389,7 @@ onBeforeUnmount(() => {
     :data-disabled="disabled"
     :data-editable="editable"
     :data-inline="inline"
-    :data-insert-in-heading="insertInHeading"
+    :data-panel="panel"
     :data-multiline="multiline"
     class="relative w-full min-w-0 rounded-[var(--td-radius-default)] [border:1px_solid_var(--td-border-level-2-color,_var(--color-edge))] [background:var(--td-bg-color-specialcomponent,_var(--color-app))] hover:[border-color:var(--color-accent)]"
     :class="[
@@ -376,7 +407,7 @@ onBeforeUnmount(() => {
     <div
       ref="editorRef"
       data-component="variable-text__editor"
-      class="box-border cursor-text overflow-hidden border-0 bg-transparent px-(--td-comp-paddingLR-m) text-xs text-ink outline-none min-h-[calc(var(--td-comp-size-m)-2px)]"
+      class="box-border w-full min-w-0 cursor-text overflow-hidden border-0 bg-transparent px-(--td-comp-paddingLR-m) text-xs text-ink outline-none min-h-[calc(var(--td-comp-size-m)-2px)]"
       :class="[
         bem('variable-text__editor'),
         multiline ? 'overflow-y-auto whitespace-pre-wrap' : 'whitespace-nowrap',
@@ -391,6 +422,8 @@ onBeforeUnmount(() => {
       :aria-disabled="disabled"
       :data-empty="!model"
       :data-placeholder="placeholder"
+      :style="maxLines ? { '--variable-text-max-lines': maxLines } : undefined"
+      :data-auto-height="maxLines ? true : undefined"
       :title="title"
       @blur="onEditorBlur"
       @click="onEditorClick"
@@ -402,28 +435,21 @@ onBeforeUnmount(() => {
       @paste="editor.onPaste"
       @scroll.passive="positionFormatterEditor"
     ></div>
-    <component
-      :is="insertInHeading ? FormBlockAction : 'div'"
+    <div
       v-if="editable"
-      v-bind="
-        insertInHeading
-          ? {}
-          : {
-              'data-component': 'variable-text__actions',
-              class: [
-                bem('variable-text__actions'),
-                'absolute flex items-center justify-center',
-              ],
-              style: actionsStyle,
-            }
-      "
+      ref="insertRef"
+      data-component="variable-text__actions"
+      class="fixed inset-auto m-0 origin-top-left rounded border border-edge bg-panel p-0 shadow-(--td-shadow-1) open:flex"
+      :class="bem('variable-text__actions')"
+      :style="{ scale: insertScale }"
+      popover="manual"
     >
       <t-button
         data-test-part="variable-text__insert"
         :class="bem('variable-text__insert')"
-        :variant="insertInHeading ? 'outline' : 'text'"
+        variant="text"
         theme="primary"
-        :shape="insertInHeading ? 'rectangle' : 'square'"
+        shape="square"
         size="small"
         :title="trans('designer.variableText.insertVariable')"
         :aria-label="trans('designer.variableText.insertVariable')"
@@ -432,11 +458,8 @@ onBeforeUnmount(() => {
         @click="openPicker"
       >
         <template #icon><icon name="link" class="h-3.5 w-3.5" /></template>
-        <template v-if="insertInHeading" #default>
-          {{ trans('designer.variableText.insertVariable') }}
-        </template>
       </t-button>
-    </component>
+    </div>
 
     <t-popup
       ref="formatterPopupRef"
@@ -483,14 +506,6 @@ onBeforeUnmount(() => {
 [data-component='variable-text'] {
   --variable-text-line-height: var(--td-comp-size-s);
   --variable-text-padding-block: var(--spacing);
-  --variable-text-action-size: calc(
-    var(--variable-text-line-height) + 2 * var(--variable-text-padding-block)
-  );
-}
-[data-component='variable-text'][data-multiline='true']:not(
-    [data-compact='true']
-  ) {
-  --variable-text-action-size: var(--td-comp-size-xl);
 }
 [data-component='variable-text'][data-compact='true']:not(
     [data-multiline='true']
@@ -502,32 +517,20 @@ onBeforeUnmount(() => {
   padding-block: var(--variable-text-padding-block);
   line-height: var(--variable-text-line-height);
 }
-[data-component='variable-text'][data-editable='true']:not(
-    [data-inline='true'],
-    [data-insert-in-heading='true']
-  )
-  [data-component='variable-text__editor'] {
-  width: calc(100% - var(--variable-text-action-size));
-}
 [data-component='variable-text'][data-compact='true'][data-multiline='true']:not(
-    [data-inline='true'],
-    [data-insert-in-heading='true']
+    [data-inline='true']
   ) {
   --variable-text-line-height: var(--td-line-height-body-medium);
-  --variable-text-action-size: calc(var(--td-comp-size-m) - 2px);
   --variable-text-padding-block: max(
     0px,
-    calc(
-      (var(--variable-text-action-size) - var(--variable-text-line-height)) / 2
-    )
+    calc((var(--td-comp-size-m) - 2px - var(--variable-text-line-height)) / 2)
   );
 }
 [data-component='variable-text'][data-compact='true'][data-multiline='true']:not(
-    [data-inline='true'],
-    [data-insert-in-heading='true']
+    [data-inline='true']
   )
-  [data-component='variable-text__editor'] {
-  block-size: var(--variable-text-action-size);
+  [data-component='variable-text__editor']:not([data-auto-height='true']) {
+  block-size: calc(var(--td-comp-size-m) - 2px);
 }
 [data-component='variable-text'][data-multiline='true']:not(
     [data-inline='true'],
@@ -538,10 +541,17 @@ onBeforeUnmount(() => {
   max-height: 200px;
 }
 
-[data-component='variable-text'][data-insert-in-heading='true'][data-multiline='true']
+[data-component='variable-text'][data-panel='true'][data-multiline='true']
   [data-component='variable-text__editor'] {
   min-height: 44px;
   max-height: 120px;
+}
+[data-component='variable-text'][data-multiline='true']
+  [data-component='variable-text__editor'][data-auto-height='true'] {
+  max-block-size: calc(
+    var(--variable-text-max-lines) * var(--variable-text-line-height) + 2 *
+      var(--variable-text-padding-block)
+  );
 }
 [data-component='variable-text']:focus-within {
   border-color: var(--color-accent);
@@ -561,34 +571,5 @@ onBeforeUnmount(() => {
   :deep([data-component='variable-text__chip']) {
   user-select: all;
   cursor: pointer;
-}
-
-[data-component='variable-text__actions'] {
-  inset-block-start: 0;
-  inset-inline-end: 0;
-  inline-size: var(--variable-text-action-size);
-  block-size: var(--variable-text-action-size);
-}
-[data-component='variable-text']:not([data-inline='true'])
-  [data-component='variable-text__actions'] {
-  inset-block: 0;
-  margin-block: auto;
-}
-[data-component='variable-text']:not(
-    [data-multiline='true'],
-    [data-inline='true']
-  )
-  [data-component='variable-text__actions']::after {
-  position: absolute;
-  inset-block: 0;
-  inset-inline-start: 0;
-  border-inline-start: 1px solid
-    var(--td-border-level-2-color, var(--color-edge));
-  pointer-events: none;
-  content: '';
-}
-[data-component='variable-text__actions'] > .t-button {
-  width: 100%;
-  height: 100%;
 }
 </style>

@@ -2324,7 +2324,7 @@ test('fills the inline editor width and keeps the scrollbar thickness across zoo
   }
 })
 
-test('shows a transparent canvas editor with a compact variable button', async ({
+test('scales the canvas variable button and keeps it at the caret after a chip', async ({
   page,
 }) => {
   await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' })
@@ -2358,31 +2358,41 @@ test('shows a transparent canvas editor with a compact variable button', async (
   const actions = field.locator('[data-component="variable-text__actions"]')
   await expect(field).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
   await expect(editor).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
-  const fieldBounds = await field.boundingBox()
-  const actionsBounds = await actions.boundingBox()
-  if (!fieldBounds || !actionsBounds) {
-    throw new Error('Missing canvas editor geometry')
-  }
-  expect(actionsBounds.width).toBeCloseTo(24)
-  expect(actionsBounds.height).toBeCloseTo(24)
-  expect(actionsBounds.y + actionsBounds.height).toBeLessThanOrEqual(
-    fieldBounds.y + 1,
+  await editor.press('End')
+  await page.evaluate(() => window.__designer.store().view.setZoom(1))
+  await editor.evaluate((element) =>
+    element.scrollIntoView({ block: 'center', inline: 'center' }),
   )
-  for (const zoom of [0.5, 1.5, 1]) {
+  await expect(actions).toBeVisible()
+  await expect(actions).toHaveCSS('scale', '1')
+  const initial = await actions.boundingBox()
+  expect(initial?.height).toBeGreaterThan(20)
+  expect(initial?.height).toBeLessThan(28)
+  for (const zoom of [0.5, 1.5, 3, 1]) {
     await page.evaluate((zoom) => {
       const ctx = window.__designer
       ctx.store().view.setZoom(zoom)
     }, zoom)
-    const bounds = await actions.boundingBox()
-    const fieldBounds = await field.boundingBox()
-    if (!bounds || !fieldBounds) {
-      throw new Error('Missing zoomed canvas editor geometry')
-    }
-    expect(bounds.height).toBeCloseTo(actionsBounds.height * zoom)
-    expect(bounds.width).toBeCloseTo(actionsBounds.width * zoom)
-    expect(bounds.x + bounds.width).toBeCloseTo(
-      fieldBounds.x + fieldBounds.width,
+    await editor.evaluate((element) =>
+      element.scrollIntoView({ block: 'center', inline: 'center' }),
     )
+    await expect(actions).toBeVisible()
+    await expect(actions).toHaveCSS('scale', String(zoom))
+    await expect
+      .poll(() =>
+        actions.evaluate((button) => {
+          const caret = document
+            .getSelection()
+            ?.getRangeAt(0)
+            .getBoundingClientRect()
+          const rect = button.getBoundingClientRect()
+          return caret ? Math.abs(caret.left - rect.left) : Infinity
+        }),
+      )
+      .toBeLessThan(2)
+    const bounds = await actions.boundingBox()
+    expect(bounds?.height).toBeCloseTo((initial?.height ?? 0) * zoom, 0)
+    expect(bounds?.width).toBeCloseTo((initial?.width ?? 0) * zoom, 0)
   }
   await field.getByRole('button', { name: '插入变量' }).click()
   const picker = page.locator('[data-test-part="binding-picker"]')
@@ -2392,6 +2402,16 @@ test('shows a transparent canvas editor with a compact variable button', async (
   await expect(editor).toBeFocused()
   const chip = editor.locator('[data-component="variable-text__chip"]')
   await expect(chip).toHaveText('当前页码')
+  await expect
+    .poll(async () => {
+      const caretAction = await actions.boundingBox()
+      const variable = await chip.boundingBox()
+      if (!caretAction || !variable) {
+        return Infinity
+      }
+      return Math.abs(caretAction.x - variable.x - variable.width)
+    })
+    .toBeLessThan(2)
   await expect(chip).toHaveCSS('background-color', 'rgb(226, 238, 255)')
   await expect(chip).toHaveCSS('color', 'rgb(23, 74, 139)')
   await editor.press('Control+Enter')
@@ -2570,6 +2590,8 @@ test('keeps continuous and composed text input in element settings', async ({
   )
   const field = editor.locator('..')
   const actions = field.locator('[data-component="variable-text__actions"]')
+  await editor.focus()
+  await expect(actions).toBeVisible()
   const actionsBounds = await actions.boundingBox()
   expect(actionsBounds?.height).toBeLessThanOrEqual(32)
   await editor.fill('')

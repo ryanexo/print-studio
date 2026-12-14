@@ -4,7 +4,6 @@ import { computed, ref } from 'vue'
 import { useClassPrefix } from '../../../composables/use-class-prefix'
 import { PX_PER_MM } from '../../../core/units'
 import VariableTextField from '../variable-text/variable-text-field.vue'
-import { canvasControlStyle } from './canvas-control-style'
 
 const bem = useClassPrefix()
 
@@ -12,8 +11,11 @@ const emit = defineEmits<{ leave: [] }>()
 const props = defineProps<{ elementId: string; pxPerMm: number }>()
 const model = defineModel<string>({ required: true })
 const fieldRef = ref<InstanceType<typeof VariableTextField>>()
+const canvasScale = computed(() => {
+  return props.pxPerMm / PX_PER_MM
+})
 const scrollbarScale = computed(() => {
-  return PX_PER_MM / props.pxPerMm
+  return 1 / canvasScale.value
 })
 
 function focusEnd(point?: Pick<MouseEvent, 'clientX' | 'clientY'>): void {
@@ -28,9 +30,9 @@ defineExpose({ focusEnd })
     ref="fieldRef"
     v-model="model"
     data-part="variable-text-canvas-editor"
-    :actions-style="canvasControlStyle(pxPerMm, 'right')"
     :class="bem('variable-text-canvas-editor')"
     :element-id="elementId"
+    :insert-scale="canvasScale"
     inline
     multiline
     @leave="emit('leave')"
@@ -64,16 +66,5 @@ defineExpose({ focusEnd })
   font: inherit;
   line-height: calc(1lh - min(1px, 5%));
   box-shadow: none;
-}
-[data-part='variable-text-canvas-editor']
-  :deep([data-component='variable-text__actions']) {
-  top: 0;
-  right: 0;
-  bottom: auto;
-  width: var(--td-comp-size-m);
-  height: var(--td-comp-size-m);
-  border: 1px solid var(--color-edge);
-  border-radius: var(--td-radius-default);
-  background: var(--color-panel);
 }
 </style>
