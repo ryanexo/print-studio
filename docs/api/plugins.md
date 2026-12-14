@@ -33,6 +33,8 @@
   ]"
 />
 
+明细超限附页复用承接布局时，`paginate(ctx)` 的 `ctx.constrainToDesignHeight` 为 `true`，每个分页片段均受元素设计高度限制。该字段在普通跨页时省略。
+
 `paginatePreview?(ctx)` 可为已声明 `paginate` 的元素提供可分段执行的等价分页实现。它返回 `Generator<void, ElementPaginateChunk[] | null>`，通过 `yield` 标记可让步的位置。`deferPreviewMeasure?(node)` 仅在该元素不会生成溢出续排、且预览分页能完成等价测量时返回 `true`；循环、跟随和续排页仍使用原有测量。
 
 ## 插件定义 definePlugin() 与沙箱插件

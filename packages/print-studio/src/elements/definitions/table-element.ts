@@ -1343,29 +1343,46 @@ function measureTableOutput(node: ElementNode, props: TableProps): number {
 
 /** 以同一分页口径生成同步输出和可让步预览的页面片段。 */
 function* paginateTable(
-  { getPage, node, page, props, warnings }: ElementPaginateContext,
+  {
+    constrainToDesignHeight,
+    getPage,
+    node,
+    page,
+    props,
+    warnings,
+  }: ElementPaginateContext,
   incremental = false,
 ): Generator<void, ElementPaginateChunk[] | null> {
   const tableProps = asTableProps(props)
-  const getChunkY = (chunkIndex: number): number => {
-    if (chunkIndex === 0 || tableProps.pagination.positionMode !== 'flow') {
-      return node.y
-    }
-    return getPageContentRect(getPage?.(chunkIndex) ?? page).y
-  }
-  // 单页可用高度 = 定界框高度与页面剩余空间的较小值：空间足够时不占满页面
   const boxHeightMm = tableProps.boxHeightMm ?? node.height
-  const getAvailableHeight = (chunkIndex: number): number => {
-    const contentRect = getPageContentRect(getPage?.(chunkIndex) ?? page)
-    const remainingHeightMm =
-      contentRect.y + contentRect.height - getChunkY(chunkIndex)
-    return Math.max(0, Math.min(boxHeightMm, remainingHeightMm))
+  const placements = new Map<number, { availableHeight: number; y: number }>()
+  function getPlacement(chunkIndex: number): {
+    availableHeight: number
+    y: number
+  } {
+    const cached = placements.get(chunkIndex)
+    if (cached) {
+      return cached
+    }
+    const content = getPageContentRect(getPage?.(chunkIndex) ?? page)
+    const y =
+      chunkIndex > 0 && tableProps.pagination.positionMode === 'flow'
+        ? content.y
+        : node.y
+    const remainingHeight = content.y + content.height - y
+    const heightLimit =
+      chunkIndex === 0 || constrainToDesignHeight
+        ? Math.min(boxHeightMm, remainingHeight)
+        : remainingHeight
+    const placement = { availableHeight: Math.max(0, heightLimit), y }
+    placements.set(chunkIndex, placement)
+    return placement
   }
   if (
     tableProps.columns.some((column) => column.display && !column.rowNumber) &&
     (tableProps.heightMode === 'fixed' || !tableProps.pagination.crossPage)
   ) {
-    const available = getAvailableHeight(0)
+    const available = getPlacement(0).availableHeight
     if (tableProps.heightMode === 'fixed') {
       return [{ height: Math.min(node.height, available), props }]
     }
@@ -1386,9 +1403,9 @@ function* paginateTable(
   }
   const chunks = yield* splitTableChunkSteps(
     tableProps,
-    getAvailableHeight(0),
-    getAvailableHeight(1),
-    getAvailableHeight,
+    getPlacement(0).availableHeight,
+    undefined,
+    (index) => getPlacement(index).availableHeight,
     node.width,
     (message) => warnings.add(message),
     incremental,
@@ -1441,7 +1458,7 @@ function* paginateTable(
           summaryValues ?? [],
         ),
       },
-      y: getChunkY(index),
+      y: getPlacement(index).y,
     }
   })
   return results

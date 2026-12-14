@@ -8,12 +8,16 @@ import {
   resolveElementNode,
   WarningCollector,
 } from '../../core/data-context'
-import { expandDocument } from '../../core/document-expand'
+import {
+  expandDocument,
+  expandDocumentForPreview,
+} from '../../core/document-expand'
 import {
   createElement,
   createPage,
   createTemplate,
 } from '../../core/document-model'
+import { elementRegistry } from '../../core/element-registry'
 import { round } from '../../core/units'
 import { tableElement } from '../definitions/table-element'
 import { buildTableLayout, splitTableChunks } from '../table/table-layout'
@@ -233,14 +237,22 @@ describe('table pagination and headers', () => {
     expect(JSON.stringify(source)).toBe(original)
   })
 
-  it.each([false, true])(
-    'limits each page to the design height with bound rows: %s',
-    (bound) => {
+  it.each([
+    { bound: false, mode: 'fixed', rowCounts: [3, 7, 7, 6], rowsPerPage: 0 },
+    { bound: true, mode: 'fixed', rowCounts: [3, 7, 7, 6], rowsPerPage: 0 },
+    { bound: false, mode: 'flow', rowCounts: [3, 9, 9, 2], rowsPerPage: 0 },
+    { bound: true, mode: 'flow', rowCounts: [3, 9, 9, 2], rowsPerPage: 0 },
+    { bound: true, mode: 'flow', rowCounts: [3, 5, 5, 5, 5], rowsPerPage: 5 },
+  ] as const)(
+    'limits only the first page to the design height ($mode, bound: $bound, row limit: $rowsPerPage)',
+    ({ bound, mode, rowCounts, rowsPerPage }) => {
       const props = createProps()
       props.headerVisible = false
       props.minRowHeightMm = 10
-      props.pagination.positionMode = 'flow'
-      props.rows = Array.from({ length: 8 }, (_, index) => {
+      props.pagination.positionMode = mode
+      props.pagination.fixedRows = rowsPerPage > 0
+      props.pagination.rowsPerPage = rowsPerPage
+      props.rows = Array.from({ length: 23 }, (_, index) => {
         return [String(index), '', '']
       })
       props.columns[0].bind = 'value'
@@ -252,7 +264,9 @@ describe('table pagination and headers', () => {
         }),
         height: 35,
       }
-      const page = createPage(100, 100)
+      const page = createPage(100, 105, 'Page', {
+        margins: { bottom: 7, left: 0, right: 0, top: 5 },
+      })
       page.elements = [node]
       const result = expandDocument(
         { name: 'Test', pages: [page], version: '1.0' },
@@ -265,13 +279,15 @@ describe('table pagination and headers', () => {
       const tables = result.document.pages.map((output) => {
         return output.elements[0]
       })
-      expect(tables.map((table) => table.props.rows)).toEqual([
-        props.rows.slice(0, 3),
-        props.rows.slice(3, 6),
-        props.rows.slice(6),
-      ])
-      for (const table of tables) {
-        expect(table.height).toBeLessThanOrEqual(node.height)
+      expect(result.warnings).toEqual([])
+      expect(tables).toHaveLength(rowCounts.length)
+      expect(tables.flatMap((table) => table.props.rows)).toEqual(props.rows)
+      expect(tables[0].height).toBeLessThanOrEqual(node.height)
+      expect(tables[1].height).toBeGreaterThan(node.height)
+      for (const [index, table] of tables.entries()) {
+        expect(table.props.rows).toHaveLength(rowCounts[index])
+        expect(table.y).toBe(index > 0 && mode === 'flow' ? 5 : 20)
+        expect(table.y + table.height).toBeLessThanOrEqual(98.001)
       }
       expect(node.height).toBe(35)
       expect(node.props.boxHeightMm).toBeUndefined()
@@ -301,7 +317,7 @@ describe('table pagination and headers', () => {
         result.document.pages.map((output) => {
           return (output.elements[0].props.rows as string[][]).length
         }),
-      ).toEqual([3, 3, 2])
+      ).toEqual([3, 5])
     },
   )
 
@@ -432,23 +448,29 @@ describe('table pagination and headers', () => {
     }
   })
 
-  it.each(['fixed', 'flow'] as const)(
-    'uses each facing output layout for %s table continuations',
-    (positionMode) => {
+  it.each([
+    { evenRows: 3, oddRows: 5, positionMode: 'fixed' },
+    { evenRows: 2, oddRows: 6, positionMode: 'flow' },
+  ] as const)(
+    'uses each facing output layout in print and batched preview ($positionMode)',
+    async ({ evenRows, oddRows, positionMode }) => {
       const props = createProps()
       props.headerVisible = false
       props.minRowHeightMm = 10
-      props.rows = Array.from({ length: 12 }, (_, index) => [String(index)])
+      props.rows = Array.from({ length: 67 }, (_, index) => [String(index)])
       props.pagination.positionMode = positionMode
-      const template = createTemplate('Facing', { height: 60, width: 100 })
+      const template = createTemplate('Facing', { height: 62, width: 100 })
       template.facingPages = true
-      template.evenPage = createPage(100, 50, 'Even', {
+      template.evenPage = createPage(100, 54, 'Even', {
         margins: { bottom: 10, left: 0, right: 0, top: 15 },
       })
       const page = createPage()
       page.templateId = template.id
       page.elements = [
-        createElement('table', { props: { ...props }, x: 5, y: 10 }),
+        {
+          ...createElement('table', { props: { ...props }, x: 5, y: 10 }),
+          height: 35,
+        },
       ]
       const document = {
         name: 'Facing',
@@ -458,7 +480,20 @@ describe('table pagination and headers', () => {
       }
       const original = JSON.stringify(document)
       const result = expandDocument(document, {})
-      expect(result.document.pages.length).toBeGreaterThan(2)
+      const preview = await expandDocumentForPreview(
+        document,
+        {},
+        elementRegistry,
+      )
+      const layouts = (output: typeof result) => {
+        return output.document.pages.map(({ elements: [table] }) => {
+          return { height: table.height, rows: table.props.rows, y: table.y }
+        })
+      }
+      expect(result.warnings).toEqual([])
+      expect(preview.warnings).toEqual(result.warnings)
+      expect(layouts(preview)).toEqual(layouts(result))
+      expect(result.document.pages).toHaveLength(17)
       expect(
         result.document.pages.flatMap(
           (output) => output.elements[0].props.rows,
@@ -466,14 +501,15 @@ describe('table pagination and headers', () => {
       ).toEqual(props.rows)
       for (const [index, output] of result.document.pages.entries()) {
         const node = output.elements[0]
+        expect(node.props.rows).toHaveLength(
+          index === 0 ? 3 : [oddRows, evenRows][index % 2],
+        )
+        const expectedY =
+          index > 0 && positionMode === 'flow' ? (output.margins?.top ?? 0) : 10
+        expect(node.y).toBe(expectedY)
         expect(node.y + node.height).toBeLessThanOrEqual(
           output.height - (output.margins?.bottom ?? 0) + 0.001,
         )
-        if (index > 0) {
-          expect(node.y).toBe(
-            positionMode === 'flow' ? (output.margins?.top ?? 0) : 10,
-          )
-        }
       }
       expect(JSON.stringify(document)).toBe(original)
     },
@@ -689,7 +725,7 @@ describe('table pagination and headers', () => {
         nodes.map((entry) => {
           return entry.y
         }),
-      ).toEqual(mode === 'flow' ? [20, 0, 0] : [20, 20, 20])
+      ).toEqual(mode === 'flow' ? [20, 0] : [20, 20, 20])
       for (const entry of nodes) {
         expect(entry.y + entry.height).toBeLessThanOrEqual(55.001)
         const layout = buildTableLayout(entry.props as unknown as TableProps, {

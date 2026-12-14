@@ -152,6 +152,7 @@ function expandContinuation(
     ?.measureSize?.({ node, props: node.props })
   Object.assign(node, size)
   const chunks = paginateElement(registry, {
+    constrainToDesignHeight: true,
     getPage: () => layout,
     node,
     page: layout,

@@ -1130,6 +1130,7 @@ export function* splitTableChunkSteps(
     startRow: number,
     capacity: number,
     recoveryHeightMm?: number,
+    warn = onWarning,
   ): TableChunk {
     // 空白补行对两种容量模式一致生效：固定行数补齐到 rowsPerPage；
     // 自动行数补齐到本页高度容量（fillEmptyRows 的容量扩展只在配置行数路径生效过）
@@ -1178,7 +1179,7 @@ export function* splitTableChunkSteps(
       elementHeightMm: 0,
       elementWidthMm,
       maxCellHeightMm: recoveryHeightMm,
-      onWarning,
+      onWarning: warn,
     })
     chunkProps.blankCells = [
       ...new Set([
@@ -1212,6 +1213,16 @@ export function* splitTableChunkSteps(
   }
 
   const chunks: TableChunk[] = []
+  const deferredFirstChunk: TableChunk = {
+    heightMm: 0,
+    rows: [],
+    showHeader: false,
+    showSummary: false,
+    startRow: 0,
+  }
+  function fitsHeight(chunk: TableChunk, heightLimit: number): boolean {
+    return Number.isFinite(chunk.heightMm) && chunk.heightMm <= heightLimit
+  }
   let start = 0
   do {
     const isFirst = chunks.length === 0
@@ -1245,18 +1256,13 @@ export function* splitTableChunkSteps(
       )
     }
     if (
+      !hasMedia &&
       isFirst &&
       heightCapacity < 1 &&
       rows.length > start &&
       getHeightLimit(1) > heightLimit
     ) {
-      chunks.push({
-        heightMm: 0,
-        rows: [],
-        showHeader: false,
-        showSummary: false,
-        startRow: 0,
-      })
+      chunks.push(deferredFirstChunk)
       continue
     }
     // 至少构造一行候选；无法容纳时恢复单元格，恢复失败交给通用元素隔离。
@@ -1302,15 +1308,13 @@ export function* splitTableChunkSteps(
         capacity,
       )
     }
-    if (!Number.isFinite(chunk.heightMm) || chunk.heightMm > heightLimit) {
-      if (hasMedia && isFirst && getHeightLimit(1) > heightLimit) {
-        chunks.push({
-          heightMm: 0,
-          rows: [],
-          showHeader: false,
-          showSummary: false,
-          startRow: 0,
-        })
+    if (!fitsHeight(chunk, heightLimit)) {
+      const continuationLimit =
+        hasMedia && isFirst ? getHeightLimit(1) : heightLimit
+      const canDefer = continuationLimit > heightLimit
+      // 续页能容纳完整媒体行时优先续排，否则先尝试在首页缩放。
+      if (canDefer && fitsHeight(chunk, continuationLimit)) {
+        chunks.push(deferredFirstChunk)
         continue
       }
       if (
@@ -1321,6 +1325,7 @@ export function* splitTableChunkSteps(
       ) {
         isLast = true
       }
+      const recoveryWarnings: string[] = []
       chunk = buildChunk(
         rows.slice(start, end),
         firstDataChunk,
@@ -1328,8 +1333,17 @@ export function* splitTableChunkSteps(
         start,
         capacity,
         heightLimit,
+        (message) => recoveryWarnings.push(message),
       )
-      if (!Number.isFinite(chunk.heightMm) || chunk.heightMm > heightLimit) {
+      const recovered = fitsHeight(chunk, heightLimit)
+      if (canDefer && (!recovered || recoveryWarnings.length > 0)) {
+        chunks.push(deferredFirstChunk)
+        continue
+      }
+      for (const message of recoveryWarnings) {
+        onWarning?.(message)
+      }
+      if (!recovered) {
         throw new DesignerException(
           trans('elements.tableElement.paginationFailed'),
           { code: 'render.pagination-failed' },
@@ -1349,10 +1363,7 @@ export function* splitTableChunkSteps(
         0,
         summaryHeightLimit,
       )
-      if (
-        !Number.isFinite(summaryChunk.heightMm) ||
-        summaryChunk.heightMm > summaryHeightLimit
-      ) {
+      if (!fitsHeight(summaryChunk, summaryHeightLimit)) {
         throw new DesignerException(
           trans('elements.tableElement.paginationFailed'),
           { code: 'render.pagination-failed' },

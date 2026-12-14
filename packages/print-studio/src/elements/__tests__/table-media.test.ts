@@ -104,6 +104,24 @@ describe('table media', () => {
     expect(recovered?.[0].mediaRowLimitMm).toBeGreaterThan(10)
   })
 
+  it('recovers oversized media on the first page when it cannot fit intact on the continuation', () => {
+    const props = fixture()
+    props.columns = [
+      { display: { heightMm: 500, type: 'image' }, title: 'Photo', width: 1 },
+    ]
+    props.rows = [['photo']]
+    props.summary.enabled = true
+    const chunks = splitTableChunks(props, 50, 100)
+    expect(chunks).toHaveLength(1)
+    expect(chunks?.[0]).toMatchObject({
+      blankCells: [],
+      rows: props.rows,
+      showSummary: true,
+    })
+    expect(chunks?.[0].heightMm).toBeLessThanOrEqual(50)
+    expect(chunks?.[0].mediaRowLimitMm).toBeGreaterThan(0)
+  })
+
   it('reports invalid codes and too-narrow cells by source position in both outputs', async () => {
     const props = fixture()
     props.rowOffset = 8

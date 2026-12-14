@@ -112,6 +112,8 @@ export interface ElementMeasureContext {
 
 /** 打印跨页上下文：文档展开时对声明 `paginate` 的元素按可用页高切块。 */
 export interface ElementPaginateContext {
+  /** 为 `true` 时，每个分页片段都受设计高度限制，例如复用附页承接布局。 */
+  constrainToDesignHeight?: boolean
   /** 按切块序号获取对应延续页的页面布局；省略时所有切块沿用 `page`。 */
   getPage?: (chunkIndex: number) => PageLayout
   /** 待分页的元素节点。 */

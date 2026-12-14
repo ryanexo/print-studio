@@ -43,7 +43,7 @@
 
 表格是唯一支持跨页切块的内置元素，配置集中在 `props.pagination` 与 `props.summary`：
 
-- **自动跨页**：设置 `heightMode: 'auto'` 及 `pagination: { crossPage: true, repeatHeader: true }`，长明细自动续页并在新页重复表头。
+- **自动跨页**：设置 `heightMode: 'auto'` 及 `pagination: { crossPage: true, repeatHeader: true }`，首页受表格框高度限制，续页按各页可用空间续排完整行，并重复表头。
 - **固定行数与补空行**：在 `pagination` 中设置 `fixedRows: true`、`rowsPerPage: 12`、`fillEmptyRows: true`，数据不足时自动补齐空白行，保持固定单据版式。
 - **小计与合计**：在 `summary` 中设置 `scope: 'eachPage'`（每页小计）或 `scope: 'lastPage'`（末页全量合计）。
 - **表尾溢出延续**：需要把主票面放不下的长明细延续到不同尺寸的清单页（如发票主票面 + A4 清单页）时，配置 `overflow: { templateId }` 指向 `owner: { purpose: 'overflow' }` 的专属页面模板。

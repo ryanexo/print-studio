@@ -72,7 +72,7 @@
 | 二维码 | 行值为编码内容；边长包含静默区 | 纠错级别、版本（0 为自动）、静默区（模块）、Logo 与占比、外框、码点色、背景色 |
 | 条形码 | 行值为编码内容；可用列宽与条形码高度包含码下文字 | 码制、显示数值、数值字号、静默区、条色、背景色 |
 
-外接框超过单元格净宽时等比缩小，缩后尺寸参与自动行高。允许跨页时，页尾放不下的行优先续排；单行在完整分页区域仍放不下时，媒体再按可用高度缩小。纵向合并跨页时，每个页面片段各显示一次合并起始格内容，不把图片或码切成两半。固定高度或禁止跨页时只使用可见空间。码元小于列的下限、没有可绘制空间或编码失败时，该格告警留空，不主动阻断整单。
+外接框超过单元格净宽时等比缩小，缩后尺寸参与自动行高。允许跨页时，首页放不下的媒体行若能在续页完整显示，则移到续页；若仍需缩小，则优先在首页缩放。其他超高媒体行按所在页的可用高度缩小。纵向合并跨页时，每个页面片段各显示一次合并起始格内容，不把图片或码切成两半。固定高度或禁止跨页时只使用可见空间。码元小于列的下限、没有可绘制空间或编码失败时，该格告警留空，不主动阻断整单。
 
 HTML 导出保留图片引用；PDF 需能读取图片数据，离线输出可传 PNG/JPEG data URL。关键码请检查输出 `warnings` 并用目标打印机、纸张和扫码器打样；Logo、低对比度和过小的静默区都不适合仅凭屏幕预览验收。
 
@@ -157,6 +157,8 @@ interface TableBorderStyle {
 
 ## 分页配置 pagination
 
+普通跨页时，首页受表格框高度和页面剩余空间限制；续页按该页的排版起点至页面下边距之间的可用高度容纳完整行，仍遵守 `fixedRows` 启用时的行数上限。使用超限附页时，每张附页仍受承接表格框的高度限制。
+
 <ApiParams
   label="属性"
   :rows="[
@@ -165,7 +167,7 @@ interface TableBorderStyle {
     { name: 'fixedRows', type: 'boolean', default: 'false', description: '固定行数模式；开启后 rowsPerPage 缺省 10，rowsPerPage 与 fillEmptyRows 仅在其开启时生效' },
     { name: 'rowsPerPage', type: 'number', default: '0', description: '每页固定数据行数，同时作为补空行目标' },
     { name: 'fillEmptyRows', type: 'boolean', default: 'false', description: '数据不足 rowsPerPage 时自动补空白行（需开启 fixedRows）' },
-    { name: 'positionMode', type: 'string', default: &quot;'fixed'&quot;, description: &quot;'fixed' 固定位置 | 'flow' 后续内容上移跟随&quot; },
+    { name: 'positionMode', type: 'string', default: &quot;'fixed'&quot;, description: &quot;'fixed' 续页沿用表格的纵向位置 | 'flow' 从续页内容区顶部开始&quot; },
   ]"
 />
 
