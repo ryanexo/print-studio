@@ -1006,6 +1006,45 @@ describe('table settings', () => {
     expect(node.props.cellOverrides).toEqual({ '0:0': { bold: true } })
   })
 
+  it('shows contextual quick settings for the selected column and edits its binding in place', async () => {
+    const { node, wrapper } = mountStructureWorkspace()
+    const quick = () => wrapper.get('[data-part="table-column-quick"]')
+    const labels = () =>
+      quick()
+        .findAll('.t-form__label')
+        .map((label) => label.text())
+
+    expect(labels()).toEqual(['列标题', '序号列', '列宽', '显示方式'])
+    expect(quick().text()).not.toContain('最小列宽')
+    ctx.store().element.update(node.id, { bindings: { rows: 'rows' } })
+    await nextTick()
+    expect(labels()).toEqual([
+      '列标题',
+      '序号列',
+      '绑定字段',
+      '列宽',
+      '显示方式',
+    ])
+    const field = quick().get('[data-part="column-binding"] input')
+    await field.setValue('item.name')
+    await field.trigger('blur')
+    expect(node.props.columns).toMatchObject([{ bind: 'item.name' }, {}, {}])
+    expect(quick().find('[data-part="column-binding"] button').exists()).toBe(
+      true,
+    )
+
+    const toggle = quick().getComponent({ name: 'TSwitch' })
+    toggle.vm.$emit('update:modelValue', true)
+    toggle.vm.$emit('change', true)
+    await nextTick()
+    expect(labels()).toEqual(['列标题', '序号列', '列宽'])
+    expect(node.props.columns).toMatchObject([
+      { bind: 'item.name', rowNumber: true },
+      {},
+      {},
+    ])
+  })
+
   it('collapses existing rules with summaries and only expands one without editing the document', async () => {
     const rulesEditor = mount(FieldTableMergeRules, {
       attachTo: document.body,
@@ -1374,6 +1413,9 @@ describe('table settings', () => {
     expect(ctx.store().ui.toasts.at(-1)?.text).toContain('请先拆分')
     await chooseGridAction(editor, '第 1 列操作', 'remove')
     expect(node.props.columns).toHaveLength(3)
+    await chooseGridAction(editor, '第 1 列操作', 'insertRight')
+    expect(node.props.columns).toHaveLength(3)
+    expect(ctx.store().ui.toasts.at(-1)?.text).toContain('请先拆分')
     editor
       .getComponent({ name: 'TSwitch' })
       .vm.$emit('update:modelValue', false)
@@ -1387,6 +1429,25 @@ describe('table settings', () => {
     expect(
       editor.findAll('[data-component="table-structure__header-input"]'),
     ).toHaveLength(2)
+  })
+
+  it('inserts on either side of the menu column and selects the new column', async () => {
+    const { editor, node } = mountStructure()
+    ctx.store().element.updateProps(node.id, {
+      headerRows: [['A', 'B', 'C']],
+      rows: [['a', 'b', 'c']],
+    })
+    await nextTick()
+    await chooseGridAction(editor, '第 2 列操作', 'insertLeft')
+    expect(node.props.headerRows).toEqual([['A', '', 'B', 'C']])
+    expect(
+      editor.get('[data-table-column-button="1"]').attributes('aria-pressed'),
+    ).toBe('true')
+    await chooseGridAction(editor, '第 3 列操作', 'insertRight')
+    expect(node.props.rows).toEqual([['a', '', 'b', '', 'c']])
+    expect(
+      editor.get('[data-table-column-button="3"]').attributes('aria-pressed'),
+    ).toBe('true')
   })
 
   it('adds and deletes header rows without changing body data', async () => {

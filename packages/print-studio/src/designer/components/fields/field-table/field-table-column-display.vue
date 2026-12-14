@@ -20,7 +20,7 @@ import { heightLabels, mediaPageTitle, mediaSections } from './media-sections'
 
 const props = defineProps<{
   display?: TableMediaDisplay
-  view?: 'detail' | 'picker'
+  view?: 'detail' | 'picker' | 'quick'
 }>()
 const emit = defineEmits<{ change: [display?: TableMediaDisplay]; open: [] }>()
 const { onVisibleChange, popupProps } = usePopupLayer({}, 'popup')
@@ -70,6 +70,18 @@ function update(patch: Partial<TableMediaDisplay>): void {
       @popup-visible-change="onVisibleChange"
       @update:model-value="setMode"
     />
+    <template v-if="view === 'quick' && display" #actions>
+      <t-button
+        data-part="open-media"
+        variant="text"
+        shape="square"
+        :aria-label="trans('designer.tableStructure.appearance')"
+        :title="trans('designer.tableStructure.appearance')"
+        @click="emit('open')"
+      >
+        <icon name="sliders" class="h-3.5 w-3.5" />
+      </t-button>
+    </template>
   </designer-field>
   <designer-field
     v-if="view === 'picker' && display"
@@ -93,7 +105,7 @@ function update(patch: Partial<TableMediaDisplay>): void {
       </span>
     </t-button>
   </designer-field>
-  <template v-if="display && view !== 'picker'">
+  <template v-if="display && (view === 'detail' || !view)">
     <form-block
       :title="trans('designer.tableStructure.mediaSize')"
       :variant="view === 'detail' ? 'card' : 'section'"

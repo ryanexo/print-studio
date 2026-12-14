@@ -37,9 +37,28 @@ describe('table structure preview layout', () => {
     expect(after.columnRatios[2]).toBe(before.columnRatios[2])
     expect(after.minimumWidth).toBe(before.minimumWidth)
   })
+
+  it('keeps the other grid columns at the same pixel widths when the outside edge moves', () => {
+    const before = resolveTablePreviewLayout([40, 30, 50], 120)
+    const after = resolveTablePreviewLayout([40, 30, 60], 120)
+    const pixels = (layout: typeof before, index: number) =>
+      layout.columnRatios[index] * layout.minimumWidth * layout.widthScale
+
+    expect(pixels(after, 0)).toBeCloseTo(pixels(before, 0))
+    expect(pixels(after, 1)).toBeCloseTo(pixels(before, 1))
+    expect(pixels(after, 2) - pixels(before, 2)).toBeCloseTo(40)
+  })
 })
 
 describe('table resize handle bands', () => {
+  it('provides a separate band for the outer handle next to a narrow last column', () => {
+    expect(resolveTableResizeBands([100], 14, true)).toEqual([undefined])
+    expect(resolveTableResizeBands([100, 0.5], 14, true)).toEqual([
+      { bottom: 50, top: 0 },
+      { bottom: 0, top: 50 },
+    ])
+  })
+
   it('separates consecutive collapsed boundaries without affecting distant ones', () => {
     const bands = resolveTableResizeBands([100, 0.5, 0.5, 100, 100], 14)
     expect(bands).toHaveLength(4)

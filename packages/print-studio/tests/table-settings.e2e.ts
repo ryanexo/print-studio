@@ -210,6 +210,7 @@ test('lays out table structure synchronously without browser layout errors', asy
               return column.getBoundingClientRect().width
             },
           ),
+          edgeSpace: Number.parseFloat(getComputedStyle(table).marginInlineEnd),
           gutter:
             table
               .querySelector('[data-component="table-structure__gutter-col"]')
@@ -223,10 +224,10 @@ test('lays out table structure synchronously without browser layout errors', asy
     }
   })
   expect(layouts[1].viewportWidth).toBeGreaterThan(360)
-  for (const { columns, gutter, viewportWidth, width } of layouts) {
+  for (const { columns, edgeSpace, gutter, viewportWidth, width } of layouts) {
     expect(gutter).toBeGreaterThan(0)
     expect(width).toBeCloseTo(
-      Math.max(viewportWidth, columns.length * 160 + gutter),
+      Math.max(viewportWidth - edgeSpace, columns.length * 160 + gutter),
       0,
     )
     expect(columns.reduce((sum, width) => sum + width, 0)).toBeCloseTo(
@@ -240,6 +241,9 @@ test('lays out table structure synchronously without browser layout errors', asy
       .poll(async () => {
         return table.evaluate((element) => {
           const viewportWidth = element.parentElement?.clientWidth ?? 0
+          const edgeSpace = Number.parseFloat(
+            getComputedStyle(element).marginInlineEnd,
+          )
           const gutter =
             element
               .querySelector('[data-component="table-structure__gutter-col"]')
@@ -247,7 +251,7 @@ test('lays out table structure synchronously without browser layout errors', asy
           return Math.abs(
             element.getBoundingClientRect().width -
               Math.max(
-                viewportWidth,
+                viewportWidth - edgeSpace,
                 element.querySelectorAll('col:not([data-component])').length *
                   160 +
                   gutter,
@@ -323,7 +327,12 @@ test('sizes column controls by content and keeps focus and narrow layouts usable
   )
   const widthValue = widthControls.locator('.t-input-number')
   const format = configuration.locator('[data-control-width="long"]').first()
-  const nullText = configuration.locator('[data-control-width="text"]')
+  const title = configuration.locator(
+    '[data-part="field-table__column-title"] [data-component="variable-text"]',
+  )
+  const nullText = configuration.locator(
+    '[data-component="field-table__advanced"] [data-control-width="text"]',
+  )
   const limits = configuration.locator('[data-control-width="short"]')
   await configuration.evaluate((element: HTMLElement) => {
     element.style.width = '600px'
@@ -337,6 +346,7 @@ test('sizes column controls by content and keeps focus and narrow layouts usable
     [widthValue, 96],
     [format, 192],
     [nullText, 280],
+    [title, 280],
   ]
   for (const limit of limitControls) {
     controls.push([limit, 96])
@@ -345,6 +355,10 @@ test('sizes column controls by content and keeps focus and narrow layouts usable
     const bounds = await boundsOf(control)
     expect(bounds.width).toBeCloseTo(width, 0)
   }
+  expect((await boundsOf(title)).height).toBeCloseTo(
+    (await boundsOf(nullText.locator('.t-input'))).height,
+    0,
+  )
 
   await configuration.evaluate((element: HTMLElement) => {
     element.style.width = '240px'
@@ -427,6 +441,58 @@ test('distinguishes light theme settings navigation states', async ({
       })
     })
     .not.toBe(selectedBackground)
+})
+
+test('inserts and preserves line breaks when editing table headers and column titles', async ({
+  page,
+}) => {
+  await page.goto('/tests/standalone.html')
+  await page.waitForFunction(() => Boolean(window.__designer))
+  await page.evaluate(() => {
+    const store = window.__designer.store()
+    const node = store.element.add('table')
+    if (!node) {
+      throw new Error('Missing table element')
+    }
+    store.selection.set([node.id])
+    store.ui.openDialog('element')
+  })
+
+  const workspace = page.locator('[data-component="settings-workspace"]')
+  const structure = workspace.getByRole('button', {
+    exact: true,
+    name: '结构与尺寸',
+  })
+  await structure.click()
+  const header = workspace
+    .locator('[data-header-row="0"][data-header-col="0"]')
+    .getByRole('textbox')
+  await header.fill('品名')
+  await header.press('End')
+  await header.press('Enter')
+  await page.keyboard.insertText('规格')
+  await expect(header).toHaveJSProperty('textContent', '品名\n规格')
+
+  await workspace
+    .locator('[data-component="table-structure__column-button"]')
+    .first()
+    .click()
+  await workspace.locator('[data-part="open-column"]').click()
+  const columnTitle = workspace
+    .locator('[data-part="field-table__column-title"]')
+    .getByRole('textbox')
+  await expect(columnTitle).toHaveJSProperty('textContent', '品名\n规格')
+  await columnTitle.fill('产品')
+  await columnTitle.press('End')
+  await columnTitle.press('Enter')
+  await page.keyboard.insertText('型号')
+  await expect(columnTitle).toHaveJSProperty('textContent', '产品\n型号')
+  await columnTitle.blur()
+  await expect(
+    workspace
+      .locator('[data-test-part="settings-workspace__paper"] th')
+      .first(),
+  ).toHaveJSProperty('innerText', '产品\n型号')
 })
 
 test('switches row data sources atomically and edits independent column header and body styles', async ({
@@ -1079,9 +1145,9 @@ test('adds a visible and resizable column when other columns fill the table', as
   const initial = await boundsOf(newColumn)
   expect(initial.width).toBeGreaterThan(80)
 
-  const handle = workspace
+  const handle = columns
+    .nth(2)
     .locator('[data-test-part="table-structure__resize"]')
-    .last()
   await handle.scrollIntoViewIfNeeded()
   const resize = await boundsOf(handle)
   const x = resize.x + resize.width / 2
@@ -1167,6 +1233,112 @@ test('scrolls a four-column grid and keeps grid widths proportional during resiz
   expect(after[2]).toBeCloseTo(before[2], 0)
   await page.mouse.up()
 })
+
+for (const count of [1, 3]) {
+  test(`drags the outer table edge with ${count} columns without resizing the element`, async ({
+    page,
+  }) => {
+    await page.goto('/tests/standalone.html')
+    await page.waitForFunction(() => Boolean(window.__designer))
+    const id = await page.evaluate((count) => {
+      const store = window.__designer.store()
+      const node = store.element.add('table')
+      if (!node) {
+        throw new Error('Missing table')
+      }
+      store.element.update(node.id, { width: 120 })
+      store.element.updateProps(node.id, {
+        columns: Array.from({ length: count }, (_, index) => {
+          return {
+            title: `Column ${index + 1}`,
+            width: 120 / count,
+            widthMode: 'fixed',
+          }
+        }),
+      })
+      store.history.reset()
+      store.selection.set([node.id])
+      store.ui.openDialog('element')
+      return node.id
+    }, count)
+    const workspace = page.locator('[data-component="settings-workspace"]')
+    await workspace.getByRole('button', { name: '结构与尺寸' }).click()
+    const viewport = workspace.locator(
+      '[data-test-part="table-structure__viewport"]',
+    )
+    await viewport.evaluate((element: HTMLElement) => {
+      element.style.maxWidth = '410px'
+      element.scrollLeft = element.scrollWidth
+    })
+    const columns = viewport.locator(
+      '[data-component="table-structure__column"]',
+    )
+    const handles = viewport.locator(
+      '[data-test-part="table-structure__resize"]',
+    )
+    await expect(handles).toHaveCount(count)
+    const lastHandle = handles.last()
+    await lastHandle.scrollIntoViewIfNeeded()
+    const before = await boundsOf(columns.last())
+    const first = await boundsOf(columns.first())
+    await expect(lastHandle).toHaveAccessibleName('调整末列宽度（mm）')
+    expect(
+      await lastHandle.evaluate((button) => {
+        const { height, width, x, y } = button.getBoundingClientRect()
+        return button.contains(
+          document.elementFromPoint(x + width / 2, y + height / 2),
+        )
+      }),
+    ).toBe(true)
+    const delta = count === 1 ? 24 : -24
+    const undo = page.getByRole('button', { exact: true, name: '撤销' })
+    async function startDrag() {
+      await lastHandle.scrollIntoViewIfNeeded()
+      const handle = await boundsOf(lastHandle)
+      const x = handle.x + handle.width / 2
+      const y = handle.y + handle.height / 2
+      await page.mouse.move(x, y)
+      await page.mouse.down()
+      await page.mouse.move(x + delta, y, { steps: 6 })
+      return { x, y }
+    }
+
+    const start = await startDrag()
+    await page.mouse.move(start.x, start.y, { steps: 6 })
+    await page.mouse.up()
+    expect((await boundsOf(columns.last())).width).toBeCloseTo(before.width, 0)
+    await expect(undo).toBeDisabled()
+
+    await startDrag()
+    await page.evaluate(() => window.dispatchEvent(new Event('blur')))
+    await page.mouse.up()
+    expect((await boundsOf(columns.last())).width).toBeCloseTo(before.width, 0)
+    await expect(undo).toBeDisabled()
+
+    await startDrag()
+    await page.mouse.up()
+
+    expect((await boundsOf(columns.last())).width - before.width).toBeCloseTo(
+      delta,
+      0,
+    )
+    if (count > 1) {
+      expect((await boundsOf(columns.first())).width).toBeCloseTo(
+        first.width,
+        0,
+      )
+    }
+    expect(
+      await page.evaluate(
+        (id) => window.__designer.store().element.get(id)?.width,
+        id,
+      ),
+    ).toBe(120)
+    await undo.click()
+    expect((await boundsOf(columns.last())).width).toBeCloseTo(before.width, 0)
+    await expect(undo).toBeDisabled()
+  })
+}
 
 test('limits column dragging and keeps variable text clear of its actions', async ({
   page,

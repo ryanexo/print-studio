@@ -6,13 +6,14 @@ import { tableElement } from '../definitions/table-element'
 import { resolveColumnWidthsMm } from '../table/table-layout'
 import { renderTableHtml } from '../table/table-render'
 import {
-  appendTableColumn,
   changeTableHeaderMode,
+  insertTableColumn,
   reindexTableColumns,
   reindexTableRows,
   remapTableMerges,
   removeTableRow,
   resizeTableColumnPair,
+  resizeTableLastColumn,
   tableCellSelection,
   tableHeaderRows,
 } from '../table/table-structure'
@@ -175,7 +176,7 @@ describe('header range selection', () => {
 describe('column addition', () => {
   it('keeps existing width settings when the added weight column has room', () => {
     const props = createProps()
-    const added = appendTableColumn(props, 120, 'New')
+    const added = insertTableColumn(props, 120, 'New')
     expect(added?.columns).toEqual([
       ...props.columns,
       { title: 'New', width: 1 },
@@ -189,7 +190,7 @@ describe('column addition', () => {
       { title: 'B', width: 50, widthMode: 'percent' },
     ]
     props.rows = [['A', 'B']]
-    const added = appendTableColumn(props, 120, 'New')
+    const added = insertTableColumn(props, 120, 'New')
     expect(added).not.toBeNull()
     if (!added) {
       throw new Error('Missing new column')
@@ -213,15 +214,75 @@ describe('column addition', () => {
       { minWidthMm: 60, title: 'A', width: 60, widthMode: 'fixed' },
       { minWidthMm: 60, title: 'B', width: 60, widthMode: 'fixed' },
     ]
-    const added = appendTableColumn(props, 120, 'New')
+    const added = insertTableColumn(props, 120, 'New')
     expect(added?.columns).toEqual([
       ...props.columns,
       { title: 'New', width: 40, widthMode: 'fixed' },
     ])
   })
+
+  it('inserts blanks and shifts a contiguous merge and other column data together', () => {
+    const props = createProps()
+    const merge = { col: 1, colspan: 2, row: 0, rowspan: 1 }
+    props.headerRows = [['A', 'B', 'C']]
+    props.headerMerges = [merge]
+    props.summary.columns = { 1: { type: 'sum' } }
+    props.cellOverrides = { '0:2': { bold: true } }
+    props.rows = [['A1', 'B1', 'C1']]
+    props.staticBody = {
+      cellOverrides: {},
+      merges: [merge],
+      rows: [['A0', 'B0', 'C0']],
+    }
+
+    const inserted = insertTableColumn(props, 120, 'New', 1)
+
+    expect(inserted?.columns[1]?.title).toBe('New')
+    expect(inserted?.headerRows).toEqual([['A', '', 'B', 'C']])
+    expect(inserted?.headerMerges).toEqual([{ ...merge, col: 2 }])
+    expect(inserted?.rows).toEqual([['A1', '', 'B1', 'C1']])
+    expect(inserted?.staticBody).toMatchObject({
+      merges: [{ ...merge, col: 2 }],
+      rows: [['A0', '', 'B0', 'C0']],
+    })
+    expect(inserted?.summary.columns).toEqual({ 2: { type: 'sum' } })
+    expect(inserted?.cellOverrides).toEqual({ '0:3': { bold: true } })
+    expect(insertTableColumn(props, 120, 'New', 2)).toBeNull()
+    expect(
+      insertTableColumn({ ...props, headerMerges: [] }, 120, 'New', 2),
+    ).toBeNull()
+  })
 })
 
 describe('column resize', () => {
+  it('resizes the last column without redistributing the resolved widths', () => {
+    const props = createProps()
+    props.columns = [
+      { title: 'Weight', width: 2, widthMode: 'weight' },
+      { title: 'Percent', width: 25, widthMode: 'percent' },
+      { title: 'Last', width: 1, widthMode: 'weight' },
+    ]
+    const widths = resolveColumnWidthsMm(props, 120)
+    const columns = resizeTableLastColumn(props.columns, widths, 15)
+
+    expect(resolveColumnWidthsMm({ ...props, columns }, 120)).toEqual([
+      60, 30, 45,
+    ])
+    expect(columns[1]).toEqual(props.columns[1])
+    expect(columns[2]).toMatchObject({ width: 45, widthMode: 'fixed' })
+    expect(resizeTableLastColumn(props.columns, widths, 0)).toBe(props.columns)
+  })
+
+  it('clamps an only column at both bounds without changing its initial value at a blocked edge', () => {
+    const props = createProps()
+    props.columns = [
+      { maxWidthMm: 80, minWidthMm: 10, title: 'Only', width: 40 },
+    ]
+    expect(resizeTableLastColumn(props.columns, [40], -100)[0].width).toBe(10)
+    expect(resizeTableLastColumn(props.columns, [40], 100)[0].width).toBe(80)
+    expect(resizeTableLastColumn(props.columns, [10], -100)).toBe(props.columns)
+  })
+
   it('preserves total width and clamps both adjacent columns', () => {
     const props = createProps()
     props.columns[0].maxWidthMm = 55
@@ -248,7 +309,7 @@ describe('column resize', () => {
 
     expect(left.map((column) => column.width)).toEqual([10, 60, 50])
     expect(right.map((column) => column.width)).toEqual([60, 10, 50])
-    expect(narrow.map((column) => column.width)).toEqual([5, 30, 50])
+    expect(narrow).toBe(columns)
   })
 })
 

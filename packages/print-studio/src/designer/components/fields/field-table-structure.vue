@@ -83,6 +83,7 @@ const selectedColumn = ref(
 const previewColumns = ref<HTMLTableColElement>()
 const gridElement = ref<HTMLTableElement>()
 const viewport = ref<HTMLElement>()
+const previewReferenceWidth = ref<number>()
 const tableProps = computed(() => {
   return asTableProps(model.value)
 })
@@ -91,6 +92,9 @@ const bodyEditable = computed(() => !props.widthOnly && !dynamic.value)
 const columnWidths = computed(() => {
   return resolveColumnWidthsMm(tableProps.value, props.node?.width ?? 120)
 })
+const edgeSpace = computed(() =>
+  props.widthOnly ? 0 : RESIZE_HANDLE_WIDTH / 2,
+)
 const quickRatio = computed(() => {
   const columns = tableProps.value.columns
   if (
@@ -109,13 +113,17 @@ const quickRatio = computed(() => {
   return Math.round((first.width / (first.width + second.width)) * 100)
 })
 const previewLayout = computed(() => {
-  return resolveTablePreviewLayout(columnWidths.value)
+  return resolveTablePreviewLayout(
+    columnWidths.value,
+    previewReferenceWidth.value,
+  )
 })
 const resizeHandleBands = computed(() => {
-  const { columnRatios, minimumWidth } = previewLayout.value
+  const { columnRatios, minimumWidth, widthScale } = previewLayout.value
   return resolveTableResizeBands(
-    columnRatios.map((ratio) => ratio * minimumWidth),
+    columnRatios.map((ratio) => ratio * minimumWidth * widthScale),
     RESIZE_HANDLE_WIDTH,
+    !props.widthOnly,
   )
 })
 const previewTable = computed(() => {
@@ -227,6 +235,7 @@ const { blockedColumn, resizeColumn } = useTableColumnResize({
     return previewLayout.value.pixelsPerMm(width - gutterWidth.value)
   },
   onColumnSelect: setSelectedColumn,
+  previewReferenceWidth,
   table: tableProps,
   widths: columnWidths,
   write: updateProps,
@@ -319,10 +328,14 @@ function updateProps(patch: Record<string, unknown>): void {
       model.value = {
         ...model.value,
         columns: tableProps.value.columns.map((column, index) => {
+          const resized = columns[index]
+          if (!resized) {
+            return column
+          }
           return {
             ...column,
-            width: columns[index]?.width ?? column.width,
-            widthMode: columns[index]?.widthMode ?? column.widthMode,
+            width: resized.width,
+            widthMode: resized.widthMode,
           }
         }),
       }
@@ -432,6 +445,15 @@ function showMergeProtected(): void {
   store.ui.toast(trans('designer.tableStructure.mergeProtected'))
 }
 
+/** 区分拖动列间分隔线与拖动表格右边缘。 */
+function resizeColumnLabel(index: number): string {
+  return trans(
+    index === tableProps.value.columns.length - 1
+      ? 'designer.tableStructure.resizeLastColumn'
+      : 'designer.tableStructure.resizeColumn',
+  )
+}
+
 function setSelectedColumn(index: number): void {
   selectedColumn.value = index
 }
@@ -448,16 +470,17 @@ function changeStructure(apply: () => void): void {
 }
 
 function addColumn(): void {
+  insertColumnAt(tableProps.value.columns.length)
+}
+
+/** 插入列并让新列进入选区和网格视口。 */
+function insertColumnAt(index: number): void {
   changeStructure(() => {
-    if (!insertColumn()) {
+    if (!insertColumn(index)) {
       return
     }
-    void nextTick(() => {
-      selectedColumn.value = tableProps.value.columns.length - 1
-      if (viewport.value) {
-        viewport.value.scrollLeft = viewport.value.scrollWidth
-      }
-    })
+    setSelectedColumn(index)
+    void revealColumn(index)
   })
 }
 
@@ -480,6 +503,14 @@ function moveColumn(from: number, to: number): void {
 function columnActions(index: number): DropdownOption[] {
   return [
     {
+      content: trans('designer.tableStructure.insertLeft'),
+      value: 'insertLeft',
+    },
+    {
+      content: trans('designer.tableStructure.insertRight'),
+      value: 'insertRight',
+    },
+    {
       content: trans('designer.tableStructure.moveLeft'),
       disabled: index === 0,
       value: 'left',
@@ -499,6 +530,12 @@ function columnActions(index: number): DropdownOption[] {
 
 function runColumnAction(action: DropdownOption, index: number): void {
   switch (action.value) {
+    case 'insertLeft':
+      insertColumnAt(index)
+      break
+    case 'insertRight':
+      insertColumnAt(index + 1)
+      break
     case 'left':
       moveColumn(index, index - 1)
       break
@@ -735,6 +772,10 @@ function runRowAction(
   }
 }
 
+watch([() => tableProps.value.columns.length, () => props.node?.width], () => {
+  previewReferenceWidth.value = undefined
+})
+
 watch(
   () => pages?.destination.value,
   (target) => {
@@ -906,7 +947,7 @@ onBeforeUnmount(commitHeaderText)
                 <table
                   ref="gridElement"
                   data-component="table-structure__table"
-                  class="table-fixed border-collapse outline-none focus-visible:[outline:2px_solid_var(--td-brand-color)] focus-visible:[outline-offset:-2px]"
+                  class="table-fixed border-collapse me-(--table-preview-edge-space) outline-none focus-visible:[outline:2px_solid_var(--td-brand-color)] focus-visible:[outline-offset:-2px]"
                   :class="bem('table-structure__table')"
                   :role="widthOnly ? undefined : 'grid'"
                   :tabindex="widthOnly ? undefined : 0"
@@ -920,6 +961,8 @@ onBeforeUnmount(commitHeaderText)
                     '--table-preview-minimum-width': `${previewLayout.minimumWidth + gutterWidth}px`,
                     '--table-preview-gutter-width': `${gutterWidth}px`,
                     '--table-preview-resize-handle-width': `${RESIZE_HANDLE_WIDTH}px`,
+                    '--table-preview-edge-space': `${edgeSpace}px`,
+                    '--table-preview-width-scale': previewLayout.widthScale,
                   }"
                   @paste.capture="pasteCells"
                 >
@@ -1016,11 +1059,17 @@ onBeforeUnmount(commitHeaderText)
                           </popup-layer-dropdown>
                         </div>
                         <t-popup
-                          v-if="index < tableProps.columns.length - 1"
+                          v-if="
+                            !widthOnly || index < tableProps.columns.length - 1
+                          "
                           v-bind="popupProps"
                           :visible="blockedColumn === index"
                           :content="
-                            trans('designer.tableStructure.resizeLimit')
+                            trans(
+                              index === tableProps.columns.length - 1
+                                ? 'designer.tableStructure.outerResizeLimit'
+                                : 'designer.tableStructure.resizeLimit',
+                            )
                           "
                           placement="top"
                         >
@@ -1033,12 +1082,8 @@ onBeforeUnmount(commitHeaderText)
                               top: `${resizeHandleBands[index]?.top ?? 0}%`,
                             }"
                             :class="bem('table-structure__resize')"
-                            :aria-label="
-                              trans('designer.tableStructure.resizeColumn')
-                            "
-                            :title="
-                              trans('designer.tableStructure.resizeColumn')
-                            "
+                            :aria-label="resizeColumnLabel(index)"
+                            :title="resizeColumnLabel(index)"
                             @pointerdown.stop="resizeColumn($event, index)"
                             @click="selectColumn(index)"
                           >
@@ -1143,6 +1188,8 @@ onBeforeUnmount(commitHeaderText)
                               @dragstart.prevent
                             >
                               <variable-text-field
+                                compact
+                                multiline
                                 :model-value="row[colIndex] ?? ''"
                                 :aria-label="
                                   trans('designer.tableStructure.headerCell', {
@@ -1400,7 +1447,12 @@ onBeforeUnmount(commitHeaderText)
         @update:override="grid.setSelectionStyle"
       />
       <form-block
-        v-if="pages && !widthOnly && tableProps.columns.length"
+        v-if="
+          pages &&
+          !pages.frames.value.length &&
+          !widthOnly &&
+          tableProps.columns.length
+        "
         :title="`${columnLabel(selectedColumnIndex)} · ${tableProps.columns[selectedColumnIndex].title}`"
         data-part="table-column-quick"
       >
@@ -1433,12 +1485,17 @@ onBeforeUnmount(commitHeaderText)
             </span>
           </t-button>
         </template>
-        <field-table-column-display
-          v-if="!tableProps.columns[selectedColumnIndex].rowNumber"
-          view="picker"
-          :display="tableProps.columns[selectedColumnIndex].display"
-          @change="setDisplay(selectedColumnIndex, $event)"
-          @open="openColumnPage('media')"
+        <field-table
+          :key="selectedColumnIndex"
+          :props-object="model"
+          :bindings="bindings"
+          :column-index="selectedColumnIndex"
+          table-mode="columns"
+          embedded
+          quick
+          @update:props-object="updateProps"
+          @commit="commit"
+          @open-media="openColumnPage('media')"
         />
       </form-block>
       <form-block
@@ -1473,19 +1530,6 @@ onBeforeUnmount(commitHeaderText)
   gap: 16px;
 }
 
-/* 列快速设置：两行设置保持一致节奏，避免与标题条贴得过近。 */
-[data-part='table-column-quick']
-  > :deep([data-component='form-block__content']) {
-  display: flex;
-  flex-direction: column;
-  gap: calc(var(--spacing) * 3);
-  padding-block: calc(var(--spacing) * 3);
-}
-
-[data-part='table-column-quick'] :deep([data-component='designer-field']) {
-  margin-block-end: 0;
-}
-
 [data-part='table-structure__viewport'] {
   max-height: 420px;
   overflow: auto;
@@ -1499,10 +1543,18 @@ onBeforeUnmount(commitHeaderText)
   );
   --table-preview-cell-padding: var(--spacing);
   --table-preview-columns-width: calc(
-    var(--table-preview-width) - var(--table-preview-gutter-width)
+    (
+        max(
+            100cqi - var(--table-preview-edge-space),
+            var(--table-preview-minimum-width)
+          ) -
+          var(--table-preview-gutter-width)
+      ) *
+      var(--table-preview-width-scale)
   );
-  --table-preview-width: max(100cqi, var(--table-preview-minimum-width));
-  width: var(--table-preview-width);
+  width: calc(
+    var(--table-preview-columns-width) + var(--table-preview-gutter-width)
+  );
   border-style: hidden;
   background: var(--color-paper);
 }

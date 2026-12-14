@@ -40,7 +40,7 @@ const bem = useClassPrefix()
 const props = defineProps<{
   actionsStyle?: CSSProperties
   ariaLabel?: string
-  /** 单行时匹配表单控件高度，多行时使用紧凑的输入与操作区。 */
+  /** 匹配单行表单控件高度；多行内容在输入区内滚动。 */
   compact?: boolean
   disabled?: boolean
   elementId?: string
@@ -487,7 +487,9 @@ onBeforeUnmount(() => {
     var(--variable-text-line-height) + 2 * var(--variable-text-padding-block)
   );
 }
-[data-component='variable-text'][data-multiline='true'] {
+[data-component='variable-text'][data-multiline='true']:not(
+    [data-compact='true']
+  ) {
   --variable-text-action-size: var(--td-comp-size-xl);
 }
 [data-component='variable-text'][data-compact='true']:not(
@@ -506,6 +508,26 @@ onBeforeUnmount(() => {
   )
   [data-component='variable-text__editor'] {
   width: calc(100% - var(--variable-text-action-size));
+}
+[data-component='variable-text'][data-compact='true'][data-multiline='true']:not(
+    [data-inline='true'],
+    [data-insert-in-heading='true']
+  ) {
+  --variable-text-line-height: var(--td-line-height-body-medium);
+  --variable-text-action-size: calc(var(--td-comp-size-m) - 2px);
+  --variable-text-padding-block: max(
+    0px,
+    calc(
+      (var(--variable-text-action-size) - var(--variable-text-line-height)) / 2
+    )
+  );
+}
+[data-component='variable-text'][data-compact='true'][data-multiline='true']:not(
+    [data-inline='true'],
+    [data-insert-in-heading='true']
+  )
+  [data-component='variable-text__editor'] {
+  block-size: var(--variable-text-action-size);
 }
 [data-component='variable-text'][data-multiline='true']:not(
     [data-inline='true'],

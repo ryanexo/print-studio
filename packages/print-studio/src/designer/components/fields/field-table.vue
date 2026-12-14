@@ -52,6 +52,8 @@ const props = defineProps<{
   embedded?: boolean
   /** 只读输入，编辑副本经 update:propsObject 提交 */
   propsObject: Record<string, unknown>
+  /** 网格选区内的快捷编辑，仅展示常用字段。 */
+  quick?: boolean
   showMergeRules?: boolean
   tableMode: 'columns' | 'summary'
   widthOnly?: boolean
@@ -166,10 +168,19 @@ const sampleRowsContext = computed(() => {
 /** 嵌入模式展示当前列的设置；卡片模式一次展开一列。 */
 const expandedColumnIndex = ref<null | number>(null)
 const activeAdvancedColumn = computed(() => {
+  if (props.quick) {
+    return undefined
+  }
   if (props.embedded) {
     return props.columnIndex
   }
   return expandedColumnIndex.value ?? undefined
+})
+const columnDisplayView = computed(() => {
+  if (props.quick) {
+    return 'quick'
+  }
+  return props.detailPage ? 'picker' : undefined
 })
 
 const activeFormat = computed(() => {
@@ -457,10 +468,11 @@ function applyColumnBinding(path: string): void {
         v-for="{ column, index } in columnEntries"
         :key="index"
         data-test-part="field-table__entry"
-        data-sortable="true"
+        :data-sortable="!quick"
         data-component="field-table__entry"
         :data-embedded="embedded"
         :data-detail-page="detailPage"
+        :data-quick="quick"
         :data-drop="Boolean(columnDrag.position(index))"
         :data-dragging="dragColumnIndex === index"
         class="relative border border-edge rounded-[var(--td-radius-default)] p-2 pl-6"
@@ -497,7 +509,7 @@ function applyColumnBinding(path: string): void {
           :class="bem('field-table__configuration')"
         >
           <div
-            v-if="!detailPage"
+            v-if="!detailPage && !quick"
             class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1"
             :class="bem('field-table__entry-head')"
           >
@@ -587,14 +599,18 @@ function applyColumnBinding(path: string): void {
               ]"
             >
               <designer-field
-                v-if="!embedded || detailPage"
+                v-if="!embedded || detailPage || quick"
                 data-part="field-table__column-title"
+                class="col-span-full"
+                control-width="text"
                 :stacked="!embedded"
                 :label="trans('designer.fieldTable.columnTitleLabel')"
                 :class="bem('field-table__column-title')"
               >
                 <variable-text-field
                   v-model="column.title"
+                  compact
+                  multiline
                   :placeholder="
                     trans('designer.fieldTable.columnTitlePlaceholder')
                   "
@@ -652,7 +668,13 @@ function applyColumnBinding(path: string): void {
                 data-part="field-table__width-field"
                 :class="bem('field-table__width-field')"
                 :stacked="!embedded"
-                :label="trans('designer.fieldTable.widthModeTitle')"
+                :label="
+                  trans(
+                    quick
+                      ? 'designer.fieldTable.columnWidthLabel'
+                      : 'designer.fieldTable.widthModeTitle',
+                  )
+                "
               >
                 <div
                   data-component="field-table__width"
@@ -742,7 +764,11 @@ function applyColumnBinding(path: string): void {
           </component>
           <component
             :is="detailPage ? FormBlock : 'div'"
-            v-if="!widthOnly && activeAdvancedColumn === index && activeFormat"
+            v-if="
+              !widthOnly &&
+              ((quick && !column.rowNumber) ||
+                (activeAdvancedColumn === index && activeFormat))
+            "
             :variant="detailPage ? 'card' : undefined"
             :title="
               detailPage
@@ -757,7 +783,7 @@ function applyColumnBinding(path: string): void {
             >
               <field-table-column-display
                 v-if="!column.rowNumber"
-                :view="detailPage ? 'picker' : undefined"
+                :view="columnDisplayView"
                 :display="column.display"
                 @open="emit('openMedia')"
                 @change="
@@ -768,7 +794,7 @@ function applyColumnBinding(path: string): void {
                 "
               />
               <designer-field
-                v-if="column.rowNumber || !column.display"
+                v-if="activeFormat && (column.rowNumber || !column.display)"
                 :stacked="!embedded"
                 data-part="column-format"
                 :label="trans('designer.fieldTable.formatTitle')"
@@ -811,14 +837,14 @@ function applyColumnBinding(path: string): void {
               <decimal-display-fields
                 v-if="
                   (column.rowNumber || !column.display) &&
-                  activeFormat.decimalDisplay
+                  activeFormat?.decimalDisplay
                 "
                 :key="`${index}:${activeFormat.selected}`"
                 :model-value="activeFormat.decimalDisplay"
                 @update:model-value="updateColumnDecimalDisplay(column, $event)"
               />
               <designer-field
-                v-if="column.rowNumber || !column.display"
+                v-if="activeFormat && (column.rowNumber || !column.display)"
                 :stacked="!embedded"
                 :label="trans('designer.fieldTable.nullTextTitle')"
               >
@@ -837,7 +863,7 @@ function applyColumnBinding(path: string): void {
                 />
               </designer-field>
               <designer-field
-                v-if="rowsBinding"
+                v-if="activeFormat && rowsBinding"
                 :stacked="!embedded"
                 :label="trans('designer.fieldTable.mergeSameTitle')"
                 :help="trans('designer.fieldTable.mergeSameHelp')"
@@ -855,7 +881,7 @@ function applyColumnBinding(path: string): void {
             </div>
           </component>
         </div>
-        <p v-if="!widthOnly && !detailPage" class="text-ink-dim mb-2">
+        <p v-if="!widthOnly && !detailPage && !quick" class="text-ink-dim mb-2">
           {{ trans('designer.fieldTable.columnStylePriorityHint') }}
         </p>
         <!-- 列详情子页与工作区卡片同构；其余场景沿用分组的内嵌样式。 -->
@@ -892,7 +918,7 @@ function applyColumnBinding(path: string): void {
             />
           </form-block>
         </template>
-        <template v-else>
+        <template v-else-if="!quick">
           <field-table-column-style
             v-if="!widthOnly && draft.headerVisible !== false"
             :model-value="column.headerStyle"
@@ -913,7 +939,12 @@ function applyColumnBinding(path: string): void {
           />
         </template>
       </div>
-      <t-button v-if="!embedded" block variant="outline" @click="addNewColumn">
+      <t-button
+        v-if="!embedded"
+        block
+        variant="outline"
+        @click="addNewColumn()"
+      >
         <template #icon><icon name="plus" class="h-3.5 w-3.5" /></template>
         {{ trans('designer.fieldTable.addColumnButton') }}
       </t-button>
@@ -965,7 +996,8 @@ function applyColumnBinding(path: string): void {
   gap: 12px;
 }
 [data-component='field-table__entry'][data-embedded='true']:not(
-    [data-detail-page='true']
+    [data-detail-page='true'],
+    [data-quick='true']
   )
   [data-component='field-table__configuration'] {
   padding: 12px;
@@ -1020,10 +1052,6 @@ function applyColumnBinding(path: string): void {
 [data-component='field-table__advanced'] > [data-component='designer-field'] {
   margin: 0;
 }
-[data-part='field-table__column-title'] {
-  grid-column: 1 / -1;
-}
-
 @container table-column (max-width: 300px) {
   [data-component='field-table__width'] {
     grid-template-columns: minmax(0, 1fr);

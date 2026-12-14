@@ -1,6 +1,6 @@
 import type { TableCellMerge, TableColumn, TableProps } from './table-style'
 
-import { round } from '../../core/units'
+import { clamp, round } from '../../core/units'
 import {
   MINIMUM_TABLE_COLUMN_WIDTH_MM,
   resolveColumnWidthsMm,
@@ -171,18 +171,24 @@ function remapCellOverrides(
   return cellOverrides
 }
 
-/** 在表尾添加列。按权重分配不足时，在已有列的宽度约束内为新列腾出空间。 */
-export function appendTableColumn(
+/** 在指定列索引插入空列，并从已有列的可缩减宽度中为新列腾出空间。 */
+export function insertTableColumn(
   props: TableProps,
   elementWidthMm: number,
   title: string,
+  index = props.columns.length,
 ): null | TableProps {
-  const order = [...props.columns.map((_, index) => index), -1]
+  if (!Number.isInteger(index) || index < 0 || index > props.columns.length) {
+    return null
+  }
+  const order = props.columns.map((_, index) => index)
+  order.splice(index, 0, -1)
   const column: TableColumn = { title, width: 1 }
   const evenWidth = elementWidthMm / order.length
-  const appended = { ...props, columns: [...props.columns, column] }
-  const initialWidth =
-    resolveColumnWidthsMm(appended, elementWidthMm).at(-1) ?? 0
+  const columnsWithNew = [...props.columns]
+  columnsWithNew.splice(index, 0, column)
+  const inserted = { ...props, columns: columnsWithNew }
+  const initialWidth = resolveColumnWidthsMm(inserted, elementWidthMm)[index]
   if (initialWidth >= evenWidth / 2) {
     return reindexTableColumns(props, order, column)
   }
@@ -352,10 +358,58 @@ export function tableCellSelection(
   return { col: left, colspan: right - left, row: top, rowspan: bottom - top }
 }
 
-/**
- * 拖动第 index 与 index + 1 列之间分隔线时的宽度调整：两列总宽不变、
- * 按 deltaMm 此消彼长，受两列 min/max 约束钳制，结果写为 fixed 宽度（mm）。
- */
+/** 合并列宽约束和拖拽下限，允许已经小于拖拽下限的列保持原宽。 */
+function columnResizeLimits(
+  column: TableColumn,
+  initial: number,
+  minimumWidthMm: number,
+) {
+  const maximum = column.maxWidthMm ?? 0
+  return {
+    maximum: maximum > 0 ? maximum : Infinity,
+    minimum: Math.max(
+      Math.min(initial, Math.max(0.2, minimumWidthMm)),
+      column.minWidthMm ?? 0,
+    ),
+  }
+}
+
+/** 固定参与拖拽的列和其他权重列，保留未参与拖拽的固定列和百分比列。 */
+function applyResizedWidths(
+  columns: TableColumn[],
+  widths: number[],
+  changed: ReadonlyMap<number, number>,
+): TableColumn[] {
+  return columns.map((column, index) => {
+    const width = changed.get(index)
+    if (width !== undefined) {
+      return { ...column, width, widthMode: 'fixed' }
+    }
+    if (column.widthMode === 'fixed' || column.widthMode === 'percent') {
+      return column
+    }
+    return { ...column, width: widths[index], widthMode: 'fixed' }
+  })
+}
+
+/** 限制拖拽结果，并在有效移动时将列宽吸附到百分之一毫米。 */
+function resizedWidth(
+  initial: number,
+  deltaMm: number,
+  minimum: number,
+  maximum: number,
+): number {
+  if (!deltaMm || !Number.isFinite(deltaMm) || maximum < minimum) {
+    return initial
+  }
+  const target = clamp(initial + deltaMm, minimum, maximum)
+  if (target === initial) {
+    return initial
+  }
+  return clamp(round(target, 2), minimum, maximum)
+}
+
+/** 拖动列间分隔线：按相邻列的宽度约束调整两列，保持两列总宽不变。 */
 export function resizeTableColumnPair(
   columns: TableColumn[],
   widths: number[],
@@ -364,36 +418,55 @@ export function resizeTableColumnPair(
   minimumWidthMm = 0.2,
 ): TableColumn[] {
   const nextIndex = index + 1
-  const total = widths[index] + widths[nextIndex]
+  const initial = widths[index]
+  const total = initial + widths[nextIndex]
   const column = columns[index]
   const next = columns[nextIndex]
   if (!column || !next || !Number.isFinite(total)) {
     return columns
   }
-  const minimum = Math.max(
-    Math.min(widths[index], Math.max(0.2, minimumWidthMm)),
-    column.minWidthMm ?? 0,
-    total - (next.maxWidthMm || total),
+  const currentLimits = columnResizeLimits(column, initial, minimumWidthMm)
+  const nextLimits = columnResizeLimits(next, widths[nextIndex], minimumWidthMm)
+  const width = resizedWidth(
+    initial,
+    deltaMm,
+    Math.max(currentLimits.minimum, total - nextLimits.maximum),
+    Math.min(currentLimits.maximum, total - nextLimits.minimum),
   )
-  const maximum = Math.min(
-    total -
-      Math.max(
-        Math.min(widths[nextIndex], Math.max(0.2, minimumWidthMm)),
-        next.minWidthMm ?? 0,
-      ),
-    column.maxWidthMm || total,
-  )
-  if (maximum < minimum) {
+  if (width === initial) {
     return columns
   }
-  const width = Math.min(maximum, Math.max(minimum, widths[index] + deltaMm))
-  return columns.map((entry, columnIndex) => {
-    let resolvedWidth = widths[columnIndex]
-    if (columnIndex === index) {
-      resolvedWidth = width
-    } else if (columnIndex === nextIndex) {
-      resolvedWidth = total - width
-    }
-    return { ...entry, width: round(resolvedWidth, 2), widthMode: 'fixed' }
-  })
+  return applyResizedWidths(
+    columns,
+    widths,
+    new Map([
+      [index, width],
+      [nextIndex, total - width],
+    ]),
+  )
+}
+
+/** 调整表格末列的固定宽度，并保持其余列在拖拽开始时的实际宽度。 */
+export function resizeTableLastColumn(
+  columns: TableColumn[],
+  widths: number[],
+  deltaMm: number,
+  minimumWidthMm = 0.2,
+): TableColumn[] {
+  const index = columns.length - 1
+  const column = columns[index]
+  const initial = widths[index]
+  if (!column || !Number.isFinite(initial)) {
+    return columns
+  }
+  const { maximum, minimum } = columnResizeLimits(
+    column,
+    initial,
+    minimumWidthMm,
+  )
+  const width = resizedWidth(initial, deltaMm, minimum, maximum)
+  if (width === initial) {
+    return columns
+  }
+  return applyResizedWidths(columns, widths, new Map([[index, width]]))
 }

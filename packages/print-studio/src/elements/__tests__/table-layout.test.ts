@@ -732,6 +732,19 @@ describe('table design and output sizing', () => {
 })
 
 describe('table column wrap switch', () => {
+  it('preserves manual header line breaks in HTML when wrapping is enabled', () => {
+    const props = createProps()
+    props.columns[0].title = '名称\n规格'
+    props.columns[1].title = '数量\n单位'
+    props.columns[1].headerStyle = { wrap: false }
+    const html = renderTableHtml(props, {
+      elementHeightMm: 40,
+      elementWidthMm: 120,
+    })
+    expect(html).toMatch(/<th[^>]*white-space: pre-wrap[^>]*>名称\n规格<\/th>/)
+    expect(html).toMatch(/<th[^>]*white-space: nowrap[^>]*>数量\n单位<\/th>/)
+  })
+
   it('renders non-wrapping columns as single-line ellipsis in HTML and PDF', async () => {
     const props = createProps()
     props.columns = props.columns.map((column, index) => {

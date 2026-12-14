@@ -799,7 +799,12 @@ test('themes docked and collapsed panel tabs', async ({ page }) => {
   const location = await page.evaluate(async () => {
     await window.__designer.commands.execute('view.theme.dark')
     const panel = window.__designer.store().panel
-    const column = panel.dockedColumns[0]
+    const column = panel.dockedColumns.find((entry) =>
+      entry.groups.some((group) => group.panelIds.includes('control')),
+    )
+    if (!column) {
+      throw new Error('Missing Inspector column')
+    }
     const source = column.groups.find((group) =>
       group.panelIds.includes('layers'),
     )
@@ -2724,6 +2729,43 @@ test('keeps rotated elements aligned with their controls while dragging at diffe
   }
 })
 
+test('uses the default panel layout on startup and reset while restoring a saved layout', async ({
+  page,
+}) => {
+  const columns = page.locator(
+    '[data-panel-workspace] [data-test-part="panel-column"]',
+  )
+  const inspector = columns.nth(0)
+  const pages = columns.nth(1)
+  async function expectDefaultLayout(): Promise<void> {
+    await expect(columns).toHaveCount(2)
+    await expect(pages).toHaveAttribute('data-dock-collapsed', 'true')
+    await expect(pages.locator('[data-dock-tab]')).toHaveAttribute(
+      'data-dock-tab',
+      'pages',
+    )
+    await expect(inspector).toHaveAttribute('data-dock-collapsed', 'false')
+    await expect(inspector.locator('[data-dock-tab]')).toHaveText([
+      '属性',
+      '文档',
+      '图层',
+    ])
+  }
+
+  await expectDefaultLayout()
+  await expandPagesColumn(page)
+  await expect(pages.locator('[data-panel-content="pages"]')).toBeVisible()
+  await page.reload()
+  await expect(pages).toHaveAttribute('data-dock-collapsed', 'false')
+  await expect(pages.locator('[data-panel-content="pages"]')).toBeVisible()
+
+  await page.locator('[data-menu-label="视图"]').click()
+  await page.getByRole('button', { exact: true, name: '重置面板布局' }).click()
+  await expectDefaultLayout()
+  await page.reload()
+  await expectDefaultLayout()
+})
+
 test('locates a page on the canvas when its row is clicked', async ({
   page,
 }) => {
@@ -2919,7 +2961,12 @@ test('fills a single section in docked and resizable floating panels', async ({
 }) => {
   await page.evaluate(() => {
     const panel = window.__designer.store().panel
-    const column = panel.dockedColumns[0]
+    const column = panel.dockedColumns.find((entry) =>
+      entry.groups.some((group) => group.panelIds.includes('control')),
+    )
+    if (!column) {
+      throw new Error('Missing Inspector column')
+    }
     const group = column.groups.find((entry) =>
       entry.panelIds.includes('control'),
     )
@@ -2990,10 +3037,14 @@ test('resizes the properties and layers sections, preserves the minimum, and res
   const section = page
     .locator('[data-dock-group]')
     .filter({ has: page.locator('[data-dock-tab="control"]') })
+  const layers = page
+    .locator('[data-dock-group]')
+    .filter({ has: page.locator('[data-dock-tab="layers"]') })
   const first = handles.first()
   const before = await section.boundingBox()
+  const beforeLayers = await layers.boundingBox()
   const start = await first.boundingBox()
-  if (!before || !start) {
+  if (!before || !beforeLayers || !start) {
     throw new Error('Missing row resize geometry')
   }
   await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2)
@@ -3012,16 +3063,21 @@ test('resizes the properties and layers sections, preserves the minimum, and res
     )?.height
   })
   expect(layersPreference).toBeGreaterThan(120)
+  const grownLayers = await layers.boundingBox()
+  if (!grownLayers) {
+    throw new Error('Missing resized layers geometry')
+  }
+  expect(grownLayers.height).toBeGreaterThan(beforeLayers.height)
   await page.reload()
   await expect(section).toHaveCSS('height', '120px')
+  const restoredLayers = await layers.boundingBox()
+  expect(restoredLayers?.height).toBeCloseTo(grownLayers.height, 0)
   await first.dblclick()
   const resetSection = await section.boundingBox()
   expect(resetSection?.height).toBeCloseTo(before.height, 0)
 
-  const layers = page
-    .locator('[data-dock-group]')
-    .filter({ has: page.locator('[data-dock-tab="layers"]') })
   const layerHeight = await layers.boundingBox()
+  expect(layerHeight?.height).toBeCloseTo(beforeLayers.height, 0)
   const last = await handles.last().boundingBox()
   if (!last || !layerHeight) {
     throw new Error('Missing layers resize geometry')
@@ -3049,7 +3105,7 @@ test('resizes the properties and layers sections, preserves the minimum, and res
   await page.mouse.up()
   const groupsContainer = page
     .locator('[data-component="panel-column__groups"]')
-    .first()
+    .filter({ has: section })
   const containerMetrics = await groupsContainer.evaluate((element) => {
     return {
       clientHeight: element.clientHeight,
@@ -3064,7 +3120,12 @@ test('keeps multiple sections within a shrinking floating panel', async ({
 }) => {
   await page.evaluate(() => {
     const panel = window.__designer.store().panel
-    const column = panel.dockedColumns[0]
+    const column = panel.dockedColumns.find((entry) =>
+      entry.groups.some((group) => group.panelIds.includes('control')),
+    )
+    if (!column) {
+      throw new Error('Missing Inspector column')
+    }
     const heights: Record<string, number> = {}
     for (const group of column.groups) {
       heights[group.id] = 400

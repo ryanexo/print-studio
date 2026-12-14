@@ -1,7 +1,7 @@
 import type { TableProps } from '../../../elements/table/table-style'
 
 import {
-  appendTableColumn,
+  insertTableColumn,
   reindexTableColumns,
 } from '../../../elements/table/table-structure'
 import { trans } from '../../../locales/runtime'
@@ -23,15 +23,16 @@ export function useTableColumns(options: TableColumnEditingOptions) {
     return true
   }
 
-  function addColumn(): boolean {
+  function addColumn(index?: number): boolean {
     const props = options.getProps()
     return apply(
-      appendTableColumn(
+      insertTableColumn(
         props,
         options.getElementWidthMm() ?? 120,
         trans('designer.fieldTable.defaultColumnTitle', {
           columnNumber: props.columns.length + 1,
         }),
+        index,
       ),
     )
   }

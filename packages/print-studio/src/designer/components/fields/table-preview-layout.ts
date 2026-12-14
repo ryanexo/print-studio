@@ -6,17 +6,22 @@ const PREVIEW_PIXELS_PER_MM = 4
 const PREVIEW_AVERAGE_COLUMN_WIDTH = 160
 
 /** 按输出列宽分配网格空间，并在视口放不下时保留基础缩放比例。 */
-export function resolveTablePreviewLayout(widthsMm: readonly number[]) {
+export function resolveTablePreviewLayout(
+  widthsMm: readonly number[],
+  referenceWidthMm?: number,
+) {
   const totalMm = widthsMm.reduce((sum, value) => sum + value, 0) || 1
+  const referenceMm = referenceWidthMm ?? totalMm
   return {
     columnRatios: widthsMm.map((value) => value / totalMm),
     minimumWidth: Math.max(
-      totalMm * PREVIEW_PIXELS_PER_MM,
+      referenceMm * PREVIEW_PIXELS_PER_MM,
       widthsMm.length * PREVIEW_AVERAGE_COLUMN_WIDTH,
     ),
     pixelsPerMm(renderedWidth: number) {
       return renderedWidth / totalMm
     },
+    widthScale: totalMm / referenceMm,
   }
 }
 
@@ -24,9 +29,10 @@ export function resolveTablePreviewLayout(widthsMm: readonly number[]) {
 export function resolveTableResizeBands(
   columnWidthsPx: readonly number[],
   handleWidth: number,
+  includeLast = false,
 ): (undefined | { bottom: number; top: number })[] {
   const bands: (undefined | { bottom: number; top: number })[] = []
-  const lastHandle = columnWidthsPx.length - 2
+  const lastHandle = columnWidthsPx.length - (includeLast ? 1 : 2)
   let start = 0
   while (start <= lastHandle) {
     const lastPositions: number[] = [0]
