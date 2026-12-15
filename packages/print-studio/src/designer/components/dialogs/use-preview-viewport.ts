@@ -77,6 +77,7 @@ export function usePreviewViewport(
       zoom.value = clamp(scale, 0.1, 3)
     }
 
+    viewport.toggleAttribute('data-preview-scaled', zoom.value !== 1)
     if (paged) {
       paged.viewport.configure(zoom.value, layout.value === 'single', anchor)
       return

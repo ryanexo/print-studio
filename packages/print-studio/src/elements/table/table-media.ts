@@ -1,15 +1,11 @@
 import type { PdfElementContext } from '../../core/element-registry'
 import type { Rect } from '../../core/geometry'
 import type { ResolvedTableCellStyle } from './table-cell-style'
-import type { TableLayoutCell } from './table-layout'
+import type { TableLayoutCell, TableLayoutOptions } from './table-layout'
 import type { TableMediaDisplay } from './table-style'
 
-import {
-  BARCODE_MODULE_PX,
-  drawBarcodeLayout,
-  layoutBarcode,
-  renderBarcodeSvg,
-} from '../../core/render/barcode'
+import { scopedWarning } from '../../core/data-context'
+import { drawBarcodeLayout, renderBarcodeSvg } from '../../core/render/barcode'
 import { escapeHtml } from '../../core/render/html'
 import {
   drawFittedImage,
@@ -19,22 +15,28 @@ import {
 import { layoutQrCode, qrModuleRuns } from '../../core/render/qrcode'
 import { trans } from '../../locales/runtime'
 import {
-  barcodeOptions,
   drawQrDecoration,
+  prepareBarcode,
   qrOptions,
 } from '../shared/media-appearance'
 import { fitTableMedia, mediaInsets } from './table-geometry'
 import { minModuleMm } from './table-style'
+import { tableCellKey } from './table-warning'
 
 type CellMedia = NonNullable<TableLayoutCell['media']>
 
 /** 表格负责排版；媒体适配器只在最终内容框内输出，不参与测量或分页。 */
 interface MediaRenderer {
-  html(media: CellMedia, rect: Rect): string
+  html(
+    media: CellMedia,
+    rect: Rect,
+    onWarning?: (message: string) => void,
+  ): string
   pdf(
     ctx: PdfElementContext,
     media: CellMedia,
     rect: Rect,
+    onWarning?: (message: string) => void,
   ): Promise<void> | void
 }
 
@@ -45,16 +47,21 @@ function checkModule(display: TableMediaDisplay, sizeMm: number): void {
   }
 }
 
-function checkBarcodeSize(
-  display: TableMediaDisplay,
+/** 表格保留最小码元硬限制；其余物理尺寸风险只提示。 */
+function cellBarcode(
+  { display, value }: CellMedia,
   rect: Rect,
-  layout: Pick<Rect, 'height' | 'width'>,
-): void {
-  checkModule(
-    display,
-    BARCODE_MODULE_PX *
-      Math.min(rect.width / layout.width, rect.height / layout.height),
-  )
+  onWarning?: (message: string) => void,
+) {
+  const { layout, options } = prepareBarcode(display, rect, value)
+  if (!layout) {
+    throw new Error(trans('elements.barcodeElement.invalidBarcode'))
+  }
+  checkModule(display, layout.moduleMm)
+  for (const warning of layout.warnings) {
+    onWarning?.(warning)
+  }
+  return { layout, options }
 }
 
 function imageFit(display: TableMediaDisplay) {
@@ -65,23 +72,12 @@ function imageFit(display: TableMediaDisplay) {
 
 const renderers: Record<TableMediaDisplay['type'], MediaRenderer> = {
   barcode: {
-    html({ display, value }, rect) {
-      const result = renderBarcodeSvg(value, barcodeOptions(display))
-      if (!result) {
-        throw new Error(trans('elements.barcodeElement.invalidBarcode'))
-      }
-      checkBarcodeSize(display, rect, result)
-      return result.svg
-        .replace(/width="[^"]*"/, 'width="100%"')
-        .replace(/height="[^"]*"/, 'height="100%"')
+    html(media, rect, onWarning) {
+      const { layout, options } = cellBarcode(media, rect, onWarning)
+      return renderBarcodeSvg(layout, options)
     },
-    async pdf(ctx, { display, value }, rect) {
-      const options = barcodeOptions(display)
-      const layout = layoutBarcode(value, options)
-      if (!layout) {
-        throw new Error(trans('elements.barcodeElement.invalidBarcode'))
-      }
-      checkBarcodeSize(display, rect, layout)
+    async pdf(ctx, media, rect, onWarning) {
+      const { layout, options } = cellBarcode(media, rect, onWarning)
       await drawBarcodeLayout(ctx.draw, layout, rect, options)
     },
   },
@@ -187,6 +183,14 @@ function mediaRect(
   return { height, width, x, y }
 }
 
+function cellWarning(
+  cell: TableLayoutCell,
+  onWarning?: (message: string) => void,
+) {
+  return (message: string) =>
+    onWarning?.(scopedWarning(tableCellKey(cell), message))
+}
+
 /** 测量阶段仅占位；最终输出按同一个毫米内容框绘制，不再次撑开行高。 */
 export function tableMediaHtml(
   cell: TableLayoutCell,
@@ -195,17 +199,25 @@ export function tableMediaHtml(
   style: ResolvedTableCellStyle,
   pxPerMm: number,
   measure: boolean,
-  bounds: { bottom: number; right: number },
+  options: TableLayoutOptions,
 ): string {
   if (measure || !media.value) {
     return ''
   }
-  const rect = mediaRect(cell, media.display, box, style, bounds)
+  const rect = mediaRect(cell, media.display, box, style, {
+    bottom: options.elementHeightMm,
+    right: options.elementWidthMm,
+  })
   if (rect.width <= 0 || rect.height <= 0) {
     throw new Error(trans('elements.tableElement.mediaDoesNotFit'))
   }
+  const content = renderers[media.display.type].html(
+    media,
+    rect,
+    cellWarning(cell, options.onWarning),
+  )
   const inset = mediaInsets(cell, 0)
-  return `<div style="position:absolute;left:${(rect.x - box.x - inset.left) * pxPerMm}px;top:${(rect.y - box.y - inset.top) * pxPerMm}px;height:${rect.height * pxPerMm}px;width:${rect.width * pxPerMm}px;line-height:0;overflow:hidden">${renderers[media.display.type].html(media, rect)}</div>`
+  return `<div style="position:absolute;left:${(rect.x - box.x - inset.left) * pxPerMm}px;top:${(rect.y - box.y - inset.top) * pxPerMm}px;height:${rect.height * pxPerMm}px;width:${rect.width * pxPerMm}px;line-height:0;overflow:hidden">${content}</div>`
 }
 
 /** PDF 与 HTML 使用相同的内容框与空间不足判断。 */
@@ -226,5 +238,10 @@ export async function drawTableMedia(
   if (rect.width <= 0 || rect.height <= 0) {
     throw new Error(trans('elements.tableElement.mediaDoesNotFit'))
   }
-  await renderers[media.display.type].pdf(ctx, media, rect)
+  await renderers[media.display.type].pdf(
+    ctx,
+    media,
+    rect,
+    cellWarning(cell, ctx.onWarning),
+  )
 }

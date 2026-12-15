@@ -164,10 +164,7 @@ export function renderTableLayoutHtml(
                     resolveTableCellStyle(props, cell),
                     pxPerMm,
                     measure,
-                    {
-                      bottom: options.elementHeightMm,
-                      right: options.elementWidthMm,
-                    },
+                    options,
                   ),
                 (error) =>
                   reportTableCellFailure(cell, error, options.onWarning),

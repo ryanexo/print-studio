@@ -50,6 +50,27 @@ describe('table media', () => {
     expect(onWarning).toHaveBeenCalledWith(expect.stringContaining('0.5 mm'))
   })
 
+  it('warns about short bars without dropping the code unless the cell minimum is violated', () => {
+    const props = fixture()
+    const display = {
+      format: 'EAN13',
+      heightMm: 8,
+      minModuleMm: 0.25,
+      type: 'barcode',
+    } as const
+    props.columns = [{ display, title: 'SKU', width: 1 }]
+    props.rows = [['5901234123457']]
+    const onWarning = vi.fn()
+    const options = { ...size, elementWidthMm: 40, onWarning }
+    expect(renderTableHtml(props, options)).toContain('<svg')
+    expect(onWarning).toHaveBeenCalledWith(
+      expect.stringMatching(/body:0:0.*18\.28 mm/),
+    )
+    props.columns[0].display = { ...display, minModuleMm: 0.5 }
+    expect(renderTableHtml(props, options)).not.toContain('<svg')
+    expect(onWarning).toHaveBeenCalledWith(expect.stringContaining('0.5 mm'))
+  })
+
   it('keeps overflow messages and row numbers textual', () => {
     const props = fixture()
     props.heightFill = { bodyRow: 1, message: true, minHeightMm: 1 }

@@ -63,7 +63,7 @@
 收件  {{ recipient.name }}  {{ recipient.phone }}
 ```
 
-也可以在画布上双击文本，点击光标旁的「插入变量」。按钮随画布同步缩放。编辑时文本临时显示在同页其他元素上方，退出编辑后恢复原有图层顺序。
+也可以在画布上双击文本，点击光标旁的「插入变量」。按钮跟随输入光标移动，画布缩放时按钮大小保持不变。编辑时文本临时显示在同页其他元素上方，退出编辑后恢复原有图层顺序。
 
 运单号文本、条形码或二维码的值可使用 <span v-pre>`{{ shipment.tracking }}`</span>。表达式里的 `shipment` 是数据源键名，不是界面显示的「运单」。表达式还支持[格式化器](/guide/advanced/data-binding#内置格式化器与文档变量)，例如两位小数 <span v-pre>`{{ price | number:2 }}`</span>、人民币大写 <span v-pre>`{{ price | rmbUppercase }}`</span>、Excel 自定义格式、日期及大小写。
 

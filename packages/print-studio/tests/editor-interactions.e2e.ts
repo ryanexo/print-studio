@@ -2324,7 +2324,7 @@ test('fills the inline editor width and keeps the scrollbar thickness across zoo
   }
 })
 
-test('scales the canvas variable button and keeps it at the caret after a chip', async ({
+test('keeps a fixed-size canvas variable button at the caret across zoom levels and after a chip', async ({
   page,
 }) => {
   await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' })
@@ -2334,11 +2334,16 @@ test('scales the canvas variable button and keeps it at the caret after a chip',
   })
   const id = await page.evaluate(() => {
     const store = window.__designer.store()
+    store.page.update(store.page.activeId, {
+      height: 30,
+      templateId: 'template-none',
+      width: 50,
+    })
     const node = store.element.add('text', {
-      height: 60,
-      width: 90,
-      x: 20,
-      y: 20,
+      height: 12,
+      width: 40,
+      x: 5,
+      y: 9,
     })
     if (!node) {
       throw new Error('Missing text fixture')
@@ -2364,11 +2369,12 @@ test('scales the canvas variable button and keeps it at the caret after a chip',
     element.scrollIntoView({ block: 'center', inline: 'center' }),
   )
   await expect(actions).toBeVisible()
-  await expect(actions).toHaveCSS('scale', '1')
   const initial = await actions.boundingBox()
+  const initialIcon = await actions.locator('svg').boundingBox()
+  expect(initialIcon?.height).toBeGreaterThan(0)
   expect(initial?.height).toBeGreaterThan(20)
   expect(initial?.height).toBeLessThan(28)
-  for (const zoom of [0.5, 1.5, 3, 1]) {
+  for (const zoom of [0.25, 0.5, 1.5, 2, 3, 4, 8, 1]) {
     await page.evaluate((zoom) => {
       const ctx = window.__designer
       ctx.store().view.setZoom(zoom)
@@ -2377,7 +2383,6 @@ test('scales the canvas variable button and keeps it at the caret after a chip',
       element.scrollIntoView({ block: 'center', inline: 'center' }),
     )
     await expect(actions).toBeVisible()
-    await expect(actions).toHaveCSS('scale', String(zoom))
     await expect
       .poll(() =>
         actions.evaluate((button) => {
@@ -2391,9 +2396,26 @@ test('scales the canvas variable button and keeps it at the caret after a chip',
       )
       .toBeLessThan(2)
     const bounds = await actions.boundingBox()
-    expect(bounds?.height).toBeCloseTo((initial?.height ?? 0) * zoom, 0)
-    expect(bounds?.width).toBeCloseTo((initial?.width ?? 0) * zoom, 0)
+    const icon = await actions.locator('svg').boundingBox()
+    expect(icon?.height).toBe(initialIcon?.height)
+    expect(bounds?.height).toBe(initial?.height)
+    expect(bounds?.width).toBe(initial?.width)
   }
+  const end = await actions.boundingBox()
+  await editor.press('Home')
+  await expect
+    .poll(async () => {
+      const start = await actions.boundingBox()
+      return start && end ? end.x - start.x : 0
+    })
+    .toBeGreaterThan(10)
+  await editor.press('End')
+  await expect
+    .poll(async () => {
+      const restored = await actions.boundingBox()
+      return restored && end ? Math.abs(restored.x - end.x) : Infinity
+    })
+    .toBeLessThan(2)
   await field.getByRole('button', { name: '插入变量' }).click()
   const picker = page.locator('[data-test-part="binding-picker"]')
   await expect(picker).toBeVisible()
@@ -4139,4 +4161,94 @@ test('keeps long layer names and the contextual toolbar within supported dock wi
       )
       .toBe(0)
   }
+})
+
+test('anchors compact repeat and follow titles on label paper and aligns the bound collection', async ({
+  page,
+}) => {
+  const { footerId, id, itemId } = await page.evaluate(() => {
+    const store = window.__designer.store()
+    const pageId = store.page.activeId
+    store.page.update(pageId, {
+      height: 30,
+      templateId: 'template-none',
+      width: 50,
+    })
+    const item = store.element.add('rect', { height: 3, width: 12, x: 2, y: 8 })
+    const target = store.element.add('rect', {
+      height: 3,
+      width: 12,
+      x: 2,
+      y: 14,
+    })
+    const footer = store.element.add('rect', {
+      height: 3,
+      width: 12,
+      x: 2,
+      y: 22,
+    })
+    if (!item || !target || !footer) {
+      throw new Error('Missing label elements')
+    }
+    const group = store.repeatGroup.create(pageId, [item.id], {
+      collection: 'orders.items',
+      name: '商品',
+    })
+    const follow = store.followBlock.create(
+      pageId,
+      [footer.id],
+      { id: target.id, kind: 'element' },
+      5,
+      '备注',
+    )
+    if (!group || !follow) {
+      throw new Error('Missing label blocks')
+    }
+    store.selection.clear()
+    return { footerId: footer.id, id: group.id, itemId: item.id }
+  })
+  const repeat = page.locator('[data-component="repeat-overlay__label"]')
+  const follow = page.getByTitle(/^备注 · /)
+  await expect(repeat).toHaveAttribute('title', /^商品 · orders\.items/)
+  for (const zoom of [0.25, 0.5, 1, 2, 4, 8]) {
+    await page.evaluate(
+      (scale) => window.__designer.store().view.setZoom(scale),
+      zoom,
+    )
+    for (const [title, memberId] of [
+      [repeat, itemId],
+      [follow, footerId],
+    ] as const) {
+      const bounds = await title.boundingBox()
+      const icon = await title.locator('svg').boundingBox()
+      const member = await page
+        .locator(`[data-element-id="${memberId}"]`)
+        .boundingBox()
+      if (!bounds || !member) {
+        throw new Error('Missing block or member bounds')
+      }
+      expect(bounds.x).toBeCloseTo(member.x, 1)
+      expect(member.y - bounds.y - bounds.height).toBeCloseTo(2, 1)
+      expect(bounds.height).toBeCloseTo(18)
+      expect(icon?.height).toBeCloseTo(12)
+    }
+  }
+  await page.evaluate(
+    (groupId) =>
+      window.__designer.commands.invoke('data.editRepeatGroup', groupId),
+    id,
+  )
+  const picker = page.getByRole('button', { exact: true, name: 'orders.items' })
+  await expect(picker).toBeVisible()
+  const delta = await picker.evaluate((button) => {
+    const icon = button.querySelector('svg')?.getBoundingClientRect()
+    const label = button
+      .querySelector('[data-part=collection-path]')
+      ?.getBoundingClientRect()
+    if (!icon || !label) {
+      throw new Error('Missing collection label')
+    }
+    return Math.abs(icon.top + icon.height / 2 - label.top - label.height / 2)
+  })
+  expect(delta).toBeLessThanOrEqual(1)
 })

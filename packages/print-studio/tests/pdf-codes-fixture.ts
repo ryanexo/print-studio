@@ -1,3 +1,4 @@
+import type { Printer } from '/@sdk/printer'
 import type { ReadableBarcodeFormat } from 'zxing-wasm/reader'
 
 import { getDocument, GlobalWorkerOptions } from 'pdfjs-dist'
@@ -41,109 +42,197 @@ const samples = [
   width: number
 }[]
 
-/** 从真实导出 PDF 的页面像素读取条码与二维码，并保留 PDF 供实机打样。 */
-export async function scanPdfCodes(inTable = false) {
-  const printer = createPrinter()
-  let rendered
-  try {
-    const pages = samples.map((sample, index) => {
-      const page = createPage(60, 40)
-      const { format, height, rotation, value, width } = sample
-      const isQrCode = format === 'QRCode'
-      if (inTable) {
-        const display = isQrCode
-          ? {
-              borderColor: '#64748b',
-              borderWidth: 0.1,
-              color: '#152339',
-              heightMm: index % 2 === 0 ? height : 160,
-              level: 'H',
-              logo: document.createElement('canvas').toDataURL(),
-              logoSize: 10,
-              margin: 3,
-              type: 'qrcode',
-              version: 6,
-            }
-          : {
-              background: '#ffffff',
-              color: '#152339',
-              fontSize: 8,
-              format: format.toUpperCase(),
-              heightMm: index % 2 === 0 ? height : 160,
-              margin: format === 'ITF' ? 5 : 2,
-              type: 'barcode',
-            }
-        page.elements.push(
-          createElement(
-            'table',
-            {
-              bindings: { rows: `items${index}` },
-              height: 32,
-              props: {
-                columns: [{ bind: 'value', display, title: 'Code', width: 1 }],
-                headerVisible: false,
-                merges: [{ col: 0, colspan: 1, row: 0, rowspan: 3 }],
-                pagination: { fixedRows: true, rowsPerPage: 1 },
-              },
-              width: 56,
-              x: 2,
-              y: 2,
-            },
-            printer.elements,
-          ),
-        )
-        return page
+const labels = [8, 15, 25].map((height) => {
+  return {
+    format: 'EAN13',
+    height,
+    rotation: 0,
+    value: '5901234123457',
+    width: 40,
+  } as const
+})
+
+/** 直接识读浏览器截图而非重新渲染 SVG。 */
+export async function scanScreenLabel(png: number[]) {
+  prepareZXingModule({ overrides: { locateFile: () => zxingWasmUrl } })
+  const bitmap = await createImageBitmap(
+    new Blob([new Uint8Array(png)], { type: 'image/png' }),
+  )
+  const canvas = document.createElement('canvas')
+  canvas.width = bitmap.width
+  canvas.height = bitmap.height
+  const context = canvas.getContext('2d')
+  if (!context) {
+    throw new Error('Missing screenshot context')
+  }
+  context.drawImage(bitmap, 0, 0)
+  bitmap.close()
+  const image = context.getImageData(0, 0, canvas.width, canvas.height)
+  const codes = await readBarcodes(image, { formats: ['EAN13'] })
+  const row = context.getImageData(
+    0,
+    Math.floor(canvas.height / 4),
+    canvas.width,
+    1,
+  ).data
+  const intensities = Array.from({ length: canvas.width }, (_, x) => row[x * 4])
+  return { pixels: intensities, values: codes.map((code) => code.text) }
+}
+
+type CodeFixtureMode = 'elements' | 'labels' | 'table'
+
+/** 交替覆盖常规尺寸和超高媒体列。 */
+function tableDisplay(format: string, height: number, index: number) {
+  const heightMm = index % 2 === 0 ? height : 160
+  return format === 'QRCode'
+    ? {
+        borderColor: '#64748b',
+        borderWidth: 0.1,
+        color: '#152339',
+        heightMm,
+        level: 'H',
+        logo: document.createElement('canvas').toDataURL(),
+        logoSize: 10,
+        margin: 3,
+        type: 'qrcode',
+        version: 6,
       }
+    : {
+        background: '#ffffff',
+        color: '#152339',
+        fontSize: 8,
+        format: format.toUpperCase(),
+        heightMm,
+        margin: format === 'ITF' ? 5 : 2,
+        type: 'barcode',
+      }
+}
+
+/** 浏览器打印与 PDF 导出使用相同的页面、位置和元素参数。 */
+function codePages(printer: Printer, mode: CodeFixtureMode) {
+  const smallLabels = mode === 'labels'
+  const fixtures = smallLabels ? labels : samples
+  return fixtures.map((sample, index) => {
+    const page = smallLabels ? createPage(50, 30) : createPage(60, 40)
+    page.templateId = 'template-none'
+    const { format, height, rotation, value, width } = sample
+    const isQrCode = format === 'QRCode'
+    if (mode === 'table') {
+      const display = tableDisplay(format, height, index)
       page.elements.push(
         createElement(
-          isQrCode ? 'qrcode' : 'barcode',
+          'table',
           {
-            height,
-            props: isQrCode
-              ? { value }
-              : { format: format.toUpperCase(), value },
-            rotation,
-            width,
-            x: (page.width - width) / 2,
-            y: (page.height - height) / 2,
+            bindings: { rows: `items${index}` },
+            height: 32,
+            props: {
+              columns: [{ bind: 'value', display, title: 'Code', width: 1 }],
+              headerVisible: false,
+              merges: [{ col: 0, colspan: 1, row: 0, rowspan: 3 }],
+              pagination: { fixedRows: true, rowsPerPage: 1 },
+            },
+            width: 56,
+            x: 2,
+            y: 2,
           },
           printer.elements,
         ),
       )
       return page
-    })
+    }
+    page.elements.push(
+      createElement(
+        isQrCode ? 'qrcode' : 'barcode',
+        {
+          height,
+          props: isQrCode ? { value } : { format: format.toUpperCase(), value },
+          rotation,
+          width,
+          x: (page.width - width) / 2,
+          y: (page.height - height) / 2,
+        },
+        printer.elements,
+      ),
+    )
+    return page
+  })
+}
+
+/** 生成可直接交给浏览器打印的标签页。 */
+export async function printLabelHtml() {
+  const printer = createPrinter()
+  try {
+    const pages = codePages(printer, 'labels')
+    return await printer.toHTML(
+      { name: 'EAN13 labels', pages, version: '1.0' },
+      {},
+    )
+  } finally {
+    printer.dispose()
+  }
+}
+
+/** 从真实导出 PDF 的页面像素读取条形码与二维码，并保留 PDF 供实机打样。 */
+export async function scanPdfCodes(mode: CodeFixtureMode = 'elements') {
+  const printer = createPrinter()
+  let rendered
+  try {
+    const pages = codePages(printer, mode)
     rendered = await printer.toPDF(
       { name: 'PDF code print samples', pages, version: '1.0' },
-      Object.fromEntries(
-        samples.map((sample, index) => [
-          `items${index}`,
-          [
-            { value: sample.value },
-            { value: 'covered-1' },
-            { value: 'covered-2' },
-          ],
-        ]),
-      ),
+      mode === 'table'
+        ? Object.fromEntries(
+            samples.map((sample, index) => [
+              `items${index}`,
+              [
+                { value: sample.value },
+                { value: 'covered-1' },
+                { value: 'covered-2' },
+              ],
+            ]),
+          )
+        : {},
     )
   } finally {
     printer.dispose()
   }
 
+  const bytes = new Uint8Array(await rendered.blob.arrayBuffer())
+  const readings = await scanPrintedPages(bytes, mode)
+  return { bytes: Array.from(bytes), readings, warnings: rendered.warnings }
+}
+
+/** 同一组小标签经浏览器打印和直接导出后都按实际纸张尺寸解码。 */
+export async function scanPrintedPages(
+  bytes: Uint8Array,
+  mode: CodeFixtureMode = 'labels',
+) {
+  const fixtures = mode === 'labels' ? labels : samples
   GlobalWorkerOptions.workerSrc = pdfWorkerUrl
   prepareZXingModule({ overrides: { locateFile: () => zxingWasmUrl } })
-  const bytes = new Uint8Array(await rendered.blob.arrayBuffer())
   const loading = getDocument({ data: bytes.slice(), useWasm: false })
   const readings = []
   try {
     const pdf = await loading.promise
-    const expected = samples.flatMap((sample) =>
-      Array.from({ length: inTable ? 3 : 1 }, () => sample),
+    const expected = fixtures.flatMap((sample) =>
+      Array.from({ length: mode === 'table' ? 3 : 1 }, () => sample),
     )
     if (pdf.numPages !== expected.length) {
       throw new Error(`Unexpected PDF page count: ${pdf.numPages}`)
     }
     for (const [index, sample] of expected.entries()) {
       const page = await pdf.getPage(index + 1)
+      if (mode === 'labels') {
+        const size = page.getViewport({ scale: 25.4 / 72 })
+        if (
+          Math.abs(size.width - 50) > 0.2 ||
+          Math.abs(size.height - 30) > 0.2
+        ) {
+          throw new Error(
+            `Unexpected label dimensions: ${size.width} × ${size.height}`,
+          )
+        }
+      }
       for (const dpi of [203, 300]) {
         const viewport = page.getViewport({ scale: dpi / 72 })
         const canvas = document.createElement('canvas')
@@ -174,7 +263,7 @@ export async function scanPdfCodes(inTable = false) {
   } finally {
     await loading.destroy()
   }
-  return { bytes: Array.from(bytes), readings, warnings: rendered.warnings }
+  return readings
 }
 
 /** 在真实 PDF 页面上量取纯红色测试图片的边界，单位 mm，同时验证 cover 裁剪。 */

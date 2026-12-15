@@ -75,7 +75,7 @@
 - 内置元素定义不导入 Vue 预览组件，设计器预览由 `designer/plugins/element-previews.ts` 装配到各工作区的内部预览注册表，保证元素定义和解析器不暴露 Vue 组件。未绑定内部预览的元素由画布显示通用轮廓。依赖插件创建的元素通过 `toolEnabled: false` 关闭默认创建工具，由插件在作用域内调用 `ctx.canvas.registerElementTool(type)` 启用。
 - 内置元素的专用创建与编辑覆盖层在 `designer/components/stage/use-element-surfaces.ts` 按元素类型装配，由页面组件挂载。
 - 预览组件只定义图形及几何命中区；锁定、草稿及工具模式下的交互权限由 `element-renderer.vue` 统一控制，覆盖子级显式声明的 `pointer-events`，各预览不得重复实现权限判断。
-- 锚定在画布对象上方、需要随画布同比例缩放的控件，统一复用 `designer/components/stage/canvas-control-style.ts` 的 `canvasControlStyle`，以 `pxPerMm` 计算缩放比例，并指定左侧或右侧锚点。控件的基准尺寸及与锚点的间距按 100% 缩放时的 CSS 像素定义；不对设计器面板或固定屏幕尺寸的操作柄应用该规则。
+- 画布辅助控件的定位跟随对象，尺寸、字号和间距使用固定 CSS 像素。变量插入按钮由 `useCaretAction` 跟随输入光标定位，画布缩放时重新测量光标。循环区块与跟随块角标复用 `designer/components/stage/block-badge-style.ts` 的 `blockBadgeClass` 与 `blockBadgeStyle`，仅锚点坐标随画布缩放。
 - 元素专属结构化绑定通过 `ElementDefinition.resolveBindings` 声明，返回求值后的 `props` 与可选 `skipKeys`，避免通用表达式解析重复处理已生成的数据。
 - 节点矩形不足以表达排版边界时，在元素定义中实现 `getLayoutBounds(node)`，返回页面毫米坐标中的轴对齐包围盒。循环区块、跟随块、对齐、吸附和多选整体包围盒共用核心排版边界计算。局部绘制边界随节点宽高同步缩放的元素，可声明 `useLayoutBoundsForSelection: true` 供悬停框和单选框复用。
 - 元素差异通过定义及能力钩子表达，禁止添加 `if (type === 'xxx')` 分支。

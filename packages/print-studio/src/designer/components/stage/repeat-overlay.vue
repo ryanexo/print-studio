@@ -10,7 +10,7 @@ import { useEditorContext } from '../../context/editor-context'
 import { useElementRegistryQuery } from '../../context/use-element-definition'
 import { beginMoveDrag } from '../../interactions/move'
 import Icon from '../ui/icon.vue'
-import { blockBadgeStyle } from './block-badge-style'
+import { blockBadgeClass, blockBadgeStyle } from './block-badge-style'
 
 const bem = useClassPrefix()
 
@@ -39,6 +39,8 @@ const pageGroups = useElementRegistryQuery((elements) => {
           store.repeatGroup.getMembers(group.id),
           elements,
         ),
+        collection:
+          group.collection || trans('designer.repeatOverlay.unboundCollection'),
         group,
       }
     })
@@ -88,7 +90,7 @@ function moveGroup(event: PointerEvent, group: RepeatGroup): void {
 </script>
 
 <template>
-  <template v-for="{ bounds, group } in pageGroups" :key="group.id">
+  <template v-for="{ bounds, collection, group } in pageGroups" :key="group.id">
     <!-- 区块包围盒（虚线框，不拦截元素交互） -->
     <div
       class="pointer-events-none absolute z-canvas-repeat rounded-sm border border-dashed"
@@ -102,28 +104,32 @@ function moveGroup(event: PointerEvent, group: RepeatGroup): void {
       data-component="repeat-overlay__label"
       :data-selected="isSelected(group)"
       type="button"
-      class="absolute z-canvas-repeat-label flex h-4.5 cursor-move items-center gap-1 rounded-sm px-1.5 text-caption shadow-sm"
+      class="shadow-sm"
       :class="[
+        blockBadgeClass,
         bem('repeat-overlay__label'),
         isSelected(group)
           ? 'repeat-overlay__label--selected bg-accent text-on-accent'
           : 'bg-accent/85 text-on-accent hover:bg-accent',
       ]"
       :style="badgeStyle(bounds)"
-      :title="trans('designer.repeatOverlay.moveMembersTitle')"
+      :title="
+        trans('designer.repeatOverlay.moveMembersTitle', {
+          name: group.name,
+          collection,
+        })
+      "
       @pointerdown.stop="moveGroup($event, group)"
       @click.stop="selectGroup(group)"
     >
-      <icon name="loop" class="h-3 w-3" />
+      <icon name="loop" class="shrink-0 text-xs" />
       <span class="max-w-40 truncate">{{ group.name }}</span>
       <span
         data-component="repeat-overlay__collection"
         class="max-w-30 truncate opacity-80"
         :class="bem('repeat-overlay__collection')"
       >
-        {{
-          group.collection || trans('designer.repeatOverlay.unboundCollection')
-        }}
+        {{ collection }}
       </span>
     </button>
   </template>

@@ -270,7 +270,7 @@ studio.document.load(document)
 | `line` | 线条 | `L` | `80 × 1` | 点驱动直线几何、线宽与虚线样式 |
 | `pen-path` | 钢笔路径 | `P` | `40 × 20` | 贝塞尔曲线锚点与控制柄、闭合路径填充 |
 | `image` | 图片 | `I` | `50 × 50` | `contain` / `cover` / `fill` 裁剪模式、支持文件拖放创建 |
-| `barcode` | 条形码 | `B` | `50 × 18` | 基于 JsBarcode，支持 `CODE128`、`EAN13`、`EAN8`、`UPC`、`CODE39` 等 10 种码制 |
+| `barcode` | 条形码 | `B` | `50 × 18` | 基于 JsBarcode，支持 `CODE128`、`EAN13`、`EAN8`、`UPC`、`CODE39` 等 10 种码制，按码制保留静默区并提示尺寸风险 |
 | `qrcode` | 二维码 | `Q` | `24 × 24` | 固定 `1:1` 比例、纠错级别 `L/M/Q/H`、自动/手动版本与中心 Logo |
 | `table` | 表格 | `G` | `120 × 40` | 数组绑定 `bindings.rows`、图片与码值列、多级表头、序号列、动态合行、汇总行、跨页分页与溢出延续 |
 

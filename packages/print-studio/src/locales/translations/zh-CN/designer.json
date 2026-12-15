@@ -140,9 +140,8 @@
     "noMembers": "没有跟随元素",
     "noMatchingMembers": "没有匹配的元素",
     "membersRequired": "请选择跟随元素。",
-    "targetBadge": "跟随：{name}",
     "groupBadge": "{group} · 跟随：{target}",
-    "selectGroupTitle": "选择并拖动整个跟随组",
+    "selectGroupTitle": "{badge}（选择并拖动整个跟随块）",
     "missingTarget": "目标不存在",
     "nameLabel": "名称",
     "targetLabel": "跟随目标",
@@ -971,7 +970,7 @@
     "templateEditingBadge": "模板编辑中"
   },
   "repeatOverlay": {
-    "moveMembersTitle": "拖动标题整体移动循环区块",
+    "moveMembersTitle": "{name} · {collection}（拖动标题整体移动循环区块）",
     "unboundCollection": "未绑定数组"
   },
   "selectionOverlay": {

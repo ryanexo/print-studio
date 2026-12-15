@@ -30,9 +30,9 @@ defineExpose({ focusEnd })
     ref="fieldRef"
     v-model="model"
     data-part="variable-text-canvas-editor"
+    :canvas-scale="canvasScale"
     :class="bem('variable-text-canvas-editor')"
     :element-id="elementId"
-    :insert-scale="canvasScale"
     inline
     multiline
     @leave="emit('leave')"

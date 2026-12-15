@@ -1,247 +1,148 @@
-/**
- * 条形码渲染原语：基于 JsBarcode，为预览、HTML 和 PDF 提供条码绘制数据。
- */
-
-import JsBarcode from 'jsbarcode'
-
 import type { Rect } from '../geometry'
+import type { BarcodeLayout, BarcodeOptions } from './barcode-layout'
 import type { PdfDraw } from './pdf-draw'
 
-import { mmToPt } from '../units'
+import { mmToPt, PX_PER_MM } from '../units'
+import { escapeHtml } from './html'
 
-/** 编码器的原始单模块宽度（CSS px），用于计算输出后的物理宽度。 */
-export const BARCODE_MODULE_PX = 2
-
-/** 条形码绘制参数。 */
-export interface BarcodeOptions {
-  /** 背景色。 */
-  background: string
-  /** 是否在条码下方显示文本值。 */
-  displayValue: boolean
-  /** 字号（pt） */
-  fontSize: number
-  /** 条码格式，如 `'CODE128'`、`'EAN13'`。 */
-  format: string
-  /** 条码颜色。 */
-  lineColor: string
-  /** 静默区边距（mm） */
-  margin: number
-}
-
-/** 条形码渲染结果。 */
-export interface BarcodeRenderResult {
-  /** 内容高度（CSS px）。 */
-  height: number
-  /** SVG 标记，width/height 属性为原始渲染尺寸（CSS px） */
-  svg: string
-  /** 内容宽度（CSS px）。 */
-  width: number
-}
-
-/** 条码的固有大小、条纹和文本锚点，单位为 CSS px。 */
-export interface BarcodeLayout {
-  bars: Rect[]
-  height: number
-  labels: {
-    align: 'center' | 'left' | 'right'
-    fontSize: number
-    text: string
-    x: number
-    y: number
-  }[]
-  width: number
-}
-
-function barcodeRenderOptions(options: BarcodeOptions) {
-  return {
-    background: options.background,
-    displayValue: options.displayValue,
-    fontOptions: 'bold',
-    fontSize: Math.round(options.fontSize * (96 / 72)),
-    format: options.format,
-    height: 60,
-    lineColor: options.lineColor,
-    margin: Math.max(2, options.margin * 3.78),
-    textMargin: 1,
-    width: BARCODE_MODULE_PX,
-  }
-}
+export { type BarcodeOptions, layoutBarcode } from './barcode-layout'
 
 /**
- * 将条形码渲染为 SVG 标记（HTML 端使用，矢量打印质量更好）。
- *
- * @returns SVG 字符串与内容宽高（CSS px）；值为空、与格式不匹配等渲染失败时
- * 返回 `null`，调用方显示占位提示。
+ * 低分辨率下按数字分配整像素：先取每段黑白游程的整数部分，余量按小数部分降序分配。
+ * 每个数字的起止边界独立对齐，舍入误差不会累积到下一个数字。
  */
-export function renderBarcodeSvg(
-  value: string,
-  options: BarcodeOptions,
-): BarcodeRenderResult | null {
-  const svg = createBarcodeSvg(value, options)
-  if (!svg) {
-    return null
-  }
-  return {
-    height: Number.parseFloat(svg.getAttribute('height') ?? '0'),
-    svg: svg.outerHTML,
-    width: Number.parseFloat(svg.getAttribute('width') ?? '0'),
-  }
-}
-
-function createBarcodeSvg(
-  value: string,
-  options: BarcodeOptions,
-): null | SVGSVGElement {
-  if (!value) {
-    return null
-  }
-  try {
-    const svgElement = document.createElementNS(
-      'http://www.w3.org/2000/svg',
-      'svg',
-    )
-    JsBarcode(svgElement, value, barcodeRenderOptions(options))
-    return svgElement
-  } catch {
-    return null
-  }
-}
-
-/** 读取 JsBarcode 生成的条纹与文本布局，保留分段码制的静默区和文本对齐。 */
-export function layoutBarcode(
-  value: string,
-  options: BarcodeOptions,
-): BarcodeLayout | null {
-  const svg = createBarcodeSvg(value, options)
-  if (!svg) {
-    return null
-  }
-  const layout: BarcodeLayout = {
-    bars: [],
-    height: Number.parseFloat(svg.getAttribute('height') ?? '0'),
-    labels: [],
-    width: Number.parseFloat(svg.getAttribute('width') ?? '0'),
-  }
-  for (const group of svg.querySelectorAll('g')) {
-    const transform = group.getAttribute('transform') ?? ''
-    const [left, top] = transform
-      .slice('translate('.length, -1)
-      .split(',')
-      .map(Number)
-    for (const rect of group.querySelectorAll('rect')) {
-      layout.bars.push({
-        height: Number(rect.getAttribute('height')),
-        width: Number(rect.getAttribute('width')),
-        x: left + Number(rect.getAttribute('x')),
-        y: top + Number(rect.getAttribute('y')),
-      })
+function pixelRuns(data: string, pixels: number) {
+  const runs = Array.from(data.matchAll(/0+|1+/g), (match) => {
+    const exact = (match[0].length * pixels) / data.length
+    return {
+      black: match[0][0] === '1',
+      fraction: exact % 1,
+      width: Math.floor(exact),
     }
-    for (const text of group.querySelectorAll('text')) {
-      const anchor = text.getAttribute('text-anchor')
-      let align: BarcodeLayout['labels'][number]['align'] = 'center'
-      if (anchor === 'start') {
-        align = 'left'
-      } else if (anchor === 'end') {
-        align = 'right'
+  })
+  const remainder = pixels - runs.reduce((sum, run) => sum + run.width, 0)
+  const priority = [...runs].sort((a, b) => b.fraction - a.fraction)
+  for (let index = 0; index < remainder; index++) {
+    priority[index].width++
+  }
+  return runs
+}
+
+/** 仅在每个码元能占一到两个设备像素时，按数字边界校正舍入误差。 */
+function pixelGrid(layout: BarcodeLayout, pixelsPerMm: number) {
+  const modulePx = layout.moduleMm * pixelsPerMm
+  if (layout.digitModules && modulePx >= 1 && modulePx < 2) {
+    return { digitModules: layout.digitModules, pixelsPerMm }
+  }
+}
+
+/** 将每个数字分配到相邻的整像素边界，返回毫米坐标。 */
+function digitBars(
+  { data, height, x, y }: BarcodeLayout['segments'][number],
+  moduleMm: number,
+  { digitModules, pixelsPerMm }: NonNullable<ReturnType<typeof pixelGrid>>,
+): Rect[] {
+  const bars: Rect[] = []
+  let start = Math.round(x * pixelsPerMm)
+  for (let index = 0; index < data.length; index += digitModules) {
+    const end = Math.round(
+      (x + (index + digitModules) * moduleMm) * pixelsPerMm,
+    )
+    const digit = data.slice(index, index + digitModules)
+    for (const run of pixelRuns(digit, end - start)) {
+      if (run.black) {
+        bars.push({
+          height,
+          width: run.width / pixelsPerMm,
+          x: start / pixelsPerMm,
+          y,
+        })
       }
-      layout.labels.push({
-        align,
-        fontSize: Number(text.getAttribute('font-size')),
-        text: text.textContent ?? '',
-        x: left + Number(text.getAttribute('x')),
-        y: top + Number(text.getAttribute('y')),
-      })
+      start += run.width
     }
   }
-  return layout
+  return bars
 }
 
-/**
- * 将条形码渲染为预览 Canvas：保持纵横比居中放入目标框。
- *
- * @param value - 条码内容。
- * @param options - 条码绘制参数。
- * @param targetWidthPx - 目标框宽度（CSS px）。
- * @param targetHeightPx - 目标框高度（CSS px）。
- * @param scale - 物理像素放大倍数，提高打印清晰度；缺省为 3。
- * @returns 渲染后的 Canvas；值为空或渲染失败时返回 `null`。
- */
-export function renderBarcodeCanvas(
-  value: string,
+/** 提取连续黑条；打印和 PDF 省略屏幕密度，保留原始毫米坐标。 */
+export function barcodeBars(layout: BarcodeLayout, pixelsPerMm = 0): Rect[] {
+  const { moduleMm, segments } = layout
+  const grid = pixelGrid(layout, pixelsPerMm)
+  return segments.flatMap((segment) => {
+    const { data, height, x, y } = segment
+    if (grid && data.length % grid.digitModules === 0) {
+      return digitBars(segment, moduleMm, grid)
+    }
+    return Array.from(data.matchAll(/1+/g), (run) => {
+      return {
+        height,
+        width: run[0].length * moduleMm,
+        x: x + run.index * moduleMm,
+        y,
+      }
+    })
+  })
+}
+
+function barPath(layout: BarcodeLayout, pixelsPerMm?: number): string {
+  return barcodeBars(layout, pixelsPerMm)
+    .map(
+      (bar) => `M${bar.x} ${bar.y}h${bar.width}v${bar.height}h-${bar.width}Z`,
+    )
+    .join('')
+}
+
+/** HTML 保留原始打印路径，仅在普通密度屏幕 1:1 显示时使用整像素副本。 */
+function htmlBars(layout: BarcodeLayout): string {
+  const path = barPath(layout)
+  if (!pixelGrid(layout, PX_PER_MM)) {
+    return `<path d="${path}"/>`
+  }
+  return `<path d="${path}" style="display:var(--print-vector-display,inline)"/><path d="${barPath(layout, PX_PER_MM)}" style="display:var(--print-pixel-display,none)"/>`
+}
+
+/** 画布与 HTML 共用矢量条纹；码下文字独立保留抗锯齿。 */
+export function renderBarcodeSvg(
+  layout: BarcodeLayout,
   options: BarcodeOptions,
-  targetWidthPx: number,
-  targetHeightPx: number,
-  scale = 3,
-): HTMLCanvasElement | null {
-  if (!value) {
-    return null
-  }
-  try {
-    const natural = document.createElement('canvas')
-    JsBarcode(natural, value, barcodeRenderOptions(options))
-    // 包含缩放：保持条码纵横比，居中放入目标框
-    const fit = Math.min(
-      targetWidthPx / natural.width,
-      targetHeightPx / natural.height,
+  pixelsPerMm?: number,
+): string {
+  const { fontSize, height, labels, width } = layout
+  const bars =
+    pixelsPerMm === undefined
+      ? htmlBars(layout)
+      : `<path d="${barPath(layout, pixelsPerMm)}"/>`
+  const text = labels
+    .map(
+      (label) =>
+        `<text x="${label.x}" y="${label.y}">${escapeHtml(label.text)}</text>`,
     )
-    const canvas = document.createElement('canvas')
-    canvas.width = Math.max(1, Math.round(targetWidthPx * scale))
-    canvas.height = Math.max(1, Math.round(targetHeightPx * scale))
-    const ctx = canvas.getContext('2d')
-    if (!ctx) {
-      return null
-    }
-    ctx.imageSmoothingEnabled = false
-    ctx.fillStyle = options.background
-    ctx.fillRect(0, 0, canvas.width, canvas.height)
-    const drawWidth = natural.width * fit * scale
-    const drawHeight = natural.height * fit * scale
-    ctx.drawImage(
-      natural,
-      (canvas.width - drawWidth) / 2,
-      (canvas.height - drawHeight) / 2,
-      drawWidth,
-      drawHeight,
-    )
-    return canvas
-  } catch {
-    return null
-  }
+    .join('')
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" style="display:block" viewBox="0 0 ${width} ${height}" fill="${escapeHtml(options.lineColor)}"><rect width="100%" height="100%" fill="${escapeHtml(options.background)}"/><g shape-rendering="crispEdges">${bars}</g><g font-family="monospace" font-weight="bold" font-size="${fontSize}" text-anchor="middle" style="white-space:pre">${text}</g></svg>`
 }
 
-/** 将条纹和可读标签等比绘入目标区域。 */
+/** 按毫米布局直接写入 PDF 原生条纹和文字，平移到元素或表格内容框。 */
 export async function drawBarcodeLayout(
   draw: PdfDraw,
   layout: BarcodeLayout,
   bounds: Rect,
   options: BarcodeOptions,
 ): Promise<void> {
-  const scale = Math.min(
-    bounds.width / layout.width,
-    bounds.height / layout.height,
-  )
-  const left = bounds.x + (bounds.width - layout.width * scale) / 2
-  const top = bounds.y + (bounds.height - layout.height * scale) / 2
   draw.rect(bounds.x, bounds.y, bounds.width, bounds.height, {
     fill: options.background,
   })
-  const bars = layout.bars.map(({ height, width, x, y }) => {
-    return {
-      height: height * scale,
-      width: width * scale,
-      x: left + x * scale,
-      y: top + y * scale,
-    }
+  const bars = barcodeBars(layout).map(({ height, width, x, y }) => {
+    return { height, width, x: bounds.x + x, y: bounds.y + y }
   })
   draw.fillRects(bars, options.lineColor)
   for (const label of layout.labels) {
     await draw.codeLabel({
-      align: label.align,
+      align: 'center',
       color: options.lineColor,
-      fontSizePt: mmToPt(label.fontSize * scale),
+      fontSizePt: mmToPt(layout.fontSize),
       text: label.text,
-      x: left + label.x * scale,
-      y: top + label.y * scale,
+      x: bounds.x + label.x,
+      y: bounds.y + label.y,
     })
   }
 }

@@ -28,10 +28,12 @@ const model = defineModel<string>()
       "
       @click="$emit('open')"
     >
-      <template v-if="model">
-        <icon name="link" class="mr-1 inline h-3 w-3 shrink-0 text-accent" />
-        <span class="min-w-0 truncate">{{ model }}</span>
-      </template>
+      <span v-if="model" class="flex min-w-0 items-center gap-1">
+        <icon name="link" class="shrink-0 text-sm text-accent" />
+        <span data-part="collection-path" class="min-w-0 truncate">
+          {{ model }}
+        </span>
+      </span>
       <template v-else>
         {{ trans('designer.collectionPickerField.unboundPlaceholder') }}
       </template>

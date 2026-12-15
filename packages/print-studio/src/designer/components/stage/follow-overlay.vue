@@ -19,7 +19,7 @@ import {
   getVisibleTargetBounds,
 } from '../../services/follow-overflow'
 import Icon from '../ui/icon.vue'
-import { blockBadgeStyle } from './block-badge-style'
+import { blockBadgeClass, blockBadgeStyle } from './block-badge-style'
 import FollowOverflowBadge from './follow-overflow-badge.vue'
 
 const bem = useClassPrefix()
@@ -45,10 +45,16 @@ const blocks = useElementRegistryQuery((elements) => {
         block.target,
       )
       const targetIds = new Set(target?.elementIds ?? [])
+      const targetName =
+        target?.name ?? trans('designer.followBlock.missingTarget')
       return {
+        badge: trans('designer.followBlock.groupBadge', {
+          group: block.name,
+          target: targetName,
+        }),
         block,
         ...getFollowBlockGeometry(props.page, block, elements),
-        targetName: target?.name ?? trans('designer.followBlock.missingTarget'),
+        targetName,
         targetNodes: props.page.elements.filter(
           (node) =>
             targetIds.has(node.id) && ctx.store().selection.isVisible(node),
@@ -143,7 +149,7 @@ function moveGroup(event: PointerEvent, block: FollowBlock): void {
 
 <template>
   <template
-    v-for="{ block, bounds, targetName, targetNodes } in blocks"
+    v-for="{ badge, block, bounds, targetNodes } in blocks"
     :key="block.id"
   >
     <div
@@ -176,22 +182,17 @@ function moveGroup(event: PointerEvent, block: FollowBlock): void {
     ></div>
     <div
       v-if="bounds"
-      class="cursor-move absolute z-canvas-repeat-label flex h-4.5 max-w-90 items-center gap-1 rounded-sm bg-follow px-1.5 text-caption text-on-follow"
-      :class="bem('follow-overlay__badge')"
+      class="max-w-90 bg-follow text-on-follow"
+      :class="[blockBadgeClass, bem('follow-overlay__badge')]"
       :style="blockBadgeStyle(bounds, pxPerMm)"
-      :title="`${block.name} · ${trans('designer.followBlock.targetBadge', { name: targetName })} — ${trans('designer.followBlock.selectGroupTitle')}`"
+      :title="trans('designer.followBlock.selectGroupTitle', { badge })"
       @pointerdown.stop="moveGroup($event, block)"
       @click.stop
       @contextmenu.stop.prevent="onGroupContextMenu($event, block)"
     >
-      <icon name="link" class="h-3 w-3 shrink-0" />
+      <icon name="link" class="shrink-0 text-xs" />
       <span class="min-w-0 truncate whitespace-nowrap">
-        {{
-          trans('designer.followBlock.groupBadge', {
-            group: block.name,
-            target: targetName,
-          })
-        }}
+        {{ badge }}
       </span>
     </div>
   </template>

@@ -3,6 +3,8 @@ import type { Rect } from '../../core/geometry'
 import type { BarcodeOptions } from '../../core/render/barcode'
 import type { QrCodeOptions } from '../../core/render/qrcode'
 
+import { layoutBarcode } from '../../core/render/barcode'
+import { escapeHtml } from '../../core/render/html'
 import { imageToDataUrl, loadImageElement } from '../../core/render/image'
 import { DEFAULT_QR_MARGIN } from '../../core/render/qrcode'
 import { trans } from '../../locales/runtime'
@@ -30,11 +32,11 @@ export interface BarcodeProps {
   color: string
   /** 是否在条形码下方显示可读文本；默认为 `true`。 */
   displayValue: boolean
-  /** 下方可读文本字号，单位 pt，取值范围 `4`–`40`；默认为 `9`。 */
+  /** 下方可读文本字号上限，单位 pt，取值范围 `4`–`40`；默认为 `9`。 */
   fontSize: number
   /** 条形码码制，支持 `CODE128`、`CODE39`、`EAN13`、`EAN8`、`UPC`、`ITF14`、`ITF`、`MSI`、`pharmacode`、`codabar`；默认为 `'CODE128'`。 */
   format: string
-  /** 静区留白宽度，单位 mm，取值范围 `0`–`5`；默认为 `0.5`。 */
+  /** 最小留白，左右同时保留码制所需的静默区，单位 mm，取值范围 `0`–`5`；默认为 `0.5`。 */
   margin: number
   /** 条形码编码内容，支持绑定表达式；默认为 `'1234567890'`。 */
   value: string
@@ -82,15 +84,51 @@ export interface QrCodeProps {
   version: number
 }
 
-/** 读取 HTML 与 PDF 共用的条码渲染参数。 */
-export function barcodeOptions(props: Partial<BarcodeProps>): BarcodeOptions {
+/** 码图编码失败时使用的打印占位样式，独立于设计器主题。 */
+const invalidCodeStyle = {
+  fill: '#fff5f5',
+  stroke: '#cc3333',
+  strokeWidthMm: 0.2,
+}
+
+/** 在 HTML 输出的码图框内显示编码失败原因。 */
+export function invalidCodeHtml(message: string): string {
+  const { stroke, strokeWidthMm } = invalidCodeStyle
+  return `<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;border:${strokeWidthMm}mm dashed ${stroke};color:${stroke};font-size:8pt">${escapeHtml(message)}</div>`
+}
+
+/** PDF 使用原生矩形标记无效码图的位置。 */
+export function drawInvalidCode({ draw, node }: PdfElementContext): void {
+  draw.rect(node.x, node.y, node.width, node.height, invalidCodeStyle)
+}
+
+/** 条形码元素和表格媒体列共用的默认外观。 */
+export const barcodeDefaults = {
+  background: 'transparent',
+  color: '#111111',
+  displayValue: true,
+  fontSize: 9,
+  format: 'CODE128',
+  margin: 0.5,
+} satisfies Omit<BarcodeProps, 'value'>
+
+/** 将元素属性或表格列配置转换为同一份绘制参数和毫米布局。 */
+export function prepareBarcode(
+  props: Partial<BarcodeProps>,
+  bounds: Pick<Rect, 'height' | 'width'>,
+  value = props.value,
+) {
+  const options: BarcodeOptions = {
+    background: props.background ?? barcodeDefaults.background,
+    displayValue: props.displayValue ?? barcodeDefaults.displayValue,
+    fontSize: Number(props.fontSize ?? barcodeDefaults.fontSize),
+    format: props.format ?? barcodeDefaults.format,
+    lineColor: props.color ?? barcodeDefaults.color,
+    margin: Number(props.margin ?? barcodeDefaults.margin),
+  }
   return {
-    background: props.background ?? 'transparent',
-    displayValue: props.displayValue !== false,
-    fontSize: props.fontSize ?? 9,
-    format: props.format ?? 'CODE128',
-    lineColor: props.color ?? '#111111',
-    margin: props.margin ?? 0.5,
+    layout: layoutBarcode(String(value ?? ''), options, bounds),
+    options,
   }
 }
 

@@ -79,6 +79,27 @@ function selectEditorText(
 }
 
 describe('inspector binding hints', () => {
+  it('defers barcode size checks until the bound value is known', async () => {
+    const node = addNode('barcode')
+    const field = ctx.elements
+      .get(node.type)
+      ?.inspectorSections?.flatMap((section) => section.fields)
+      .find((item) => item.key === 'value')
+    if (!field) {
+      throw new Error('Missing barcode content field')
+    }
+    ctx.store().element.update(node.id, { width: 20 })
+    ctx
+      .store()
+      .element.updateProps(node.id, { value: '{{ shipment.tracking }}' })
+    const wrapper = mountField(node, field)
+    expect(wrapper.text()).toContain('绑定数据')
+    expect(wrapper.text()).not.toContain('低于建议值')
+    ctx.store().element.updateProps(node.id, { value: 'PS-20261204' })
+    await nextTick()
+    expect(wrapper.text()).toContain('低于建议值')
+  })
+
   it.each([false, true])(
     'renders every variable as an atomic chip with stacked=%s',
     (stacked) => {

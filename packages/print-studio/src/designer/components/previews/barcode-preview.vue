@@ -1,92 +1,38 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watchEffect } from 'vue'
+import { useDevicePixelRatio } from '@vueuse/core'
+import { computed } from 'vue'
 
-import type { BarcodeOptions } from '../../../core/render/barcode'
 import type { ElementNode } from '../../../core/types'
 
-import { renderBarcodeCanvas } from '../../../core/render/barcode'
+import { renderBarcodeSvg } from '../../../core/render/barcode'
+import { prepareBarcode } from '../../../elements/shared/media-appearance'
 import { trans } from '../../../locales/runtime'
 
-const props = defineProps<{
-  node: ElementNode
-  pxPerMm: number
-}>()
+const props = defineProps<{ node: ElementNode; pxPerMm: number }>()
 
-const canvasRef = ref<HTMLCanvasElement | null>(null)
-const invalid = ref(false)
+const { pixelRatio } = useDevicePixelRatio()
+const barcode = computed(() => prepareBarcode(props.node.props, props.node))
 
-const widthPx = computed(() => {
-  return Math.max(8, props.node.width * props.pxPerMm)
-})
-const heightPx = computed(() => {
-  return Math.max(8, props.node.height * props.pxPerMm)
-})
-
-const options = computed<BarcodeOptions>(() => {
-  return {
-    background: String(props.node.props.background ?? 'transparent'),
-    displayValue: props.node.props.displayValue !== false,
-    fontSize: Number(props.node.props.fontSize ?? 9),
-    format: String(props.node.props.format ?? 'CODE128'),
-    lineColor: String(props.node.props.color ?? '#111111'),
-    margin: Number(props.node.props.margin ?? 0.5),
+/** 仅在轴对齐的画布上按设备像素投影窄条，物理布局与输出保持一致。 */
+const svg = computed(() => {
+  const { layout, options } = barcode.value
+  if (!layout) {
+    return ''
   }
+  const density =
+    props.node.rotation % 90 === 0 ? props.pxPerMm * pixelRatio.value : 0
+  return renderBarcodeSvg(layout, options, density)
 })
-
-const background = computed(() => {
-  const value = options.value.background
-  return !value || value === 'transparent' ? 'transparent' : value
-})
-
-function render() {
-  const canvas = canvasRef.value
-  if (!canvas) {
-    return
-  }
-  const scale = Math.max(2, Math.round((window.devicePixelRatio || 1) * 1.5))
-  const rendered = renderBarcodeCanvas(
-    String(props.node.props.value ?? ''),
-    options.value,
-    widthPx.value,
-    heightPx.value,
-    scale,
-  )
-  if (rendered) {
-    invalid.value = false
-    canvas.width = rendered.width
-    canvas.height = rendered.height
-    const ctx = canvas.getContext('2d')
-    ctx?.drawImage(rendered, 0, 0)
-  } else {
-    invalid.value = true
-  }
-}
-watchEffect(() => {
-  void props.node.props.value
-  void options.value
-  void widthPx.value
-  void heightPx.value
-  render()
-})
-
-onMounted(render)
 </script>
 
 <template>
+  <!-- SVG 由条形码渲染器生成，码值与颜色属性已转义。 -->
+  <!-- eslint-disable-next-line vue/no-v-html -->
+  <div v-if="svg" class="h-full w-full" v-html="svg"></div>
   <div
-    class="relative flex h-full w-full items-center justify-center overflow-hidden"
-    :style="{ background: background }"
+    v-else
+    class="flex h-full w-full items-center justify-center overflow-hidden border border-dashed border-danger text-danger"
   >
-    <canvas
-      ref="canvasRef"
-      class="max-h-full max-w-full"
-      :style="{ width: `${widthPx}px`, height: `${heightPx}px` }"
-    ></canvas>
-    <div
-      v-if="invalid"
-      class="absolute inset-0 flex items-center justify-center border border-dashed border-danger text-danger"
-    >
-      {{ trans('elements.barcodePreview.invalidBarcode') }}
-    </div>
+    {{ trans('elements.barcodePreview.invalidBarcode') }}
   </div>
 </template>

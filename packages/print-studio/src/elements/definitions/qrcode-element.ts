@@ -14,7 +14,12 @@ import {
   renderQrCanvas,
 } from '../../core/render/qrcode'
 import { trans } from '../../locales/runtime'
-import { drawQrDecoration, qrOptions } from '../shared/media-appearance'
+import {
+  drawInvalidCode,
+  drawQrDecoration,
+  invalidCodeHtml,
+  qrOptions,
+} from '../shared/media-appearance'
 import { getQrCodeFeedback, setQrCodeContent } from '../shared/qrcode-inspector'
 
 const levelOptions = [
@@ -230,7 +235,7 @@ export const qrcodeElement = defineElement({
     const sizePx = Math.min(ctx.node.width, ctx.node.height) * (96 / 25.4)
     const canvas = renderQrCanvas(qrOptions(props, props.value ?? ''), sizePx)
     if (!canvas) {
-      return `<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;border:0.2mm dashed #cc3333;color:#cc3333;font-size:8pt">${escapeHtml(trans('elements.qrcodeElement.invalidContent'))}</div>`
+      return invalidCodeHtml(trans('elements.qrcodeElement.invalidContent'))
     }
     const border =
       props.borderWidth > 0 && props.borderColor !== 'transparent'
@@ -258,11 +263,7 @@ export const qrcodeElement = defineElement({
       y: offsetY,
     })
     if (!modules) {
-      ctx.draw.rect(ctx.node.x, ctx.node.y, ctx.node.width, ctx.node.height, {
-        fill: '#fff5f5',
-        stroke: '#cc3333',
-        strokeWidthMm: 0.2,
-      })
+      drawInvalidCode(ctx)
       return
     }
     ctx.draw.rect(offsetX, offsetY, sizeMm, sizeMm, { fill: background })

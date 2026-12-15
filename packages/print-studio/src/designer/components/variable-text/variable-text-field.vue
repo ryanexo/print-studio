@@ -38,13 +38,13 @@ const bem = useClassPrefix()
 
 const props = defineProps<{
   ariaLabel?: string
+  /** 画布缩放时重新测量光标位置，按钮保持屏幕尺寸。 */
+  canvasScale?: number
   /** 匹配单行表单控件高度；多行内容在输入区内滚动。 */
   compact?: boolean
   disabled?: boolean
   elementId?: string
   inline?: boolean
-  /** 插入按钮相对于默认控件尺寸的比例。 */
-  insertScale?: number
   /** 根据内容调整多行输入区高度，超出的行可滚动。 */
   maxLines?: number
   multiline?: boolean
@@ -126,7 +126,7 @@ const caretAction = useCaretAction({
   editor: editorRef,
   enabled: () =>
     focused.value && editable.value && !pickerOpen.value && !editingChip.value,
-  layout: () => [props.insertScale, model.value],
+  layout: () => [props.canvasScale, model.value],
   measureCaret: editor.getCaretBounds,
 })
 
@@ -439,9 +439,8 @@ onBeforeUnmount(() => {
       v-if="editable"
       ref="insertRef"
       data-component="variable-text__actions"
-      class="fixed inset-auto m-0 origin-top-left rounded border border-edge bg-panel p-0 shadow-(--td-shadow-1) open:flex"
+      class="fixed inset-auto m-0 rounded border border-edge bg-panel p-0 shadow-(--td-shadow-1) open:flex"
       :class="bem('variable-text__actions')"
-      :style="{ scale: insertScale }"
       popover="manual"
     >
       <t-button

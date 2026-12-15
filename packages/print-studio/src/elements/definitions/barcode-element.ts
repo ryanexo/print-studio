@@ -1,27 +1,44 @@
+import type { HtmlElementContext } from '../../core/element-registry'
 import type { InspectorSection } from '../../core/types'
-import type { BarcodeProps } from '../shared/media-appearance'
 
-import { defineElement } from '../../core/element-registry'
-/**
- * 条形码元素：值 + 码制 + 外观。HTML 端输出内联 SVG（矢量），
- * PDF 端使用条纹路径与原生码值文本。
- */
 import {
-  drawBarcodeLayout,
-  layoutBarcode,
-  renderBarcodeSvg,
-} from '../../core/render/barcode'
-import { escapeHtml } from '../../core/render/html'
+  containsExpression,
+  elementWarningSource,
+  scopedWarning,
+} from '../../core/data-context'
+import { defineElement } from '../../core/element-registry'
+import { drawBarcodeLayout, renderBarcodeSvg } from '../../core/render/barcode'
 import { trans } from '../../locales/runtime'
 import { barcodeFormatOptions } from '../shared/barcode-formats'
 import { FONT_SIZE_PRESETS } from '../shared/font-size-presets'
-import { barcodeOptions } from '../shared/media-appearance'
+import {
+  barcodeDefaults,
+  drawInvalidCode,
+  invalidCodeHtml,
+  prepareBarcode,
+} from '../shared/media-appearance'
+
+/** 解析输出阶段使用已求值内容，按元素标识上报非阻断尺寸提示。 */
+function outputBarcode({ node, onWarning, props }: HtmlElementContext) {
+  const barcode = prepareBarcode(props, node)
+  for (const message of barcode.layout?.warnings ?? []) {
+    onWarning?.(scopedWarning(elementWarningSource(node), message))
+  }
+  return barcode
+}
 
 const inspectorSections: InspectorSection[] = [
   {
     fields: [
       {
         binding: { appendable: true },
+        feedback(node) {
+          if (containsExpression(node.props.value)) {
+            return { help: trans('elements.barcodeElement.boundSizeHelp') }
+          }
+          const { layout } = prepareBarcode(node.props, node)
+          return { help: layout?.warnings.join(' ') || undefined }
+        },
         key: 'value',
         get label() {
           return trans('elements.barcodeElement.contentLabel')
@@ -119,12 +136,7 @@ const inspectorSections: InspectorSection[] = [
 export const barcodeElement = defineElement({
   createProps: () => {
     return {
-      background: 'transparent',
-      color: '#111111',
-      displayValue: true,
-      fontSize: 9,
-      format: 'CODE128',
-      margin: 0.5,
+      ...barcodeDefaults,
       value: '1234567890',
     }
   },
@@ -137,36 +149,17 @@ export const barcodeElement = defineElement({
   order: 60,
   shortcut: 'b',
   toHtml(ctx) {
-    const props = ctx.props as unknown as BarcodeProps
-    const options = barcodeOptions(props)
-    const rendered = renderBarcodeSvg(props.value ?? '', options)
-    if (!rendered) {
-      return `<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;border:0.2mm dashed #cc3333;color:#cc3333;font-size:8pt">${escapeHtml(trans('elements.barcodeElement.invalidBarcode'))}</div>`
+    const { layout, options } = outputBarcode(ctx)
+    if (!layout) {
+      return invalidCodeHtml(trans('elements.barcodeElement.invalidBarcode'))
     }
-    // 包含缩放：保持纵横比居中放入元素框
-    const fit = Math.min(
-      ctx.node.width / rendered.width,
-      ctx.node.height / rendered.height,
-    )
-    const widthMm = rendered.width * fit
-    const heightMm = rendered.height * fit
-    const svg = rendered.svg
-      .replace(/width="[^"]*"/, `width="${widthMm.toFixed(2)}mm"`)
-      .replace(/height="[^"]*"/, `height="${heightMm.toFixed(2)}mm"`)
-      .replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg"')
-    return `<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;box-sizing:border-box;background:${options.background}">${svg}</div>`
+    return renderBarcodeSvg(layout, options)
   },
   toolOptions: ['format', 'displayValue', 'fontSize', 'color', 'background'],
   async toPdf(ctx) {
-    const props = ctx.props as unknown as BarcodeProps
-    const options = barcodeOptions(props)
-    const layout = layoutBarcode(props.value ?? '', options)
+    const { layout, options } = outputBarcode(ctx)
     if (!layout) {
-      ctx.draw.rect(ctx.node.x, ctx.node.y, ctx.node.width, ctx.node.height, {
-        fill: '#fff5f5',
-        stroke: '#cc3333',
-        strokeWidthMm: 0.2,
-      })
+      drawInvalidCode(ctx)
       return
     }
     await drawBarcodeLayout(ctx.draw, layout, ctx.node, options)

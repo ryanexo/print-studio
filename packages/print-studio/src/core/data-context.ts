@@ -338,6 +338,11 @@ function applyFormatter(
   return render(value, expression.args)
 }
 
+/** 为绑定求值和输出告警附加元素或单元格定位信息。 */
+export function scopedWarning(source: string, message: string): string {
+  return trans('core.dataContext.scopedWarning', { message, source })
+}
+
 /**
  * 绑定求值告警收集器：收集求值过程中的告警消息，并按来源去重。
  *
@@ -355,9 +360,7 @@ export class WarningCollector {
 
   add(message: string): void {
     const source = this.sourceStack[this.sourceStack.length - 1]
-    const text = source
-      ? trans('core.dataContext.scopedWarning', { message, source })
-      : message
+    const text = source ? scopedWarning(source, message) : message
     this.items.set(`${source ?? ''}|${message}`, text)
   }
 
