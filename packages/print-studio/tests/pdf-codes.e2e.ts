@@ -52,7 +52,7 @@ test('decodes bound table cells in exported PDF at 203 and 300 dpi', async ({
   expectDecoded(readings, 36)
 })
 
-test('decodes short EAN13 labels on 50 × 30 mm PDF pages without suppressing warnings', async ({
+test('decodes short EAN13 and narrow CODE128 labels on 50 × 30 mm PDF pages without suppressing warnings', async ({
   page,
 }, testInfo) => {
   await page.goto('/tests/standalone.html')
@@ -60,17 +60,18 @@ test('decodes short EAN13 labels on 50 × 30 mm PDF pages without suppressing wa
     const { scanPdfCodes } = await import('/tests/pdf-codes-fixture.ts')
     return scanPdfCodes('labels')
   })
-  const samplePath = testInfo.outputPath('ean13-50x30mm.pdf')
+  const samplePath = testInfo.outputPath('barcodes-50x30mm.pdf')
   await writeFile(samplePath, Buffer.from(bytes))
-  await testInfo.attach('ean13-50x30mm.pdf', {
+  await testInfo.attach('barcodes-50x30mm.pdf', {
     contentType: 'application/pdf',
     path: samplePath,
   })
-  expect(warnings).toHaveLength(2)
-  for (const warning of warnings) {
-    expect(warning).toContain('18.28 mm')
-  }
-  expectDecoded(readings, 6)
+  expect(warnings).toEqual([
+    expect.stringContaining('18.28 mm'),
+    expect.stringContaining('18.28 mm'),
+    expect.stringContaining('38.5 mm'),
+  ])
+  expectDecoded(readings, 20)
 })
 
 test('decodes browser-printed HTML labels at actual size', async ({ page }) => {
@@ -79,9 +80,19 @@ test('decodes browser-printed HTML labels at actual size', async ({ page }) => {
     const { printLabelHtml } = await import('/tests/pdf-codes-fixture.ts')
     return printLabelHtml()
   })
-  expect(warnings).toHaveLength(2)
+  expect(warnings).toHaveLength(3)
   const output = await page.context().newPage()
   await output.setContent(html)
+  const codes = output.locator('svg').filter({ hasText: '1234567890' })
+  await expect(codes).toHaveCount(3)
+  for (const code of await codes.all()) {
+    const png = await code.screenshot()
+    const screen = await page.evaluate(async (bytes) => {
+      const { scanScreenLabel } = await import('/tests/pdf-codes-fixture.ts')
+      return scanScreenLabel(bytes)
+    }, Array.from(png))
+    expect(screen.values).toEqual(['1234567890'])
+  }
   const pdf = await output.pdf({
     preferCSSPageSize: true,
     printBackground: true,
@@ -91,7 +102,7 @@ test('decodes browser-printed HTML labels at actual size', async ({ page }) => {
     const { scanPrintedPages } = await import('/tests/pdf-codes-fixture.ts')
     return scanPrintedPages(new Uint8Array(bytes))
   }, Array.from(pdf))
-  expectDecoded(readings, 6)
+  expectDecoded(readings, 20)
 })
 
 test('keeps short EAN13 bars distinct in the designer and print preview on 50 × 30 mm paper', async ({

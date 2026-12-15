@@ -316,6 +316,7 @@ describe('table settings', () => {
     if (!source || !target) {
       throw new Error('Missing table')
     }
+    source.props.summary = { style: { paddingMm: [1, 2] } }
     source.props.headerFontSize = 20
     source.props.headerBold = false
     const next = updateTableContinuationPresentation(
@@ -323,15 +324,24 @@ describe('table settings', () => {
       'headerFontSize',
       { ...target.props, headerFontSize: undefined },
     )
-    const props = updateTableContinuationPresentation(next, 'headerBold', {
+    const header = updateTableContinuationPresentation(next, 'headerBold', {
       ...next,
       headerBold: undefined,
     })
+    const props = updateTableContinuationPresentation(
+      header,
+      'summary.style.paddingMm',
+      {
+        ...header,
+        summary: { style: { paddingMm: undefined } },
+      },
+    )
     const saved = JSON.parse(JSON.stringify(props)) as Record<string, unknown>
     const resolved = resolveTableContinuation(source, {
       ...target,
       props: saved,
     })
+    expect(resolved.props).toHaveProperty('summary.style.paddingMm', null)
     expect(resolved.props.headerFontSize).toBeNull()
     expect(resolved.props.headerBold).toBeNull()
     const fields = tableElement.inspectorSections.flatMap(

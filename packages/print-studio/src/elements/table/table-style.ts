@@ -11,6 +11,7 @@ import type {
   DecimalDisplayFormat,
   DecimalDisplayOptions,
 } from '../../core/binding-number-formats'
+import type { PaddingMm } from '../../core/render/padding'
 import type { TextWrapMode } from '../../core/render/text-wrap'
 import type { BarcodeProps, QrCodeProps } from '../shared/media-appearance'
 
@@ -18,9 +19,11 @@ import { resolveDecimalDisplay } from '../../core/binding-number-formats'
 import { isPlainObject } from '../../core/data-context'
 import { DEFAULT_DECIMAL_ROUNDING } from '../../core/decimal-value'
 import { isNoColor } from '../../core/render/color'
+import { isPaddingMm, verticalPaddingMm } from '../../core/render/padding'
 import { ptToMm, PX_PER_MM } from '../../core/units'
 import { trans } from '../../locales/runtime'
 import {
+  resolveSummaryCellOverride,
   resolveTableBodyStyle,
   resolveTableHeaderStyle,
 } from './table-cell-style'
@@ -173,7 +176,7 @@ export interface TableCellOverride {
   /** 字号，单位 pt；缺省时继承上级样式。 */
   fontSize?: number
   /** 单元格内边距，单位 mm；缺省时继承上级样式。 */
-  paddingMm?: number
+  paddingMm?: PaddingMm
   /** 垂直对齐方式；缺省时继承上级样式。 */
   vAlign?: TableVAlign
   /** 是否自动换行；为 `false` 时单行显示并裁剪超出内容。 */
@@ -428,7 +431,7 @@ export interface TableProps {
   /** 表头手动合并区域列表，行索引对应 `headerRows`。 */
   headerMerges?: TableCellMerge[]
   /** 表头单元格内边距，单位 mm；缺省时回退到 `padding`。 */
-  headerPaddingMm?: number
+  headerPaddingMm?: PaddingMm
   /** 自定义多行表头文本矩阵；缺省时由各列 `title` 派生单行表头。 */
   headerRows?: string[][]
   /** 表头垂直对齐方式；缺省为 `'middle'`。 */
@@ -461,7 +464,7 @@ export interface TableProps {
   /** 溢出承接配置。 */
   overflow: TableOverflow
   /** 单元格默认内边距，单位 mm；归一化默认为 `1.5`。 */
-  padding: number
+  padding: PaddingMm
   /** 打印分页配置。 */
   pagination: TablePagination
   /** 已求值的表体合并区域列表（跨页切块时随块下发）；存在时直接复用而跳过规则求值。 */
@@ -572,14 +575,47 @@ function toHorizontalAlign(value: unknown): TableHAlign {
   return value === 'center' || value === 'right' ? value : 'left'
 }
 
+/** 无效的局部内边距按缺省处理，其余样式继续参与逐项继承。 */
+function toCellStyle(raw: unknown): TableCellOverride | undefined {
+  if (!isPlainObject(raw)) {
+    return undefined
+  }
+  if (raw.paddingMm === undefined || isPaddingMm(raw.paddingMm)) {
+    return raw
+  }
+  const style = { ...raw }
+  delete style.paddingMm
+  return style
+}
+
 function toColumnStyle(raw: unknown): TableColumnStyle | undefined {
   if (!isPlainObject(raw)) {
     return undefined
   }
   return {
-    ...raw,
+    ...toCellStyle(raw),
     borders: isPlainObject(raw.borders) ? toBorders(raw.borders) : undefined,
   }
+}
+
+/** 只在覆盖项需要修正时复制映射，避免改写传入的模板。 */
+function normalizeCellOverrides(raw: Record<string, unknown>) {
+  let normalized = raw
+  for (const [key, value] of Object.entries(raw)) {
+    const style = toCellStyle(value)
+    if (style === value) {
+      continue
+    }
+    if (normalized === raw) {
+      normalized = { ...raw }
+    }
+    if (style) {
+      normalized[key] = style
+    } else {
+      delete normalized[key]
+    }
+  }
+  return normalized
 }
 
 function toSummaryPrecision(raw: unknown): TableSummaryPrecision | undefined {
@@ -621,9 +657,7 @@ function toSummary(raw: unknown): TableSummary {
         value.type === 'sum' ? toSummaryPrecision(value.precision) : undefined
       columns[key] = {
         ...(precision ? { precision } : {}),
-        style: isPlainObject(value.style)
-          ? (value.style as TableCellOverride)
-          : undefined,
+        style: toCellStyle(value.style),
         text: typeof value.text === 'string' ? value.text : undefined,
         type:
           value.type === 'sum' || value.type === 'text' ? value.type : 'none',
@@ -638,9 +672,7 @@ function toSummary(raw: unknown): TableSummary {
     enabled: source.enabled === true,
     position: source.position === 'top' ? 'top' : 'bottom',
     scope: source.scope === 'eachPage' ? 'eachPage' : 'lastPage',
-    style: isPlainObject(source.style)
-      ? (source.style as TableCellOverride)
-      : undefined,
+    style: toCellStyle(source.style),
     // 分页块下发的派生汇总值必须原样穿过 normalize（渲染入口会再次归一化）
     values: Array.isArray(source.values)
       ? (source.values as string[]).map((value) => {
@@ -764,10 +796,10 @@ export function normalizeTableProps(
     typeof props.fontSize === 'number' && props.fontSize > 0
       ? props.fontSize
       : 9
-  props.padding =
-    typeof props.padding === 'number' && props.padding >= 0
-      ? props.padding
-      : 1.5
+  props.padding = isPaddingMm(props.padding) ? props.padding : 1.5
+  if (!isPaddingMm(props.headerPaddingMm)) {
+    delete props.headerPaddingMm
+  }
   props.heightMode = props.heightMode === 'fixed' ? 'fixed' : 'auto'
   const heightFill = props.heightFill
   if (
@@ -779,6 +811,16 @@ export function normalizeTableProps(
     heightFill.minHeightMm <= 0
   ) {
     delete props.heightFill
+  }
+  if (isPlainObject(props.cellOverrides)) {
+    props.cellOverrides = normalizeCellOverrides(props.cellOverrides)
+  }
+  const { staticBody } = props
+  if (isPlainObject(staticBody) && isPlainObject(staticBody.cellOverrides)) {
+    props.staticBody = {
+      ...staticBody,
+      cellOverrides: normalizeCellOverrides(staticBody.cellOverrides),
+    }
   }
   props.summary = toSummary(props.summary)
   const overflow = isPlainObject(props.overflow) ? props.overflow : {}
@@ -901,9 +943,14 @@ export function resolveTableBorderHeightMm(props: TableProps): number {
   }, 0)
 }
 
-function resolveTextHeightMm(fontSize: number, padding: number): number {
+/** 单行文本加上下内边距的自然高度（mm），不含边框。 */
+export function resolveTextHeightMm(
+  fontSize: number,
+  padding: PaddingMm,
+): number {
   return (
-    ptToMm(Math.max(2, fontSize)) * TABLE_LINE_HEIGHT + Math.max(0, padding) * 2
+    ptToMm(Math.max(2, fontSize)) * TABLE_LINE_HEIGHT +
+    verticalPaddingMm(padding)
   )
 }
 
@@ -919,7 +966,8 @@ export function resolveRowHeightMm(
       if (!column.rowNumber && column.display) {
         return Math.max(
           height,
-          (includeMedia ? mediaHeightMm(column.display) : 0.5) + paddingMm * 2,
+          (includeMedia ? mediaHeightMm(column.display) : 0.5) +
+            verticalPaddingMm(paddingMm),
         )
       }
       return Math.max(height, resolveTextHeightMm(fontSize, paddingMm))
@@ -943,40 +991,38 @@ export function resolveHeaderHeightMm(props: TableProps): number {
       Math.max(1, props.headerRows?.length ?? 0)
     )
   }
-  const fontSize = Math.max(2, props.headerFontSize ?? props.fontSize ?? 9)
-  const padding = Math.max(0, props.headerPaddingMm ?? props.padding ?? 0)
   const columnHeights = props.columns.map((column) => {
     const style = resolveTableHeaderStyle(props, column)
     return resolveTextHeightMm(style.fontSize, style.paddingMm)
   })
+  const height = columnHeights.length
+    ? Math.max(...columnHeights)
+    : resolveTextHeightMm(
+        props.headerFontSize ?? props.fontSize,
+        props.headerPaddingMm ?? props.padding,
+      )
   return (
-    (Math.max(
-      ptToMm(fontSize) * TABLE_LINE_HEIGHT + padding * 2,
-      ...columnHeights,
-    ) +
-      resolveTableBorderHeightMm(props)) *
+    (height + resolveTableBorderHeightMm(props)) *
     Math.max(1, props.headerRows?.length ?? 0)
   )
 }
 
-/** 汇总行高度（mm）：取表级 / 列级汇总样式的最大内容高度，计入边框与最小行高。 */
+/** 汇总行高度（mm）：取各汇总单元格的实际内容高度，计入边框与最小行高。 */
 export function resolveSummaryHeightMm(props: TableProps): number {
-  const styles = [
-    props.summary.style,
-    ...Object.values(props.summary.columns).map((column) => column.style),
-  ]
-  const borderHeight = resolveTableBorderHeightMm(props)
+  let height = 0
+  for (let col = 0; col < Math.max(1, props.columns.length); col++) {
+    const style = resolveSummaryCellOverride(props.summary, col)
+    height = Math.max(
+      height,
+      resolveTextHeightMm(
+        style?.fontSize ?? props.fontSize,
+        style?.paddingMm ?? props.padding,
+      ),
+    )
+  }
   return Math.max(
     props.minRowHeightMm ?? 0,
-    resolveTextHeightMm(props.fontSize, props.padding) + borderHeight,
-    ...styles.map((style) => {
-      return (
-        resolveTextHeightMm(
-          style?.fontSize ?? props.summary.style?.fontSize ?? props.fontSize,
-          style?.paddingMm ?? props.summary.style?.paddingMm ?? props.padding,
-        ) + borderHeight
-      )
-    }),
+    height + resolveTableBorderHeightMm(props),
   )
 }
 

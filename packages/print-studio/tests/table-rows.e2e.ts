@@ -395,7 +395,7 @@ test('batches style patches on visible data cells and keeps grid rows stable', a
   }
   await expect(
     cell('A1').locator('[data-component="variable-text__chip"]'),
-  ).toHaveCSS('font-weight', '700')
+  ).toHaveCSS('font-weight', '400')
   await expect(cell('B1')).toHaveCSS('font-weight', '400')
   const initialOverrides = await readOverrides()
   await cell('A1').click()
@@ -415,10 +415,15 @@ test('batches style patches on visible data cells and keeps grid rows stable', a
     '1:0': { bold: false },
     '1:1': { bold: true },
   })
-  await expect(cell('B1')).toHaveCSS('font-weight', '700')
+  const previewValue = page
+    .locator('[data-test-part="settings-workspace__paper"] tbody td')
+    .filter({ hasText: 'Value' })
+    .first()
+  await expect(cell('B1')).toHaveCSS('font-weight', '400')
+  await expect(previewValue).toHaveCSS('font-weight', '700')
   await page.getByRole('button', { exact: true, name: '撤销' }).click()
   await expect.poll(readOverrides).toEqual(initialOverrides)
-  await expect(cell('B1')).toHaveCSS('font-weight', '400')
+  await expect(previewValue).toHaveCSS('font-weight', '400')
   await cell('A1').click()
   await cell('B2').click({ modifiers: ['Shift'] })
   await style.getByText('跟随列样式', { exact: true }).click()
@@ -455,7 +460,7 @@ test('batches style patches on visible data cells and keeps grid rows stable', a
   expect(await rowHeight(1)).toBeCloseTo(emptyHeight, 1)
 })
 
-test('keeps grid cell colors independent of the dark theme and selection', async ({
+test('keeps grid cells independent of print styles, dark theme and selection', async ({
   page,
 }) => {
   await page.emulateMedia({ colorScheme: 'dark' })
@@ -471,7 +476,12 @@ test('keeps grid cell colors independent of the dark theme and selection', async
     store.element.updateProps(node.id, {
       cellOverrides: {
         '0:0': { background: 'transparent' },
-        '0:1': { background: '#f5cd67' },
+        '0:1': {
+          background: '#f5cd67',
+          color: '#ff0000',
+          fontSize: 28,
+          paddingMm: 9,
+        },
       },
       headerBackground: '#cceeff',
       rows: [['Default', 'Custom', 'Unset']],
@@ -488,11 +498,18 @@ test('keeps grid cell colors independent of the dark theme and selection', async
   const custom = cell('B1')
   await custom.click()
   await expect(custom).toHaveAttribute('aria-selected', 'true')
-  await expect(custom).toHaveCSS('background-color', 'rgb(245, 205, 103)')
+  await expect(custom).toHaveCSS('background-color', 'rgb(255, 255, 255)')
+  for (const property of ['color', 'font-size', 'padding']) {
+    const value = await cell('A1').evaluate(
+      (element, key) => getComputedStyle(element).getPropertyValue(key),
+      property,
+    )
+    await expect(custom).toHaveCSS(property, value)
+  }
   await expect(custom).not.toHaveCSS('box-shadow', 'none')
   await expect(grid.locator('[data-header-row="0"]').first()).toHaveCSS(
     'background-color',
-    'rgb(204, 238, 255)',
+    'rgb(255, 255, 255)',
   )
   const column = grid
     .locator('[data-component="table-structure__column"]')
@@ -767,8 +784,18 @@ test('applies commands from their row and column menus', async ({ page }) => {
     .nth(2)
   await handles.first().dragTo(target)
   await expect(cell('B3')).toHaveText('笔记本')
-  await expect(cell('B3')).toHaveCSS('font-weight', '700')
+  const previewRows = page.locator(
+    '[data-test-part="settings-workspace__paper"] tbody tr',
+  )
+  await expect(cell('B3')).toHaveCSS('font-weight', '400')
+  await expect(previewRows.nth(2).getByText('笔记本')).toHaveCSS(
+    'font-weight',
+    '700',
+  )
   await page.getByRole('button', { exact: true, name: '撤销' }).click()
   await expect(cell('B1')).toHaveText('笔记本')
-  await expect(cell('B1')).toHaveCSS('font-weight', '700')
+  await expect(previewRows.first().getByText('笔记本')).toHaveCSS(
+    'font-weight',
+    '700',
+  )
 })

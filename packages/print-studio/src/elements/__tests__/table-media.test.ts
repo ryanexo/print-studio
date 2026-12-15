@@ -103,6 +103,27 @@ describe('table media', () => {
     )
   })
 
+  it('fits media to the horizontal insets before adding top and bottom padding', () => {
+    const props = fixture()
+    props.headerVisible = false
+    props.columns = [
+      {
+        display: { heightMm: 30, type: 'image', widthMm: 60 },
+        title: 'Photo',
+        width: 1,
+      },
+    ]
+    props.rows = [['photo']]
+    const options = { ...size, elementWidthMm: 40 }
+    props.padding = 0
+    const baseline = buildTableLayout(props, options).rows[0].heightMm
+    props.padding = [1, 2, 3, 8]
+    // 图片宽高比为 2:1，净宽减少 10 mm，高度减少 5 mm，再计入上下 4 mm。
+    expect(buildTableLayout(props, options).rows[0].heightMm).toBeCloseTo(
+      baseline - 1,
+    )
+  })
+
   it('moves intact media off a short first page and scales only a genuinely oversized row', () => {
     const props = fixture()
     props.columns = [

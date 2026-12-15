@@ -114,8 +114,8 @@ export const barcodeDefaults = {
 
 /** 将元素属性或表格列配置转换为同一份绘制参数和毫米布局。 */
 export function prepareBarcode(
-  props: Partial<BarcodeProps>,
-  bounds: Pick<Rect, 'height' | 'width'>,
+  props: Partial<BarcodeProps> & { minModuleMm?: number },
+  bounds: Pick<Rect, 'height' | 'width'> & { rotation?: number; x?: number },
   value = props.value,
 ) {
   const options: BarcodeOptions = {
@@ -125,6 +125,8 @@ export function prepareBarcode(
     format: props.format ?? barcodeDefaults.format,
     lineColor: props.color ?? barcodeDefaults.color,
     margin: Number(props.margin ?? barcodeDefaults.margin),
+    minModuleMm: props.minModuleMm,
+    pageX: bounds.rotation === 0 ? bounds.x : undefined,
   }
   return {
     layout: layoutBarcode(String(value ?? ''), options, bounds),

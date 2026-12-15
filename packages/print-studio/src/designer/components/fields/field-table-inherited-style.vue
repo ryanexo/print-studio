@@ -1,20 +1,22 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
+import type { PaddingMm } from '../../../core/render/padding'
 import type { ElementNode } from '../../../core/types'
 
 import { usePopupLayer } from '../../../components/popup-layer/use-popup-layer'
 import { useClassPrefix } from '../../../composables/use-class-prefix'
+import { isPaddingMm } from '../../../core/render/padding'
 import { FONT_FAMILIES } from '../../../core/render/text-layout'
-import { normalizeTableProps } from '../../../elements/table/table-style'
+import { asTableProps } from '../../../elements/table/table-style'
 import { trans } from '../../../locales/runtime'
 import ValidatedNumberField from '../forms/validated-number-field.vue'
 import FieldInheritanceMode from './field-inheritance-mode.vue'
+import FieldTablePadding from './field-table-padding.vue'
 
 const bem = useClassPrefix()
 const props = defineProps<{
   fallbackKey: 'fontFamily' | 'fontSize' | 'padding'
-  kind: 'font' | 'number'
   max?: number
   min?: number
   node: ElementNode
@@ -22,14 +24,14 @@ const props = defineProps<{
   step?: number
   unit?: string
 }>()
-const model = defineModel<number | string>()
+const model = defineModel<PaddingMm | string>()
 const emit = defineEmits<{ commit: [] }>()
 const { onVisibleChange, popupProps } = usePopupLayer({}, 'popup')
 const inherited = computed(
   () => model.value === undefined || model.value === null,
 )
 const effectiveValue = computed(
-  () => model.value ?? normalizeTableProps(props.node.props)[props.fallbackKey],
+  () => model.value ?? asTableProps(props.node.props)[props.fallbackKey],
 )
 const effectiveNumber = computed(() => {
   return typeof effectiveValue.value === 'number'
@@ -38,11 +40,11 @@ const effectiveNumber = computed(() => {
 })
 
 function setInherited(value: boolean): void {
-  model.value = value ? undefined : (effectiveValue.value as number | string)
+  model.value = value ? undefined : effectiveValue.value
   emit('commit')
 }
 
-function update(value: number | string | undefined): void {
+function update(value: PaddingMm | string | undefined): void {
   model.value = value
 }
 </script>
@@ -57,13 +59,15 @@ function update(value: number | string | undefined): void {
     <span v-if="inherited" class="text-ink-dim">
       {{
         trans('elements.tableElement.effectiveValue', {
-          styleValue: effectiveValue,
+          styleValue: Array.isArray(effectiveValue)
+            ? effectiveValue.join(' / ')
+            : effectiveValue,
           unit: unit ?? '',
         })
       }}
     </span>
     <t-select
-      v-else-if="kind === 'font'"
+      v-else-if="fallbackKey === 'fontFamily'"
       data-control-width="long"
       :model-value="effectiveValue"
       :options="FONT_FAMILIES"
@@ -71,6 +75,12 @@ function update(value: number | string | undefined): void {
       @popup-visible-change="onVisibleChange"
       @update:model-value="update(String($event))"
       @change="emit('commit')"
+    />
+    <field-table-padding
+      v-else-if="fallbackKey === 'padding' && isPaddingMm(effectiveValue)"
+      :model-value="effectiveValue"
+      @update:model-value="update"
+      @commit="emit('commit')"
     />
     <validated-number-field
       v-else

@@ -147,6 +147,25 @@ const appearancePanelGroup = {
   },
 }
 
+/** 表头和汇总行均可单独设置内边距，或动态跟随表格默认值。 */
+function inheritedPaddingField(
+  key: string,
+  showIf: InspectorField['showIf'],
+): InspectorField {
+  return {
+    controlProps: { fallbackKey: 'padding' },
+    key,
+    get label() {
+      return trans('elements.tableElement.headerPaddingLabel')
+    },
+    showIf,
+    type: 'tableInheritedStyle',
+    get unit() {
+      return trans('elements.tableElement.distanceUnit')
+    },
+  }
+}
+
 const inspectorSections: InspectorSection[] = [
   {
     advanced: true,
@@ -489,7 +508,7 @@ const inspectorSections: InspectorSection[] = [
         type: 'color',
       },
       {
-        controlProps: { fallbackKey: 'fontFamily', kind: 'font' },
+        controlProps: { fallbackKey: 'fontFamily' },
         key: 'headerFontFamily',
         get label() {
           return trans('elements.tableElement.fontFamilyLabel')
@@ -499,7 +518,7 @@ const inspectorSections: InspectorSection[] = [
         type: 'tableInheritedStyle',
       },
       {
-        controlProps: { fallbackKey: 'fontSize', kind: 'number' },
+        controlProps: { fallbackKey: 'fontSize' },
         key: 'headerFontSize',
         get label() {
           return trans('elements.tableElement.fontSizeLabel')
@@ -613,21 +632,10 @@ const inspectorSections: InspectorSection[] = [
           },
         },
       },
-      {
-        controlProps: { fallbackKey: 'padding', kind: 'number' },
-        key: 'headerPaddingMm',
-        get label() {
-          return trans('elements.tableElement.headerPaddingLabel')
-        },
-        max: 10,
-        min: 0,
-        showIf: (props) => props.headerVisible !== false,
-        step: 0.5,
-        type: 'tableInheritedStyle',
-        get unit() {
-          return trans('elements.tableElement.distanceUnit')
-        },
-      },
+      inheritedPaddingField(
+        'headerPaddingMm',
+        (props) => props.headerVisible !== false,
+      ),
       {
         key: 'headerWrap',
         get label() {
@@ -872,13 +880,7 @@ const inspectorSections: InspectorSection[] = [
         get label() {
           return trans('elements.tableElement.cellPaddingLabel')
         },
-        max: 10,
-        min: 0,
-        step: 0.5,
-        type: 'number',
-        get unit() {
-          return trans('elements.tableElement.distanceUnit')
-        },
+        type: 'tablePadding',
       },
     ],
     get tab() {
@@ -1194,17 +1196,10 @@ const inspectorSections: InspectorSection[] = [
         showIf: (props) => summaryOf(props).enabled,
         type: 'iconChoice',
       },
-      {
-        key: 'summary.style.paddingMm',
-        get label() {
-          return trans('elements.tableElement.headerPaddingLabel')
-        },
-        max: 10,
-        min: 0,
-        showIf: (props) => summaryOf(props).enabled,
-        step: 0.5,
-        type: 'number',
-      },
+      inheritedPaddingField(
+        'summary.style.paddingMm',
+        (props) => summaryOf(props).enabled,
+      ),
       {
         key: 'summary.style.wrap',
         get label() {

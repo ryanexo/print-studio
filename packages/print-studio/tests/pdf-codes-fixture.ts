@@ -42,15 +42,48 @@ const samples = [
   width: number
 }[]
 
-const labels = [8, 15, 25].map((height) => {
+const eanLabels = [
+  [30, 8],
+  [35, 8],
+  [40, 8],
+  [40, 15],
+  [40, 25],
+].map(([width, height]) => {
   return {
     format: 'EAN13',
     height,
     rotation: 0,
     value: '5901234123457',
-    width: 40,
+    width,
   } as const
 })
+
+const labels = [
+  ...eanLabels,
+  ...[30, 35, 40].map((width) => {
+    return {
+      format: 'Code128',
+      height: 10,
+      rotation: 0,
+      value: '1234567890',
+      width,
+    } as const
+  }),
+  {
+    format: 'Code128',
+    height: 10,
+    rotation: 0,
+    value: 'SKU-12345678',
+    width: 30,
+  },
+  {
+    format: 'Code128',
+    height: 10,
+    rotation: 0,
+    value: 'ABC123456789',
+    width: 40,
+  },
+] as const
 
 /** 直接识读浏览器截图而非重新渲染 SVG。 */
 export async function scanScreenLabel(png: number[]) {
@@ -68,7 +101,7 @@ export async function scanScreenLabel(png: number[]) {
   context.drawImage(bitmap, 0, 0)
   bitmap.close()
   const image = context.getImageData(0, 0, canvas.width, canvas.height)
-  const codes = await readBarcodes(image, { formats: ['EAN13'] })
+  const codes = await readBarcodes(image, { formats: ['EAN13', 'Code128'] })
   const row = context.getImageData(
     0,
     Math.floor(canvas.height / 4),
@@ -164,7 +197,7 @@ export async function printLabelHtml() {
   try {
     const pages = codePages(printer, 'labels')
     return await printer.toHTML(
-      { name: 'EAN13 labels', pages, version: '1.0' },
+      { name: 'Small labels', pages, version: '1.0' },
       {},
     )
   } finally {

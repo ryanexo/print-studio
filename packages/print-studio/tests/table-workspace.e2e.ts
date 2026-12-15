@@ -494,6 +494,63 @@ test('table settings keep flat surfaces, related controls and readable density a
   await page.screenshot({ path: testInfo.outputPath('narrow-dark.png') })
 })
 
+test('edits uniform, paired and individual padding without restyling the grid', async ({
+  page,
+}) => {
+  await page.goto('/tests/standalone.html')
+  await page.waitForFunction(() => Boolean(window.__designer))
+  const id = await page.evaluate(() => {
+    const store = window.__designer.store()
+    const node = store.element.add('table')
+    if (!node) {
+      throw new Error('Missing table')
+    }
+    store.selection.set([node.id])
+    store.ui.openDialog('element')
+    return node.id
+  })
+  const readPadding = () =>
+    page.evaluate(
+      (id) => window.__designer.store().element.get(id)?.props.padding,
+      id,
+    )
+  await page.getByRole('button', { exact: true, name: '结构与尺寸' }).click()
+  const field = page.locator(
+    '[data-card="size"] [data-inspector-key="padding"]',
+  )
+  const cell = page.getByRole('gridcell', { exact: true, name: 'A1' })
+  const initialCell = await bounds(cell)
+  async function setPadding(name: string, value: string): Promise<void> {
+    const input = field.getByRole('textbox', { exact: true, name })
+    await input.fill(value)
+    await input.press('Enter')
+  }
+  await setPadding('单元格内边距', '2')
+  await expect.poll(readPadding).toBe(2)
+  await field.getByText('上下 / 左右').click()
+  await expect.poll(readPadding).toEqual([2, 2])
+  await setPadding('左右', '3')
+  await field.getByText('四边').click()
+  await expect.poll(readPadding).toEqual([2, 3, 2, 3])
+  await setPadding('下', '0')
+  await setPadding('左', '4.5')
+  await expect.poll(readPadding).toEqual([2, 3, 0, 4.5])
+  await expect(
+    page
+      .locator('[data-test-part="settings-workspace__paper"] tbody td')
+      .first(),
+  ).toHaveCSS('padding-bottom', '0px')
+  const updatedCell = await bounds(cell)
+  expect(updatedCell.height).toBeCloseTo(initialCell.height, 1)
+  await field.getByText('统一', { exact: true }).click()
+  await expect.poll(readPadding).toBe(2)
+  await page.getByRole('button', { exact: true, name: '撤销' }).click()
+  await expect.poll(readPadding).toEqual([2, 3, 0, 4.5])
+  await expect(
+    field.getByRole('textbox', { exact: true, name: '左' }),
+  ).toHaveValue('4.5')
+})
+
 test('cycles columns and edits dynamic merge rules through the visual controls', async ({
   page,
 }, testInfo) => {
@@ -676,6 +733,7 @@ test('lists, filters and locates summary columns; applies and undoes bulk rules'
         { bind: 'amount', title: '金额', width: 25 },
         { rowNumber: true, title: '序号', width: 25 },
       ],
+      padding: [1, 2],
       summary: {
         columns: {
           '0': { text: '总计', type: 'text' },
@@ -887,6 +945,16 @@ test('lists, filters and locates summary columns; applies and undoes bulk rules'
   ).toHaveAttribute('aria-current', 'page')
   await expect(style).toBeFocused()
   await expect(style.getByText('汇总行样式', { exact: true })).toBeInViewport()
+  await expect.poll(readSummary).toEqual(withSum)
+  const padding = style.locator(
+    '[data-inspector-key="summary.style.paddingMm"]',
+  )
+  await padding.getByText('独立设置', { exact: true }).click()
+  await padding.getByText('四边', { exact: true }).click()
+  await expect
+    .poll(readSummary)
+    .toMatchObject({ style: { paddingMm: [1, 2, 1, 2] } })
+  await padding.getByText('跟随表格', { exact: true }).click()
   await expect.poll(readSummary).toEqual(withSum)
   await structure.click()
   await expect(sum).toBeDisabled()

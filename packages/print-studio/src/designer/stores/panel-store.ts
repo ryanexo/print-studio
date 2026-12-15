@@ -39,7 +39,7 @@ import {
 export interface PanelDefinition {
   /** 面板内容组件。 */
   component: Component
-  /** 首次加入或重置布局时创建独立的折叠列。 */
+  /** 首次加入或重置布局时在画布侧创建独立的折叠列。 */
   defaultCollapsedColumn?: boolean
   /** 首次加入或重置布局时并入指定面板的停靠组。 */
   defaultTabWith?: string
@@ -377,10 +377,10 @@ export function createPanelStore(
       if (definition.defaultCollapsedColumn) {
         const column = createColumn([createGroup([definition.id])])
         column.collapsed = true
-        layout.value.columns.push(column)
+        layout.value.columns.unshift(column)
         return
       }
-      let column = dockedColumns.value[0]
+      let column = dockedColumns.value.find((entry) => !entry.collapsed)
       if (!column) {
         column = createColumn([])
         layout.value.columns.push(column)

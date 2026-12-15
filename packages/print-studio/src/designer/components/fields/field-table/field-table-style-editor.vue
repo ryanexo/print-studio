@@ -17,6 +17,7 @@ import ValidatedNumberField from '../../forms/validated-number-field.vue'
 import FieldBoolean from '../field-boolean.vue'
 import FieldColor from '../field-color.vue'
 import FieldInheritanceMode from '../field-inheritance-mode.vue'
+import FieldTablePadding from '../field-table-padding.vue'
 
 const bem = useClassPrefix()
 defineProps<{
@@ -115,15 +116,9 @@ function update(patch: TableCellOverride): void {
         />
       </designer-field>
       <designer-field :label="trans('elements.tableElement.cellPaddingLabel')">
-        <validated-number-field
-          data-control-width="short"
+        <field-table-padding
           :model-value="appearance.paddingMm"
-          :min="0"
-          :max="10"
-          :step="0.5"
-          :suffix="trans('elements.tableElement.distanceUnit')"
-          theme="normal"
-          @update:model-value="update({ paddingMm: Number($event) })"
+          @update:model-value="update({ paddingMm: $event })"
         />
       </designer-field>
       <designer-field :label="trans('elements.tableElement.headerBoldLabel')">

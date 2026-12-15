@@ -91,6 +91,28 @@ function dispatchPointer(
 }
 
 describe('panel layout', () => {
+  it('keeps a default collapsed column separate when it registers first', () => {
+    const panel = useEditorStore().panel
+    panel.register({
+      component: content,
+      defaultCollapsedColumn: true,
+      icon: 'file',
+      id: 'rail',
+      title: () => 'Rail',
+    })
+    registerPanels()
+    expect(panel.dockedColumns).toMatchObject([
+      { collapsed: true, groups: [{ panelIds: ['rail'] }] },
+      {
+        groups: [
+          { panelIds: ['one'] },
+          { panelIds: ['two'] },
+          { panelIds: ['three'] },
+        ],
+      },
+    ])
+  })
+
   it('defaults a registered tab to its sibling and preserves explicit placement until reset', () => {
     const panel = registerPanels()
     panel.register({

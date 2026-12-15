@@ -1,5 +1,6 @@
 import type { Ref } from 'vue'
 
+import { isEqual } from 'es-toolkit'
 import { computed, watch } from 'vue'
 
 import type {
@@ -143,7 +144,7 @@ export function useTableGrid(options: {
     for (const { col, row } of rest) {
       const style = cellAppearance(row, col)
       for (const key of Object.keys(common) as (keyof TableCellOverride)[]) {
-        if (style[key] !== common[key]) {
+        if (!isEqual(style[key], common[key])) {
           delete common[key]
         }
       }
@@ -290,7 +291,6 @@ export function useTableGrid(options: {
     bodyRows,
     canMerge,
     canSplit,
-    cellAppearance,
     columnCount,
     hasCellStyleOverride,
     headerCount,

@@ -32,6 +32,7 @@ import FieldOpacity from '../components/fields/field-opacity.vue'
 import FieldTableBorders from '../components/fields/field-table-borders.vue'
 import FieldTableContinuationLayout from '../components/fields/field-table-continuation-layout.vue'
 import FieldTableInheritedStyle from '../components/fields/field-table-inherited-style.vue'
+import FieldTablePadding from '../components/fields/field-table-padding.vue'
 import { searchTableSettings } from '../components/fields/field-table/search-table-settings'
 import CollectionPickerField from '../components/forms/collection-picker-field.vue'
 import IconChoiceField from '../components/forms/icon-choice-field.vue'
@@ -68,6 +69,8 @@ declare module '../../components/s-form/types' {
     tableField: typeof TableInspectorControl
     /** 表格继承样式字段：字体、字号、内边距等继承回退取值。 */
     tableInheritedStyleField: typeof FieldTableInheritedStyle
+    /** 表格单元格内边距字段。 */
+    tablePaddingField: typeof FieldTablePadding
     /** 失焦时校验并恢复非法草稿的数字输入字段。 */
     validatedNumber: typeof ValidatedNumberField
     /** 支持内嵌变量（原子节点）与格式化修饰符的文本输入字段。 */
@@ -131,6 +134,7 @@ export const tdesignFormsPlugin: DesignerPlugin = {
       ['tableField', TableInspectorControl],
       ['tableBordersField', FieldTableBorders],
       ['tableInheritedStyleField', FieldTableInheritedStyle],
+      ['tablePaddingField', FieldTablePadding],
       ['tableDataPreview', FieldDataPreview],
       ['variableTextField', VariableTextField],
       ['validatedNumber', ValidatedNumberField],
@@ -178,14 +182,19 @@ export const tdesignFormsPlugin: DesignerPlugin = {
         },
         searchTableSettings,
       ),
+      registerInspectorControl('tablePadding', (_field, commit) => {
+        return {
+          field: 'value',
+          props: { onCommit: commit },
+          type: 'tablePaddingField',
+        }
+      }),
       registerInspectorControl('tableInheritedStyle', (field, commit, node) => {
         const fallbackKey = field.controlProps?.fallbackKey
-        const kind = field.controlProps?.kind
         if (
-          (fallbackKey !== 'fontFamily' &&
-            fallbackKey !== 'fontSize' &&
-            fallbackKey !== 'padding') ||
-          (kind !== 'font' && kind !== 'number')
+          fallbackKey !== 'fontFamily' &&
+          fallbackKey !== 'fontSize' &&
+          fallbackKey !== 'padding'
         ) {
           throw new Error('Invalid inherited table style control configuration')
         }
@@ -193,7 +202,6 @@ export const tdesignFormsPlugin: DesignerPlugin = {
           field: 'value',
           props: {
             fallbackKey,
-            kind,
             max: field.max,
             min: field.min,
             node,

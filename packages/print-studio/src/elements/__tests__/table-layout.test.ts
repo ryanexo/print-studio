@@ -190,6 +190,97 @@ describe('table border sizing', () => {
     expect(wireframe).toContain('item.name')
   })
 
+  it('preserves padding groups and rejects invalid dimensions', () => {
+    for (const padding of [0, [0, 1.5], [1, 2, 3, 0]]) {
+      expect(normalizeTableProps({ padding }).padding).toEqual(padding)
+    }
+    for (const padding of [
+      [1],
+      [1, 2, 3],
+      [0, -1],
+      [0, Infinity],
+      Array(2),
+      '2',
+    ]) {
+      expect(normalizeTableProps({ padding }).padding).toBe(1.5)
+    }
+  })
+
+  it('drops malformed padding at each override level without mutating other styles', () => {
+    const invalid = { bold: true, paddingMm: { top: 1 } }
+    const cells = { '0:0': invalid, '1:0': { paddingMm: [0, 2] } }
+    const props = normalizeTableProps({
+      cellOverrides: cells,
+      columns: [{ bodyStyle: invalid, headerStyle: invalid }],
+      headerPaddingMm: [1],
+      padding: [1, 2, 3, 4],
+      staticBody: { cellOverrides: cells },
+      summary: { columns: { '0': { style: invalid } }, style: invalid },
+    })
+    const validCells = { '0:0': { bold: true }, '1:0': { paddingMm: [0, 2] } }
+    expect(props.cellOverrides).toEqual(validCells)
+    expect(props.staticBody).toEqual({ cellOverrides: validCells })
+    expect(props).not.toHaveProperty('headerPaddingMm')
+    expect(props).not.toHaveProperty('columns.0.headerStyle.paddingMm')
+    expect(props).not.toHaveProperty('columns.0.bodyStyle.paddingMm')
+    expect(props).not.toHaveProperty('summary.style.paddingMm')
+    expect(props).not.toHaveProperty('summary.columns.0.style.paddingMm')
+    expect(normalizeTableProps(props)).toEqual(props)
+    expect(invalid.paddingMm).toEqual({ top: 1 })
+  })
+
+  it('uses only effective header and summary padding when every column overrides the table', () => {
+    const props = createProps()
+    props.padding = [6, 2]
+    props.summary.enabled = true
+    const options = { elementHeightMm: 100, elementWidthMm: 120 }
+    const baseline = buildTableLayout(props, options)
+    for (const column of props.columns) {
+      column.headerStyle = { paddingMm: [1, 2, 0, 4] }
+    }
+    props.summary.style = { paddingMm: [2, 3] }
+    props.summary.columns['0'] = {
+      style: { paddingMm: [3, 2, 2, 1] },
+      type: 'none',
+    }
+    const layout = buildTableLayout(props, options)
+    expect(layout.rows[0].heightMm).toBeCloseTo(baseline.rows[0].heightMm - 11)
+    expect(layout.rows.at(-1)?.heightMm).toBeCloseTo(
+      (baseline.rows.at(-1)?.heightMm ?? 0) - 7,
+    )
+  })
+
+  it('uses vertical padding for height and passes all four sides to HTML and PDF', async () => {
+    const props = createProps()
+    const options = { elementHeightMm: 60, elementWidthMm: 120 }
+    props.summary.enabled = true
+    props.padding = [2, 7]
+    const pairedHeight = resolveTableNaturalHeightMm(props, props.rows.length)
+    expect(renderTableHtml(props, options, 2)).toContain('padding: 4px 14px')
+    props.padding = [1, 2, 5, 4]
+    expect(resolveTableNaturalHeightMm(props, props.rows.length)).toBeCloseTo(
+      pairedHeight + 8,
+    )
+    props.headerPaddingMm = 0
+    props.columns[0].bodyStyle = { paddingMm: [2, 3] }
+    props.cellOverrides = { '0:0': { paddingMm: 0 } }
+    expect(renderTableHtml(props, options, 2)).toContain(
+      'padding: 2px 4px 10px 8px',
+    )
+    const text = vi.fn()
+    await tableElement.toPdf({
+      draw: { line: vi.fn(), rect: vi.fn(), text },
+      node: { height: 60, width: 120, x: 0, y: 0 },
+      props,
+    } as unknown as PdfElementContext)
+    const drawnPadding = (value: string) =>
+      text.mock.calls.find(([cell]) => cell.text === value)?.[0].paddingMm
+    expect(drawnPadding(props.columns[0].title)).toBe(0)
+    expect(drawnPadding(props.rows[0][0])).toBe(0)
+    expect(drawnPadding(props.rows[1][0])).toEqual([2, 3])
+    expect(drawnPadding(props.rows[0][1])).toEqual([1, 2, 5, 4])
+  })
+
   it('resolves every column header override across layout and HTML without changing body styles', async () => {
     const props = createProps()
     props.headerBold = true
@@ -463,6 +554,7 @@ describe('table border sizing', () => {
 
   it('reserves at least one CSS pixel for visible horizontal borders', () => {
     const props = createProps()
+    props.padding = 1.5
     const contentHeight =
       ptToMm(props.fontSize) * TABLE_LINE_HEIGHT + props.padding * 2
 

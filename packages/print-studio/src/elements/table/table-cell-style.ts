@@ -1,9 +1,11 @@
+import type { PaddingMm } from '../../core/render/padding'
 import type { TableLayoutCell } from './table-layout'
 import type {
   TableCellOverride,
   TableColumn,
   TableHAlign,
   TableProps,
+  TableSummary,
   TableVAlign,
 } from './table-style'
 
@@ -26,7 +28,7 @@ export interface ResolvedTableCellStyle {
   /** 字号，单位 pt；留空单元格使用 `TABLE_BLANK_CELL_FONT_SIZE_PT`。 */
   fontSizePt: number
   /** 单元格内边距，单位 mm；留空单元格使用 `TABLE_BLANK_CELL_PADDING_MM`。 */
-  paddingMm: number
+  paddingMm: PaddingMm
   /** 文本垂直对齐方式。 */
   vAlign: TableVAlign
   /** 是否自动换行；为 `false` 时单行显示并裁剪超出内容。 */
@@ -82,6 +84,23 @@ export function resolveTableBodyStyle(
     paddingMm: style?.paddingMm ?? props.padding,
     vAlign: (style?.vAlign ?? props.bodyVAlign) || 'middle',
     wrap: style?.wrap ?? props.bodyWrap ?? true,
+  }
+}
+
+/** 汇总单元格按属性继承汇总行样式，测量与输出共用同一份覆盖规则。 */
+export function resolveSummaryCellOverride(
+  summary: TableSummary,
+  col: number,
+): TableCellOverride | undefined {
+  const style = summary.columns[String(col)]?.style
+  if (!style) {
+    return summary.style
+  }
+  return {
+    ...summary.style,
+    ...Object.fromEntries(
+      Object.entries(style).filter(([, value]) => value !== undefined),
+    ),
   }
 }
 

@@ -1,8 +1,21 @@
-import type { Locator } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 
 import { expect, test } from '@playwright/test'
 
 const panel = '[data-panel-content="control"]'
+
+async function resizeInspector(page: Page, width: number): Promise<void> {
+  await page.evaluate((width) => {
+    const panel = window.__designer.store().panel
+    const inspector = panel.dockedColumns.find((column) =>
+      column.groups.some((group) => group.panelIds.includes('control')),
+    )
+    if (!inspector) {
+      throw new Error('Missing inspector column')
+    }
+    panel.resizeColumn(inspector.id, width, false)
+  }, width)
+}
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/tests/standalone.html')
@@ -386,10 +399,7 @@ test('keeps typography, colors and transform fields aligned at supported widths'
   expect(rows).toHaveLength(4)
   expect(new Set(rows).size).toBe(1)
   for (const width of [320, 240]) {
-    await page.evaluate((width) => {
-      const panel = window.__designer.store().panel
-      panel.resizeColumn(panel.dockedColumns[0].id, width, false)
-    }, width)
+    await resizeInspector(page, width)
     const colors = inspector.locator('[data-component="field-color"]')
     await expect(colors).toHaveCount(2)
     const geometry = await colors.evaluateAll((fields) =>
@@ -474,10 +484,7 @@ test('aligns the table font controls with the color columns and wraps on narrow 
   ).toHaveCSS('line-height', '12px')
 
   for (const width of [320, 240]) {
-    await page.evaluate((width) => {
-      const panel = window.__designer.store().panel
-      panel.resizeColumn(panel.dockedColumns[0].id, width, false)
-    }, width)
+    await resizeInspector(page, width)
     const [fontBox, sizeBox, backgroundBox, colorBox] = await Promise.all(
       [font, size, background, color].map((control) => control.boundingBox()),
     )

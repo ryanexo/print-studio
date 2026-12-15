@@ -28,11 +28,11 @@ function pixelRuns(data: string, pixels: number) {
   return runs
 }
 
-/** 仅在每个码元能占一到两个设备像素时，按数字边界校正舍入误差。 */
+/** 窄条仅在每个码元可分配一至两个设备像素时启用屏幕投影。 */
 function pixelGrid(layout: BarcodeLayout, pixelsPerMm: number) {
-  const modulePx = layout.moduleMm * pixelsPerMm
-  if (layout.digitModules && modulePx >= 1 && modulePx < 2) {
-    return { digitModules: layout.digitModules, pixelsPerMm }
+  const modulePx = layout.maxModuleMm * pixelsPerMm
+  if (modulePx >= 1 && modulePx < 2) {
+    return layout.grid
   }
 }
 
@@ -40,7 +40,8 @@ function pixelGrid(layout: BarcodeLayout, pixelsPerMm: number) {
 function digitBars(
   { data, height, x, y }: BarcodeLayout['segments'][number],
   moduleMm: number,
-  { digitModules, pixelsPerMm }: NonNullable<ReturnType<typeof pixelGrid>>,
+  digitModules: number,
+  pixelsPerMm: number,
 ): Rect[] {
   const bars: Rect[] = []
   let start = Math.round(x * pixelsPerMm)
@@ -64,14 +65,39 @@ function digitBars(
   return bars
 }
 
+/**
+ * 单段条形码以 1 或 1.5 像素为统一节距居中。按绝对码元序号取整，
+ * 让相邻黑条和白空共用边界，每两个码元固定占用 2 或 3 个像素。
+ */
+function uniformBars(layout: BarcodeLayout, pixelsPerMm: number): Rect[] {
+  const { data, height, y } = layout.segments[0]
+  const pitch = layout.maxModuleMm * pixelsPerMm >= 1.5 ? 1.5 : 1
+  const left = Math.round(
+    (layout.width * pixelsPerMm - data.length * pitch) / 2,
+  )
+  return Array.from(data.matchAll(/1+/g), (run) => {
+    const start = Math.floor(run.index * pitch)
+    const end = Math.floor((run.index + run[0].length) * pitch)
+    return {
+      height,
+      width: (end - start) / pixelsPerMm,
+      x: (left + start) / pixelsPerMm,
+      y,
+    }
+  })
+}
+
 /** 提取连续黑条；打印和 PDF 省略屏幕密度，保留原始毫米坐标。 */
 export function barcodeBars(layout: BarcodeLayout, pixelsPerMm = 0): Rect[] {
   const { moduleMm, segments } = layout
   const grid = pixelGrid(layout, pixelsPerMm)
+  if (grid?.kind === 'uniform' && segments.length === 1) {
+    return uniformBars(layout, pixelsPerMm)
+  }
   return segments.flatMap((segment) => {
     const { data, height, x, y } = segment
-    if (grid && data.length % grid.digitModules === 0) {
-      return digitBars(segment, moduleMm, grid)
+    if (grid?.kind === 'digits' && data.length % grid.digitModules === 0) {
+      return digitBars(segment, moduleMm, grid.digitModules, pixelsPerMm)
     }
     return Array.from(data.matchAll(/1+/g), (run) => {
       return {

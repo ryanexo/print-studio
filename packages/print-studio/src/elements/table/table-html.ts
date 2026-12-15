@@ -49,6 +49,7 @@ function cellStyleCss(
   pxPerMm: number,
 ): Record<string, string> {
   const resolved = resolveTableCellStyle(props, cell)
+  const { paddingMm } = resolved
   const style: Record<string, string> = {
     borderBottom: borderCss('bottom', cell.edges.bottom, pxPerMm),
     borderLeft: borderCss('left', cell.edges.left, pxPerMm),
@@ -62,7 +63,9 @@ function cellStyleCss(
     // 显式行高：浏览器默认 line-height 随字体浮动，会导致行高不可预测
     lineHeight: String(TABLE_LINE_HEIGHT),
     overflow: 'hidden',
-    padding: `${Math.max(0, resolved.paddingMm) * pxPerMm}px`,
+    padding: Array.isArray(paddingMm)
+      ? paddingMm.map((value) => `${value * pxPerMm}px`).join(' ')
+      : `${paddingMm * pxPerMm}px`,
     textAlign: resolved.align,
     verticalAlign: resolved.vAlign,
     ...textWrapCss(props.wrapMode, resolved.wrap),

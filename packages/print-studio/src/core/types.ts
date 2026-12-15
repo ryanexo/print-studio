@@ -427,6 +427,8 @@ export interface InspectorFieldTypeRegistry {
   tableDataPreview: true
   /** 表格继承样式覆盖控件（控制字体、字号、对齐等覆盖项）。 */
   tableInheritedStyle: true
+  /** 表格单元格内边距，支持统一、分轴和四边设置。 */
+  tablePadding: true
   /** 多行文本输入控件（支持变量绑定）。 */
   textarea: true
 }

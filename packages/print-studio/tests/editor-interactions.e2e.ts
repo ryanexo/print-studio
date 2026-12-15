@@ -2779,8 +2779,8 @@ test('uses the default panel layout on startup and reset while restoring a saved
   const columns = page.locator(
     '[data-panel-workspace] [data-test-part="panel-column"]',
   )
-  const inspector = columns.nth(0)
-  const pages = columns.nth(1)
+  const pages = columns.nth(0)
+  const inspector = columns.nth(1)
   async function expectDefaultLayout(): Promise<void> {
     await expect(columns).toHaveCount(2)
     await expect(pages).toHaveAttribute('data-dock-collapsed', 'true')
@@ -3102,9 +3102,9 @@ test('resizes the properties and layers sections, preserves the minimum, and res
   await expect(section).toHaveCSS('height', '120px')
   const layersPreference = await page.evaluate(() => {
     const { panel } = window.__designer.store()
-    return panel.dockedColumns[0].groups.find((group) =>
-      group.panelIds.includes('layers'),
-    )?.height
+    return panel.dockedColumns
+      .flatMap((column) => column.groups)
+      .find((group) => group.panelIds.includes('layers'))?.height
   })
   expect(layersPreference).toBeGreaterThan(120)
   const grownLayers = await layers.boundingBox()

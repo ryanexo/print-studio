@@ -28,9 +28,12 @@ import {
 import { DesignerException } from '../../core/errors'
 import { drainRenderSteps } from '../../core/render/render-task'
 import { renderUnit } from '../../core/render/render-unit'
-import { ptToMm, PX_PER_MM, round } from '../../core/units'
+import { PX_PER_MM, round } from '../../core/units'
 import { trans } from '../../locales/runtime'
-import { resolveTableCellStyle } from './table-cell-style'
+import {
+  resolveSummaryCellOverride,
+  resolveTableCellStyle,
+} from './table-cell-style'
 import { fitTableMedia, mediaInsets } from './table-geometry'
 import { renderTableLayoutHtml } from './table-html'
 import { resolveTableMerges, sliceTableMerges } from './table-merges'
@@ -42,7 +45,7 @@ import {
   resolveSummaryHeightMm,
   resolveTableBorderHeightMm,
   resolveTableDecimalDisplay,
-  TABLE_LINE_HEIGHT,
+  resolveTextHeightMm,
 } from './table-style'
 import { reportTableCellFailure, tableCellKey } from './table-warning'
 
@@ -466,14 +469,7 @@ export function buildTableGrid(
       }
       let override: TableCellOverride | undefined
       if (kind === 'summary') {
-        override = {
-          ...props.summary?.style,
-          ...Object.fromEntries(
-            Object.entries(
-              props.summary?.columns[String(col)]?.style ?? {},
-            ).filter(([, value]) => value !== undefined),
-          ),
-        }
+        override = resolveSummaryCellOverride(props.summary, col)
       } else if (kind === 'body') {
         override = props.cellOverrides?.[mergeKey(sourceIndexes[row], col)]
       }
@@ -655,9 +651,7 @@ function resetBlankRowHeights(props: TableProps, layout: TableLayout): void {
           if (cell.media) {
             return mediaCellHeight(props, layout, cell)
           }
-          return (
-            ptToMm(style.fontSizePt) * TABLE_LINE_HEIGHT + style.paddingMm * 2
-          )
+          return resolveTextHeightMm(style.fontSizePt, style.paddingMm)
         }),
       )
     }
@@ -731,14 +725,14 @@ function measureCellHeight(
   if (cell.media) {
     return mediaCellHeight(props, layout, cell)
   }
+  const heightMm = resolveTextHeightMm(style.fontSizePt, style.paddingMm)
   if (typeof document === 'undefined' || !document.body) {
-    return ptToMm(style.fontSizePt) * TABLE_LINE_HEIGHT + style.paddingMm * 2
+    return heightMm
   }
   const widths = layout.colWidthsMm.slice(cell.col, cell.col + cell.colSpan)
   const isolated: TableLayout = {
     colWidthsMm: widths,
-    heightMm:
-      ptToMm(style.fontSizePt) * TABLE_LINE_HEIGHT + style.paddingMm * 2,
+    heightMm,
     rows: [
       {
         cells: [{ ...cell, col: 0, row: 0, rowSpan: 1 }],

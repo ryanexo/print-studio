@@ -113,6 +113,90 @@ describe('physical barcode layout', () => {
     }
   })
 
+  it.each([30, 35, 40])(
+    'keeps CODE128 runs on a uniform screen grid at %i mm',
+    (width) => {
+      const layout = label(width, 8, { format: 'CODE128' }, '1234567890')
+      const vector = barcodeBars(layout)
+      const screen = barcodeBars(layout, PX_PER_MM)
+      const data = layout.segments[0].data
+      const left = Math.round((width * PX_PER_MM - data.length) / 2)
+      const runs = Array.from(data.matchAll(/1+/g))
+      expect(screen).toHaveLength(runs.length)
+      for (const [index, run] of runs.entries()) {
+        expect(screen[index].x * PX_PER_MM).toBeCloseTo(left + run.index, 8)
+        expect(screen[index].width * PX_PER_MM).toBeCloseTo(run[0].length, 8)
+      }
+      expect(barcodeBars(layout, PX_PER_MM * 2)).toEqual(vector)
+      expect(barcodeBars(layout, PX_PER_MM / 2)).toEqual(vector)
+      expect(layout.segments[0].height).toBeCloseTo((7 * 2) / 3, 8)
+      expect(layout.warnings).toEqual([])
+    },
+  )
+
+  it('preserves adjacent CODE128 bar and space boundaries at a 1.5-pixel pitch', () => {
+    const layout = label(48, 10, { format: 'CODE128' }, '1234567890')
+    const bars = barcodeBars(layout, PX_PER_MM)
+    const { data } = layout.segments[0]
+    const runs = Array.from(data.matchAll(/1+/g))
+    const origin = bars[0].x * PX_PER_MM
+    for (const [index, run] of runs.entries()) {
+      const { width, x } = bars[index]
+      expect(x * PX_PER_MM - origin).toBeCloseTo(Math.floor(run.index * 1.5), 8)
+      expect((x + width) * PX_PER_MM - origin).toBeCloseTo(
+        Math.floor((run.index + run[0].length) * 1.5),
+        8,
+      )
+    }
+  })
+
+  it('centers dense CODE128 symbols on the print grid without violating the cell minimum', () => {
+    const value = 'SKU-12345678'
+    const format = 'CODE128'
+    const dense = label(30, 10, { format }, value)
+    expect((dense.moduleMm * 203) / 25.4).toBeCloseTo(1.5, 8)
+    expect(dense.warnings[0]).toContain('38.5 mm')
+    const wider = label(40, 10, { format }, value)
+    expect((wider.moduleMm * 203) / 25.4).toBeCloseTo(2, 8)
+    expect(wider.warnings).toEqual([])
+    for (const layout of [dense, wider]) {
+      const { data, x } = layout.segments[0]
+      expect(x).toBeGreaterThanOrEqual(10 * layout.moduleMm)
+      expect(x * 2 + data.length * layout.moduleMm).toBeCloseTo(layout.width, 8)
+      expect(layout.labels[0].x).toBeCloseTo(layout.width / 2, 8)
+    }
+    const cell = label(30, 10, { format, minModuleMm: 0.19 }, value)
+    expect(cell.moduleMm).toBeCloseTo(30 / 154, 8)
+  })
+
+  it.each([30, 40])(
+    'aligns CODE128 edges to the page grid at %i mm without consuming quiet zones',
+    (width) => {
+      const pageX = 7.13
+      const layout = label(
+        width,
+        10,
+        { format: 'CODE128', pageX },
+        'SKU-12345678',
+      )
+      const bars = barcodeBars(layout)
+      const last = bars[bars.length - 1]
+      expect(bars[0].x).toBeGreaterThanOrEqual(10 * layout.moduleMm)
+      expect(width - last.x - last.width).toBeGreaterThanOrEqual(
+        10 * layout.moduleMm,
+      )
+      for (const bar of bars) {
+        for (const edge of [bar.x, bar.x + bar.width]) {
+          const dots = ((pageX + edge) * 203) / 25.4
+          expect(Math.abs(dots - Math.round(dots))).toBeCloseTo(
+            width === 30 ? 0.25 : 0,
+            8,
+          )
+        }
+      }
+    },
+  )
+
   it('rejects non-finite dimensions and keeps malformed font sizes from extending bars', () => {
     const value = '5901234123457'
     expect(

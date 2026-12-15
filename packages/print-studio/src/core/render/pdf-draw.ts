@@ -7,11 +7,13 @@ import type { Color, PDFDocument, PDFFont, PDFPage } from 'pdf-lib'
 
 import type { Rect } from '../geometry'
 import type { ElementNode } from '../types'
+import type { PaddingMm } from './padding'
 import type { TextWrapMode } from './text-wrap'
 
 import { clamp, mmToPt, ptToMm, ptToPx, PX_PER_MM } from '../units'
 import { isNoColor, parseCssColor } from './color'
 import { dataUrlFormat } from './image'
+import { paddingSides } from './padding'
 import {
   buildFontCss,
   ellipsizeTextLine,
@@ -52,7 +54,7 @@ export interface PdfTextOptions {
   /** 行高倍数；不大于 0 时按 1.2 处理。 */
   lineHeight: number
   /** 内边距（mm），缺省为 0。 */
-  paddingMm?: number
+  paddingMm?: PaddingMm
   /** 单行模式：不换行，超宽以省略号截断。 */
   singleLine?: boolean
   /** 文本内容。 */
@@ -368,11 +370,11 @@ export class PdfDraw {
     if (isNoColor(options.color) || !options.text) {
       return
     }
-    const padding = options.paddingMm ?? 0
-    const boxX = options.x + padding
-    const boxY = options.y + padding
-    const boxW = options.width - padding * 2
-    const boxH = options.height - padding * 2
+    const padding = paddingSides(options.paddingMm ?? 0)
+    const boxX = options.x + padding.left
+    const boxY = options.y + padding.top
+    const boxW = options.width - padding.left - padding.right
+    const boxH = options.height - padding.top - padding.bottom
     if (boxW <= 0 || boxH <= 0) {
       return
     }

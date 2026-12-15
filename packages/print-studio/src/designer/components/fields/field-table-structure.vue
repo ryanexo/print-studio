@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import type { DropdownOption } from 'tdesign-vue-next'
-import type { CSSProperties } from 'vue'
 
 import { computed, h, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 
@@ -20,18 +19,12 @@ import {
   WarningCollector,
 } from '../../../core/data-context'
 import { buildSampleInput } from '../../../core/data-source'
-import { textWrapCss } from '../../../core/render/text-wrap'
-import { ptToPx, PX_PER_MM } from '../../../core/units'
-import { resolveTableCellAppearance } from '../../../elements/table/table-cell-style'
 import { resolveColumnWidthsMm } from '../../../elements/table/table-layout'
 import {
   reindexTableRows,
   removeTableRow,
 } from '../../../elements/table/table-structure'
-import {
-  asTableProps,
-  isVisibleColor,
-} from '../../../elements/table/table-style'
+import { asTableProps } from '../../../elements/table/table-style'
 import { trans } from '../../../locales/runtime'
 import { useRestoredUiState } from '../../composables/use-restored-ui-state'
 import { useEditorContext } from '../../context/editor-context'
@@ -60,6 +53,7 @@ import { dataCellAddress, useTableGridEditor } from './use-table-grid-editor'
 import { useTableHeaders } from './use-table-headers'
 
 const bem = useClassPrefix()
+const gridCellClass = 'bg-paper text-paper-ink align-middle'
 const ROW_GUTTER_WIDTH = 52
 const RESIZE_HANDLE_WIDTH = 14
 const props = defineProps<{
@@ -289,34 +283,6 @@ const selectionHint = computed(() => {
   }
   return trans('designer.tableStructure.dragSelectionHint')
 })
-
-/** 将数据单元格的生效样式映射到网格，行高仍由内容和编辑框所需空间决定。 */
-function bodyCellStyle(row: number, col: number): CSSProperties {
-  const style = grid.cellAppearance(row, col)
-  return {
-    ...cellColors(style),
-    ...textWrapCss(tableProps.value.wrapMode, style.wrap),
-    fontFamily: `"${style.fontFamily}", sans-serif`,
-    fontSize: `${ptToPx(style.fontSize)}px`,
-    fontWeight: style.bold ? 700 : 400,
-    padding: `${style.paddingMm * PX_PER_MM}px`,
-    textAlign: style.align,
-    verticalAlign: style.vAlign,
-  }
-}
-
-/** 内容单元格使用纸张底色，外围操作控件独立跟随主题。 */
-function cellColors(style: {
-  background: string
-  color: string
-}): CSSProperties {
-  return {
-    '--table-preview-cell-background': isVisibleColor(style.background)
-      ? style.background
-      : undefined,
-    color: style.color,
-  }
-}
 
 function updateProps(patch: Record<string, unknown>): void {
   if (props.widthOnly) {
@@ -1149,15 +1115,6 @@ onBeforeUnmount(commitHeaderText)
                               !headerMap.covered.has(`${rowIndex}:${colIndex}`)
                             "
                             data-component="table-structure__header"
-                            :style="
-                              cellColors(
-                                resolveTableCellAppearance(tableProps, {
-                                  column: tableProps.columns[colIndex],
-                                  kind: 'header',
-                                  sourceRowIndex: rowIndex,
-                                }),
-                              )
-                            "
                             :data-selected="grid.contains(rowIndex, colIndex)"
                             :colspan="
                               grid.span('header', rowIndex, colIndex)?.colspan
@@ -1175,10 +1132,13 @@ onBeforeUnmount(commitHeaderText)
                             :data-grid-col="widthOnly ? undefined : colIndex"
                             :data-header-row="rowIndex"
                             :data-header-col="colIndex"
-                            :class="{
-                              [bem('table-structure__header--selected')]:
-                                grid.contains(rowIndex, colIndex),
-                            }"
+                            :class="[
+                              gridCellClass,
+                              {
+                                [bem('table-structure__header--selected')]:
+                                  grid.contains(rowIndex, colIndex),
+                              },
+                            ]"
                             @pointerdown="
                               !widthOnly &&
                               beginHeaderSelection($event, rowIndex, colIndex)
@@ -1286,9 +1246,11 @@ onBeforeUnmount(commitHeaderText)
                         <td
                           v-if="!bodyMap.covered.has(`${rowIndex}:${colIndex}`)"
                           data-component="table-structure__body-cell"
-                          class="relative cursor-cell leading-tight"
-                          :style="bodyCellStyle(rowIndex, colIndex)"
-                          :class="bem('table-structure__body-cell')"
+                          class="relative cursor-cell leading-tight whitespace-pre-wrap wrap-anywhere"
+                          :class="[
+                            gridCellClass,
+                            bem('table-structure__body-cell'),
+                          ]"
                           :colspan="
                             grid.span('body', rowIndex, colIndex)?.colspan
                           "
@@ -1397,11 +1359,7 @@ onBeforeUnmount(commitHeaderText)
                         v-for="cell in row.cells"
                         :key="cell.col"
                         data-component="table-structure__sample-cell"
-                        :style="
-                          cellColors(
-                            resolveTableCellAppearance(previewTable, cell),
-                          )
-                        "
+                        :class="gridCellClass"
                         :colspan="cell.colSpan"
                         :rowspan="cell.rowSpan"
                         :role="widthOnly ? undefined : 'gridcell'"
@@ -1608,12 +1566,6 @@ onBeforeUnmount(commitHeaderText)
 [data-component='table-structure__header'][data-selected='true'],
 [data-component='table-structure__body-cell'][data-selected='true'] {
   box-shadow: inset 0 0 0 2px var(--td-brand-color);
-}
-
-[data-component='table-structure__header'],
-[data-component='table-structure__body-cell'],
-[data-component='table-structure__sample-cell'] {
-  background-color: var(--table-preview-cell-background, var(--color-paper));
 }
 
 [data-component='table-structure__column'],

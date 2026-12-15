@@ -41,6 +41,13 @@ test('aligns PDF text baselines with browser line boxes', async ({ page }) => {
               top: '0',
               width: `${100 * PX_PER_MM}px`,
             })
+            const paddingMm: [number, number, number, number] | number =
+              multiline ? props.padding : [1, 2, 3, 4]
+            if (Array.isArray(paddingMm)) {
+              host.style.padding = paddingMm
+                .map((side) => `${side * PX_PER_MM}px`)
+                .join(' ')
+            }
             const content = document.createElement('div')
             const marker = document.createElement('span')
             marker.style.cssText =
@@ -82,7 +89,7 @@ test('aligns PDF text baselines with browser line boxes', async ({ page }) => {
                 height: 20,
                 letterSpacingPt: 0,
                 lineHeight,
-                paddingMm: props.padding,
+                paddingMm,
                 text: props.text,
                 verticalAlign,
                 width: 100,
