@@ -8,6 +8,8 @@ import {
 
 type TableAxis = 'col' | 'row'
 export type TableRowArea = 'body' | 'header'
+/** 新列的内容定义，宽度由插入操作按最终列数分配。 */
+export type TableColumnInput = Pick<TableColumn, 'bind' | 'title'>
 
 /** 绑定动态数据时只保存原来的静态表体，避免静态合并影响动态明细。 */
 export function suspendStaticBody(
@@ -178,36 +180,54 @@ export function insertTableColumn(
   title: string,
   index = props.columns.length,
 ): null | TableProps {
-  if (!Number.isInteger(index) || index < 0 || index > props.columns.length) {
+  return insertTableColumns(props, elementWidthMm, [{ title }], index)
+}
+
+/** 按最终列数统一计算新列宽度，批量插入只重排一次表格。 */
+export function insertTableColumns(
+  props: TableProps,
+  elementWidthMm: number,
+  fields: TableColumnInput[],
+  index = props.columns.length,
+): null | TableProps {
+  if (
+    !fields.length ||
+    !Number.isInteger(index) ||
+    index < 0 ||
+    index > props.columns.length
+  ) {
     return null
   }
   const order = props.columns.map((_, index) => index)
-  order.splice(index, 0, -1)
-  const column: TableColumn = { title, width: 1 }
-  const evenWidth = elementWidthMm / order.length
-  const columnsWithNew = [...props.columns]
-  columnsWithNew.splice(index, 0, column)
-  const inserted = { ...props, columns: columnsWithNew }
-  const initialWidth = resolveColumnWidthsMm(inserted, elementWidthMm)[index]
-  if (initialWidth >= evenWidth / 2) {
-    return reindexTableColumns(props, order, column)
-  }
-
-  const width = Math.max(MINIMUM_TABLE_COLUMN_WIDTH_MM, round(evenWidth, 2))
-  const columns = makeRoomForColumn(props, elementWidthMm, width)
-  return reindexTableColumns({ ...props, columns }, order, {
-    ...column,
-    width,
-    widthMode: 'fixed',
+  order.splice(index, 0, ...fields.map((_, offset) => -1 - offset))
+  const width = clamp(
+    round(elementWidthMm / order.length, 2),
+    MINIMUM_TABLE_COLUMN_WIDTH_MM,
+    20,
+  )
+  const inserted = fields.map<TableColumn>((field) => {
+    return { ...field, width, widthMode: 'fixed' }
   })
+  const columns = makeRoomForColumns(props, elementWidthMm, inserted)
+  return reindexTableColumns({ ...props, columns }, order, inserted)
 }
 
 /** 从各列的可缩减部分按比例腾出空间，保留现有列宽模式与约束。 */
-function makeRoomForColumn(
+function makeRoomForColumns(
   props: TableProps,
   elementWidthMm: number,
-  newWidthMm: number,
+  inserted: TableColumn[],
 ): TableColumn[] {
+  // 权重列会自动分配剩余空间，仅在约束导致溢出时重算已有列的设置。
+  const candidate = { ...props, columns: [...props.columns, ...inserted] }
+  const totalWidth = resolveColumnWidthsMm(candidate, elementWidthMm).reduce(
+    (sum, width) => sum + width,
+    0,
+  )
+  if (round(totalWidth - elementWidthMm, 6) <= 0) {
+    return props.columns
+  }
+  const newWidthMm = inserted.reduce((sum, column) => sum + column.width, 0)
   const widths = resolveColumnWidthsMm(props, elementWidthMm)
   const needed =
     widths.reduce((sum, width) => sum + width, newWidthMm) - elementWidthMm
@@ -237,14 +257,14 @@ function makeRoomForColumn(
 /**
  * 按新列顺序重排表格的全部列相关状态：列定义、表头行、手动合并、
  * 字段值合并规则、汇总列配置、单元格覆盖与行数据。
- * insertedColumn 用于填充新插入位置的列定义；合并无法映射时返回 null。
+ * 负数 -1、-2 等依次指向 insertedColumns 中的新列；合并无法映射时返回 null。
  *
  * @param order - 新列位次 → 旧列索引的映射。
  */
 export function reindexTableColumns(
   props: TableProps,
   order: number[],
-  insertedColumn?: TableColumn,
+  insertedColumns: TableColumn[] = [],
 ): null | TableProps {
   const headerMerges = remapTableMerges(props.headerMerges ?? [], order)
   const merges = remapTableMerges(props.merges ?? [], order)
@@ -257,7 +277,7 @@ export function reindexTableColumns(
     return rows.map((row) => order.map((index) => row[index] ?? ''))
   }
   const columns = order.map((index) => {
-    const column = props.columns[index] ?? insertedColumn
+    const column = props.columns[index] ?? insertedColumns[-1 - index]
     if (!column) {
       throw new Error('Missing column definition')
     }
@@ -284,8 +304,11 @@ export function reindexTableColumns(
     cellOverrides: remapCellOverrides(props, order, 'col'),
     columns,
     headerMerges,
-    headerRows: props.headerRows?.map((row) => {
-      return order.map((index) => {
+    headerRows: props.headerRows?.map((row, rowIndex) => {
+      return order.map((index, newIndex) => {
+        if (rowIndex === 0 && index < 0 && columns[newIndex].bind) {
+          return columns[newIndex].title
+        }
         return row[index] ?? ''
       })
     }),

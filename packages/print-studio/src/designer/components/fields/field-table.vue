@@ -10,17 +10,12 @@ import type {
   TableSummary,
 } from '../../../elements/table/table-style'
 
-import { usePopupLayer } from '../../../components/popup-layer/use-popup-layer'
+import { PopupLayerSelect } from '../../../components/popup-layer/popup-layer-select'
 import { useClassPrefix } from '../../../composables/use-class-prefix'
 import { isFormatterCompatible } from '../../../core/binding-formatters'
 import { isDecimalDisplayFormat } from '../../../core/binding-number-formats'
-import {
-  createChildContext,
-  createDataContext,
-  guessColumnBind,
-  resolvePath,
-} from '../../../core/data-context'
-import { buildSampleInput, inferSourceSchema } from '../../../core/data-source'
+import { resolvePath } from '../../../core/data-context'
+import { inferSourceSchema } from '../../../core/data-source'
 import { findBindingField } from '../../../core/data-source-path'
 import { resolveTableDecimalDisplay } from '../../../elements/table/table-style'
 import { trans } from '../../../locales/runtime'
@@ -42,6 +37,7 @@ import FieldTableColumnStyle from './field-table/field-table-column-style.vue'
 import FieldTableMergeRules from './field-table/field-table-merge-rules.vue'
 import FieldTableSummary from './field-table/field-table-summary.vue'
 import { useTableAxisDrag } from './use-table-axis-drag'
+import { useTableColumnBindings } from './use-table-column-bindings'
 import { useTableColumns } from './use-table-columns'
 import { useTableDraft } from './use-table-draft'
 
@@ -74,16 +70,11 @@ const emit = defineEmits<{
 const store = useEditorContext().store()
 /** 属性区展示形态：弹窗宽容器用表格式行编辑，侧栏窄容器用逐行卡片 */
 const layout = useInspectorLayout()
-const { onVisibleChange, popupProps } = usePopupLayer({}, 'popup')
 const { columns, commit, draft, replace, summary } = useTableDraft(
   () => props.propsObject,
   submitDraft,
 )
-const {
-  addColumn: addNewColumn,
-  moveColumn,
-  removeColumn,
-} = useTableColumns({
+const { addColumns, moveColumn, removeColumn } = useTableColumns({
   getElementWidthMm: () => props.elementWidthMm,
   getProps: () => draft.value,
   onBlocked() {
@@ -96,11 +87,8 @@ const {
 })
 const columnDrag = useTableAxisDrag(moveColumn)
 const { source: dragColumnIndex } = columnDrag
-/** 行数据绑定的数组路径（如 data.items）；未绑定时列不可从数据源选取 */
-const rowsBinding = computed(() => {
-  return props.bindings?.rows
-})
-
+const { columnBinding, rowsBinding, sampleRowsContext } =
+  useTableColumnBindings(() => props.bindings?.rows)
 /* ------------------------------------------------------------------ */
 /* 列定义模式                                                          */
 /* ------------------------------------------------------------------ */
@@ -145,30 +133,6 @@ const formatDefinitions = computed(() => {
     { label: trans('designer.fieldTable.formatUpperOption'), value: 'upper' },
     { label: trans('designer.fieldTable.formatLowerOption'), value: 'lower' },
   ] satisfies { label: string; value: TableCellFormatType }[]
-})
-
-const rowsSchema = computed(() => {
-  const path = rowsBinding.value
-  return path
-    ? findBindingField(store.dataSource.list, path)?.field.children
-    : undefined
-})
-
-const sampleRowsContext = computed(() => {
-  const path = rowsBinding.value
-  if (!path) {
-    return undefined
-  }
-  const context = createDataContext(buildSampleInput(store.document.data))
-  const rows = resolvePath(context, path)
-  if (!Array.isArray(rows) || rows.length === 0) {
-    return undefined
-  }
-  return createChildContext(context, {
-    collectionPath: path,
-    index: 0,
-    item: rows[0],
-  })
 })
 
 /** 嵌入模式展示当前列的设置；卡片模式一次展开一列。 */
@@ -284,30 +248,6 @@ function columnFieldType(
   const context = sampleRowsContext.value
   const value = context ? resolvePath(context, bind) : undefined
   return value == null ? undefined : inferSourceSchema(value).type
-}
-
-/** 返回列当前使用的行字段，包含按列名推断的绑定。 */
-function columnBinding(column: TableColumn): string | undefined {
-  if (column.rowNumber) {
-    return '$rowNumber'
-  }
-  if (rowsBinding.value) {
-    return (
-      column.bind?.trim() || guessImplicitBinding(column.title) || undefined
-    )
-  }
-  return undefined
-}
-
-function guessImplicitBinding(title: string): string {
-  const item = sampleRowsContext.value?.loops.at(-1)?.item
-  const sampleBinding = guessColumnBind(title, item)
-  if (sampleBinding) {
-    return sampleBinding
-  }
-  const fields = rowsSchema.value ?? []
-  const schemaRow = Object.fromEntries(fields.map(({ name }) => [name, null]))
-  return guessColumnBind(title, schemaRow)
 }
 
 function staticColumnType(index: number): SchemaFieldType {
@@ -707,14 +647,12 @@ function applyColumnBinding(path: string): void {
                     quick && 'grid-cols-[minmax(0,3fr)_minmax(0,2fr)]',
                   ]"
                 >
-                  <t-select
+                  <popup-layer-select
                     data-component="field-table__width-mode"
                     :model-value="column.widthMode ?? 'weight'"
-                    :popup-props="popupProps"
                     :options="widthModeOptions"
                     class="min-w-0 w-full"
                     :class="bem('field-table__width-mode')"
-                    @popup-visible-change="onVisibleChange"
                     @update:model-value="
                       (value: unknown) => {
                         column.widthMode = String(
@@ -806,7 +744,7 @@ function applyColumnBinding(path: string): void {
               data-component="field-table__advanced"
               :class="[
                 bem('field-table__advanced'),
-                quick ? 'contents' : 'grid',
+                quick ? 'contents' : 'grid grid-cols-1 gap-2',
               ]"
             >
               <field-table-column-display
@@ -821,32 +759,38 @@ function applyColumnBinding(path: string): void {
                   }
                 "
               />
-              <designer-field
+              <template
                 v-if="activeFormat && (column.rowNumber || !column.display)"
-                :stacked="!embedded"
-                data-part="column-format"
-                :label="trans('designer.fieldTable.formatTitle')"
               >
-                <div
-                  class="flex flex-col gap-1"
-                  :class="bem('field-table__stack')"
+                <designer-field
+                  :stacked="!embedded"
+                  data-part="column-format"
+                  :label="trans('designer.fieldTable.formatTitle')"
                 >
-                  <t-select
-                    data-control-width="long"
-                    :model-value="activeFormat.selected"
-                    :placeholder="
-                      trans('designer.variableText.reselectFormatter')
-                    "
-                    :popup-props="popupProps"
-                    :options="activeFormat.options"
-                    @popup-visible-change="onVisibleChange"
-                    @update:model-value="setColumnFormat(column, $event)"
-                  />
-                  <hint-text v-if="!activeFormat.selected" variant="danger">
-                    {{ trans('designer.variableText.incompatibleFormatter') }}
-                  </hint-text>
+                  <div
+                    class="flex flex-col gap-1"
+                    :class="bem('field-table__stack')"
+                  >
+                    <popup-layer-select
+                      data-control-width="long"
+                      :model-value="activeFormat.selected"
+                      :placeholder="
+                        trans('designer.variableText.reselectFormatter')
+                      "
+                      :options="activeFormat.options"
+                      @update:model-value="setColumnFormat(column, $event)"
+                    />
+                    <hint-text v-if="!activeFormat.selected" variant="danger">
+                      {{ trans('designer.variableText.incompatibleFormatter') }}
+                    </hint-text>
+                  </div>
+                </designer-field>
+                <designer-field
+                  v-if="activeFormat.selected === 'date'"
+                  :stacked="!embedded"
+                  :label="trans('designer.fieldTable.datePattern')"
+                >
                   <t-input
-                    v-else-if="activeFormat.selected === 'date'"
                     data-control-width="long"
                     :model-value="column.format?.pattern ?? 'yyyy-MM-dd'"
                     :spellcheck="false"
@@ -860,36 +804,36 @@ function applyColumnBinding(path: string): void {
                     "
                     @blur="commit"
                   />
-                </div>
-              </designer-field>
-              <decimal-display-fields
-                v-if="
-                  (column.rowNumber || !column.display) &&
-                  activeFormat?.decimalDisplay
-                "
-                :key="`${index}:${activeFormat.selected}`"
-                :model-value="activeFormat.decimalDisplay"
-                @update:model-value="updateColumnDecimalDisplay(column, $event)"
-              />
-              <designer-field
-                v-if="activeFormat && (column.rowNumber || !column.display)"
-                :stacked="!embedded"
-                :label="trans('designer.fieldTable.nullTextTitle')"
-              >
-                <t-input
-                  data-control-width="text"
-                  :model-value="column.nullText ?? ''"
-                  :placeholder="
-                    trans('elements.tableElement.nullTextPlaceholder')
-                  "
+                </designer-field>
+                <decimal-display-fields
+                  v-else-if="activeFormat.decimalDisplay"
+                  :key="`${index}:${activeFormat.selected}`"
+                  form-rows
+                  :stacked="!embedded"
+                  :model-value="activeFormat.decimalDisplay"
                   @update:model-value="
-                    (value: unknown) => {
-                      column.nullText = String(value)
-                    }
+                    updateColumnDecimalDisplay(column, $event)
                   "
-                  @blur="commit"
                 />
-              </designer-field>
+                <designer-field
+                  :stacked="!embedded"
+                  :label="trans('designer.fieldTable.nullTextTitle')"
+                >
+                  <t-input
+                    data-control-width="text"
+                    :model-value="column.nullText ?? ''"
+                    :placeholder="
+                      trans('elements.tableElement.nullTextPlaceholder')
+                    "
+                    @update:model-value="
+                      (value: unknown) => {
+                        column.nullText = String(value)
+                      }
+                    "
+                    @blur="commit"
+                  />
+                </designer-field>
+              </template>
               <designer-field
                 v-if="activeFormat && rowsBinding"
                 :stacked="!embedded"
@@ -967,12 +911,7 @@ function applyColumnBinding(path: string): void {
           />
         </template>
       </div>
-      <t-button
-        v-if="!embedded"
-        block
-        variant="outline"
-        @click="addNewColumn()"
-      >
+      <t-button v-if="!embedded" block variant="outline" @click="addColumns()">
         <template #icon><icon name="plus" class="h-3.5 w-3.5" /></template>
         {{ trans('designer.fieldTable.addColumnButton') }}
       </t-button>
@@ -1044,8 +983,7 @@ function applyColumnBinding(path: string): void {
   container: table-column / inline-size;
 }
 [data-component='field-table__entry-body'],
-[data-component='field-table__settings-grid'],
-[data-component='field-table__advanced'] {
+[data-component='field-table__settings-grid'] {
   grid-template-columns: minmax(0, 1fr);
   gap: 8px 12px;
 }
@@ -1073,8 +1011,9 @@ function applyColumnBinding(path: string): void {
 [data-component='field-table__entry-body'] > [data-component='designer-field'],
 [data-component='field-table__settings-grid']
   > [data-component='designer-field'],
-[data-component='field-table__advanced'] > [data-component='designer-field'] {
-  margin: 0;
+[data-component='field-table__advanced']
+  :deep([data-component='designer-field']) {
+  --designer-field-gap: 0px;
 }
 @container table-column (max-width: 300px) {
   [data-component='field-table__width']:not([data-quick='true']) {

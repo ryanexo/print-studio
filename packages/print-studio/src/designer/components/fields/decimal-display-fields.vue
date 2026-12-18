@@ -3,16 +3,18 @@ import { computed, shallowRef } from 'vue'
 
 import type { DecimalDisplayOptions } from '../../../core/binding-number-formats'
 
-import { usePopupLayer } from '../../../components/popup-layer/use-popup-layer'
+import { PopupLayerSelect } from '../../../components/popup-layer/popup-layer-select'
 import { MAX_DECIMAL_DIGITS } from '../../../core/decimal-value'
 import { trans } from '../../../locales/runtime'
+import DesignerField from '../forms/designer-field.vue'
 import ValidatedNumberField from '../forms/validated-number-field.vue'
 import FieldBoolean from './field-boolean.vue'
 
 type DecimalMode = 'fixed' | 'maximum' | 'range' | 'unlimited'
+/** 小数位数与千分位设置：可内联排列，也可作为独立的表单行。 */
+defineProps<{ formRows?: boolean; stacked?: boolean }>()
 const modes: DecimalMode[] = ['fixed', 'maximum', 'range', 'unlimited']
 const model = defineModel<DecimalDisplayOptions>({ required: true })
-const { onVisibleChange, popupProps } = usePopupLayer({}, 'popup')
 const lastEdit = shallowRef<{
   mode: DecimalMode
   value: DecimalDisplayOptions
@@ -106,13 +108,26 @@ function updateGrouping(value: boolean | undefined): void {
 
 <template>
   <div
-    class="@container flex min-w-0 flex-wrap items-end gap-x-3 gap-y-1"
+    :class="
+      formRows
+        ? 'contents'
+        : '@container flex min-w-0 flex-wrap items-end gap-x-3 gap-y-1'
+    "
     data-component="decimal-display-fields"
   >
-    <fieldset
-      class="m-0 min-w-0 grow basis-[min(100%,var(--designer-control-width-long))] border-0 p-0"
+    <component
+      :is="formRows ? DesignerField : 'fieldset'"
+      :class="
+        formRows
+          ? '@container'
+          : 'm-0 min-w-0 grow basis-[min(100%,var(--designer-control-width-long))] border-0 p-0'
+      "
+      :label="
+        formRows ? trans('designer.formatters.fractionDigits') : undefined
+      "
+      :stacked="stacked"
     >
-      <legend class="mb-1 p-0 text-xs text-ink-dim">
+      <legend v-if="!formRows" class="mb-1 p-0 text-xs text-ink-dim">
         {{ trans('designer.formatters.fractionDigits') }}
       </legend>
       <div
@@ -125,12 +140,10 @@ function updateGrouping(value: boolean | undefined): void {
             '@min-[18rem]:grid-cols-[minmax(0,var(--designer-control-width-short))_minmax(0,1fr)] @min-[18rem]:items-end',
         ]"
       >
-        <t-select
+        <popup-layer-select
           :model-value="mode"
           :options="modeOptions"
-          :popup-props="popupProps"
           :aria-label="trans('designer.formatters.fractionDigitsMode')"
-          @popup-visible-change="onVisibleChange"
           @change="selectMode"
         />
         <validated-number-field
@@ -178,11 +191,18 @@ function updateGrouping(value: boolean | undefined): void {
           </div>
         </div>
       </div>
-    </fieldset>
-    <field-boolean
-      :label="trans('designer.formatters.useGrouping')"
-      :model-value="model.useGrouping"
-      @update:model-value="updateGrouping"
-    />
+    </component>
+    <component
+      :is="formRows ? DesignerField : 'div'"
+      :stacked="stacked"
+      :label="formRows ? trans('designer.formatters.useGrouping') : undefined"
+    >
+      <field-boolean
+        :hide-label="formRows"
+        :label="trans('designer.formatters.useGrouping')"
+        :model-value="model.useGrouping"
+        @update:model-value="updateGrouping"
+      />
+    </component>
   </div>
 </template>

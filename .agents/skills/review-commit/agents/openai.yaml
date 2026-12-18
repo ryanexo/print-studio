@@ -1,0 +1,4 @@
+interface:
+  display_name: 'Print Studio 审查并提交'
+  short_description: '按 Print Studio 子项目规则审查、修复、验证、升版并用中文提交'
+  default_prompt: '使用 $review-commit 严格按本仓库及受影响子项目的规则审查工作区和暂存区，直接修复问题、同步文档、验证、按需升版并执行中文 Conventional Commit。'

@@ -1158,44 +1158,6 @@ const inspectorSections: InspectorSection[] = [
           return trans('elements.tableElement.fontSizeUnit')
         },
       },
-      {
-        iconChoiceInheritance: {
-          getEffectiveValue(node) {
-            return resolveTableBodyStyle(asTableProps(node.props)).align
-          },
-          get label() {
-            return trans('elements.tableElement.followBodyAlignmentOption')
-          },
-        },
-        key: 'summary.style.align',
-        get label() {
-          return trans('elements.tableElement.headerAlignLabel')
-        },
-        get options() {
-          return horizontalAlignOptions()
-        },
-        showIf: (props) => summaryOf(props).enabled,
-        type: 'iconChoice',
-      },
-      {
-        iconChoiceInheritance: {
-          getEffectiveValue(node) {
-            return resolveTableBodyStyle(asTableProps(node.props)).vAlign
-          },
-          get label() {
-            return trans('elements.tableElement.followBodyAlignmentOption')
-          },
-        },
-        key: 'summary.style.vAlign',
-        get label() {
-          return trans('elements.tableElement.headerVAlignLabel')
-        },
-        get options() {
-          return verticalAlignOptions()
-        },
-        showIf: (props) => summaryOf(props).enabled,
-        type: 'iconChoice',
-      },
       inheritedPaddingField(
         'summary.style.paddingMm',
         (props) => summaryOf(props).enabled,

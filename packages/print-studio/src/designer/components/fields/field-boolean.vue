@@ -8,6 +8,8 @@ import { trans } from '../../../locales/runtime'
 const bem = useClassPrefix()
 const props = defineProps<{
   disabled?: boolean
+  /** 标签由外层表单显示时仅保留开关的无障碍名称。 */
+  hideLabel?: boolean
   label?: string
   mixed?: boolean
   readonly?: boolean
@@ -82,7 +84,9 @@ function toggle(event: KeyboardEvent): void {
       @change="$emit('commit')"
       @blur="$emit('blur', $event)"
     />
-    <span v-if="!mixed" class="text-ink-dim">{{ displayLabel }}</span>
+    <span v-if="!mixed && !hideLabel" class="text-ink-dim">
+      {{ displayLabel }}
+    </span>
   </div>
 </template>
 

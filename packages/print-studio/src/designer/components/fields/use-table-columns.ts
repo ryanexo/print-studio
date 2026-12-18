@@ -1,7 +1,9 @@
+import type { TableColumnInput } from '../../../elements/table/table-structure'
 import type { TableProps } from '../../../elements/table/table-style'
 
 import {
   insertTableColumn,
+  insertTableColumns,
   reindexTableColumns,
 } from '../../../elements/table/table-structure'
 import { trans } from '../../../locales/runtime'
@@ -23,12 +25,17 @@ export function useTableColumns(options: TableColumnEditingOptions) {
     return true
   }
 
-  function addColumn(index?: number): boolean {
+  /** 单列插入和字段批量插入各提交一次完整的结构变更。 */
+  function addColumns(index?: number, fields?: TableColumnInput[]): boolean {
     const props = options.getProps()
+    const width = options.getElementWidthMm() ?? 120
+    if (fields) {
+      return apply(insertTableColumns(props, width, fields, index))
+    }
     return apply(
       insertTableColumn(
         props,
-        options.getElementWidthMm() ?? 120,
+        width,
         trans('designer.fieldTable.defaultColumnTitle', {
           columnNumber: props.columns.length + 1,
         }),
@@ -63,7 +70,7 @@ export function useTableColumns(options: TableColumnEditingOptions) {
   }
 
   return {
-    addColumn,
+    addColumns,
     moveColumn,
     removeColumn,
   }

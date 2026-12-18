@@ -159,14 +159,24 @@ export interface FieldPathOption {
 /**
  * 将字段树展开为扁平路径列表：object 子字段展开为带路径前缀的同级项，
  * array 字段通过 `children` 携带元素内的相对路径项。
+ * `scalar` 模式只返回标量字段，嵌套数组的子字段使用首项路径，如 `prices[0].value`。
  */
 export function flattenSourceFields(
   fields: DataSourceField[],
   parentPath = '',
+  mode: 'scalar' | 'tree' = 'tree',
 ): FieldPathOption[] {
   const options: FieldPathOption[] = []
   for (const field of fields) {
     const path = parentPath ? `${parentPath}.${field.name}` : field.name
+    if (
+      mode === 'scalar' &&
+      (field.type === 'array' || field.type === 'object')
+    ) {
+      const prefix = field.type === 'array' ? `${path}[0]` : path
+      options.push(...flattenSourceFields(field.children ?? [], prefix, mode))
+      continue
+    }
     const option: FieldPathOption = {
       isCollection: field.type === 'array',
       label: field.label || field.name,

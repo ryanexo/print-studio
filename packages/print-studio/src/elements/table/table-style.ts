@@ -309,8 +309,8 @@ export interface TableSummary {
   position: 'bottom' | 'top'
   /** 汇总范围：`'eachPage'` 每页显示当页小计、`'lastPage'` 仅最后一页显示全量合计；默认为 `'lastPage'`。 */
   scope: 'eachPage' | 'lastPage'
-  /** 汇总行级默认样式覆盖。 */
-  style?: TableCellOverride
+  /** 汇总行通用样式；对齐由各列表体和独立汇总单元格决定。 */
+  style?: Omit<TableCellOverride, 'align' | 'vAlign'>
   /**
    * 已求值的各列汇总文本数组（按列序排列）。
    *
@@ -647,6 +647,12 @@ function toSummary(raw: unknown): TableSummary {
     return defaultTableSummary()
   }
   const source = raw as Partial<TableSummary>
+  const style = toCellStyle(source.style)
+  const rowStyle = style && { ...style }
+  if (rowStyle) {
+    delete rowStyle.align
+    delete rowStyle.vAlign
+  }
   const columns: TableSummary['columns'] = {}
   if (isPlainObject(source.columns)) {
     for (const [key, value] of Object.entries(source.columns)) {
@@ -672,7 +678,7 @@ function toSummary(raw: unknown): TableSummary {
     enabled: source.enabled === true,
     position: source.position === 'top' ? 'top' : 'bottom',
     scope: source.scope === 'eachPage' ? 'eachPage' : 'lastPage',
-    style: toCellStyle(source.style),
+    style: rowStyle,
     // 分页块下发的派生汇总值必须原样穿过 normalize（渲染入口会再次归一化）
     values: Array.isArray(source.values)
       ? (source.values as string[]).map((value) => {

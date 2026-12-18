@@ -867,6 +867,36 @@ describe('table column wrap switch', () => {
 })
 
 describe('table region styles', () => {
+  it('inherits only alignment from each body column unless a summary cell overrides it', () => {
+    const props = createProps()
+    props.bodyAlign = 'center'
+    props.bodyVAlign = 'top'
+    props.columns[0].bodyStyle = {
+      align: 'right',
+      color: '#abcdef',
+      vAlign: 'bottom',
+    }
+    props.summary.enabled = true
+    const importedStyle = { align: 'left', bold: true, vAlign: 'middle' }
+    props.summary.style = importedStyle
+    const normalized = tableElement.normalizeProps?.({ ...props })
+    expect(normalized?.summary).toHaveProperty('style', { bold: true })
+    expect(importedStyle.align).toBe('left')
+    props.summary.columns['2'] = { style: { align: 'left' }, type: 'sum' }
+    const layout = buildTableLayout(props, {
+      elementHeightMm: 80,
+      elementWidthMm: 120,
+    })
+    const cells = layout.rows.find((row) => row.kind === 'summary')?.cells
+    expect(
+      cells?.map((cell) => resolveTableCellStyle(props, cell)),
+    ).toMatchObject([
+      { align: 'right', bold: true, color: props.color, vAlign: 'bottom' },
+      { align: 'center', vAlign: 'top' },
+      { align: 'left', vAlign: 'top' },
+    ])
+  })
+
   it('preserves independent region borders and per summary cell styles through normalization', async () => {
     const border = { color: '#1256ab', style: 'dashed' as const, width: 0.7 }
     const raw = createProps()
@@ -876,13 +906,13 @@ describe('table region styles', () => {
       borders: { inner: border, mode: 'all', outer: border },
       columns: {
         '0': {
-          style: { color: '#00ff00', fontSize: 22 },
+          style: { align: 'right', color: '#00ff00', fontSize: 22 },
           text: 'Total',
           type: 'text',
         },
       },
       enabled: true,
-      style: { align: 'right', color: '#ff0000', fontSize: 18, paddingMm: 4 },
+      style: { color: '#ff0000', fontSize: 18, paddingMm: 4 },
     }
     const props = tableElement.normalizeProps?.(
       raw as unknown as Record<string, unknown>,

@@ -93,14 +93,16 @@ export function resolveSummaryCellOverride(
   col: number,
 ): TableCellOverride | undefined {
   const style = summary.columns[String(col)]?.style
-  if (!style) {
-    return summary.style
+  if (!style && !summary.style) {
+    return undefined
   }
   return {
     ...summary.style,
     ...Object.fromEntries(
-      Object.entries(style).filter(([, value]) => value !== undefined),
+      Object.entries(style ?? {}).filter(([, value]) => value !== undefined),
     ),
+    align: style?.align,
+    vAlign: style?.vAlign,
   }
 }
 
@@ -122,15 +124,17 @@ export function resolveTableCellAppearance(
       ? resolveTableHeaderStyle(props, column)
       : resolveTableBodyStyle(props, bodyColumn, background)
 
+  const summaryAlignment =
+    cell.kind === 'summary' ? column.bodyStyle : undefined
   return {
-    align: override?.align ?? base.align,
+    align: override?.align ?? summaryAlignment?.align ?? base.align,
     background: override?.background ?? base.background,
     bold: override?.bold ?? base.bold,
     color: override?.color ?? base.color,
     fontFamily: override?.fontFamily ?? base.fontFamily,
     fontSize: override?.fontSize ?? base.fontSize,
     paddingMm: override?.paddingMm ?? base.paddingMm,
-    vAlign: override?.vAlign ?? base.vAlign,
+    vAlign: override?.vAlign ?? summaryAlignment?.vAlign ?? base.vAlign,
     wrap: override?.wrap ?? base.wrap,
   }
 }

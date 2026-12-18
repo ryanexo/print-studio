@@ -8,6 +8,7 @@ import { renderTableHtml } from '../table/table-render'
 import {
   changeTableHeaderMode,
   insertTableColumn,
+  insertTableColumns,
   reindexTableColumns,
   reindexTableRows,
   remapTableMerges,
@@ -174,13 +175,49 @@ describe('header range selection', () => {
 })
 
 describe('column addition', () => {
-  it('keeps existing width settings when the added weight column has room', () => {
+  it('caps the new column width and keeps existing columns proportional', () => {
     const props = createProps()
     const added = insertTableColumn(props, 120, 'New')
-    expect(added?.columns).toEqual([
-      ...props.columns,
-      { title: 'New', width: 1 },
+    expect(added?.columns.slice(0, 3)).toEqual(props.columns)
+    expect(added?.columns.at(-1)).toEqual({
+      title: 'New',
+      width: 20,
+      widthMode: 'fixed',
+    })
+    const widths = resolveColumnWidthsMm(added ?? props, 120)
+    expect(widths[0] / widths[1]).toBeCloseTo(2, 2)
+    expect(widths.reduce((sum, width) => sum + width, 0)).toBeCloseTo(120)
+  })
+
+  it('uses available weight space before shrinking fixed and percentage columns', () => {
+    const props = createProps()
+    props.columns = [
+      { title: 'SKU', width: 30, widthMode: 'fixed' },
+      { title: 'Qty', width: 25, widthMode: 'percent' },
+      { title: 'Notes', width: 1, widthMode: 'weight' },
+    ]
+    const added = insertTableColumns(props, 120, [
+      { bind: 'price', title: 'Price' },
+      { bind: 'amount', title: 'Amount' },
     ])
+    expect(added?.columns.slice(0, 3)).toEqual(props.columns)
+    expect(resolveColumnWidthsMm(added ?? props, 120)).toEqual([
+      30, 30, 20, 20, 20,
+    ])
+  })
+
+  it('sizes a batch using the final count and fills bound custom headers in order', () => {
+    const props = createProps()
+    props.headerRows = [['A', 'B', 'C']]
+    const added = insertTableColumns(props, 60, [
+      { bind: 'd', title: 'D' },
+      { bind: 'e', title: 'E' },
+    ])
+    expect(added?.columns.slice(3)).toEqual([
+      { bind: 'd', title: 'D', width: 12, widthMode: 'fixed' },
+      { bind: 'e', title: 'E', width: 12, widthMode: 'fixed' },
+    ])
+    expect(added?.headerRows).toEqual([['A', 'B', 'C', 'D', 'E']])
   })
 
   it('shares width with a new column when fixed and percentage columns fill the table', () => {
@@ -203,7 +240,7 @@ describe('column addition', () => {
     ])
     const widths = resolveColumnWidthsMm(added, 120)
     expect(widths[0]).toBeGreaterThanOrEqual(55)
-    expect(widths[2]).toBe(40)
+    expect(widths[2]).toBe(20)
     expect(widths.reduce((sum, width) => sum + width, 0)).toBeCloseTo(120)
     expect(resolveColumnWidthsMm(props, 120)).toEqual([60, 60])
   })
@@ -217,7 +254,7 @@ describe('column addition', () => {
     const added = insertTableColumn(props, 120, 'New')
     expect(added?.columns).toEqual([
       ...props.columns,
-      { title: 'New', width: 40, widthMode: 'fixed' },
+      { title: 'New', width: 20, widthMode: 'fixed' },
     ])
   })
 

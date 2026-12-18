@@ -4,7 +4,10 @@ import type { DropdownOption } from 'tdesign-vue-next'
 import { computed, h, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 
 import type { ElementNode } from '../../../core/types'
-import type { TableRowArea } from '../../../elements/table/table-structure'
+import type {
+  TableColumnInput,
+  TableRowArea,
+} from '../../../elements/table/table-structure'
 import type {
   TableMediaDisplay,
   TableProps,
@@ -40,12 +43,14 @@ import FieldTable from './field-table.vue'
 import FieldTableCellStyle from './field-table/field-table-cell-style.vue'
 import FieldTableColumnDisplay from './field-table/field-table-column-display.vue'
 import { mediaPageTitle } from './field-table/media-sections'
+import TableColumnPicker from './field-table/table-column-picker.vue'
 import {
   buildTablePreviewRows,
   resolveTablePreviewLayout,
   resolveTableResizeBands,
 } from './table-preview-layout'
 import { useTableAxisDrag } from './use-table-axis-drag'
+import { useTableColumnBindings } from './use-table-column-bindings'
 import { useTableColumnResize } from './use-table-column-resize'
 import { useTableColumns } from './use-table-columns'
 import { useTableGrid } from './use-table-grid'
@@ -81,7 +86,11 @@ const previewReferenceWidth = ref<number>()
 const tableProps = computed(() => {
   return asTableProps(model.value)
 })
-const dynamic = computed(() => Boolean(props.bindings?.rows))
+const { columnBinding, rowsBinding, rowsSchema } = useTableColumnBindings(
+  () => props.bindings?.rows,
+)
+const dynamic = computed(() => Boolean(rowsBinding.value))
+const pickingFields = ref(false)
 const bodyEditable = computed(() => !props.widthOnly && !dynamic.value)
 const columnWidths = computed(() => {
   return resolveColumnWidthsMm(tableProps.value, props.node?.width ?? 120)
@@ -195,14 +204,13 @@ const {
 })
 const { commitText: commitHeaderText, setText: setHeaderText } =
   useTableHeaders({
+    columnBinding,
     commit,
-    getInput: () => buildSampleInput(store.document.data),
-    getRowsBinding: () => props.bindings?.rows,
     table: tableProps,
     write: updateProps,
   })
 const {
-  addColumn: insertColumn,
+  addColumns,
   moveColumn: reorderColumn,
   removeColumn: deleteColumn,
 } = useTableColumns({
@@ -432,16 +440,13 @@ function changeStructure(apply: () => void): void {
   }
 }
 
-function addColumn(): void {
-  insertColumnAt(tableProps.value.columns.length)
-}
-
-/** 插入列并让新列进入选区和网格视口。 */
-function insertColumnAt(index: number): void {
+/** 一次插入空列或选中的字段，选中并显示首个新增列。 */
+function insertColumnAt(index: number, fields?: TableColumnInput[]): void {
   changeStructure(() => {
-    if (!insertColumn(index)) {
+    if (!addColumns(index, fields)) {
       return
     }
+    pickingFields.value = false
     setSelectedColumn(index)
     void revealColumn(index)
   })
@@ -1383,16 +1388,38 @@ onBeforeUnmount(commitHeaderText)
                   </tbody>
                 </table>
               </div>
-              <button
+              <div
                 v-if="!widthOnly"
-                type="button"
-                data-component="table-structure__add-column"
-                class="flex shrink-0 cursor-pointer flex-col items-center justify-center gap-1 border-l border-edge bg-panel-2 px-1.5 text-xs text-accent hover:bg-panel"
-                @click="addColumn"
+                data-part="column-actions"
+                class="flex w-8 shrink-0 flex-col border-l border-edge bg-panel-2 text-xs text-accent [&_span]:whitespace-nowrap [&_span]:[writing-mode:vertical-rl]"
               >
-                <icon name="plus" class="h-3.5 w-3.5" />
-                <span>{{ trans('designer.tableStructure.addColumn') }}</span>
-              </button>
+                <button
+                  type="button"
+                  data-component="table-structure__add-column"
+                  class="flex flex-1 cursor-pointer flex-col items-center justify-center gap-1 px-1.5 py-1 hover:bg-panel"
+                  @click="insertColumnAt(tableProps.columns.length)"
+                >
+                  <icon name="plus" class="h-3.5 w-3.5" />
+                  <span>{{ trans('designer.tableStructure.addColumn') }}</span>
+                </button>
+                <button
+                  type="button"
+                  class="flex flex-1 cursor-pointer flex-col items-center justify-center gap-1 border-t border-edge px-1.5 py-1 hover:bg-panel disabled:cursor-not-allowed disabled:text-ink-dim"
+                  :aria-label="trans('designer.tableStructure.addFromSource')"
+                  :disabled="!dynamic"
+                  :title="
+                    dynamic
+                      ? trans('designer.tableStructure.addFromSource')
+                      : trans('designer.fieldTable.bindRowsFirstTitle')
+                  "
+                  @click="pickingFields = true"
+                >
+                  <icon name="link" class="h-3.5 w-3.5" />
+                  <span>
+                    {{ trans('designer.bindingPicker.dataSourcesLabel') }}
+                  </span>
+                </button>
+              </div>
             </div>
             <button
               v-if="bodyEditable"
@@ -1488,6 +1515,15 @@ onBeforeUnmount(commitHeaderText)
         </div>
       </form-block>
     </div>
+    <table-column-picker
+      v-if="pickingFields && rowsBinding"
+      :key="rowsBinding"
+      :relative-to="rowsBinding"
+      :schema="rowsSchema"
+      :column-bindings="tableProps.columns.map(columnBinding)"
+      @close="pickingFields = false"
+      @apply="insertColumnAt(tableProps.columns.length, $event)"
+    />
   </div>
 </template>
 
@@ -1539,10 +1575,6 @@ onBeforeUnmount(commitHeaderText)
 [data-component='table-structure__table']
   [data-component='table-structure__gutter'] {
   padding: 0;
-}
-
-[data-component='table-structure__add-column'] > span {
-  writing-mode: vertical-rl;
 }
 
 [data-component='table-structure__body-row'][data-drop]::after {

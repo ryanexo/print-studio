@@ -57,7 +57,11 @@ function mountStructure() {
         ctx.store().history.commit()
       },
     },
-    global: { stubs: { BaseDialog: true } },
+    global: {
+      stubs: {
+        BaseDialog: { name: 'BaseDialog', template: '<div><slot /></div>' },
+      },
+    },
     props: { field, node },
   })
   wrappers.push(wrapper)
@@ -144,7 +148,7 @@ describe('table settings', () => {
     const second = store.element.add('table')
     const field = tableElement.inspectorSections
       .flatMap((section) => section.fields)
-      .find((entry) => entry.key === 'summary.style.align')
+      .find((entry) => entry.key === 'overflow.messageAlign')
     if (!first || !second || !field) {
       throw new Error('Missing table alignment fixtures')
     }
@@ -155,18 +159,18 @@ describe('table settings', () => {
     }
 
     expect(readInheritance()).toMatchObject({
-      inheritance: { effectiveValue: 'left', value: undefined },
+      inheritance: { effectiveValue: 'left', value: '' },
     })
     store.element.updateProps(second.id, { bodyAlign: 'right' })
     expect(readInheritance()).toMatchObject({
-      inheritance: { effectiveValue: undefined, value: undefined },
+      inheritance: { effectiveValue: undefined, value: '' },
     })
 
     store.element.updateProps(first.id, {
-      summary: { columns: {}, enabled: true, style: { align: 'left' } },
+      overflow: { enabled: true, messageAlign: 'left' },
     })
     store.element.updateProps(second.id, {
-      summary: { columns: {}, enabled: true, style: { align: 'right' } },
+      overflow: { enabled: true, messageAlign: 'right' },
     })
     const wrapper = mount(InspectorField, {
       attachTo: document.body,
@@ -174,8 +178,8 @@ describe('table settings', () => {
     })
     wrappers.push(wrapper)
     await getButton(wrapper, '跟随表体').trigger('click')
-    expect(readInspectorValue(first, field)).toBeUndefined()
-    expect(readInspectorValue(second, field)).toBeUndefined()
+    expect(readInspectorValue(first, field)).toBe('')
+    expect(readInspectorValue(second, field)).toBe('')
   })
 
   it('shows inherited table values and restores inheritance without writing defaults', async () => {
@@ -568,8 +572,6 @@ describe('table settings', () => {
       'summary.scope',
       'summary.style.fontFamily',
       'summary.style.fontSize',
-      'summary.style.align',
-      'summary.style.vAlign',
       'summary.style.paddingMm',
       'summary.style.wrap',
       'summary.style.bold',
@@ -1475,6 +1477,63 @@ describe('table settings', () => {
     await chooseGridAction(editor, '表头第 2 行操作', 'remove')
     expect(node.props.headerRows).toEqual([['A', 'B', 'C']])
     expect(node.props.rows).toEqual(originalRows)
+  })
+
+  it('selects unbound fields across searches and undoes the whole batch together', async () => {
+    const { editor, node } = mountStructure()
+    expect(getButton(editor, '数据源').attributes('disabled')).toBeDefined()
+    const store = ctx.store()
+    store.dataSource.upsert({
+      key: 'orders',
+      label: '订单',
+      schema: [
+        { name: 'id', type: 'string' },
+        {
+          children: [{ label: '品名', name: 'name', type: 'string' }],
+          name: 'product',
+          type: 'object',
+        },
+        {
+          children: [
+            { name: 'value', type: 'number' },
+            { name: 'currency', type: 'string' },
+          ],
+          name: 'prices',
+          type: 'array',
+        },
+      ],
+      type: 'array',
+    })
+    store.element.update(node.id, { bindings: { rows: 'orders' } })
+    store.element.updateProps(node.id, {
+      columns: [
+        { title: 'ID', width: 1 },
+        { bind: 'prices.0.currency', title: '币种', width: 1 },
+      ],
+    })
+    await nextTick()
+    store.history.reset()
+    await getButton(editor, '数据源').trigger('click')
+    const picker = editor.getComponent({ name: 'TableColumnPicker' })
+    const search = picker.getComponent({ name: 'TInput' })
+    const checkboxes = picker.findAllComponents({ name: 'TCheckbox' })
+    expect(checkboxes.filter((box) => box.props('disabled'))).toHaveLength(2)
+    for (const query of ['prices[0].value', '品名']) {
+      search.vm.$emit('update:modelValue', query)
+      await nextTick()
+      expect(picker.findAllComponents({ name: 'TCheckbox' })).toHaveLength(2)
+      picker.getComponent({ name: 'TCheckbox' }).vm.$emit('change', true)
+    }
+    picker.getComponent({ name: 'BaseDialog' }).vm.$emit('confirm')
+    await nextTick()
+    expect(node.props.columns).toMatchObject([
+      { title: 'ID' },
+      { bind: 'prices.0.currency' },
+      { bind: 'product.name', title: '品名', width: 20 },
+      { bind: 'prices[0].value', title: 'value', width: 20 },
+    ])
+    store.history.undo()
+    expect(store.element.find(node.id)?.node.props.columns).toHaveLength(2)
   })
 
   it('adds a shared column and preserves static cell overrides when deleting a data row', async () => {

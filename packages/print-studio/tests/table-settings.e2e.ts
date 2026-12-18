@@ -273,6 +273,82 @@ test('lays out table structure synchronously without browser layout errors', asy
   expect(errors).toEqual([])
 })
 
+test('adds data fields in bulk and aligns numeric format controls with display mode', async ({
+  page,
+}) => {
+  await page.goto('/tests/standalone.html')
+  const target =
+    page.frames().find((frame) => frame.url().includes('designer')) ?? page
+  await target.waitForFunction(() => Boolean(window.__designer))
+  await target.evaluate(() => {
+    const store = window.__designer.store()
+    store.document.create()
+    store.dataSource.upsert({
+      key: 'orders',
+      label: '订单',
+      sampleData: [{ amount: 15, price: 3, qty: 5 }],
+      schema: [
+        { name: 'amount', type: 'number' },
+        { name: 'price', type: 'number' },
+        { name: 'qty', type: 'number' },
+      ],
+      type: 'array',
+    })
+    const table = store.element.add('table')
+    if (!table) {
+      throw new Error('Missing table')
+    }
+    store.element.update(table.id, { bindings: { rows: 'orders' } })
+    store.element.updateProps(table.id, {
+      columns: [
+        { bind: 'amount', format: { type: 'number' }, title: '金额', width: 1 },
+      ],
+    })
+    store.selection.set([table.id])
+    store.ui.openDialog('element')
+  })
+  const workspace = target.locator('[data-component="settings-workspace"]')
+  await workspace.getByRole('button', { name: '结构与尺寸' }).click()
+  const actions = workspace.locator('[data-part="column-actions"]')
+  const labels = actions.locator('button > span')
+  await expect(labels).toHaveText(['添加列', '数据源'])
+  for (const label of await labels.all()) {
+    await expect(label).toHaveCSS('writing-mode', 'vertical-rl')
+  }
+  const actionBounds = await boundsOf(actions)
+  expect(actionBounds.width).toBeLessThanOrEqual(32)
+  await actions.getByRole('button', { name: '从数据源添加' }).click()
+  const picker = target.locator('[data-component="table-column-picker"]')
+  await expect(picker.getByText('已添加')).toBeVisible()
+  await picker.getByText('全选').click()
+  await target.getByRole('button', { name: '添加 2 列' }).click()
+  await expect(workspace.locator('[data-table-column-button]')).toHaveCount(3)
+  await workspace.locator('[data-table-column-button="0"]').click()
+  await workspace.locator('[data-part="open-column"]').click()
+  const advanced = workspace.locator(
+    '[data-component="field-table__advanced"]:visible',
+  )
+  const fields = advanced.locator('[data-component="designer-field"]')
+  await expect(fields).toHaveCount(6)
+  const rows = await fields.evaluateAll((elements) =>
+    elements.map((element) => {
+      const control = element.querySelector(
+        '[data-component="designer-field__control"]',
+      )
+      const rect = element.getBoundingClientRect()
+      return {
+        bottom: rect.bottom,
+        left: control?.getBoundingClientRect().left,
+        top: rect.top,
+      }
+    }),
+  )
+  expect(new Set(rows.map(({ left }) => left)).size).toBe(1)
+  expect(
+    rows.slice(1).map(({ top }, index) => top - rows[index].bottom),
+  ).toEqual([8, 8, 8, 8, 8])
+})
+
 test('sizes column controls by content and keeps focus and narrow layouts usable', async ({
   page,
 }) => {
