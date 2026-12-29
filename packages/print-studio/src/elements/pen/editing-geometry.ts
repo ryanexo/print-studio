@@ -1,14 +1,13 @@
 import type { Point } from '../../core/geometry'
 import type { ElementNode } from '../../core/types'
-import type { ElementPatch } from '../../designer-types'
-import type { PenAnchor } from '../../elements/pen/geometry'
+import type { PenAnchor } from './geometry'
 
 import {
   createAnchor,
   createPenPageTransform,
   createPenPatch,
   readPenPath,
-} from '../../elements/pen/geometry'
+} from './geometry'
 
 /** 钢笔路径锚点上可拖动的控制点键名（`'point'`、`'incoming'` 或 `'outgoing'`）。 */
 export type PenControl = keyof PenAnchor
@@ -206,7 +205,7 @@ export function resetPenAnchor(anchor: PenAnchor): PenAnchor {
 export function createPenEditPatch(
   node: ElementNode,
   anchors: PenAnchor[],
-): ElementPatch {
+): Pick<ElementNode, 'height' | 'props' | 'width' | 'x' | 'y'> {
   const path = readPenPath(node.props)
   const patch = createPenPatch(anchors, path.closed)
   const { toPage } = createPenPageTransform(node, path)

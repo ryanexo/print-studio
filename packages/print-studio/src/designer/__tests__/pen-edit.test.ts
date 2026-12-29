@@ -1,25 +1,14 @@
 import { describe, expect, it } from 'vitest'
 
-import type { ElementNode } from '../../../core/types'
-import type { PluginContext } from '../../plugins/plugin-contract'
+import type { ElementNode } from '../../core/types'
+import type { PluginContext } from '../plugins/plugin-contract'
 
-import { createElement, createSeedDocument } from '../../../core/document-model'
+import { createElement, createSeedDocument } from '../../core/document-model'
 import {
   createBuiltinElementRegistry,
   registerBuiltinElements,
-} from '../../../elements'
-import { createPenElement } from '../../../elements/definitions/pen-element'
-import {
-  createAnchor,
-  createPenPatch,
-  penPointToPage,
-  readPenPath,
-} from '../../../elements/pen/geometry'
-import { createEditorRuntime } from '../../context/editor-runtime'
-import {
-  addCanvasElement,
-  beginCanvasElementEdit,
-} from '../../interactions/canvas-element'
+} from '../../elements'
+import { createPenElement } from '../../elements/definitions/pen-element'
 import {
   closestPenSegment,
   createPenEditPatch,
@@ -27,7 +16,18 @@ import {
   penPointFromPage,
   resetPenAnchor,
   splitPenSegment,
-} from '../editing-geometry'
+} from '../../elements/pen/editing-geometry'
+import {
+  createAnchor,
+  createPenPatch,
+  penPointToPage,
+  readPenPath,
+} from '../../elements/pen/geometry'
+import { createEditorRuntime } from '../context/editor-runtime'
+import {
+  addCanvasElement,
+  beginCanvasElementEdit,
+} from '../interactions/canvas-element'
 
 registerBuiltinElements()
 

@@ -3,23 +3,18 @@ import { useMagicKeys } from '@vueuse/core'
 import { cloneDeep } from 'es-toolkit'
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
 
-import type { Point } from '../../core/geometry'
-import type { ElementNode } from '../../core/types'
-import type { PenAnchor } from '../../elements/pen/geometry'
-import type { CanvasElementEdit } from '../interactions/canvas-element-edit'
-import type { PenControl, PenSegmentHit } from './editing-geometry'
+import type { Point } from '../../../core/geometry'
+import type { ElementNode } from '../../../core/types'
+import type {
+  PenControl,
+  PenSegmentHit,
+} from '../../../elements/pen/editing-geometry'
+import type { PenAnchor } from '../../../elements/pen/geometry'
+import type { CanvasElementEdit } from '../../interactions/canvas-element-edit'
 
-import { useClassPrefix } from '../../composables/use-class-prefix'
-import { useKeyboardShortcuts } from '../../composables/use-keyboard-shortcuts'
-import { clientToGlobal } from '../../core/coordinate-space'
-import {
-  createPenPageTransform,
-  penPathData,
-  readPenPath,
-} from '../../elements/pen/geometry'
-import { useEditorContext } from '../context/editor-context'
-import { beginCanvasElementEdit } from '../interactions/canvas-element'
-import { beginMoveDrag } from '../interactions/move'
+import { useClassPrefix } from '../../../composables/use-class-prefix'
+import { useKeyboardShortcuts } from '../../../composables/use-keyboard-shortcuts'
+import { clientToGlobal } from '../../../core/coordinate-space'
 import {
   closestPenSegment,
   createPenEditPatch,
@@ -27,8 +22,16 @@ import {
   penPointFromPage,
   resetPenAnchor,
   splitPenSegment,
-} from './editing-geometry'
-import { penTrans } from './locale'
+} from '../../../elements/pen/editing-geometry'
+import {
+  createPenPageTransform,
+  penPathData,
+  readPenPath,
+} from '../../../elements/pen/geometry'
+import { penTrans } from '../../../elements/pen/locale'
+import { useEditorContext } from '../../context/editor-context'
+import { beginCanvasElementEdit } from '../../interactions/canvas-element'
+import { beginMoveDrag } from '../../interactions/move'
 
 const bem = useClassPrefix()
 

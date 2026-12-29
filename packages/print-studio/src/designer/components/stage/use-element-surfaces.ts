@@ -7,8 +7,8 @@ import type { PageNode } from '../../../core/types'
 import { PEN_ELEMENT_TYPE } from '../../../elements/definitions/pen-element'
 import { useEditorContext } from '../../context/editor-context'
 import { useElementRegistryQuery } from '../../context/use-element-definition'
-import PenEditSurface from '../../pen/pen-edit-surface.vue'
-import PenSurface from '../../pen/pen-surface.vue'
+import PenEditSurface from './pen-edit-surface.vue'
+import PenSurface from './pen-surface.vue'
 
 const surfaces = new Map<string, { create?: Component; edit?: Component }>([
   [PEN_ELEMENT_TYPE, { create: PenSurface, edit: PenEditSurface }],

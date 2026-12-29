@@ -1,22 +1,22 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 
-import type { Point } from '../../core/geometry'
-import type { PenAnchor } from '../../elements/pen/geometry'
+import type { Point } from '../../../core/geometry'
+import type { PenAnchor } from '../../../elements/pen/geometry'
 
-import { useClassPrefix } from '../../composables/use-class-prefix'
-import { useKeyboardShortcuts } from '../../composables/use-keyboard-shortcuts'
-import { clientToGlobal } from '../../core/coordinate-space'
-import { PEN_ELEMENT_TYPE } from '../../elements/definitions/pen-element'
+import { useClassPrefix } from '../../../composables/use-class-prefix'
+import { useKeyboardShortcuts } from '../../../composables/use-keyboard-shortcuts'
+import { clientToGlobal } from '../../../core/coordinate-space'
+import { PEN_ELEMENT_TYPE } from '../../../elements/definitions/pen-element'
 import {
   createAnchor,
   createPenPatch,
   penPathData,
   penStrokeWidth,
-} from '../../elements/pen/geometry'
-import { useEditorContext } from '../context/editor-context'
-import { addCanvasElement } from '../interactions/canvas-element'
-import { penTrans } from './locale'
+} from '../../../elements/pen/geometry'
+import { penTrans } from '../../../elements/pen/locale'
+import { useEditorContext } from '../../context/editor-context'
+import { addCanvasElement } from '../../interactions/canvas-element'
 
 const bem = useClassPrefix()
 

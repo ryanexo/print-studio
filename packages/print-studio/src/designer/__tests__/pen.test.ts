@@ -2,21 +2,23 @@ import * as pdfLib from 'pdf-lib'
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest'
 
-import { createElement, createSeedDocument } from '../../../core/document-model'
-import { ElementRegistry } from '../../../core/element-registry'
-import { PdfDraw } from '../../../core/render/pdf-draw'
-import { registerBuiltinElements } from '../../../elements'
-import { createPenElement } from '../../../elements/definitions/pen-element'
+import type { PageNode, PrintDocument } from '../../core/types'
+
+import { createElement, createSeedDocument } from '../../core/document-model'
+import { ElementRegistry } from '../../core/element-registry'
+import { PdfDraw } from '../../core/render/pdf-draw'
+import { registerBuiltinElements } from '../../elements'
+import { createPenElement } from '../../elements/definitions/pen-element'
 import {
   createAnchor,
   createPenPatch,
   penPathData,
   readPenPath,
-} from '../../../elements/pen/geometry'
-import { installBuiltinCommands } from '../../commands/builtins'
-import { createEditorRuntime } from '../../context/editor-runtime'
-import { elementPreviewsPlugin } from '../../plugins/element-previews'
-import { getElementPreview } from '../../services/element-previews'
+} from '../../elements/pen/geometry'
+import { installBuiltinCommands } from '../commands/builtins'
+import { createEditorRuntime } from '../context/editor-runtime'
+import { elementPreviewsPlugin } from '../plugins/element-previews'
+import { getElementPreview } from '../services/element-previews'
 
 registerBuiltinElements()
 
@@ -137,8 +139,8 @@ describe('built-in pen path', () => {
     const draw = new PdfDraw(pdf, pdfPage, pdfLib)
     const document = {
       pages: [],
-    } as unknown as import('../../../core/types').PrintDocument
-    const page = {} as import('../../../core/types').PageNode
+    } as unknown as PrintDocument
+    const page = {} as PageNode
     await definition.toPdf({
       document,
       draw,
