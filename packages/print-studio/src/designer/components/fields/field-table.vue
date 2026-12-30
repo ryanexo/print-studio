@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { createReusableTemplate } from '@vueuse/core'
 import { computed, ref } from 'vue'
 
 import type { DecimalDisplayOptions } from '../../../core/binding-number-formats'
@@ -26,6 +25,7 @@ import BindingPicker from '../binding/binding-picker.vue'
 import DesignerField from '../forms/designer-field.vue'
 import SplitTextInput from '../forms/split-text-input.vue'
 import ValidatedNumberField from '../forms/validated-number-field.vue'
+import FormBlockAction from '../ui/form-block-action.vue'
 import FormBlock from '../ui/form-block.vue'
 import HintText from '../ui/hint-text.vue'
 import Icon from '../ui/icon.vue'
@@ -42,9 +42,6 @@ import { useTableColumns } from './use-table-columns'
 import { useTableDraft } from './use-table-draft'
 
 const bem = useClassPrefix()
-const [DefineRowNumber, ReuseRowNumber] = createReusableTemplate<{
-  column: TableColumn
-}>()
 const props = defineProps<{
   /** 节点数据绑定：bindings.rows 为行数据数组路径，列绑定字段相对其解析 */
   bindings?: Record<string, string>
@@ -408,15 +405,6 @@ function applyColumnBinding(path: string): void {
     class="flex flex-col gap-2 w-full min-w-0"
     :class="bem('field-table')"
   >
-    <DefineRowNumber v-slot="{ column }">
-      <designer-field
-        data-part="column-row-number"
-        :stacked="quick || !embedded"
-        :label="trans('designer.fieldTable.rowNumberLabel')"
-      >
-        <field-boolean v-model="column.rowNumber" @commit="commit" />
-      </designer-field>
-    </DefineRowNumber>
     <!-- ============================== 列定义 ============================== -->
     <template v-if="tableMode === 'columns'">
       <div
@@ -463,7 +451,7 @@ function applyColumnBinding(path: string): void {
           :class="[
             bem('field-table__configuration'),
             quick
-              ? 'grid grid-cols-[repeat(auto-fit,minmax(min(100%,11.25rem),1fr))] items-start gap-x-3 gap-y-2 [&_[data-component=designer-field]]:m-0 [&_[data-component=designer-field]]:min-w-0'
+              ? 'grid grid-cols-[repeat(auto-fit,minmax(min(100%,11.25rem),1fr))] items-start gap-3 [&_[data-component=designer-field]]:m-0 [&_[data-component=designer-field]]:min-w-0'
               : 'flex flex-col gap-3',
           ]"
         >
@@ -518,7 +506,15 @@ function applyColumnBinding(path: string): void {
               </t-button>
             </div>
           </div>
-          <ReuseRowNumber v-if="quick && !widthOnly" :column="column" />
+          <form-block-action v-if="quick && !widthOnly">
+            <field-boolean
+              v-model="column.rowNumber"
+              data-part="column-row-number"
+              class="order-first me-2 font-normal"
+              :label="trans('designer.fieldTable.rowNumberLabel')"
+              @commit="commit"
+            />
+          </form-block-action>
           <component
             :is="detailPage ? FormBlock : 'div'"
             v-if="
@@ -580,7 +576,14 @@ function applyColumnBinding(path: string): void {
                   @commit="commit"
                 />
               </designer-field>
-              <ReuseRowNumber v-if="!widthOnly && !quick" :column="column" />
+              <designer-field
+                v-if="!widthOnly && !quick"
+                data-part="column-row-number"
+                :stacked="!embedded"
+                :label="trans('designer.fieldTable.rowNumberLabel')"
+              >
+                <field-boolean v-model="column.rowNumber" @commit="commit" />
+              </designer-field>
               <designer-field
                 v-if="rowsBinding && !column.rowNumber"
                 data-part="column-binding"
@@ -953,6 +956,23 @@ function applyColumnBinding(path: string): void {
 </template>
 
 <style scoped>
+@container table-structure (width >= 600px) {
+  [data-quick='true']
+    [data-component='field-table__configuration']:has(
+      [data-part='column-binding']
+    ) {
+    grid-template-columns: 1fr 1fr minmax(180px, 1fr) 1fr;
+  }
+}
+@container table-structure (372px <= width < 600px) {
+  [data-quick='true']
+    [data-component='field-table__configuration']:has(
+      [data-part='column-binding']
+    ) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 [data-component='field-table__entry'][data-embedded='true'] {
   padding: 0;
   border: 0;

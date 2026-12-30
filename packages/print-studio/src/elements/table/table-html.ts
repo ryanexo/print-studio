@@ -227,7 +227,10 @@ export function renderTableLayoutHtml(
         ? `calc(100% - ${(resolveTableBorderHeightMm(props) * pxPerMm).toFixed(3)}px)`
         : 'auto',
     tableLayout: 'fixed',
-    width: '100%',
+    width:
+      Math.abs(totalWidthMm - options.elementWidthMm) < 0.001
+        ? '100%'
+        : `${(totalWidthMm * pxPerMm).toFixed(3)}px`,
   }
 
   return `<div style="width:100%;height:100%;overflow:hidden"><table style="${styleToString(tableStyle)}">${colgroup}${sections.join('')}</table></div>`

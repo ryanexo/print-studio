@@ -4,14 +4,12 @@ import type { DropdownOption } from 'tdesign-vue-next'
 import { computed, h, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 
 import type { ElementNode } from '../../../core/types'
-import type {
-  TableColumnInput,
-  TableRowArea,
-} from '../../../elements/table/table-structure'
+import type { TableRowArea } from '../../../elements/table/table-structure'
 import type {
   TableMediaDisplay,
   TableProps,
 } from '../../../elements/table/table-style'
+import type { TableWidthReference } from './use-table-column-resize'
 
 import { PopupLayerDropdown } from '../../../components/popup-layer/popup-layer-dropdown'
 import { usePopupLayer } from '../../../components/popup-layer/use-popup-layer'
@@ -22,8 +20,13 @@ import {
   WarningCollector,
 } from '../../../core/data-context'
 import { buildSampleInput } from '../../../core/data-source'
-import { resolveColumnWidthsMm } from '../../../elements/table/table-layout'
 import {
+  resolveColumnWidthsMm,
+  resolveSummaryValues,
+} from '../../../elements/table/table-layout'
+import {
+  equalizeTableColumns,
+  fitTableColumns,
   reindexTableRows,
   removeTableRow,
 } from '../../../elements/table/table-structure'
@@ -32,8 +35,12 @@ import { trans } from '../../../locales/runtime'
 import { useRestoredUiState } from '../../composables/use-restored-ui-state'
 import { useEditorContext } from '../../context/editor-context'
 import { useWorkspacePages } from '../dialogs/workspace-pages'
+import { vControlAttributes } from '../forms/control-attributes'
 import DesignerField from '../forms/designer-field.vue'
+import { parseNumberDraft, validateNumber } from '../forms/number-validation'
 import SliderField from '../forms/slider-field.vue'
+import SplitInputFrame from '../forms/split-input-frame.vue'
+import FormBlockAction from '../ui/form-block-action.vue'
 import FormBlock from '../ui/form-block.vue'
 import Icon from '../ui/icon.vue'
 import VariableTextField from '../variable-text/variable-text-field.vue'
@@ -44,6 +51,7 @@ import FieldTableCellStyle from './field-table/field-table-cell-style.vue'
 import FieldTableColumnDisplay from './field-table/field-table-column-display.vue'
 import { mediaPageTitle } from './field-table/media-sections'
 import TableColumnPicker from './field-table/table-column-picker.vue'
+import TableEmptyState from './field-table/table-empty-state.vue'
 import {
   buildTablePreviewRows,
   resolveTablePreviewLayout,
@@ -59,7 +67,7 @@ import { useTableHeaders } from './use-table-headers'
 
 const bem = useClassPrefix()
 const gridCellClass = 'bg-paper text-paper-ink align-middle'
-const ROW_GUTTER_WIDTH = 52
+const ROW_GUTTER_WIDTH = 64
 const RESIZE_HANDLE_WIDTH = 14
 const props = defineProps<{
   bindings?: Record<string, string>
@@ -79,10 +87,18 @@ const selectedColumn = ref(
     ? Number(pages?.selection.value?.path[0] ?? 0)
     : 0,
 )
+const independent = ref(false)
+// 批量输入仅为待应用的草稿，逐次输入校验，点击按钮时才修改文档。
+const batchText = ref('')
+const batchWidth = computed(() => parseNumberDraft(batchText.value))
+const batchError = computed(() =>
+  validateNumber(batchWidth.value, { min: 0.2 }),
+)
+const batchColumns = ref<number[]>([])
 const previewColumns = ref<HTMLTableColElement>()
 const gridElement = ref<HTMLTableElement>()
 const viewport = ref<HTMLElement>()
-const previewReferenceWidth = ref<number>()
+const widthReference = ref<TableWidthReference>()
 const tableProps = computed(() => {
   return asTableProps(model.value)
 })
@@ -95,6 +111,16 @@ const bodyEditable = computed(() => !props.widthOnly && !dynamic.value)
 const columnWidths = computed(() => {
   return resolveColumnWidthsMm(tableProps.value, props.node?.width ?? 120)
 })
+// 以第一次独立调宽前的外框为适配目标，网格与拖柄沿用同一毫米比例。
+const fitWidth = computed(
+  () => widthReference.value?.frame ?? props.node?.width ?? 120,
+)
+const totalWidth = computed(() =>
+  columnWidths.value.reduce((sum, width) => sum + width, 0),
+)
+const fitted = computed(
+  () => Math.abs(totalWidth.value - fitWidth.value) < 1e-6,
+)
 const quickRatio = computed(() => {
   const columns = tableProps.value.columns
   if (
@@ -115,7 +141,7 @@ const quickRatio = computed(() => {
 const previewLayout = computed(() => {
   return resolveTablePreviewLayout(
     columnWidths.value,
-    previewReferenceWidth.value,
+    widthReference.value?.columns,
   )
 })
 const resizeHandleBands = computed(() => {
@@ -145,6 +171,13 @@ const previewTable = computed(() => {
   }
   return resolved
 })
+const summaryValues = computed(() => {
+  if (props.widthOnly || !tableProps.value.summary.enabled) {
+    return []
+  }
+  const table = previewTable.value
+  return table.summary.values ?? resolveSummaryValues(table, table.rows)
+})
 const previewRows = computed(() => {
   return bodyEditable.value
     ? []
@@ -153,6 +186,14 @@ const previewRows = computed(() => {
         props.node?.width ?? 120,
         Boolean(props.widthOnly),
       )
+})
+const emptyBody = computed(() => {
+  if (props.widthOnly) {
+    return false
+  }
+  return dynamic.value
+    ? !previewTable.value.rows.length
+    : !tableProps.value.rows.length
 })
 const selectedColumnIndex = computed(() => {
   return Math.min(
@@ -229,15 +270,24 @@ const { source: dragColumn } = columnDrag
 const { source: dragRow } = rowDrag
 const { blockedColumn, resizeColumn } = useTableColumnResize({
   commit,
+  getElementWidth: () => props.node?.width ?? 120,
   getPixelsPerMm() {
     const width = previewColumns.value?.getBoundingClientRect().width ?? 0
     return previewLayout.value.pixelsPerMm(width - gutterWidth.value)
   },
-  onColumnSelect: setSelectedColumn,
-  previewReferenceWidth,
+  getSelection(index) {
+    if (batchColumns.value.includes(index)) {
+      return [...batchColumns.value]
+    }
+    selectColumn(index)
+    return [index]
+  },
+  independent,
+  reference: widthReference,
   table: tableProps,
+  widthOnly: () => Boolean(props.widthOnly),
   widths: columnWidths,
-  write: updateProps,
+  write: writeWidths,
 })
 const { popupProps } = usePopupLayer(
   {},
@@ -260,10 +310,15 @@ const styleAddress = computed(() => {
   )
   return `${start}–${end}`
 })
+const columnTitle = computed(() => {
+  const index = selectedColumnIndex.value
+  const title = tableProps.value.columns[index]?.title
+  return title ? `${columnLabel(index)} · ${title}` : columnLabel(index)
+})
 const selectionLabel = computed(() => {
   const range = localRange.value
   if (!grid.selection.value) {
-    return trans('designer.tableStructure.selectHint')
+    return columnTitle.value
   }
   if (!range || !region.value) {
     return trans('designer.tableStructure.crossRegionSelection')
@@ -283,7 +338,10 @@ const selectionLabel = computed(() => {
   })
 })
 const selectionHint = computed(() => {
-  if (grid.selection.value && !region.value) {
+  if (!grid.selection.value) {
+    return batchColumns.value.length ? undefined : columnTitle.value
+  }
+  if (!region.value) {
     return trans('designer.tableStructure.crossRegionHint')
   }
   if (canSplit.value && !canMerge.value) {
@@ -291,6 +349,57 @@ const selectionHint = computed(() => {
   }
   return trans('designer.tableStructure.dragSelectionHint')
 })
+
+/** 主表独立调宽时将外框和列作为一个节点补丁预览；附页只更新布局。 */
+function writeWidths(columns: TableProps['columns'], width?: number): void {
+  if (props.node && !props.widthOnly && width !== undefined) {
+    store.element.update(
+      props.node.id,
+      { props: { ...model.value, columns }, width },
+      { transient: true },
+    )
+  } else {
+    updateProps({ columns })
+  }
+}
+
+/** 等分保持总宽，统一毫米值同步外框，适应操作恢复目标宽度和当前列比例。 */
+function adjustWidths(action: 'equal' | 'fit' | 'set'): void {
+  if (action === 'set' && batchError.value) {
+    return
+  }
+  const { columns } = tableProps.value
+  const widths = columnWidths.value
+  const result =
+    action === 'fit'
+      ? fitTableColumns(columns, widths, fitWidth.value)
+      : equalizeTableColumns(
+          columns,
+          widths,
+          batchColumns.value,
+          action === 'set' ? batchWidth.value : undefined,
+        )
+  if (!result) {
+    store.ui.toast(trans('designer.tableStructure.widthConflict'))
+    return
+  }
+  if (result === columns) {
+    return
+  }
+  let width: number | undefined
+  if (action === 'set') {
+    widthReference.value ??= {
+      columns: totalWidth.value,
+      frame: fitWidth.value,
+    }
+    width = result.reduce((sum, column) => sum + column.width, 0)
+  } else if (action === 'fit') {
+    width = fitWidth.value
+    widthReference.value = { columns: width, frame: width }
+  }
+  writeWidths(result, width)
+  commit()
+}
 
 function updateProps(patch: Record<string, unknown>): void {
   if (props.widthOnly) {
@@ -416,8 +525,14 @@ function showMergeProtected(): void {
   store.ui.toast(trans('designer.tableStructure.mergeProtected'))
 }
 
-/** 区分拖动列间分隔线与拖动表格右边缘。 */
+/** 拖柄名称反映当前选区和列宽模式。 */
 function resizeColumnLabel(index: number): string {
+  if (batchColumns.value.includes(index)) {
+    return trans('designer.tableStructure.resizeSelected')
+  }
+  if (independent.value && index < tableProps.value.columns.length - 1) {
+    return trans('designer.tableStructure.resizeSingle')
+  }
   return trans(
     index === tableProps.value.columns.length - 1
       ? 'designer.tableStructure.resizeLastColumn'
@@ -426,6 +541,7 @@ function resizeColumnLabel(index: number): string {
 }
 
 function setSelectedColumn(index: number): void {
+  batchColumns.value = []
   selectedColumn.value = index
 }
 
@@ -440,22 +556,34 @@ function changeStructure(apply: () => void): void {
   }
 }
 
-/** 一次插入空列或选中的字段，选中并显示首个新增列。 */
-function insertColumnAt(index: number, fields?: TableColumnInput[]): void {
+/** 插入空列并将新列滚动到可见范围。 */
+function insertColumnAt(index: number): void {
   changeStructure(() => {
-    if (!addColumns(index, fields)) {
+    if (!addColumns(index)) {
       return
     }
+    setSelectedColumn(index)
+    void revealColumn(index)
+  })
+}
+
+/** 同步列后定位第一个新字段；仅移除列时回到首列。 */
+function configureColumns(table: TableProps, index = 0): void {
+  changeStructure(() => {
+    updateProps({ ...table })
+    grid.clear()
+    widthReference.value = undefined
     pickingFields.value = false
     setSelectedColumn(index)
     void revealColumn(index)
+    commit()
   })
 }
 
 function removeColumn(index: number): void {
   changeStructure(() => {
     if (deleteColumn(index)) {
-      selectedColumn.value = index
+      setSelectedColumn(index)
     }
   })
 }
@@ -463,7 +591,7 @@ function removeColumn(index: number): void {
 function moveColumn(from: number, to: number): void {
   changeStructure(() => {
     if (reorderColumn(from, to)) {
-      selectedColumn.value = to
+      setSelectedColumn(to)
     }
   })
 }
@@ -538,14 +666,53 @@ function setHeaderVisible(visible: boolean | undefined): void {
   })
 }
 
+function isColumnSelected(index: number): boolean {
+  return batchColumns.value.length
+    ? batchColumns.value.includes(index)
+    : selectedColumnIndex.value === index
+}
+
+/** 单元格选区优先，跨列单元格不归属单一列。 */
+function highlightColumn(index: number, span = 1): boolean {
+  return (
+    !props.widthOnly &&
+    !grid.selection.value &&
+    span === 1 &&
+    isColumnSelected(index)
+  )
+}
+
 function columnLabel(index: number): string {
   return trans('designer.tableStructure.columnLabel', { number: index + 1 })
 }
 
-function selectColumn(index: number): void {
+/** 列标多选独立于单元格选区，连续选择以当前列为锚点。 */
+function selectColumn(index: number, event?: MouseEvent): void {
   resetEditing()
-  selectedColumn.value = index
   grid.clear()
+  const anchor = selectedColumnIndex.value
+  if (!props.widthOnly && event?.shiftKey && index !== anchor) {
+    const first = Math.min(anchor, index)
+    batchColumns.value = Array.from(
+      { length: Math.abs(anchor - index) + 1 },
+      (_, offset) => first + offset,
+    )
+  } else if (!props.widthOnly && (event?.ctrlKey || event?.metaKey)) {
+    const current = new Set(
+      batchColumns.value.length ? batchColumns.value : [anchor],
+    )
+    if (!current.delete(index)) {
+      current.add(index)
+    }
+    if (current.size < 2) {
+      setSelectedColumn([...current][0] ?? index)
+    } else {
+      batchColumns.value = [...current]
+      selectedColumn.value = batchColumns.value[0]
+    }
+  } else {
+    setSelectedColumn(index)
+  }
 }
 
 /** 循环切换列设置，并只滚动网格的横向视口。 */
@@ -740,9 +907,13 @@ function runRowAction(
   }
 }
 
-watch([() => tableProps.value.columns.length, () => props.node?.width], () => {
-  previewReferenceWidth.value = undefined
-})
+watch(
+  () => tableProps.value.columns.length,
+  () => {
+    batchColumns.value = []
+    widthReference.value = undefined
+  },
+)
 
 watch(
   () => pages?.destination.value,
@@ -800,6 +971,7 @@ onBeforeUnmount(commitHeaderText)
     data-component="table-structure"
     class="flex w-full min-w-0 flex-col gap-2"
     :class="bem('table-structure')"
+    :data-editable="!widthOnly"
     data-table-structure
   >
     <div data-component="table-structure__workspace">
@@ -811,27 +983,27 @@ onBeforeUnmount(commitHeaderText)
         "
       >
         <div class="flex min-w-0 flex-col gap-2">
-          <div
-            v-if="!widthOnly && (!hideHeaderSwitch || dynamic)"
-            class="flex flex-wrap items-center justify-between gap-2"
+          <designer-field
+            v-if="tableProps.columns.length && !widthOnly && !hideHeaderSwitch"
+            :label="trans('elements.tableElement.showHeaderLabel')"
           >
-            <designer-field
-              v-if="!hideHeaderSwitch"
-              :label="trans('elements.tableElement.showHeaderLabel')"
-            >
-              <field-boolean
-                :model-value="tableProps.headerVisible !== false"
-                @update:model-value="setHeaderVisible"
-              />
-            </designer-field>
-            <p
-              v-if="dynamic"
-              class="text-ink-dim text-xs"
+            <field-boolean
+              :model-value="tableProps.headerVisible !== false"
+              @update:model-value="setHeaderVisible"
+            />
+          </designer-field>
+          <form-block-action
+            v-if="
+              tableProps.columns.length && !widthOnly && dynamic && !emptyBody
+            "
+          >
+            <span
+              class="order-first rounded-xl border border-edge bg-panel-2 px-2 py-0.5 text-center text-xs font-normal text-ink-dim"
               data-test-part="table-grid-sample-hint"
             >
               {{ trans('designer.tableStructure.sampleHint') }}
-            </p>
-          </div>
+            </span>
+          </form-block-action>
           <designer-field
             v-if="quickRatio !== undefined"
             :label="trans('designer.tableWorkspace.firstColumnRatio')"
@@ -850,67 +1022,211 @@ onBeforeUnmount(commitHeaderText)
               @commit="commit"
             />
           </designer-field>
+          <table-empty-state
+            v-if="!tableProps.columns.length"
+            :title="trans('designer.tableStructure.noColumns')"
+            :hint="
+              widthOnly
+                ? trans('designer.tableStructure.configureMain')
+                : undefined
+            "
+          >
+            <template v-if="!widthOnly">
+              <t-button v-if="dynamic" @click="pickingFields = true">
+                {{ trans('designer.tableStructure.addFromSource') }}
+              </t-button>
+              <t-button
+                :variant="dynamic ? 'outline' : 'base'"
+                @click="insertColumnAt(0)"
+              >
+                <template #icon><icon name="plus" /></template>
+                {{ trans('designer.tableStructure.addColumn') }}
+              </t-button>
+            </template>
+          </table-empty-state>
           <div
+            v-else
             data-component="table-structure__frame"
             class="overflow-hidden rounded-[var(--td-radius-default)] border border-edge"
           >
             <div
               v-if="!widthOnly"
-              class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-2 py-1.5 bg-panel-2 border-b border-edge"
+              data-part="table-structure__toolbar"
+              class="flex min-w-0 items-center gap-2 overflow-x-auto whitespace-nowrap border-b border-edge bg-panel-2 px-3 py-1.5 [scrollbar-width:thin]"
+              tabindex="0"
               :class="bem('table-structure__toolbar')"
             >
-              <span
-                data-test-part="table-structure__selection"
-                class="min-w-0 flex-1 basis-32 truncate text-xs font-semibold text-accent"
-                :title="selectionHint"
-                aria-live="polite"
-              >
-                {{ selectionLabel }}
-              </span>
-              <div class="flex flex-wrap gap-1">
-                <t-button
-                  variant="text"
-                  size="small"
-                  :theme="canMerge ? 'primary' : 'default'"
-                  :disabled="!canMerge"
-                  :title="
-                    canMerge
-                      ? undefined
-                      : trans('designer.tableStructure.mergeHint')
-                  "
-                  @click="changeStructure(grid.mergeSelection)"
+              <div class="flex shrink-0 items-center gap-2">
+                <span
+                  data-test-part="table-structure__selection"
+                  class="inline-flex min-w-0 items-center gap-1.5 leading-(--td-line-height-body-medium) rounded-full border border-accent/30 bg-accent-soft px-2 py-0.5 font-medium text-accent"
+                  :title="selectionHint"
+                  aria-live="polite"
                 >
-                  <template #icon>
-                    <icon name="merge" class="h-3.5 w-3.5" />
-                  </template>
-                  {{ trans('designer.tableStructure.mergeSelection') }}
-                </t-button>
-                <t-button
-                  variant="text"
-                  size="small"
-                  :theme="canSplit ? 'primary' : 'default'"
-                  :disabled="!canSplit"
-                  :title="
-                    canSplit
-                      ? undefined
-                      : trans('designer.tableStructure.splitHint')
-                  "
-                  @click="changeStructure(grid.splitSelection)"
-                >
-                  <template #icon>
-                    <icon name="split" class="h-3.5 w-3.5" />
-                  </template>
-                  {{ trans('designer.tableStructure.splitSelection') }}
-                </t-button>
+                  <span
+                    class="size-1.5 shrink-0 rounded-full bg-accent"
+                    aria-hidden="true"
+                  ></span>
+                  <span :class="!batchColumns.length && 'max-w-56 truncate'">
+                    {{
+                      batchColumns.length
+                        ? trans('designer.tableStructure.selectedColumns', {
+                            count: batchColumns.length,
+                          })
+                        : selectionLabel
+                    }}
+                  </span>
+                </span>
+                <div v-if="grid.selection.value" class="flex gap-1">
+                  <t-button
+                    variant="outline"
+                    :theme="canMerge ? 'primary' : 'default'"
+                    :disabled="!canMerge"
+                    :title="
+                      trans(
+                        canMerge
+                          ? 'designer.tableStructure.mergeSelection'
+                          : 'designer.tableStructure.mergeHint',
+                      )
+                    "
+                    @click="changeStructure(grid.mergeSelection)"
+                  >
+                    <template #icon>
+                      <icon name="merge" class="size-4" />
+                    </template>
+                    {{ trans('designer.tableStructure.mergeSelection') }}
+                  </t-button>
+                  <t-button
+                    variant="outline"
+                    :theme="canSplit ? 'primary' : 'default'"
+                    :disabled="!canSplit"
+                    :title="
+                      trans(
+                        canSplit
+                          ? 'designer.tableStructure.splitSelection'
+                          : 'designer.tableStructure.splitHint',
+                      )
+                    "
+                    @click="changeStructure(grid.splitSelection)"
+                  >
+                    <template #icon>
+                      <icon name="split" class="size-4" />
+                    </template>
+                    {{ trans('designer.tableStructure.splitSelection') }}
+                  </t-button>
+                </div>
               </div>
+              <div class="flex shrink-0 items-center gap-2">
+                <t-radio-group
+                  v-if="!batchColumns.length"
+                  v-model="independent"
+                  data-part="table-structure__resize-mode"
+                  variant="default-filled"
+                  :title="trans('designer.tableStructure.resizeHint')"
+                >
+                  <t-radio-button :value="false">
+                    {{ trans('designer.tableStructure.adjacent') }}
+                  </t-radio-button>
+                  <t-radio-button :value="true">
+                    {{ trans('designer.tableStructure.independent') }}
+                  </t-radio-button>
+                </t-radio-group>
+                <div
+                  v-else
+                  data-part="table-structure__batch-width"
+                  class="flex items-center gap-2"
+                >
+                  <split-input-frame
+                    class="max-w-max [--split-input-append-width:max-content]"
+                    :status="batchText && batchError ? 'error' : 'default'"
+                  >
+                    <div class="w-(--designer-control-width-short)">
+                      <t-input
+                        v-model="batchText"
+                        v-control-attributes="{
+                          'aria-label': trans(
+                            'designer.tableStructure.uniform',
+                          ),
+                          inputmode: 'decimal',
+                        }"
+                        :placeholder="
+                          trans('designer.fieldTable.columnWidthLabel')
+                        "
+                        :title="batchText ? batchError : undefined"
+                        suffix="mm"
+                      />
+                    </div>
+                    <template #append>
+                      <t-button
+                        class="h-full! rounded-none!"
+                        theme="primary"
+                        variant="text"
+                        :disabled="Boolean(batchError)"
+                        @click="adjustWidths('set')"
+                      >
+                        {{ trans('designer.tableStructure.uniform') }}
+                      </t-button>
+                    </template>
+                  </split-input-frame>
+                  <span class="h-4 w-px bg-edge-2" aria-hidden="true"></span>
+                  <t-button variant="outline" @click="adjustWidths('equal')">
+                    {{ trans('designer.tableStructure.equal') }}
+                  </t-button>
+                </div>
+                <t-button
+                  variant="outline"
+                  :disabled="fitted"
+                  :title="
+                    trans(
+                      fitted
+                        ? 'designer.tableStructure.alreadyFit'
+                        : 'designer.tableStructure.fitHint',
+                      { width: Number(fitWidth.toFixed(2)) },
+                    )
+                  "
+                  @click="adjustWidths('fit')"
+                >
+                  {{ trans('designer.tableStructure.fit') }}
+                </t-button>
+                <span
+                  data-part="table-structure__total-width"
+                  class="inline-flex h-(--td-comp-size-m) items-center px-1 tabular-nums text-ink-dim"
+                >
+                  {{ Number(totalWidth.toFixed(2)) }} mm
+                </span>
+              </div>
+              <t-button
+                class="ms-auto shrink-0"
+                :aria-label="trans('designer.tableStructure.addFromSource')"
+                :disabled="!dynamic"
+                :title="
+                  dynamic
+                    ? trans('designer.tableStructure.addFromSource')
+                    : trans('designer.fieldTable.bindRowsFirstTitle')
+                "
+                @click="pickingFields = true"
+              >
+                <template #icon>
+                  <icon name="database" class="size-4" />
+                </template>
+                {{ trans('designer.bindingPicker.dataSourcesLabel') }}
+              </t-button>
             </div>
-            <div class="flex min-w-0">
+            <div
+              class="flex min-w-0"
+              :class="!widthOnly && 'gap-2 p-2'"
+              data-part="table-structure__stage"
+            >
               <div
                 ref="viewport"
                 data-part="table-structure__viewport"
                 data-test-part="table-structure__viewport"
                 class="@container min-w-0 flex-1 overflow-auto"
-                :class="bem('table-structure__viewport')"
+                :class="[
+                  bem('table-structure__viewport'),
+                  !widthOnly &&
+                    'rounded-md border border-edge bg-panel shadow-sm',
+                ]"
               >
                 <table
                   ref="gridElement"
@@ -949,7 +1265,7 @@ onBeforeUnmount(commitHeaderText)
                       <th
                         v-if="!widthOnly"
                         data-component="table-structure__gutter"
-                        class="text-ink-dim text-center text-compact whitespace-nowrap"
+                        class="text-ink-dim text-center text-xs whitespace-nowrap"
                         aria-hidden="true"
                       >
                         #
@@ -960,6 +1276,7 @@ onBeforeUnmount(commitHeaderText)
                         data-component="table-structure__column"
                         class="relative"
                         :class="bem('table-structure__column')"
+                        :data-highlighted="highlightColumn(index)"
                         :data-dragging="dragColumn === index"
                         :data-drop="columnDrag.position(index)"
                         @dragover="columnDrag.over($event, index)"
@@ -990,27 +1307,43 @@ onBeforeUnmount(commitHeaderText)
                                 ? trans('designer.fieldTable.dragColumnTitle')
                                 : undefined
                             "
-                            :aria-pressed="selectedColumnIndex === index"
-                            @click="selectColumn(index)"
+                            :aria-pressed="isColumnSelected(index)"
+                            @click="selectColumn(index, $event)"
                             @dragstart="!widthOnly && columnDrag.start(index)"
                             @dragend="columnDrag.end"
                           >
-                            <span class="truncate">
-                              {{ columnLabel(index) }}
+                            <span
+                              class="flex w-full items-center justify-between gap-1"
+                            >
+                              <span class="truncate font-semibold">
+                                {{ columnLabel(index) }}
+                              </span>
+                              <span
+                                v-if="!widthOnly"
+                                data-part="table-structure__column-width"
+                                class="shrink-0 whitespace-nowrap rounded border border-edge bg-panel px-1 text-xs font-normal tabular-nums text-ink-dim"
+                                aria-hidden="true"
+                              >
+                                {{ Number(columnWidths[index].toFixed(2)) }} mm
+                              </span>
                             </span>
                             <span
-                              v-if="column.rowNumber"
-                              class="w-full truncate text-ink-dim text-compact"
+                              v-if="
+                                column.rowNumber ||
+                                column.bind ||
+                                (dynamic && !widthOnly)
+                              "
+                              class="w-full truncate text-ink-dim text-xs"
                               :class="bem('table-structure__binding')"
                             >
-                              {{ trans('designer.fieldTable.rowNumberLabel') }}
-                            </span>
-                            <span
-                              v-else-if="column.bind"
-                              class="w-full truncate text-ink-dim text-compact"
-                              :class="bem('table-structure__binding')"
-                            >
-                              {{ column.bind }}
+                              {{
+                                column.rowNumber
+                                  ? trans('designer.fieldTable.rowNumberLabel')
+                                  : column.bind ||
+                                    trans(
+                                      'designer.fieldDataPreview.unboundColumnHint',
+                                    )
+                              }}
                             </span>
                           </button>
                           <popup-layer-dropdown
@@ -1022,7 +1355,6 @@ onBeforeUnmount(commitHeaderText)
                             <t-button
                               variant="text"
                               shape="square"
-                              size="small"
                               :aria-label="
                                 trans('designer.tableStructure.columnActions', {
                                   column: index + 1,
@@ -1063,9 +1395,18 @@ onBeforeUnmount(commitHeaderText)
                               top: `${resizeHandleBands[index]?.top ?? 0}%`,
                             }"
                             :aria-label="resizeColumnLabel(index)"
-                            :title="resizeColumnLabel(index)"
+                            :title="
+                              widthOnly ||
+                              batchColumns.includes(index) ||
+                              index === tableProps.columns.length - 1
+                                ? resizeColumnLabel(index)
+                                : trans('designer.tableStructure.resizeHint')
+                            "
                             @pointerdown.stop="resizeColumn($event, index)"
-                            @click="selectColumn(index)"
+                            @click="
+                              !batchColumns.includes(index) &&
+                              selectColumn(index)
+                            "
                           >
                             <icon
                               name="drag"
@@ -1080,7 +1421,7 @@ onBeforeUnmount(commitHeaderText)
                         <th
                           v-if="!widthOnly"
                           data-component="table-structure__gutter"
-                          class="text-ink-dim text-center text-compact whitespace-nowrap"
+                          class="text-ink-dim text-center text-xs whitespace-nowrap"
                           scope="row"
                         >
                           <popup-layer-dropdown
@@ -1090,7 +1431,6 @@ onBeforeUnmount(commitHeaderText)
                           >
                             <t-button
                               variant="text"
-                              size="small"
                               :aria-label="
                                 trans('designer.tableStructure.headerActions', {
                                   row: rowIndex + 1,
@@ -1120,6 +1460,13 @@ onBeforeUnmount(commitHeaderText)
                               !headerMap.covered.has(`${rowIndex}:${colIndex}`)
                             "
                             data-component="table-structure__header"
+                            :data-highlighted="
+                              highlightColumn(
+                                colIndex,
+                                grid.span('header', rowIndex, colIndex)
+                                  ?.colspan,
+                              )
+                            "
                             :data-selected="grid.contains(rowIndex, colIndex)"
                             :colspan="
                               grid.span('header', rowIndex, colIndex)?.colspan
@@ -1189,6 +1536,34 @@ onBeforeUnmount(commitHeaderText)
                       </tr>
                     </template>
                   </thead>
+                  <tbody
+                    v-if="summaryValues.length"
+                    data-part="table-structure__summary"
+                    :class="
+                      tableProps.summary.position !== 'top' &&
+                      'table-footer-group'
+                    "
+                  >
+                    <tr class="bg-panel-2 text-ink">
+                      <th data-component="table-structure__gutter" scope="row">
+                        {{ trans('designer.tableWorkspace.summaryRow') }}
+                      </th>
+                      <td
+                        v-for="(value, index) in summaryValues"
+                        :key="index"
+                        role="gridcell"
+                        aria-readonly="true"
+                        :data-highlighted="highlightColumn(index)"
+                      >
+                        <span
+                          class="block truncate px-2 font-semibold"
+                          :title="value"
+                        >
+                          {{ value }}
+                        </span>
+                      </td>
+                    </tr>
+                  </tbody>
                   <tbody v-if="bodyEditable" data-test-part="table-grid-body">
                     <tr
                       v-for="(row, rowIndex) in bodyRows"
@@ -1203,13 +1578,13 @@ onBeforeUnmount(commitHeaderText)
                     >
                       <th
                         data-component="table-structure__gutter"
-                        class="text-ink-dim text-center text-compact whitespace-nowrap"
+                        class="text-ink-dim text-center text-xs whitespace-nowrap"
                         scope="row"
                       >
                         <span class="flex items-center justify-center">
                           <span
                             data-test-part="table-structure__row-handle"
-                            class="inline-flex min-w-0 cursor-grab items-center gap-0.5"
+                            class="inline-flex min-h-(--td-comp-size-m) min-w-0 cursor-grab items-center gap-0.5"
                             draggable="true"
                             :title="
                               trans('designer.tableStructure.dragBodyRow', {
@@ -1230,7 +1605,6 @@ onBeforeUnmount(commitHeaderText)
                             <t-button
                               variant="text"
                               shape="square"
-                              size="small"
                               class="shrink-0"
                               :aria-label="
                                 trans(
@@ -1261,6 +1635,12 @@ onBeforeUnmount(commitHeaderText)
                           "
                           :rowspan="
                             grid.span('body', rowIndex, colIndex)?.rowspan
+                          "
+                          :data-highlighted="
+                            highlightColumn(
+                              colIndex,
+                              grid.span('body', rowIndex, colIndex)?.colspan,
+                            )
                           "
                           :data-grid-row="headerCount + rowIndex"
                           :data-grid-col="colIndex"
@@ -1319,7 +1699,7 @@ onBeforeUnmount(commitHeaderText)
                               bodyCell?.col === colIndex
                             "
                             data-component="table-structure__cell-editor"
-                            class="pointer-events-none absolute inset-0 flex items-center"
+                            class="absolute inset-0"
                             @pointerdown.stop
                             @click.stop
                             @dblclick.stop
@@ -1329,9 +1709,7 @@ onBeforeUnmount(commitHeaderText)
                               v-model="activeText"
                               compact
                               multiline
-                              :max-lines="1"
                               :shortcuts="editorShortcuts"
-                              class="pointer-events-auto flex min-h-(--table-preview-editor-height) items-center"
                               :aria-label="
                                 trans('designer.fieldTable.cellContent')
                               "
@@ -1342,28 +1720,30 @@ onBeforeUnmount(commitHeaderText)
                         </td>
                       </template>
                     </tr>
-                    <tr v-if="!bodyRows.length && tableProps.columns.length">
-                      <td
-                        :colspan="tableProps.columns.length + 1"
-                        class="bg-panel-2 text-center text-ink-dim text-xs"
-                      >
-                        {{ trans('designer.tableStructure.emptyBodyHint') }}
-                      </td>
-                    </tr>
                   </tbody>
-                  <tbody v-else data-test-part="table-grid-samples">
+                  <tbody
+                    v-else-if="!emptyBody"
+                    data-test-part="table-grid-samples"
+                  >
                     <tr v-for="(row, rowIndex) in previewRows" :key="rowIndex">
                       <th
                         v-if="!widthOnly"
                         data-component="table-structure__gutter"
                         scope="row"
                       >
-                        {{ rowIndex + 1 }}
+                        {{
+                          trans('designer.tableStructure.sampleRowMarker', {
+                            row: rowIndex + 1,
+                          })
+                        }}
                       </th>
                       <td
                         v-for="cell in row.cells"
                         :key="cell.col"
                         data-component="table-structure__sample-cell"
+                        :data-highlighted="
+                          highlightColumn(cell.col, cell.colSpan)
+                        "
                         :class="gridCellClass"
                         :colspan="cell.colSpan"
                         :rowspan="cell.rowSpan"
@@ -1378,7 +1758,11 @@ onBeforeUnmount(commitHeaderText)
                           :aria-label="columnLabel(cell.col)"
                           @click="selectColumn(cell.col)"
                         >
-                          <icon name="table" class="h-3.5 w-3.5 shrink-0" />
+                          <icon
+                            v-if="widthOnly"
+                            name="table"
+                            class="size-3.5 shrink-0"
+                          />
                           <span class="min-w-0 truncate">
                             {{ cell.text || '\u00a0' }}
                           </span>
@@ -1388,44 +1772,50 @@ onBeforeUnmount(commitHeaderText)
                   </tbody>
                 </table>
               </div>
-              <div
+              <button
                 v-if="!widthOnly"
-                data-part="column-actions"
-                class="flex w-8 shrink-0 flex-col border-l border-edge bg-panel-2 text-xs text-accent [&_span]:whitespace-nowrap [&_span]:[writing-mode:vertical-rl]"
+                type="button"
+                data-component="table-structure__add-column"
+                class="flex w-(--td-comp-size-xl) shrink-0 cursor-pointer flex-col items-center justify-center gap-1 rounded-md border border-dashed border-edge-2 bg-panel/80 py-2 font-medium text-ink-dim hover:border-accent hover:bg-accent-soft hover:text-accent"
+                @click="insertColumnAt(tableProps.columns.length)"
               >
-                <button
-                  type="button"
-                  data-component="table-structure__add-column"
-                  class="flex flex-1 cursor-pointer flex-col items-center justify-center gap-1 px-1.5 py-1 hover:bg-panel"
-                  @click="insertColumnAt(tableProps.columns.length)"
+                <icon name="plus" class="size-4" />
+                <span
+                  class="whitespace-nowrap tracking-wider [writing-mode:vertical-rl]"
                 >
-                  <icon name="plus" class="h-3.5 w-3.5" />
-                  <span>{{ trans('designer.tableStructure.addColumn') }}</span>
-                </button>
-                <button
-                  type="button"
-                  class="flex flex-1 cursor-pointer flex-col items-center justify-center gap-1 border-t border-edge px-1.5 py-1 hover:bg-panel disabled:cursor-not-allowed disabled:text-ink-dim"
-                  :aria-label="trans('designer.tableStructure.addFromSource')"
-                  :disabled="!dynamic"
-                  :title="
-                    dynamic
-                      ? trans('designer.tableStructure.addFromSource')
-                      : trans('designer.fieldTable.bindRowsFirstTitle')
-                  "
-                  @click="pickingFields = true"
-                >
-                  <icon name="link" class="h-3.5 w-3.5" />
-                  <span>
-                    {{ trans('designer.bindingPicker.dataSourcesLabel') }}
-                  </span>
-                </button>
-              </div>
+                  {{ trans('designer.tableStructure.addColumn') }}
+                </span>
+              </button>
             </div>
+            <table-empty-state
+              v-if="emptyBody"
+              :title="
+                trans(
+                  dynamic
+                    ? 'designer.tableStructure.noSamples'
+                    : 'designer.tableStructure.emptyBodyHint',
+                )
+              "
+              :hint="
+                dynamic
+                  ? trans('designer.tableStructure.sampleHelp')
+                  : undefined
+              "
+              compact
+            >
+              <t-button
+                v-if="bodyEditable"
+                variant="outline"
+                @click="insertRow('body')"
+              >
+                <template #icon><icon name="plus" /></template>
+                {{ trans('designer.tableStructure.addBodyRow') }}
+              </t-button>
+            </table-empty-state>
             <button
-              v-if="bodyEditable"
+              v-else-if="bodyEditable"
               type="button"
-              class="flex w-full cursor-pointer items-center justify-center gap-1 border-t border-edge bg-panel-2 py-1.5 text-xs text-accent hover:bg-panel disabled:cursor-not-allowed"
-              :disabled="!tableProps.columns.length"
+              class="flex w-full cursor-pointer items-center justify-center gap-1 border-t border-edge bg-panel-2 py-1.5 font-medium text-accent hover:bg-panel disabled:cursor-not-allowed"
               @click="insertRow('body')"
             >
               <icon name="plus" class="h-3.5 w-3.5" />
@@ -1445,40 +1835,53 @@ onBeforeUnmount(commitHeaderText)
       <form-block
         v-if="
           pages &&
+          !batchColumns.length &&
           !pages.frames.value.length &&
           !widthOnly &&
           tableProps.columns.length
         "
-        :title="`${columnLabel(selectedColumnIndex)} · ${tableProps.columns[selectedColumnIndex].title}`"
+        :title="columnTitle"
+        variant="subsection"
         data-part="table-column-quick"
       >
         <template #actions>
           <t-button
-            size="small"
             variant="outline"
             :disabled="tableProps.columns.length < 2"
             @click="stepColumn(-1)"
           >
+            <template #icon>
+              <icon name="chevron-right" class="size-4 rotate-180" />
+            </template>
             {{ trans('designer.tableStructure.previousColumn') }}
           </t-button>
           <t-button
-            size="small"
             variant="outline"
             :disabled="tableProps.columns.length < 2"
             @click="stepColumn(1)"
           >
-            {{ trans('designer.tableStructure.nextColumn') }}
+            <span class="inline-flex items-center gap-1">
+              {{ trans('designer.tableStructure.nextColumn') }}
+              <icon name="chevron-right" class="size-4" />
+            </span>
           </t-button>
           <t-button
             data-part="open-column"
-            size="small"
-            variant="text"
+            variant="outline"
+            theme="primary"
             @click="openColumnPage('column')"
           >
             <span class="inline-flex items-center gap-1">
               {{ trans('designer.tableStructure.advancedColumn') }}
               <icon name="chevron-right" class="h-3.5 w-3.5" />
             </span>
+          </t-button>
+          <t-button
+            theme="danger"
+            variant="text"
+            @click="removeColumn(selectedColumnIndex)"
+          >
+            {{ trans('designer.fieldTable.deleteColumnTitle') }}
           </t-button>
         </template>
         <field-table
@@ -1495,7 +1898,11 @@ onBeforeUnmount(commitHeaderText)
         />
       </form-block>
       <form-block
-        v-if="(!pages || widthOnly) && tableProps.columns.length"
+        v-if="
+          (!pages || widthOnly) &&
+          tableProps.columns.length &&
+          !batchColumns.length
+        "
         :title="trans('designer.tableStructure.columnSection')"
       >
         <div
@@ -1520,19 +1927,96 @@ onBeforeUnmount(commitHeaderText)
       :key="rowsBinding"
       :relative-to="rowsBinding"
       :schema="rowsSchema"
+      :table="tableProps"
+      :width-mm="node?.width ?? 120"
       :column-bindings="tableProps.columns.map(columnBinding)"
       @close="pickingFields = false"
-      @apply="insertColumnAt(tableProps.columns.length, $event)"
+      @apply="configureColumns"
     />
   </div>
 </template>
 
 <style scoped>
+[data-editable='true'] {
+  container: table-structure / inline-size;
+}
+
+[data-editable='true'] [data-component='table-structure__frame'],
+[data-part='table-column-quick'] {
+  --table-control-height: var(--td-comp-size-m);
+  --td-comp-paddingLR-l: var(--td-comp-paddingLR-m);
+  font-size: var(--td-font-size-body-medium);
+}
+
+[data-part='table-structure__resize-mode'] {
+  --td-comp-size-m: var(--table-control-height);
+  --td-comp-paddingLR-l: var(--td-size-5);
+}
+
+[data-editable='true'] [data-part='table-structure__stage'] {
+  --grid-line: color-mix(in srgb, var(--color-edge) 25%, transparent);
+  background-color: var(--color-panel-2);
+  background-image:
+    linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
+  background-size: var(--td-size-7) var(--td-size-7);
+}
+
+[data-part='table-column-quick'] :deep([data-component='form-block__header']) {
+  flex-wrap: wrap;
+  gap: var(--td-comp-margin-s);
+  padding: var(--td-size-3) var(--td-comp-margin-m);
+  border: 1px solid var(--color-edge);
+  border-radius: var(--td-radius-default);
+  background: var(--color-panel-2);
+}
+
+[data-part='table-column-quick'] :deep([data-test-part='form-block__title']) {
+  flex: 1 1 var(--td-size-16);
+}
+
+[data-part='table-column-quick'] :deep([data-test-part='form-block__actions']) {
+  max-width: 100%;
+  flex-wrap: wrap;
+  gap: var(--td-size-3);
+}
+
+[data-part='table-column-quick'] :deep([data-component='form-block__content']) {
+  padding-top: var(--td-comp-margin-m);
+}
+
+[data-component='table-structure__column-button'] {
+  container: table-column-heading / inline-size;
+}
+
+@container table-column-heading (width < 98px) {
+  [data-part='table-structure__column-width'] {
+    display: none;
+  }
+}
+
+[data-component='table-structure__table'] [data-highlighted='true'] {
+  --column-tint: color-mix(in srgb, var(--color-accent) 6%, transparent);
+  background-image: linear-gradient(var(--column-tint), var(--column-tint));
+  box-shadow:
+    inset 1px 0 var(--color-accent),
+    inset -1px 0 var(--color-accent);
+}
+
+[data-component='table-structure__table']
+  [data-component='table-structure__column'][data-highlighted='true'] {
+  --column-tint: var(--color-accent-soft);
+  box-shadow:
+    inset 0 2px var(--color-accent),
+    inset 1px 0 var(--color-accent),
+    inset -1px 0 var(--color-accent);
+}
+
 [data-component='table-structure__workspace'] {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   align-items: start;
-  gap: 16px;
+  gap: var(--td-comp-margin-l);
 }
 
 [data-part='table-structure__viewport'] {
@@ -1542,9 +2026,9 @@ onBeforeUnmount(commitHeaderText)
 
 [data-component='table-structure__table'] {
   --table-preview-border-width: 1px;
-  --table-preview-editor-height: max(
-    calc(8 * var(--spacing)),
-    var(--td-comp-size-m)
+  --table-preview-editor-height: var(
+    --table-control-height,
+    var(--td-comp-size-xl)
   );
   --table-preview-cell-padding: var(--spacing);
   --table-preview-columns-width: calc(
@@ -1633,15 +2117,6 @@ onBeforeUnmount(commitHeaderText)
   color: inherit;
 }
 
-[data-component='table-structure__cell-editor']
-  :deep([data-component='variable-text__editor']) {
-  --variable-text-line-height: 1lh;
-  min-block-size: calc(1lh + 2 * var(--variable-text-padding-block));
-  color: inherit;
-  font: inherit;
-  text-align: start;
-}
-
 [data-component='table-structure__table'] th,
 [data-component='table-structure__table'] td {
   padding-block: var(--table-preview-cell-padding);
@@ -1653,18 +2128,25 @@ onBeforeUnmount(commitHeaderText)
 [data-component='table-structure__body-cell'] {
   overflow: clip;
 }
-[data-component='table-structure__header-input'],
-[data-component='table-structure__cell-preview'],
-[data-component='table-structure__cell-editor'] {
-  padding-inline: min(var(--table-preview-cell-padding), 5%);
-}
 [data-component='table-structure__column-button'],
 [data-component='table-structure__data'] {
-  min-height: 28px;
-  padding: 4px;
+  min-height: var(--table-control-height, var(--td-comp-size-l));
+  padding: var(--table-preview-cell-padding);
+}
+
+[data-editable='true']
+  :is(
+    [data-component='table-structure__column-button'],
+    [data-component='table-structure__data']
+  ) {
+  padding-inline: var(--td-comp-paddingLR-m);
 }
 [data-component='table-structure__column-button'][aria-pressed='true'] {
-  color: var(--td-brand-color);
+  color: var(--color-accent);
+}
+
+[data-editable='false']
+  [data-component='table-structure__column-button'][aria-pressed='true'] {
   background: var(--td-brand-color-light);
 }
 
@@ -1691,16 +2173,40 @@ onBeforeUnmount(commitHeaderText)
   right: 0;
 }
 
-[data-component='table-structure__cell-editor']
-  :deep([data-component='variable-text']),
-[data-component='table-structure__header-input']
+/* 表头由内容撑高，同行及跨行的编辑区跟随单元格的实际高度。 */
+[data-component='table-structure__table'] th[data-grid-row] {
+  height: var(--table-preview-editor-height);
+  padding: 0;
+}
+[data-component='table-structure__header-input'] {
+  height: 100%;
+}
+[data-component='table-structure__table']
   :deep([data-component='variable-text']) {
+  height: 100%;
+  border: 0;
+  border-radius: 0;
   background: transparent;
+  box-shadow: none;
+}
+[data-component='table-structure__cell-preview'],
+[data-component='table-structure__table']
+  :deep([data-component='variable-text__editor']) {
+  padding-inline: min(var(--table-preview-cell-padding), 5%);
+}
+[data-component='table-structure__table']
+  :deep([data-component='variable-text__editor']) {
+  min-block-size: 100%;
+  align-content: safe center;
+  color: inherit;
+  font: inherit;
 }
 [data-component='table-structure__header-input']
   :deep([data-component='variable-text__editor']) {
-  color: inherit;
-  font: inherit;
+  --variable-text-padding-block: calc(
+    (var(--table-preview-editor-height) - var(--variable-text-line-height)) /
+      2 + var(--table-preview-cell-padding)
+  );
   line-height: var(--variable-text-line-height);
 }
 </style>

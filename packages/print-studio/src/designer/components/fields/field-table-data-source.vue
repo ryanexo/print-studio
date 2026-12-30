@@ -6,12 +6,19 @@ import type { TableProps } from '../../../elements/table/table-style'
 
 import { useClassPrefix } from '../../../composables/use-class-prefix'
 import { splitPath } from '../../../core/data-context'
-import { suspendStaticBody } from '../../../elements/table/table-structure'
+import { flattenSourceFields } from '../../../core/data-source'
+import {
+  restoreStaticBody,
+  suspendStaticBody,
+} from '../../../elements/table/table-structure'
+import { asTableProps } from '../../../elements/table/table-style'
 import { trans } from '../../../locales/runtime'
 import { useRestoredUiState } from '../../composables/use-restored-ui-state'
 import { useEditorContext } from '../../context/editor-context'
 import BindingPicker from '../binding/binding-picker.vue'
 import DesignerField from '../forms/designer-field.vue'
+import TableColumnPicker from './field-table/table-column-picker.vue'
+import { useTableColumnBindings } from './use-table-column-bindings'
 
 const bem = useClassPrefix()
 const props = defineProps<{
@@ -25,6 +32,15 @@ const pickerOpen = ref(false)
 const sourceInputName = useId()
 const restoredPath = ref<string>()
 const rowsBinding = computed(() => props.node.bindings?.rows ?? '')
+const pendingPath = ref('')
+const { rowsSchema } = useTableColumnBindings(() => pendingPath.value)
+const { columnBinding } = useTableColumnBindings(() => rowsBinding.value)
+const table = computed(() => asTableProps(props.propsObject))
+const pendingTable = computed(() =>
+  rowsBinding.value
+    ? table.value
+    : suspendStaticBody(table.value, props.node.width),
+)
 const replaceWarning = computed(() => {
   const { cellOverrides, merges, rows } =
     props.propsObject as Partial<TableProps>
@@ -49,10 +65,14 @@ function changeSource(value: number | string): void {
   }
   const bindings = { ...props.node.bindings }
   delete bindings.rows
-  const { staticBody, ...rest } = props.propsObject as Partial<TableProps>
+  const width = table.value.staticBody?.widthMm
   store.element.update(
     props.node.id,
-    { bindings, props: { ...rest, ...staticBody, sourceRows: undefined } },
+    {
+      bindings,
+      props: { ...restoreStaticBody(table.value) },
+      ...(width && { width }),
+    },
     { transient: true },
   )
   emit('commit')
@@ -62,17 +82,25 @@ function applyBinding(path: string): void {
   if (!path.trim()) {
     return
   }
+  pickerOpen.value = false
+  pendingPath.value = path
+  if (!flattenSourceFields(rowsSchema.value, '', 'scalar').length) {
+    confirmSource(pendingTable.value)
+  }
+}
+
+/** 两步选择共享一次提交；字段弹窗取消时文档保持原样。 */
+function confirmSource(result: TableProps): void {
+  const path = pendingPath.value
+  pendingPath.value = ''
+  if (path === rowsBinding.value && result === table.value) {
+    return
+  }
   store.element.update(
     props.node.id,
-    {
-      bindings: { ...props.node.bindings, rows: path },
-      ...(!rowsBinding.value && {
-        props: suspendStaticBody(props.propsObject),
-      }),
-    },
+    { bindings: { ...props.node.bindings, rows: path }, props: { ...result } },
     { transient: true },
   )
-  pickerOpen.value = false
   emit('commit')
 }
 
@@ -103,7 +131,9 @@ useRestoredUiState('binding', (state) => {
           class="shrink-0"
           size="medium"
           :name="sourceInputName"
-          :value="pickerOpen || rowsBinding ? 'dynamic' : 'static'"
+          :value="
+            pickerOpen || pendingPath || rowsBinding ? 'dynamic' : 'static'
+          "
           variant="primary-filled"
           @change="changeSource"
         >
@@ -140,6 +170,19 @@ useRestoredUiState('binding', (state) => {
         </div>
       </div>
     </designer-field>
+    <table-column-picker
+      v-if="pendingPath"
+      changing-source
+      :relative-to="pendingPath"
+      :table="pendingTable"
+      :width-mm="node.width"
+      :schema="rowsSchema"
+      :column-bindings="
+        table.columns.map((column) => columnBinding(column) ?? column.bind)
+      "
+      @apply="confirmSource"
+      @close="pendingPath = ''"
+    />
     <binding-picker
       v-if="pickerOpen"
       :sources="store.dataSource.list"

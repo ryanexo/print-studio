@@ -261,12 +261,23 @@ function stepSelection(event: KeyboardEvent, offset: number): void {
   }
 }
 
-async function focusRow(key: string): Promise<void> {
+async function focusRow(key: string, restored = false): Promise<void> {
   await nextTick()
   const row = findRowElement((entry) => entry.dataset.layerRowKey === key)
-  row
-    ?.querySelector<HTMLElement>('[data-component="layer-row__name"]')
-    ?.focus({ preventScroll: true })
+  const target = row?.querySelector<HTMLElement>(
+    '[data-component="layer-row__name"]',
+  )
+  if (restored && target) {
+    target.dataset.restoredFocus = ''
+    target.addEventListener(
+      'blur',
+      () => {
+        delete target.dataset.restoredFocus
+      },
+      { once: true },
+    )
+  }
+  target?.focus({ preventScroll: true })
   row?.scrollIntoView?.({ block: 'nearest' })
 }
 
@@ -315,7 +326,7 @@ function finishRename(restoreFocus: boolean): void {
   renamingGroupId.value = null
   renameOrigin.value = undefined
   if (restoreFocus && key) {
-    void focusRow(key)
+    void focusRow(key, true)
   }
 }
 

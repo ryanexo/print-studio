@@ -1,3 +1,5 @@
+import { cloneDeep } from 'es-toolkit'
+
 import type { TableCellMerge, TableColumn, TableProps } from './table-style'
 
 import { clamp, round } from '../../core/units'
@@ -11,20 +13,73 @@ export type TableRowArea = 'body' | 'header'
 /** 新列的内容定义，宽度由插入操作按最终列数分配。 */
 export type TableColumnInput = Pick<TableColumn, 'bind' | 'title'>
 
-/** 绑定动态数据时只保存原来的静态表体，避免静态合并影响动态明细。 */
+/** 暂存静态结构；动态表与快照独立编辑，外观属性继续共享。 */
 export function suspendStaticBody(
-  props: Record<string, unknown>,
-): Record<string, unknown> {
+  props: TableProps,
+  widthMm: number,
+): TableProps {
+  const {
+    cellOverrides,
+    columns,
+    headerMerges,
+    headerRows,
+    mergeRules,
+    merges,
+    rows,
+    summary,
+  } = props
   return {
     ...props,
     cellOverrides: {},
     merges: [],
     rows: [],
-    staticBody: {
-      cellOverrides: props.cellOverrides ?? {},
-      merges: props.merges ?? [],
-      rows: props.rows ?? [],
-    },
+    staticBody: cloneDeep({
+      cellOverrides,
+      columns,
+      headerMerges,
+      headerRows,
+      mergeRules,
+      merges,
+      rows,
+      summaryColumns: summary.columns,
+      widthMm,
+    }),
+  }
+}
+
+/** 显式恢复可选表头字段，避免 JSON 省略的键被动态模式的值覆盖。 */
+export function restoreStaticBody(table: TableProps): TableProps {
+  const { staticBody, ...props } = table
+  const restored = { ...props, sourceRows: undefined }
+  if (!staticBody) {
+    return restored
+  }
+  const {
+    cellOverrides,
+    columns,
+    headerMerges,
+    headerRows,
+    mergeRules,
+    merges,
+    rows,
+    summaryColumns,
+  } = staticBody
+  return {
+    ...restored,
+    cellOverrides,
+    merges,
+    rows,
+    ...(columns && {
+      columns,
+      headerMerges,
+      headerRows,
+      mergeRules,
+      summary: {
+        ...props.summary,
+        columns: summaryColumns ?? {},
+        values: undefined,
+      },
+    }),
   }
 }
 
@@ -206,6 +261,10 @@ export function insertTableColumns(
     20,
   )
   const inserted = fields.map<TableColumn>((field) => {
+    // 全新结构按权重铺满外框，包括从空表恢复的第一列。
+    if (!props.columns.length) {
+      return { ...field, width: 1, widthMode: 'weight' }
+    }
     return { ...field, width, widthMode: 'fixed' }
   })
   const columns = makeRoomForColumns(props, elementWidthMm, inserted)
@@ -268,7 +327,7 @@ export function reindexTableColumns(
 ): null | TableProps {
   const headerMerges = remapTableMerges(props.headerMerges ?? [], order)
   const merges = remapTableMerges(props.merges ?? [], order)
-  const inactive = props.staticBody
+  const inactive = props.staticBody?.columns ? undefined : props.staticBody
   const inactiveMerges = remapTableMerges(inactive?.merges ?? [], order)
   if (!headerMerges || !merges || !inactiveMerges) {
     return null
@@ -469,27 +528,116 @@ export function resizeTableColumnPair(
   )
 }
 
-/** 调整表格末列的固定宽度，并保持其余列在拖拽开始时的实际宽度。 */
-export function resizeTableLastColumn(
+/** 独立拖动一列或多列，以最先触及限制的列决定共同增量。 */
+export function resizeTableColumns(
   columns: TableColumn[],
   widths: number[],
+  indices: number[],
   deltaMm: number,
-  minimumWidthMm = 0.2,
 ): TableColumn[] {
-  const index = columns.length - 1
-  const column = columns[index]
-  const initial = widths[index]
-  if (!column || !Number.isFinite(initial)) {
+  let min = -Infinity
+  let max = Infinity
+  for (const index of indices) {
+    const width = widths[index]
+    const { maximum, minimum } = columnResizeLimits(columns[index], width, 0.2)
+    min = Math.max(min, minimum - width)
+    max = Math.min(max, maximum - width)
+  }
+  const delta = resizedWidth(0, deltaMm, min, max)
+  if (!delta || !indices.length) {
     return columns
   }
-  const { maximum, minimum } = columnResizeLimits(
-    column,
-    initial,
-    minimumWidthMm,
+  const selected = new Set(indices)
+  return fixedColumns(
+    columns,
+    widths.map((width, i) => (selected.has(i) ? width + delta : width)),
   )
-  const width = resizedWidth(initial, deltaMm, minimum, maximum)
-  if (width === initial) {
+}
+
+/** 外框跟随总宽变化时，固定所有列的实际宽度，避免百分比列二次缩放。 */
+function fixedColumns(columns: TableColumn[], widths: number[]): TableColumn[] {
+  return columns.map((column, index) => {
+    return { ...column, width: widths[index], widthMode: 'fixed' }
+  })
+}
+
+/** 统一指定列的毫米宽度，省略目标时保持所选列总宽等分。约束冲突时整批拒绝。 */
+export function equalizeTableColumns(
+  columns: TableColumn[],
+  widths: number[],
+  indices: number[],
+  targetMm?: number,
+): null | TableColumn[] {
+  const selected = new Set(indices)
+  const target =
+    targetMm ?? indices.reduce((sum, i) => sum + widths[i], 0) / selected.size
+  if (
+    !Number.isFinite(target) ||
+    indices.some((i) => {
+      const { maximum, minimum } = columnResizeLimits(
+        columns[i],
+        widths[i],
+        0.2,
+      )
+      return target < minimum || target > maximum
+    })
+  ) {
+    return null
+  }
+  const next = widths.map((width, i) => (selected.has(i) ? target : width))
+  return next.every((width, i) => width === widths[i])
+    ? columns
+    : fixedColumns(columns, next)
+}
+
+/** 将实际列宽按同一比例缩放；达到上下限的列固定，其余列继续分配空间。 */
+export function fitTableColumns(
+  columns: TableColumn[],
+  widths: number[],
+  targetMm: number,
+): null | TableColumn[] {
+  const limits = columns.map((column, i) =>
+    columnResizeLimits(column, widths[i], 0.2),
+  )
+  const total = widths.reduce((sum, width) => sum + width, 0)
+  if (Math.abs(total - targetMm) < 1e-6) {
     return columns
   }
-  return applyResizedWidths(columns, widths, new Map([[index, width]]))
+  if (
+    !widths.length ||
+    !Number.isFinite(targetMm) ||
+    limits.reduce((sum, limit) => sum + limit.minimum, 0) > targetMm ||
+    limits.reduce((sum, limit) => sum + limit.maximum, 0) < targetMm
+  ) {
+    return null
+  }
+  // 没有触及边界时直接按比例换算，避免把二分近似误差写回列宽输入框。
+  const scaled = widths.map((width) => (width / total) * targetMm)
+  if (
+    scaled.every(
+      (width, index) =>
+        width >= limits[index].minimum && width <= limits[index].maximum,
+    )
+  ) {
+    return fixedColumns(columns, scaled)
+  }
+  // 约束后的总宽随倍率单调递增，二分求解可同时处理多列触及不同边界。
+  let low = 0
+  let high = targetMm / Math.min(...widths)
+  for (let step = 0; step < 60; step++) {
+    const factor = (low + high) / 2
+    const next = widths.map((width, i) =>
+      clamp(width * factor, limits[i].minimum, limits[i].maximum),
+    )
+    const sum = next.reduce((a, b) => a + b, 0)
+    if (Math.abs(sum - targetMm) < 1e-8) {
+      return fixedColumns(columns, next)
+    }
+    if (sum < targetMm) {
+      low = factor
+    } else {
+      high = factor
+    }
+  }
+  return null
 }

@@ -11,6 +11,7 @@ import type {
 
 import { inferSourceSchema } from '../../core/data-source'
 import { suspendStaticBody } from '../../elements/table/table-structure'
+import { asTableProps } from '../../elements/table/table-style'
 import { trans } from '../../locales/runtime'
 import { finishElementCreation } from '../tools'
 import {
@@ -376,6 +377,7 @@ export function buildTutorialOperations(
         inputs: [
           { target: dialog('id', { id: 'replace' }) },
           { target: dialog('id', { id: 'confirm-replace' }) },
+          { target: dialog('id', { id: 'bind-rows-only' }) },
         ],
       },
     )
@@ -384,7 +386,12 @@ export function buildTutorialOperations(
       const node = store.element.get(TUTORIAL_TABLE_ID)
       store.element.update(TUTORIAL_TABLE_ID, {
         bindings: { rows: 'bill.items' },
-        props: suspendStaticBody(node?.props ?? {}),
+        props: {
+          ...suspendStaticBody(
+            asTableProps(node?.props ?? {}),
+            node?.width ?? drawing.width,
+          ),
+        },
       })
     })
     scene.updateUi({ binding: undefined, section: undefined })

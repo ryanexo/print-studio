@@ -4114,10 +4114,16 @@ test('selects a visible layer range and scopes arrow keys and inline renaming to
   await input.fill('取消的名称')
   await input.press('Escape')
   await expect(top).toBeFocused()
+  await expect(top).toHaveCSS('box-shadow', 'none')
+  await expect(top).toHaveCSS('outline-style', 'none')
   await top.dblclick()
   await input.fill('更新的名称')
   await input.press('Enter')
   await expect(names.filter({ hasText: '更新的名称' })).toBeFocused()
+  await expect(names.filter({ hasText: '更新的名称' })).toHaveCSS(
+    'outline-style',
+    'none',
+  )
 })
 
 test('keeps long layer names and the contextual toolbar within supported dock widths', async ({

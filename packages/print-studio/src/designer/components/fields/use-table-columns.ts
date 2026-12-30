@@ -1,9 +1,7 @@
-import type { TableColumnInput } from '../../../elements/table/table-structure'
 import type { TableProps } from '../../../elements/table/table-style'
 
 import {
   insertTableColumn,
-  insertTableColumns,
   reindexTableColumns,
 } from '../../../elements/table/table-structure'
 import { trans } from '../../../locales/runtime'
@@ -25,13 +23,10 @@ export function useTableColumns(options: TableColumnEditingOptions) {
     return true
   }
 
-  /** 单列插入和字段批量插入各提交一次完整的结构变更。 */
-  function addColumns(index?: number, fields?: TableColumnInput[]): boolean {
+  /** 插入单列并提交关联结构。 */
+  function addColumns(index?: number): boolean {
     const props = options.getProps()
     const width = options.getElementWidthMm() ?? 120
-    if (fields) {
-      return apply(insertTableColumns(props, width, fields, index))
-    }
     return apply(
       insertTableColumn(
         props,

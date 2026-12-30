@@ -57,7 +57,7 @@
     }
   },
   "dependencies": {
-    "@peculiar/x509": "^3.1.0",
+    "@peculiar/x509": "^3.1.1",
     "@printstack/bridge": "workspace:*",
     "@printstack/print-studio": "workspace:*",
     "@printstack/protocol": "workspace:*",
@@ -67,30 +67,30 @@
     "fast-json-stable-stringify": "2.1.0",
     "pdf-lib": "^1.17.1",
     "pdfjs-dist": "6.2.108",
-    "pinia": "^4.1.0",
+    "pinia": "^4.1.1",
     "reflect-metadata": "^0.2.2",
-    "tdesign-vue-next": "^1.20.11",
+    "tdesign-vue-next": "^1.22.0",
     "uuid": "^14.0.3",
-    "vue": "^3.5.46",
-    "vue-i18n": "^11.4.24",
-    "vue-router": "^5.6.0",
-    "ws": "^8.23.1"
+    "vue": "^3.5.48",
+    "vue-i18n": "^11.7.3",
+    "vue-router": "^5.7.7",
+    "ws": "^8.23.4"
   },
   "devDependencies": {
     "@playwright/test": "1.65.0",
     "@tailwindcss/vite": "^4.3.5",
     "@tdesign-vue-next/auto-import-resolver": "^0.1.8",
     "@types/better-sqlite3": "^9.6.0",
-    "@types/node": "^24.19.4",
+    "@types/node": "^24.19.5",
     "@types/ws": "^8.18.2",
-    "@vitejs/plugin-vue": "^6.1.1",
+    "@vitejs/plugin-vue": "^6.1.2",
     "electron": "45.4.1",
     "electron-builder": "26.18.0",
     "tailwindcss": "^4.3.5",
     "typescript": "~5.9.3",
     "unplugin-auto-import": "^21.1.0",
     "unplugin-vue-components": "^32.1.0",
-    "vite": "^8.4.1",
-    "vue-tsc": "^3.3.14"
+    "vite": "^8.4.6",
+    "vue-tsc": "^3.4.5"
   }
 }

@@ -91,17 +91,18 @@ test('column workspace fits three header lines and wraps quick settings', async 
   const quick = columns.locator('[data-part="table-column-quick"]')
   const title = quick.locator('[data-part="field-table__column-title"]')
   const width = quick.locator('[data-part="field-table__width-field"]')
-  const ordinal = quick.locator('[data-part="column-row-number"]')
-  await expect
-    .poll(async () => (await bounds(title)).x - (await bounds(ordinal)).x)
-    .toBeGreaterThan(10)
+  const ordinal = quick.getByRole('switch', { name: '序号列' })
+  await expect(ordinal).toBeVisible()
+  expect((await bounds(title)).y).toBeGreaterThan((await bounds(ordinal)).y)
   await quick
     .locator('[data-component="field-table__configuration"]')
     .evaluate((element) => {
       element.style.width = '260px'
     })
   expect((await bounds(width)).x).toBeCloseTo((await bounds(title)).x)
-  expect((await bounds(title)).y).toBeGreaterThan((await bounds(ordinal)).y)
+  expect((await bounds(width)).y).toBeGreaterThan((await bounds(title)).y)
+  await quick.getByRole('button', { name: '删除列' }).click()
+  await expect(table.locator('[data-table-column-button]')).toHaveCount(1)
 })
 
 test('table settings: flat cards, quick edits, preview modes and draft history', async ({
@@ -761,7 +762,25 @@ test('lists, filters and locates summary columns; applies and undoes bulk rules'
   await structure.click()
   const summary = work.locator('[data-card="summary"]')
   await expect(summary).toHaveCount(0)
+  const summaryPreview = work.locator('[data-part="table-structure__summary"]')
+  await expect(summaryPreview).toHaveCount(0)
   await work.getByRole('switch', { exact: true, name: '汇总行' }).click()
+  await expect(summaryPreview.locator('td[aria-readonly="true"]')).toHaveText([
+    '总计',
+    '',
+    '125.25',
+    '',
+  ])
+  const summaryInput = summary
+    .locator('[data-part="summary-filters"] .t-input')
+    .first()
+  const summaryButton = summary
+    .locator('[data-part="summary-filters"] .t-button')
+    .first()
+  await expect(summaryButton).toHaveCSS(
+    'height',
+    await summaryInput.evaluate((element) => getComputedStyle(element).height),
+  )
   const sum = summary.getByRole('button', { exact: true, name: '一键求和' })
   const clear = summary.getByRole('button', { exact: true, name: '清空' })
   const undo = dialog.getByRole('button', { exact: true, name: '撤销' })
@@ -832,9 +851,10 @@ test('lists, filters and locates summary columns; applies and undoes bulk rules'
     expect(name.y).toBeCloseTo(number.y, 0)
     expect(binding.y).toBeCloseTo(number.y, 0)
   }
-  await expect(summary.locator('[data-part="summary-count"]')).toHaveText(
-    '已配置 2 / 4 列',
-  )
+  const summaryCount = summary.locator('[data-part="summary-count"]')
+  await expect(summaryCount).toHaveText('已配置 2 / 4 列')
+  await expect(summaryCount).toHaveCSS('font-size', '12px')
+  await expect(summaryCount).toHaveCSS('line-height', '18px')
   await summary.getByRole('button', { exact: true, name: '未配置 (2)' }).click()
   await expect(
     rows.locator('[data-test-part="field-table__summary-title"]'),
@@ -859,18 +879,22 @@ test('lists, filters and locates summary columns; applies and undoes bulk rules'
   await search.clear()
   const onlyConfigured = summary.getByRole('checkbox', { name: '仅看已配置' })
   const onlyConfiguredLabel = summary.getByText('仅看已配置', { exact: true })
-  const [searchBox, checkboxLabelBox] = await Promise.all([
-    bounds(search),
-    bounds(onlyConfiguredLabel),
-  ])
-  expect(checkboxLabelBox.x).toBeGreaterThan(searchBox.x + searchBox.width)
-  expect(
-    Math.abs(
-      searchBox.y +
-        searchBox.height / 2 -
-        (checkboxLabelBox.y + checkboxLabelBox.height / 2),
-    ),
-  ).toBeLessThan(3)
+  const checkbox = onlyConfigured.locator('..')
+  const [searchBox, checkboxBox, markBox, checkboxLabelBox] = await Promise.all(
+    [
+      bounds(summaryInput),
+      bounds(checkbox),
+      bounds(checkbox.locator('.t-checkbox__input')),
+      bounds(onlyConfiguredLabel),
+    ],
+  )
+  expect(checkboxBox.height).toBe(searchBox.height)
+  expect(checkboxBox.x).toBeGreaterThan(searchBox.x + searchBox.width)
+  const searchCenter = searchBox.y + searchBox.height / 2
+  expect(markBox.y + markBox.height / 2).toBeCloseTo(searchCenter)
+  expect(checkboxLabelBox.y + checkboxLabelBox.height / 2).toBeCloseTo(
+    searchCenter,
+  )
   await onlyConfiguredLabel.click()
   await expect(onlyConfigured).toBeChecked()
   await expect(

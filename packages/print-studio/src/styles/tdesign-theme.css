@@ -530,10 +530,20 @@ html:root:not([theme-mode='light'])
     input[type='checkbox'],
     input[type='radio'],
     input[type='number']
-  ):focus-visible:not(:disabled, [aria-disabled='true']) {
+  ):focus-visible:not(
+    :disabled,
+    [aria-disabled='true'],
+    [data-restored-focus]
+  ) {
   outline: 1px solid var(--color-focus-border);
   outline-offset: 1px;
   box-shadow: var(--studio-focus-ring);
+}
+
+/* 编辑后恢复焦点的行项目沿用选中背景；失焦后恢复普通键盘导航提示。 */
+:root [data-restored-focus]:focus {
+  outline: none;
+  box-shadow: none;
 }
 
 :root
@@ -610,6 +620,23 @@ html:root:not([theme-mode='light'])
 :root:not([theme-mode='light'])
   :is(.t-input, .t-textarea__inner).t-is-disabled {
   border-color: var(--dark-border-disabled);
+}
+
+/* 16px 复选框内使用偶数尺寸的图标，两段对勾以同一线宽绘制。 */
+:root .t-checkbox__input .t-icon-check-1 {
+  width: 12px;
+  height: 12px;
+}
+
+@supports (d: path('M0 0')) {
+  :root .t-checkbox__input .t-icon-check-1 path {
+    d: path('M4 11 L10 17 L20 7');
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 3.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
 }
 
 :root:not([theme-mode='light'])

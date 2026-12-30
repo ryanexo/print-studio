@@ -3,10 +3,13 @@ import { describe, expect, it } from 'vitest'
 import type { TableProps } from '../table/table-style'
 
 import { tableElement } from '../definitions/table-element'
+import { applyTableColumns, planTableColumns } from '../table/table-column-sync'
 import { resolveColumnWidthsMm } from '../table/table-layout'
 import { renderTableHtml } from '../table/table-render'
 import {
   changeTableHeaderMode,
+  equalizeTableColumns,
+  fitTableColumns,
   insertTableColumn,
   insertTableColumns,
   reindexTableColumns,
@@ -14,7 +17,9 @@ import {
   remapTableMerges,
   removeTableRow,
   resizeTableColumnPair,
-  resizeTableLastColumn,
+  resizeTableColumns,
+  restoreStaticBody,
+  suspendStaticBody,
   tableCellSelection,
   tableHeaderRows,
 } from '../table/table-structure'
@@ -175,6 +180,15 @@ describe('header range selection', () => {
 })
 
 describe('column addition', () => {
+  it('fills an empty table when the first column is added', () => {
+    const table = createProps()
+    table.columns = []
+    const next = insertTableColumn(table, 120, 'First')
+    expect(next?.columns).toEqual([
+      { title: 'First', width: 1, widthMode: 'weight' },
+    ])
+  })
+
   it('caps the new column width and keeps existing columns proportional', () => {
     const props = createProps()
     const added = insertTableColumn(props, 120, 'New')
@@ -300,14 +314,16 @@ describe('column resize', () => {
       { title: 'Last', width: 1, widthMode: 'weight' },
     ]
     const widths = resolveColumnWidthsMm(props, 120)
-    const columns = resizeTableLastColumn(props.columns, widths, 15)
+    const columns = resizeTableColumns(props.columns, widths, [2], 15)
 
     expect(resolveColumnWidthsMm({ ...props, columns }, 120)).toEqual([
       60, 30, 45,
     ])
-    expect(columns[1]).toEqual(props.columns[1])
+    expect(columns[1]).toMatchObject({ width: 30, widthMode: 'fixed' })
     expect(columns[2]).toMatchObject({ width: 45, widthMode: 'fixed' })
-    expect(resizeTableLastColumn(props.columns, widths, 0)).toBe(props.columns)
+    expect(resizeTableColumns(props.columns, widths, [2], 0)).toBe(
+      props.columns,
+    )
   })
 
   it('clamps an only column at both bounds without changing its initial value at a blocked edge', () => {
@@ -315,9 +331,11 @@ describe('column resize', () => {
     props.columns = [
       { maxWidthMm: 80, minWidthMm: 10, title: 'Only', width: 40 },
     ]
-    expect(resizeTableLastColumn(props.columns, [40], -100)[0].width).toBe(10)
-    expect(resizeTableLastColumn(props.columns, [40], 100)[0].width).toBe(80)
-    expect(resizeTableLastColumn(props.columns, [10], -100)).toBe(props.columns)
+    expect(resizeTableColumns(props.columns, [40], [0], -100)[0].width).toBe(10)
+    expect(resizeTableColumns(props.columns, [40], [0], 100)[0].width).toBe(80)
+    expect(resizeTableColumns(props.columns, [10], [0], -100)).toBe(
+      props.columns,
+    )
   })
 
   it('preserves total width and clamps both adjacent columns', () => {
@@ -362,5 +380,133 @@ describe('header style inheritance', () => {
     })
     expect(html.match(/<th\b[^>]*>/)?.[0]).toMatch(/font-weight:\s*400/)
     expect(html.match(/<td\b[^>]*>/)?.[0]).toMatch(/font-weight:\s*700/)
+  })
+})
+
+describe('table column synchronization', () => {
+  const options = { append: false, keepManual: false, keepNumbers: true }
+  const fields = ['code', 'prices[0].value', 'name'].map((bind) => {
+    return { bind, title: bind }
+  })
+
+  it('preserves order, duplicate displays and mapped metadata across source changes', () => {
+    const table = createProps()
+    table.columns = [
+      { rowNumber: true, title: '#', width: 10, widthMode: 'fixed' },
+      { bind: 'old', title: 'Old', width: 1 },
+      { bind: 'name', title: 'Custom', width: 2 },
+      { bind: 'name', display: { type: 'barcode' }, title: 'Code', width: 1 },
+      { bind: 'prices.0.value', title: 'Price', width: 1 },
+      { title: 'Manual', width: 1 },
+    ]
+    table.summary.columns = { 4: { type: 'sum' } }
+    table.mergeRules = [{ columns: [1, 2, 4], type: 'fields' }]
+    const bindings = [
+      '$rowNumber',
+      'old',
+      'name',
+      'name',
+      'prices.0.value',
+      undefined,
+    ]
+    const plan = planTableColumns(bindings, fields, options)
+    expect(plan).toEqual({
+      inserted: [fields[0]],
+      removed: 2,
+      retained: [0, 2, 3, 4],
+    })
+    const result = applyTableColumns(table, 120, plan)
+    expect(result?.columns.slice(0, 4)).toEqual(
+      plan.retained.map((i) => table.columns[i]),
+    )
+    expect(result?.columns[4].bind).toBe('code')
+    expect(result?.summary.columns).toEqual({ 3: { type: 'sum' } })
+    expect(result?.mergeRules).toEqual([{ columns: [1, 3], type: 'fields' }])
+    expect(
+      planTableColumns(bindings, fields, {
+        ...options,
+        keepManual: true,
+        keepNumbers: false,
+      }).retained,
+    ).toEqual([2, 3, 4, 5])
+    const append = planTableColumns(bindings, fields.slice(1), {
+      ...options,
+      append: true,
+    })
+    expect(applyTableColumns(table, 120, append)).toBe(table)
+  })
+
+  it('restores static structure after replacing all columns, editing and reloading', () => {
+    const table = createProps()
+    table.merges = [{ col: 0, colspan: 2, row: 0, rowspan: 1 }]
+    table.cellOverrides = { '0:1': { bold: true } }
+    const pending = suspendStaticBody(table, 120)
+    const plan = planTableColumns(
+      [undefined, undefined, undefined],
+      fields.slice(0, 2),
+      options,
+    )
+    const result = applyTableColumns(pending, 120, plan)
+    if (!result) {
+      throw new Error('Unexpected merge conflict')
+    }
+    expect(resolveColumnWidthsMm(result, 120)).toEqual([60, 60])
+    result.headerRows = [['Dynamic', 'Header']]
+    result.background = '#000000'
+    const restored = restoreStaticBody(JSON.parse(JSON.stringify(result)))
+    expect(restored.columns).toEqual(table.columns)
+    expect(restored.rows).toEqual(table.rows)
+    expect(restored.cellOverrides).toEqual(table.cellOverrides)
+    expect(restored.merges).toEqual(table.merges)
+    expect(restored.background).toBe('#000000')
+    expect(restored.headerRows).toBeUndefined()
+    expect(restored.staticBody).toBeUndefined()
+  })
+
+  it('blocks a sync that would split an active merged header', () => {
+    const table = createProps()
+    table.headerMerges = [{ col: 0, colspan: 2, row: 0, rowspan: 1 }]
+    const plan = planTableColumns(['name', 'old', 'code'], fields, options)
+    expect(applyTableColumns(table, 120, plan)).toBeNull()
+  })
+})
+
+describe('batch width operations', () => {
+  it('renders the physical column width instead of stretching fixed columns to the frame', () => {
+    const table = createProps()
+    table.columns = [{ title: 'Fixed', width: 40, widthMode: 'fixed' }]
+    const html = renderTableHtml(
+      table,
+      { elementHeightMm: 40, elementWidthMm: 120 },
+      4,
+    )
+    expect(html).toContain('width: 160.000px')
+  })
+
+  it('clamps a shared delta and keeps unselected percentage widths stable', () => {
+    const table = createProps()
+    table.columns[0].minWidthMm = 28
+    table.columns[1].widthMode = 'percent'
+    table.columns[1].width = 25
+    const resized = resizeTableColumns(table.columns, [30, 30, 60], [0, 2], -20)
+    expect(resolveColumnWidthsMm({ ...table, columns: resized }, 116)).toEqual([
+      28, 30, 58,
+    ])
+    expect(
+      equalizeTableColumns(table.columns, [30, 30, 60], [0, 2], 10),
+    ).toBeNull()
+    expect(
+      equalizeTableColumns(table.columns, [30, 30, 60], [0, 2])?.map(
+        (col) => col.width,
+      ),
+    ).toEqual([45, 30, 45])
+  })
+
+  it('distributes remaining space around limits and rejects impossible targets', () => {
+    const { columns } = createProps()
+    columns[0].maxWidthMm = 20
+    const result = fitTableColumns(columns, [20, 20, 30], 120)
+    expect(result?.map((col) => Math.round(col.width))).toEqual([20, 40, 60])
+    expect(fitTableColumns(columns, [20, 20, 30], 0.1)).toBeNull()
   })
 })

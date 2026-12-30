@@ -319,7 +319,7 @@ function commit(): void {
     <form-block-action>
       <div class="flex flex-wrap items-center justify-end gap-1">
         <span
-          class="whitespace-nowrap rounded-full bg-accent-soft px-2 text-compact font-normal text-accent"
+          class="whitespace-nowrap rounded-full bg-accent-soft px-2 text-accent [font:var(--td-font-body-medium)]"
           data-part="summary-count"
         >
           {{

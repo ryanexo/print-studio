@@ -28,7 +28,7 @@ defineProps<{
     <div
       v-if="$slots.append"
       data-component="split-input-frame__append"
-      class="flex w-[calc(var(--split-input-height)-2px)] shrink-0 border-s border-edge-2 text-ink-dim group-data-disabled/split:text-ink-disabled"
+      class="flex w-[var(--split-input-append-width,calc(var(--split-input-height)-2px))] shrink-0 border-s border-edge-2 text-ink-dim group-data-disabled/split:text-ink-disabled"
     >
       <slot name="append" />
     </div>

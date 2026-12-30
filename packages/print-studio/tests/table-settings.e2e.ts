@@ -78,6 +78,7 @@ test('guides cost sheet row source selection and applies an array source', async
   ).toHaveText('costSummary')
   await picker.locator('#replace').click()
   await expect(picker).toHaveCount(0)
+  await target.getByRole('button', { name: '仅绑定，保留原列' }).click()
   await expect(
     workspace.locator('[data-test-part="table-data-source__binding"]'),
   ).toContainText('costSummary')
@@ -309,17 +310,62 @@ test('adds data fields in bulk and aligns numeric format controls with display m
   })
   const workspace = target.locator('[data-component="settings-workspace"]')
   await workspace.getByRole('button', { name: '结构与尺寸' }).click()
-  const actions = workspace.locator('[data-part="column-actions"]')
-  const labels = actions.locator('button > span')
-  await expect(labels).toHaveText(['添加列', '数据源'])
-  for (const label of await labels.all()) {
-    await expect(label).toHaveCSS('writing-mode', 'vertical-rl')
+  const toolbar = workspace.locator('[data-part="table-structure__toolbar"]')
+  const stage = workspace.locator('[data-part="table-structure__stage"]')
+  const addColumn = stage.getByRole('button', { name: '添加列' })
+  await expect(addColumn.locator('span')).toHaveCSS(
+    'writing-mode',
+    'vertical-rl',
+  )
+  const sizes = await workspace.evaluate((element) => {
+    const style = getComputedStyle(element)
+    return {
+      addColumn: style.getPropertyValue('--td-comp-size-xl').trim(),
+      control: style.getPropertyValue('--td-comp-size-m').trim(),
+      font: style.getPropertyValue('--td-font-size-body-medium').trim(),
+    }
+  })
+  await expect(addColumn).toHaveCSS('width', sizes.addColumn)
+  const modes = toolbar.locator(
+    '[data-part="table-structure__resize-mode"] .t-radio-button',
+  )
+  await expect(modes).toHaveText(['相邻', '独立'])
+  for (const mode of await modes.all()) {
+    const bounds = await boundsOf(mode)
+    expect(bounds.width).toBeGreaterThanOrEqual(2 * bounds.height)
+    await expect(mode).toHaveCSS('height', sizes.control)
+    await expect(mode).toHaveCSS('font-size', sizes.font)
   }
-  const actionBounds = await boundsOf(actions)
-  expect(actionBounds.width).toBeLessThanOrEqual(32)
-  await actions.getByRole('button', { name: '从数据源添加' }).click()
+  const source = toolbar.getByRole('button', { name: '从数据源配置列' })
+  await expect(source).toHaveCSS('height', sizes.control)
+  await expect(
+    toolbar.locator('[data-part="table-structure__total-width"]'),
+  ).toHaveCSS('height', sizes.control)
+  await expect(
+    toolbar.locator('[data-part="table-structure__resize-mode"]'),
+  ).toHaveCSS('height', sizes.control)
+  await expect(workspace.locator('[data-part="open-column"]')).toHaveCSS(
+    'height',
+    sizes.control,
+  )
+  await source.click()
   const picker = target.locator('[data-component="table-column-picker"]')
   await expect(picker.getByText('已添加')).toBeVisible()
+  const pickerSearch = picker.locator('.t-input').first()
+  const pickerMode = picker.locator('.t-radio-group')
+  await expect(pickerMode).toHaveCSS(
+    'height',
+    await pickerSearch.evaluate((element) => getComputedStyle(element).height),
+  )
+  const checkbox = picker
+    .locator('.t-checkbox.t-is-checked .t-checkbox__input')
+    .first()
+  const mark = checkbox.locator('svg')
+  const [box, icon] = await Promise.all([boundsOf(checkbox), boundsOf(mark)])
+  expect(icon.x + icon.width / 2).toBeCloseTo(box.x + box.width / 2)
+  expect(icon.y + icon.height / 2).toBeCloseTo(box.y + box.height / 2)
+  await expect(mark.locator('path')).toHaveCSS('stroke-width', '3.5px')
+  await picker.getByText('追加列').click()
   await picker.getByText('全选').click()
   await target.getByRole('button', { name: '添加 2 列' }).click()
   await expect(workspace.locator('[data-table-column-button]')).toHaveCount(3)
@@ -708,6 +754,7 @@ test('switches row data sources atomically and edits independent column header a
   await expect(preview).toContainText('静态商品')
   await picker.locator('#replace').click()
   await picker.locator('#confirm-replace').click()
+  await target.getByRole('button', { name: '确认配置' }).click()
   await expect(picker).toHaveCount(0)
   await expect(
     workspace.locator('[data-test-part="table-grid-body"]'),
@@ -1309,7 +1356,7 @@ test('scrolls a four-column grid and keeps grid widths proportional during resiz
 })
 
 for (const count of [1, 3]) {
-  test(`drags the outer table edge with ${count} columns without resizing the element`, async ({
+  test(`drags the outer table edge with ${count} columns and resizes the element atomically`, async ({
     page,
   }) => {
     await page.goto('/tests/standalone.html')
@@ -1407,8 +1454,14 @@ for (const count of [1, 3]) {
         (id) => window.__designer.store().element.get(id)?.width,
         id,
       ),
-    ).toBe(120)
+    ).toBeCloseTo(120 + (delta * (120 / count)) / before.width, 1)
     await undo.click()
+    expect(
+      await page.evaluate(
+        (id) => window.__designer.store().element.get(id)?.width,
+        id,
+      ),
+    ).toBe(120)
     expect((await boundsOf(columns.last())).width).toBeCloseTo(before.width, 0)
     await expect(undo).toBeDisabled()
   })
@@ -2097,4 +2150,161 @@ test('batch edits common settings with mixed values and preserves exclusive prop
       .length,
   ).toBeGreaterThanOrEqual(2)
   expect(errors).toEqual([])
+})
+
+test('resizes independent and selected columns without passing width to the next column', async ({
+  page,
+}) => {
+  await page.goto('/tests/standalone.html')
+  await page.waitForFunction(() => Boolean(window.__designer))
+  const id = await page.evaluate(() => {
+    const store = window.__designer.store()
+    const node = store.element.add('table')
+    if (!node) {
+      throw new Error('Missing table')
+    }
+    store.element.updateProps(node.id, {
+      columns: ['A', 'B', 'C'].map((title) => {
+        return { title, width: 40, widthMode: 'fixed' }
+      }),
+    })
+    store.selection.set([node.id])
+    store.history.reset()
+    store.ui.openDialog('element')
+    return node.id
+  })
+  const workspace = page.locator('[data-component="settings-workspace"]')
+  await workspace.getByRole('button', { name: '结构与尺寸' }).click()
+  const columns = workspace.locator('[data-table-column-button]')
+  const handles = workspace.locator(
+    '[data-test-part="table-structure__resize"]',
+  )
+  async function drag(handle = handles.first()) {
+    const box = await boundsOf(handle)
+    const x = box.x + box.width / 2
+    const y = box.y + box.height / 2
+    await page.mouse.move(x, y)
+    await page.mouse.down()
+    await page.mouse.move(x - 24, y, { steps: 5 })
+    await page.mouse.up()
+  }
+  function readWidths() {
+    return page.evaluate((id) => {
+      const node = window.__designer.store().element.get(id)
+      const columns = node?.props.columns as { width: number }[]
+      return [...columns.map((column) => column.width), node?.width ?? 0]
+    }, id)
+  }
+  const fit = workspace.getByRole('button', { name: '适应表格宽度' })
+  const grid = workspace.locator('[data-table-edit-grid]')
+  const initialBox = await boundsOf(grid)
+  const total = workspace.locator('[data-part="table-structure__total-width"]')
+  await expect(total).toHaveText('120 mm')
+  await expect(fit).toBeDisabled()
+  await page.keyboard.down('Shift')
+  await drag()
+  await page.keyboard.up('Shift')
+  const independent = await readWidths()
+  expect(independent[0]).toBeLessThan(40)
+  expect(independent.slice(1, 3)).toEqual([40, 40])
+  expect(independent[3]).toBeCloseTo(independent[0] + 80)
+  await expect(fit).toBeEnabled()
+  await fit.click()
+  const fitted = await readWidths()
+  expect(fitted[3]).toBe(120)
+  expect(fitted[0] / fitted[1]).toBeCloseTo(independent[0] / 40, 6)
+  await expect(fit).toBeDisabled()
+  const undo = page.getByRole('button', { exact: true, name: '撤销' })
+  await undo.click()
+  expect(await readWidths()).toEqual(independent)
+  await expect(fit).toBeEnabled()
+  await undo.click()
+  expect(await readWidths()).toEqual([40, 40, 40, 120])
+  await workspace.getByText('独立', { exact: true }).click()
+  await expect(handles.first()).toHaveAccessibleName('独立调整当前列宽（mm）')
+  await drag()
+  expect(await readWidths()).toEqual(independent)
+  await undo.click()
+  await columns.first().click()
+  await columns.last().click({ modifiers: ['ControlOrMeta'] })
+  await expect(workspace.getByText('已选 2 列')).toBeVisible()
+  await handles.last().scrollIntoViewIfNeeded()
+  const before = await boundsOf(handles.last())
+  await drag(handles.last())
+  const after = await boundsOf(handles.last())
+  expect(before.x - after.x).toBeCloseTo(24, 0)
+  const batch = await readWidths()
+  expect(batch[0]).toBeLessThan(40)
+  expect(batch[1]).toBe(40)
+  expect(batch[2]).toBe(batch[0])
+  expect(batch[3]).toBeCloseTo(batch[0] * 2 + 40)
+  await columns.last().click({ modifiers: ['Shift'] })
+  await expect(workspace.getByText('已选 3 列')).toBeVisible()
+  await workspace.getByRole('button', { name: '等分列宽' }).click()
+  const equal = await readWidths()
+  expect(equal[0]).toBeCloseTo(batch[3] / 3)
+  expect(equal[3]).toBeCloseTo(batch[3])
+  const input = workspace.locator('input[aria-label="统一列宽"]')
+  const uniform = workspace.getByRole('button', { name: '统一列宽' })
+  const batchControls = workspace.locator(
+    '[data-part="table-structure__batch-width"]',
+  )
+  const joinedInput = batchControls.locator(
+    '[data-component="split-input-frame"]',
+  )
+  await expect(joinedInput).toHaveAttribute('data-joined', 'true')
+  await expect(
+    joinedInput.getByRole('button', { name: '统一列宽' }),
+  ).toBeVisible()
+  await expect(uniform).toBeDisabled()
+  await input.fill('0.1')
+  await expect(uniform).toBeDisabled()
+  await input.fill('20.5')
+  await expect(uniform).toBeEnabled()
+  await input.clear()
+  await expect(uniform).toBeDisabled()
+  await input.fill('20')
+  await expect(input).toBeFocused()
+  await expect(uniform).toBeEnabled()
+  expect(await readWidths()).toEqual(equal)
+  await uniform.click()
+  expect(await readWidths()).toEqual([20, 20, 20, 60])
+  await expect(total).toHaveText('60 mm')
+  const reducedBox = await boundsOf(grid)
+  expect(reducedBox.width).toBeLessThan(initialBox.width - 100)
+  await fit.click()
+  await expect(fit).toBeDisabled()
+  expect(await readWidths()).toEqual([40, 40, 40, 120])
+  await expect(total).toHaveText('120 mm')
+  const restoredBox = await boundsOf(grid)
+  expect(restoredBox.width).toBeCloseTo(initialBox.width, 0)
+
+  await page.setViewportSize({ height: 900, width: 520 })
+  const toolbar = workspace.locator('[data-part="table-structure__toolbar"]')
+  const selection = toolbar.locator(
+    '[data-test-part="table-structure__selection"]',
+  )
+  const source = toolbar.getByRole('button', { name: '从数据源配置列' })
+  await expect(selection).toHaveText('已选 3 列')
+  await expect
+    .poll(() => toolbar.evaluate((el) => el.scrollWidth - el.clientWidth))
+    .toBeGreaterThan(0)
+  const controls = [
+    selection,
+    joinedInput,
+    batchControls.getByRole('button', { name: '等分列宽' }),
+    fit,
+    total,
+    source,
+  ]
+  const [first, ...rest] = await Promise.all(controls.map(boundsOf))
+  let right = first.x + first.width
+  for (const box of rest) {
+    expect(box.y + box.height / 2).toBeCloseTo(first.y + first.height / 2, 0)
+    expect(box.x).toBeGreaterThanOrEqual(right)
+    right = box.x + box.width
+  }
+  await source.scrollIntoViewIfNeeded()
+  await expect(source).toBeInViewport()
+  expect(await toolbar.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0)
 })

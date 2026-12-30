@@ -25,14 +25,14 @@
     "build:browser": "vite build --mode browser"
   },
   "dependencies": {
-    "ws": "^8.23.1"
+    "ws": "^8.23.4"
   },
   "devDependencies": {
     "@printstack/vite-plugins": "workspace:*",
-    "@types/node": "^24.19.4",
+    "@types/node": "^24.19.5",
     "@types/ws": "^8.18.2",
     "typescript": "~5.9.3",
-    "vite": "^8.4.1"
+    "vite": "^8.4.6"
   },
   "publishConfig": {
     "registry": "https://registry.npmjs.org/",

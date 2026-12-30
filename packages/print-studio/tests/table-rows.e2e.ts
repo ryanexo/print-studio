@@ -208,7 +208,7 @@ test('edits a lightweight grid and preserves merged content through undo', async
   expect(errors).toEqual([])
 })
 
-test('centers the editor border and input line in data cells', async ({
+test('fills header and data cells with borderless editors and centers the text', async ({
   page,
 }) => {
   await page.goto('/tests/standalone.html')
@@ -229,6 +229,11 @@ test('centers the editor border and input line in data cells', async ({
         { title: 'Value', width: 1 },
       ],
       fontSize: 10,
+      headerMerges: [{ col: 0, colspan: 1, row: 0, rowspan: 2 }],
+      headerRows: [
+        ['Name', 'Details'],
+        ['', 'Value'],
+      ],
       merges: [{ col: 0, colspan: 1, row: 0, rowspan: 2 }],
       rows: [
         ['', ''],
@@ -240,37 +245,49 @@ test('centers the editor border and input line in data cells', async ({
   })
   await page.getByRole('button', { exact: true, name: '结构与尺寸' }).click()
   const grid = page.getByRole('grid', { name: '表格网格' })
-  for (const name of ['A1', 'B1']) {
-    const cell = grid.getByRole('gridcell', { exact: true, name })
-    await cell.dblclick()
-    const editor = cell.getByRole('textbox', { name: '单元格内容' })
+  const edge = { position: { x: 4, y: 4 } }
+  for (const cell of [
+    grid.locator('[data-header-row="0"][data-header-col="0"]'),
+    grid.locator('[data-header-row="0"][data-header-col="1"]'),
+    grid.getByRole('gridcell', { exact: true, name: 'A1' }),
+    grid.getByRole('gridcell', { exact: true, name: 'B1' }),
+  ]) {
+    const field = cell.locator('[data-component="variable-text"]')
+    const editor = cell.getByRole('textbox')
+    const headerRow = await cell.getAttribute('data-header-row')
+    if (headerRow !== null) {
+      await cell.hover(edge)
+      await expect(field).toHaveCSS('border-width', '0px')
+      await cell.click(edge)
+    } else {
+      await cell.dblclick(edge)
+      await expect(editor).toHaveAttribute('data-empty', 'true')
+      await editor.fill('Value')
+    }
     await expect(editor).toBeFocused()
-    await expect(editor).toHaveAttribute('data-empty', 'true')
-    const offsets = await cell.evaluate((element) => {
-      const field = element.querySelector('[data-component="variable-text"]')
-      const textbox = field?.querySelector('[role="textbox"]')
-      if (!field || !textbox) {
-        throw new Error('Missing data cell editor')
+    await expect(cell).toHaveAttribute('aria-selected', 'true')
+    await expect(cell).not.toHaveCSS('box-shadow', 'none')
+    await expect(field).toHaveCSS('border-width', '0px')
+    await expect(field).toHaveCSS('box-shadow', 'none')
+    const offsets = await editor.evaluate((textbox) => {
+      const cell = textbox.closest('[role="gridcell"]')
+      if (!cell) {
+        throw new Error('Missing grid cell')
       }
-      const cellBox = element.getBoundingClientRect()
-      const fieldBox = field.getBoundingClientRect()
-      const textboxBox = textbox.getBoundingClientRect()
-      const style = getComputedStyle(textbox)
-      const lineCenter =
-        textboxBox.top +
-        parseFloat(style.paddingTop) +
-        parseFloat(style.lineHeight) / 2
-      const fieldCenter = fieldBox.top + fieldBox.height / 2
+      const cellBox = cell.getBoundingClientRect()
+      const editorBox = textbox.getBoundingClientRect()
+      const range = document.createRange()
+      range.selectNodeContents(textbox)
+      const text = range.getBoundingClientRect()
       return {
-        border: fieldCenter - (cellBox.top + cellBox.height / 2),
-        line: lineCenter - fieldCenter,
-        width: fieldBox.width - textboxBox.width,
+        height: cellBox.height - editorBox.height,
+        line: text.top + text.height / 2 - (cellBox.top + cellBox.height / 2),
+        width: cellBox.width - editorBox.width,
       }
     })
-    expect(offsets.width).toBeLessThan(3)
-    expect(Math.abs(offsets.border)).toBeLessThan(1)
-    expect(Math.abs(offsets.line)).toBeLessThan(1)
-    await page.keyboard.press('Escape')
+    expect(Math.abs(offsets.width)).toBeLessThanOrEqual(2)
+    expect(Math.abs(offsets.height)).toBeLessThanOrEqual(2)
+    expect(Math.abs(offsets.line)).toBeLessThanOrEqual(1)
   }
 })
 
@@ -435,7 +452,7 @@ test('batches style patches on visible data cells and keeps grid rows stable', a
   const inline = grid.getByRole('textbox', { name: '单元格内容' })
   await expect(inline).toBeFocused()
   const editorBox = await inline.boundingBox()
-  expect(emptyHeight).toBeGreaterThanOrEqual((editorBox?.height ?? 0) + 2)
+  expect(editorBox?.height).toBeCloseTo(emptyHeight - 1, 1)
   expect(await rowHeight(1)).toBeCloseTo(emptyHeight, 1)
   await page.keyboard.press('Escape')
   await cell('A3').dblclick()

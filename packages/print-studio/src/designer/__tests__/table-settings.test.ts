@@ -436,6 +436,65 @@ describe('table settings', () => {
     expect(ctx.store().element.get(node.id)?.props.rows).toEqual(originalRows)
   })
 
+  it('keeps row binding pending until sync and restores the original columns in one undo', async () => {
+    const store = ctx.store()
+    const node = store.element.add('table')
+    if (!node) {
+      throw new Error('Missing table')
+    }
+    store.dataSource.upsert({
+      key: 'items',
+      label: '商品',
+      schema: [
+        { name: 'product', type: 'string' },
+        { name: 'price', type: 'number' },
+      ],
+      type: 'array',
+    })
+    const editor = mount(FieldTableDataSource, {
+      global: {
+        stubs: {
+          BaseDialog: { name: 'BaseDialog', template: '<div><slot /></div>' },
+          BindingPicker: true,
+        },
+      },
+      props: {
+        node,
+        onCommit() {
+          store.history.commit()
+        },
+        propsObject: node.props,
+      },
+    })
+    wrappers.push(editor)
+    store.history.reset()
+    async function chooseSource() {
+      editor.getComponent({ name: 'TRadioGroup' }).vm.$emit('change', 'dynamic')
+      await nextTick()
+      editor.getComponent({ name: 'binding-picker' }).vm.$emit('apply', 'items')
+      await nextTick()
+      return editor.getComponent({ name: 'BaseDialog' })
+    }
+    const first = await chooseSource()
+    expect(first.text()).toContain('保留 0 列，新增 2 列，移除 3 列')
+    first.vm.$emit('close')
+    await nextTick()
+    expect(node.bindings?.rows).toBeUndefined()
+    expect(store.history.canUndo).toBe(false)
+    const second = await chooseSource()
+    second.vm.$emit('confirm')
+    await nextTick()
+    expect(node.bindings?.rows).toBe('items')
+    expect(node.props.columns).toMatchObject([
+      { bind: 'product' },
+      { bind: 'price' },
+    ])
+    store.history.undo()
+    expect(store.element.get(node.id)?.props.columns).toHaveLength(3)
+    expect(store.element.get(node.id)?.bindings?.rows).toBeUndefined()
+    expect(store.history.canUndo).toBe(false)
+  })
+
   it('starts independent header styles from inherited values and resets to inheritance', async () => {
     const { editor, node } = mountStructure()
     await editor
@@ -1026,17 +1085,12 @@ describe('table settings', () => {
         .findAll('.t-form__label')
         .map((label) => label.text())
 
-    expect(labels()).toEqual(['序号列', '列标题', '列宽', '显示方式'])
+    expect(quick().get('[data-part="column-row-number"]').text()).toBe('序号列')
+    expect(labels()).toEqual(['列标题', '列宽', '显示方式'])
     expect(quick().text()).not.toContain('最小列宽')
     ctx.store().element.update(node.id, { bindings: { rows: 'rows' } })
     await nextTick()
-    expect(labels()).toEqual([
-      '序号列',
-      '列标题',
-      '绑定字段',
-      '列宽',
-      '显示方式',
-    ])
+    expect(labels()).toEqual(['列标题', '绑定字段', '列宽', '显示方式'])
     const field = quick().get('[data-part="column-binding"] input')
     await field.setValue('item.name')
     await field.trigger('blur')
@@ -1053,7 +1107,7 @@ describe('table settings', () => {
     toggle.vm.$emit('update:modelValue', true)
     toggle.vm.$emit('change', true)
     await nextTick()
-    expect(labels()).toEqual(['序号列', '列标题', '列宽'])
+    expect(labels()).toEqual(['列标题', '列宽'])
     expect(node.props.columns).toMatchObject([
       { bind: 'item.name', rowNumber: true },
       {},
@@ -1364,7 +1418,8 @@ describe('table settings', () => {
     const originalRows = structuredClone(toRaw(node.props.rows))
     ctx.store().history.reset()
     const gridEditor = editor.get('[data-part="table-structure__editor"]')
-    expect(gridEditor.find('.t-radio-group').exists()).toBe(false)
+    expect(gridEditor.get('.t-radio-group').text()).toContain('相邻')
+    expect(gridEditor.get('.t-radio-group').text()).toContain('独立')
     expect(gridEditor.text()).not.toContain('表格网格')
     expect(gridEditor.text()).not.toMatch(/\d+\s*列\s*×\s*\d+\s*数据行/)
     await setHeaderValue(editor.get('[data-header-col="0"]'), '自定义标题')
@@ -1479,6 +1534,28 @@ describe('table settings', () => {
     expect(node.props.rows).toEqual(originalRows)
   })
 
+  it('replaces the empty grid with actions for the first column and first row', async () => {
+    const { editor, node } = mountStructure()
+    ctx.store().element.updateProps(node.id, { columns: [], rows: [] })
+    await nextTick()
+    expect(editor.find('[data-table-edit-grid]').exists()).toBe(false)
+    expect(editor.text()).toContain('暂无列')
+    await getButton(editor, '添加列').trigger('click')
+    expect(editor.text()).toContain('暂无数据行')
+    expect(editor.findAll('[data-table-column-button]')).toHaveLength(1)
+    await getButton(editor, '添加数据行').trigger('click')
+    expect(node.props.rows).toEqual([['']])
+    await chooseGridAction(editor, '第 1 列操作', 'remove')
+    expect(editor.find('[data-table-edit-grid]').exists()).toBe(false)
+    expect(editor.text()).toContain('暂无列')
+    ctx.store().element.update(node.id, { bindings: { rows: 'missing' } })
+    await nextTick()
+    expect(editor.text()).toContain('从数据源配置列')
+    await getButton(editor, '添加列').trigger('click')
+    expect(editor.text()).toContain('暂无示例数据')
+    expect(editor.text()).not.toContain('添加数据行')
+  })
+
   it('selects unbound fields across searches and undoes the whole batch together', async () => {
     const { editor, node } = mountStructure()
     expect(getButton(editor, '数据源').attributes('disabled')).toBeDefined()
@@ -1515,6 +1592,10 @@ describe('table settings', () => {
     store.history.reset()
     await getButton(editor, '数据源').trigger('click')
     const picker = editor.getComponent({ name: 'TableColumnPicker' })
+    picker
+      .getComponent({ name: 'TRadioGroup' })
+      .vm.$emit('update:modelValue', 'append')
+    await nextTick()
     const search = picker.getComponent({ name: 'TInput' })
     const checkboxes = picker.findAllComponents({ name: 'TCheckbox' })
     expect(checkboxes.filter((box) => box.props('disabled'))).toHaveLength(2)

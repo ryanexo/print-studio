@@ -2,20 +2,20 @@
 html:root,
 html:root[theme-mode='light'],
 html:root[theme-mode='dark'] {
-  /* 字号：全局 12px 基准；size-s 控件与 tips 用 11px（对话框现有紧凑字号）。
-     body-large 同时是输入框前后缀图标的字号基准（16px → 12px）。 */
-  --td-font-size-body-small: 11px;
+  /* 字号：设计器中的最小控件沿用正文中号，避免出现不可读的小字号。 */
   --td-font-size-body-medium: 12px;
+  --td-font-size-body-small: var(--td-font-size-body-medium);
   --td-font-size-body-large: 12px;
   --td-line-height-body-small: 16px;
   --td-line-height-body-medium: 18px;
   --td-line-height-body-large: 18px;
 
   /* ---------- 密度：控件高度 ---------- */
-  /* medium=24px 对齐现有 field-input / dialog-btn；各档保持一档 2~4px 的递进 */
-  --td-comp-size-xs: 20px;
-  --td-comp-size-s: 22px;
+  /* 中号是设计器的最小可用控件高度；更小档位保留语义，但复用中号视觉尺寸。 */
   --td-comp-size-m: 24px;
+  --td-comp-size-xxs: var(--td-comp-size-m);
+  --td-comp-size-xs: var(--td-comp-size-m);
+  --td-comp-size-s: var(--td-comp-size-m);
   --td-comp-size-l: 28px;
   --td-comp-size-xl: 32px;
 
@@ -32,6 +32,16 @@ html:root[theme-mode='dark'] {
      xxxl：t-form__label 的 line-height 基准（须与控件高度一致，保证右对齐 label 垂直居中） */
   --td-comp-margin-xxl: 10px;
   --td-comp-margin-xxxl: 24px;
+}
+
+/* 复选框字号沿用正文中号，点击区域与同排控件同高。 */
+:root .t-checkbox {
+  min-height: var(--td-comp-size-m);
+}
+
+/* 补偿正文文字的基线，让字形与方框的视觉中心对齐。 */
+:root .t-checkbox__label {
+  padding-block-end: 1px;
 }
 
 :root
@@ -88,4 +98,21 @@ html:root[theme-mode='dark'] {
 :root .t-alert .t-alert__message {
   align-items: center;
   gap: 8px;
+}
+
+/* filled radio 的默认上下留白会让外框比输入框多出两档垂直间距。
+   统一去掉这层装饰留白，选中背景仍覆盖完整控件高度。 */
+:root .t-radio-group.t-radio-group--filled {
+  padding-block: 0;
+}
+
+:root .t-radio-group.t-radio-group--filled .t-radio-group__bg-block {
+  top: 0;
+  height: 100%;
+}
+
+:root .t-radio-group:is(.t-size-s, .t-size-m) .t-radio-button {
+  height: var(--td-comp-size-m);
+  padding-block: 0;
+  font: var(--td-font-body-medium);
 }

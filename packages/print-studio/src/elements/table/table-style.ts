@@ -475,8 +475,15 @@ export interface TableProps {
   rows: string[][]
   /** 绑定求值后的原始行数据对象数组，供 `mergeRules.fields` 字段值合并读取。 */
   sourceRows?: unknown[]
-  /** 从静态切到动态后保留的表体，切回静态时还原，不参与输出。 */
-  staticBody?: Pick<TableProps, 'cellOverrides' | 'merges' | 'rows'>
+  /** 静态结构快照，切回静态时还原；仅含表体的模板随动态列重排。 */
+  staticBody?: Pick<TableProps, 'cellOverrides' | 'merges' | 'rows'> & {
+    columns?: TableColumn[]
+    headerMerges?: TableCellMerge[]
+    headerRows?: string[][]
+    mergeRules?: TableProps['mergeRules']
+    summaryColumns?: TableSummary['columns']
+    widthMm?: number
+  }
   /** 是否启用斑马纹（奇偶数据行交替底色）。 */
   stripe: boolean
   /** 斑马纹奇数行背景颜色（CSS 颜色字符串）。 */
